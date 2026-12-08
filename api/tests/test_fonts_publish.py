@@ -1,5 +1,6 @@
 """@font-face in compiled sites and font copies at publish (ADR-0004 §2.3–2.4, T-42)."""
 
+import hashlib
 import re
 
 import boto3
@@ -10,7 +11,7 @@ import publish_handler
 from fonts.catalog import FONT_CATALOG_VERSION, font_file_path, font_files
 from request_context import HttpError
 from site_compiler import compile_site
-from site_storage import FONT_CACHE_CONTROL, InMemorySiteStorage, S3SiteStorageAdapter
+from site_storage import FONT_CACHE_CONTROL, HTML_CACHE_CONTROL, InMemorySiteStorage, S3SiteStorageAdapter
 from templates import TEMPLATE_RENDERERS
 from tests.test_site_compiler import make_snapshot
 
@@ -105,6 +106,40 @@ def test_no_third_party_font_hosts_in_any_output(slug):
                 text = body.decode()
                 for needle in THIRD_PARTY:
                     assert needle not in text, (slug, mode, path, needle)
+
+
+def test_font_sites_link_a_content_versioned_stylesheet():
+    """Adding fonts changes style.css at the same path, so returning visitors must fetch a new URL
+    (Codex review on PR #26)."""
+    bundle = compile_site(make_snapshot(site=_site(style=dict(TWO_FONTS))))
+    css = bundle.files["style.css"]
+    href = f'/style.css?v={hashlib.sha256(css).hexdigest()[:12]}'
+    html_paths = [p for p in bundle.files if p.endswith(".html")]
+    assert html_paths
+    for path in html_paths:
+        page = bundle.files[path].decode()
+        assert f'<link rel="stylesheet" href="{href}">' in page, path
+        assert 'href="/style.css"' not in page, path
+    # Different fonts, different stylesheet, different URL.
+    other = compile_site(make_snapshot(site=_site(style={"body_font": "lora"})))
+    assert other.files["index.html"] != bundle.files["index.html"]
+    assert b"/style.css?v=" in other.files["index.html"]
+
+
+@pytest.mark.parametrize("slug", TEMPLATES)
+def test_sites_without_catalogue_fonts_keep_the_plain_stylesheet_link(slug):
+    for site in (_site(), _site(editor="blocks"), _site(branding={"font_family": "Lato"})):
+        bundle = compile_site(make_snapshot(slug, site=site))
+        assert b'<link rel="stylesheet" href="/style.css">' in bundle.files["index.html"]
+        assert not any(b"style.css?v=" in body for body in bundle.files.values())
+
+
+def test_style_css_is_revalidated_not_immutable():
+    storage = InMemorySiteStorage()
+    storage.publish("acme", "s1", compile_site(make_snapshot(site=_site(style=dict(TWO_FONTS)))), "2026-12-08T00:00:00Z")
+    for key, (_, _, cache) in storage.objects.items():
+        if key.endswith("/style.css"):
+            assert cache == HTML_CACHE_CONTROL, key
 
 
 def test_font_files_stay_out_of_the_manifest():

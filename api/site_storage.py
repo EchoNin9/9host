@@ -153,7 +153,10 @@ def list_host_mappings() -> list[dict]:
 
 
 def _cache_control(path: str) -> str:
-    return HTML_CACHE_CONTROL if path.endswith((".html", ".xml", ".txt")) else ASSET_CACHE_CONTROL
+    # style.css changes in place on republish (fonts, site style), so it revalidates like HTML.
+    if path.endswith((".html", ".xml", ".txt")) or path == "style.css":
+        return HTML_CACHE_CONTROL
+    return ASSET_CACHE_CONTROL
 
 
 def _now() -> str:

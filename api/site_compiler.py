@@ -235,6 +235,13 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
     )
     if live:
         text_files["style.css"] = css
+        if font_faces:
+            # style.css keeps its path while its content changes when the owner picks fonts, so
+            # link a content-versioned URL. Sites without catalogue fonts keep the plain link.
+            plain = f'<link rel="stylesheet" href="{LIVE_BASE_PATH}/style.css">'
+            version = hashlib.sha256(css.encode("utf-8")).hexdigest()[:12]
+            versioned = f'<link rel="stylesheet" href="{LIVE_BASE_PATH}/style.css?v={version}">'
+            pages_html = {path: html.replace(plain, versioned, 1) for path, html in pages_html.items()}
         text_files.update(pages_html)
         site_slug = (site.get("slug") or "").strip() or "site"
         base_url = f"https://{site_slug}.{snapshot.base_domain}"
