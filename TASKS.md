@@ -330,14 +330,14 @@
 | ID | Agent | Task | Status | Notes |
 |----|-------|------|--------|-------|
 | T-40 | lead | ADR-0004: site style, fonts, header/footer, nav model, section props, schema back-compat | DONE | Wave 0. No infra change needed (fonts via existing `/media/*` + SPA `/fonts/`). |
-| T-41 | agent1 | A1 Per-site `style` (colours, fonts, radius, spacing, button); validation, storage, CSS vars, precedence; golden corpus (part 0) | TODO | Wave 1. Depends T-40. |
-| T-42 | agent1 | A2 Self-hosted font catalogue, `@font-face` for used fonts only, `ensure_fonts`, `/fonts/v1/` for the editor | TODO | Wave 1. Depends T-40. |
-| T-43 | agent1 | B1 Render header/footer config (layouts, sticky, columns, social); per-site override; chrome v2 | TODO | Wave 1. Depends T-40. |
+| T-41 | agent1 | A1 Per-site `style` (colours, fonts, radius, spacing, button); validation, storage, CSS vars, derived palette colours, precedence; golden corpus + read-only `--from-table` check (part 0) | TODO | Wave 1. Depends T-40. |
+| T-42 | agent1 | A2 Self-hosted font catalogue (24 fonts), `@font-face` for used fonts only, `ensure_fonts`, `/fonts/{version}/` for the editor | TODO | Wave 1. Depends T-40. |
+| T-43 | agent1 | B1 Render header/footer config (layouts, sticky, columns, social); per-site override; chrome v2; `chrome-preview` endpoint | TODO | Wave 1. Depends T-40. |
 | T-44 | agent1 | C1 Common `section` props on every block (bg, width, padding, align); CSS modules | TODO | Wave 1. Depends T-40. |
 | T-45 | agent2 | C1 React mirror of section props, visual pickers, parity tests | TODO | Wave 1. Depends T-44. |
 | T-46 | agent2 | A3 "Site style" panel with live preview, palettes, font pairings | TODO | Wave 2. Depends T-41, T-42. |
 | T-47 | agent1 | A4 Real tokens for the five templates (`V0002`); republish script + canvas CSS load tokens and site style | TODO | Wave 2. Depends T-41. |
-| T-48 | agent1 | B2 Site `nav` model: order, labels, hide, external links, one dropdown level, no-JS mobile menu | TODO | Wave 2. Depends T-43. |
+| T-48 | agent1 | B2 Site `nav` model: order, labels, hide, external links, one dropdown level, no-JS mobile menu; page renames rewrite nav/footer links | TODO | Wave 2. Depends T-43. |
 | T-49 | agent2 | B2/B3 Menu editor and header/footer settings page with previews | TODO | Wave 2. Depends T-43, T-48. |
 | T-50 | agent1 | C2a New blocks: Features, Testimonials, Pricing, FAQ, Stats, Image + text | TODO | Wave 2. Depends T-44. |
 | T-51 | agent1 | C2b New blocks: Team, Logo row, Social links, Button group, Card grid, Banner | TODO | Wave 2. Depends T-44. |
