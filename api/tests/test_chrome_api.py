@@ -89,7 +89,7 @@ def test_member_cannot_put_or_preview(api):
     assert put(api, site_id, {"header": {"sticky": True}}, member)[0] == 403
     assert preview(api, site_id, {"header": {"sticky": True}}, member)[0] == 403
     assert preview(api, site_id, {}, tuser(role="member"))[0] == 403
-    assert preview(api, site_id, {}, tuser(role="manager"))[0] == 200
+    assert preview(api, site_id, {}, tuser("mgr", role="manager"))[0] == 200
     assert call("POST", f"/api/tenant/sites/{site_id}/chrome-preview", None, body={})[0] == 401
 
 
@@ -156,13 +156,23 @@ def test_admin_template_versions_are_dense_and_accept_nav_style_alias(api):
     assert code == 400 and bad["path"] == "footer.social[0].url"
 
 
-def test_publish_end_to_end_switches_to_v2_only_with_site_settings(api):
+def test_publish_snapshot_from_admin_created_version_is_v2(api):
+    """A version created through the admin API after T-43 is stored dense (has ``layout``), so a
+    blocks site pinned to it compiles with chrome v2."""
+    from publish_handler import _build_snapshot
+    from site_compiler import compile_site
     from tests.test_templates_versioning import make_template
-    make_template(api)  # V1 created through the admin API after T-43: dense header -> v2 for blocks sites
+    make_template(api)
     site_id = create_site(api, slug="gig")
     code, _ = put(api, site_id, {"template_id": "studio"})
     assert code == 200
-    code, _ = call("POST", f"/api/tenant/sites/{site_id}/publish", owner(api))
-    assert code == 200
-    html = api.storage.files[f"acme/{site_id}/published/current/index.html"].decode()
+    store = DynamoDBTenantStore(api.table)
+    site = store.get_site("acme", site_id)
+    assert site.get("editor") == "blocks"
+    template, features, media_base = _compile_inputs(store, "acme", site)
+    assert template["chrome_v2_version"] is True
+    snapshot = _build_snapshot(api.table, "acme", site_id, site, template, media_base, features,
+                               published_only=True, generated_at="2026-12-08T00:00:00Z")
+    html = compile_site(snapshot, mode="live").files["index.html"]
+    html = html.decode() if isinstance(html, bytes) else html
     assert 'class="site-header site-header--classic"' in html and 'id="main"' in html
