@@ -27,12 +27,16 @@ from typing import Protocol
 import boto3
 from botocore.exceptions import ClientError
 
+from fonts.catalog import FONT_CATALOG_VERSION, font_file_path
 from site_compiler import CompiledSiteBundle
 
 S3_SITES_BUCKET = "9host-sites"
+S3_MEDIA_BUCKET = "9host-media"
 HTML_CACHE_CONTROL = "max-age=60, s-maxage=300"
 ASSET_CACHE_CONTROL = "max-age=31536000, immutable"
 DRAFT_CACHE_CONTROL = "no-cache, no-store, must-revalidate"
+FONT_CONTENT_TYPE = "font/woff2"
+FONT_CACHE_CONTROL = "public, max-age=31536000, immutable"
 
 KVS_ARN_ENV = "SITE_HOSTS_KVS_ARN"
 _KVS_CONFLICT_CODES = ("ConflictException", "PreconditionFailed")
@@ -165,6 +169,13 @@ class SiteStoragePort(Protocol):
     def delete_files(self, tenant_slug: str, site_id: str | None = None) -> int: ...
 
 
+class FontStoragePort(Protocol):
+    """Writes catalogue font copies to the media bucket (ADR-0004 §2.3). Publish injects it as
+    ``fonts=``; tests pass an ``InMemorySiteStorage``."""
+
+    def ensure_fonts(self, tenant_slug: str, files) -> int: ...
+
+
 def default_storage() -> SiteStoragePort:
     """S3-backed port for handlers. Tests replace this via monkeypatch."""
     return S3SiteStorageAdapter(boto3.client("s3", region_name=os.environ.get("AWS_REGION", "us-east-1")))
@@ -172,7 +183,7 @@ def default_storage() -> SiteStoragePort:
 
 def media_storage() -> SiteStoragePort:
     """The 9host-media bucket (same {tenant}/{site}/ layout), for delete_files on site/tenant delete (SEC-28)."""
-    return S3SiteStorageAdapter(boto3.client("s3", region_name=os.environ.get("AWS_REGION", "us-east-1")), "9host-media")
+    return S3SiteStorageAdapter(boto3.client("s3", region_name=os.environ.get("AWS_REGION", "us-east-1")), S3_MEDIA_BUCKET)
 
 
 class _SiteStorageBase:
@@ -285,6 +296,25 @@ class _SiteStorageBase:
         if not tenant_slug or "/" in tenant_slug or (site_id is not None and (not site_id or "/" in site_id)):
             raise ValueError("tenant_slug and site_id must be non-empty path segments")
         return self._delete_prefix(f"{tenant_slug}/{site_id}/" if site_id else f"{tenant_slug}/")
+
+    def ensure_fonts(self, tenant_slug: str, files) -> int:
+        """Copy catalogue woff2 files from the Lambda package to {tenant}/_fonts/{version}/{file}
+        (media bucket; ADR-0004 §2.3), writing only files that are missing. Objects are immutable
+        under a versioned path, so a spurious rewrite after a failed HeadObject is harmless.
+        Never deleted on their own: tenant delete removes them with the {tenant}/ prefix.
+        Returns the number of files written."""
+        if not tenant_slug or "/" in tenant_slug:
+            raise ValueError("tenant_slug must be a non-empty path segment")
+        paths = [(name, font_file_path(name)) for name in files]  # ValueError on non-catalogue names
+        written = 0
+        for name, path in paths:
+            key = f"{tenant_slug}/_fonts/{FONT_CATALOG_VERSION}/{name}"
+            if self._exists(key):
+                continue
+            with open(path, "rb") as f:
+                self._put(key, f.read(), FONT_CONTENT_TYPE, FONT_CACHE_CONTROL)
+            written += 1
+        return written
 
 
 class S3SiteStorageAdapter(_SiteStorageBase):
