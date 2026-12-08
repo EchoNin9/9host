@@ -19,6 +19,9 @@ Chrome v2 (ADR-0004 §3.2) is used when the site has a ``header``/``footer``/``n
 (blocks sites) when the pinned version was written by post-T-43 code. Otherwise every page keeps
 today's header/footer markup byte for byte and style.css gets no chrome CSS.
 
+snapshot.site may carry ``style`` (ADR-0004 §1): appended to style.css for any editor, and it switches
+off the legacy branding colours/font. A site without ``style`` compiles exactly as before.
+
 Block docs (ADR-0003): only when site.editor == "blocks" are page `doc`s rendered through
 blocks.render_doc (and a reserved `_home` doc becomes index.html). Otherwise `doc` is ignored and
 every page compiles as a one-block legacy RichText doc, byte-identical to the pre-blocks output.
@@ -36,6 +39,9 @@ from site_chrome import build_chrome, uses_chrome_v2
 from templates import get_renderer
 from templates.base_layout import escape_html, media_url, nav_links
 from templates.chrome import render_footer, render_header
+from templates.site_style import (
+    clean_style, derived_colors_css, effective_colors, site_style_block, wants_derived_colors,
+)
 
 LIVE_BASE_PATH = ""
 DRAFT_BASE_PATH = "/preview"
@@ -133,19 +139,26 @@ DERIVED_COLOR_MODULES = frozenset({"sections", "chrome"})
 
 
 def _derived_colors(snapshot: SiteSnapshot, renderer, tokens, css_features: set) -> str:
-    """style.css item 7 (ADR-0004 §5.4): ``derived_colors_css`` of the site's effective colours.
+    """style.css item 7 (ADR-0004 §5.4): ``derived_colors_css`` of the site's effective colours, when
+    a used CSS module reads them (``css_features & DERIVED_COLOR_MODULES``) or ``site.style`` does
+    (``wants_derived_colors``). Otherwise "", so output is unchanged for every existing site.
 
-    T-41 fills this in (``derived_colors_css(effective_colors(style, branding, tokens,
-    renderer.DEFAULT_COLORS))``) when ``css_features & DERIVED_COLOR_MODULES`` or ``site.style``
-    sets a colour. Until then it emits nothing, so output is unchanged for every existing site.
+    Effective colours: site style, else legacy branding (8-digit hex loses its alpha), then the
+    pinned version's tokens, then ``renderer.DEFAULT_COLORS``.
     """
-    return ""
+    site = snapshot.site or {}
+    style = clean_style(site.get("style"))
+    if not (css_features & DERIVED_COLOR_MODULES or wants_derived_colors(style)):
+        return ""
+    branding = site.get("branding") if isinstance(site.get("branding"), dict) else None
+    return derived_colors_css(effective_colors(style, branding, tokens, renderer.DEFAULT_COLORS))
 
 
 def _version_css_link(pages_html: dict[str, str], css: str) -> dict[str, str]:
-    """Font sites link ``style.css?v=<12-hex>`` (sha256 of the stylesheet). style.css keeps its
-    path while its content changes when the owner picks fonts, so returning visitors must fetch a
-    new URL. Sites without catalogue fonts keep the plain link (golden corpus).
+    """Sites with any of §5.4 slots 6-8 (catalogue fonts, derived colours, site style) link
+    ``style.css?v=<12-hex>`` (sha256 of the stylesheet). style.css keeps its path while its content
+    changes when the owner picks fonts or colours, so returning visitors must fetch a new URL.
+    Sites using none of them keep the plain link (golden corpus).
 
     The href cannot be passed into the renderer: style.css includes the CSS modules collected
     while the pages render (``css_features``), so its hash is only known afterwards. The swap
@@ -181,6 +194,11 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
     site = snapshot.site or {}
     site_name = site.get("name") or "Site"
     branding = site.get("branding") if isinstance(site.get("branding"), dict) else {}
+    # Site style (ADR-0004 §1.4): when present it is the single source of colours and fonts, so the
+    # renderer gets only the logo from branding and branding_styles() emits nothing.
+    style = site.get("style") if isinstance(site.get("style"), dict) else None
+    if style is not None:
+        branding = {"logo_s3_key": branding["logo_s3_key"]} if branding.get("logo_s3_key") else {}
     media_base = snapshot.media_base
     tenant, site_id = snapshot.tenant_slug, snapshot.site_id
 
@@ -271,13 +289,15 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
     text_files: dict[str, str] = {}
     if chrome:
         css_features.add("chrome")
+    derived = _derived_colors(snapshot, renderer, tokens, css_features)
+    style_css = site_style_block(renderer, style, tokens)
     css = renderer.render_site_css(
         blocks=use_blocks, tokens=tokens, css_features=css_features, font_faces=font_faces,
-        derived_colors_css=_derived_colors(snapshot, renderer, tokens, css_features),
+        derived_colors_css=derived, site_style_css=style_css,
     )
     if live:
         text_files["style.css"] = css
-        if font_faces:
+        if font_faces or derived or style_css:  # §5.4 slots 6-8 change style.css in place
             pages_html = _version_css_link(pages_html, css)
         text_files.update(pages_html)
         site_slug = (site.get("slug") or "").strip() or "site"

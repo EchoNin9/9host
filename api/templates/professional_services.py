@@ -10,6 +10,17 @@ from .base_layout import TemplateRenderer, rich_text_content_css
 class ProfessionalServicesRenderer(TemplateRenderer):
     """Corporate style with case study cards and professional typography."""
 
+    DEFAULT_COLORS = {
+        "primary": "#0d9488",
+        "secondary": "#0f766e",
+        "bg": "#f8fafc",
+        "text": "#475569",
+        "surface": "#ffffff",
+        "border": "#e2e8f0",
+        "muted": "#94a3b8",
+        "heading": "#0f172a",
+    }
+
     def render_css(self) -> str:
         return """
 /* Professional Services template — teal corporate, service cards, CTA buttons */

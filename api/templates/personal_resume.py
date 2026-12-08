@@ -10,6 +10,17 @@ from .base_layout import TemplateRenderer, rich_text_content_css
 class PersonalResumeRenderer(TemplateRenderer):
     """Professional resume style with timeline and section dividers."""
 
+    DEFAULT_COLORS = {
+        "primary": "#2563eb",
+        "secondary": "#0c4a6e",
+        "bg": "#fafafa",
+        "text": "#334155",
+        "surface": "#ffffff",
+        "border": "#e2e8f0",
+        "muted": "#64748b",
+        "heading": "#0f172a",
+    }
+
     def render_css(self) -> str:
         return """
 /* Personal Resume template — print-friendly CV, timeline, skills grid */

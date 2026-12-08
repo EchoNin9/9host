@@ -80,9 +80,29 @@ status: string         # draft | published
 template_id: string    # (optional) Task 1.32. Template slug used to create site.
 header: map            # (optional) T-43 sparse override: layout|sticky|show_logo|show_title (only keys set)
 footer: map            # (optional) T-43 sparse override: layout|text|links|columns|social|show_copyright
+branding: map          # (optional) logo_s3_key; legacy primary_color / font_family (see style)
+style: map             # (optional) T-41 site style (ADR-0004 §1.1), strings only — see below
 created_at: string
 updated_at: string
 ```
+
+**`style` (T-41, ADR-0004 §1.1).** Optional map of strings, stored on the `SITE_META#` row and its `SITE#`
+mirror. Every key is optional and absent means "inherit". `style: {}` means the site's style is managed
+here and every value is inherited.
+
+| Key | Value (stored form) |
+|---|---|
+| `primary`, `secondary`, `accent`, `bg`, `text` | Lower-case `#rrggbb`. Input is `#rgb` or `#rrggbb`, with no alpha. |
+| `heading_font` | A font catalogue key with the `heading` role (`api/fonts/catalog.py`). |
+| `body_font` | A catalogue key with the `body` role. Display faces are heading-only. |
+| `radius` | `none` \| `sm` \| `md` \| `lg`. The default value `default` is never stored. |
+| `spacing` | `compact` \| `normal` \| `relaxed`. The default value `default` is never stored. |
+| `button` | `outline` \| `pill` \| `soft`. The default value `solid` is never stored. |
+
+- **Precedence**, lowest to highest: renderer defaults → template tokens (blocks sites) → site `style`.
+- **Legacy `branding` colours and font** (`primary_color`, `secondary_color`, `background_color`, `text_color`, `font_family`) apply only while `style` is absent. They are removed from `branding` on every `style` write.
+- **`logo_s3_key`** stays in `branding`.
+- **Tier gating:** `style` is dropped from the publish snapshot when the `branding` module is off.
 
 ### Site Template (Task 1.30–1.33)
 

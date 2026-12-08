@@ -1,0 +1,30 @@
+{
+ "description": "Light template, every key set (#rgb bg expands).",
+ "template": "business-generic",
+ "style": {
+  "primary": "#1D4ED8",
+  "secondary": "#0f766e",
+  "accent": "#f59e0b",
+  "bg": "#fff",
+  "text": "#111827",
+  "heading_font": "playfair-display",
+  "body_font": "inter",
+  "radius": "md",
+  "spacing": "relaxed",
+  "button": "outline"
+ },
+ "tokens": null,
+ "legacy_branding": null,
+ "force_derived": false,
+ "defaults": {
+  "primary": "#2563eb",
+  "secondary": "#3b82f6",
+  "bg": "#fafbfc",
+  "text": "#1f2937",
+  "surface": "#ffffff",
+  "border": "#e5e7eb",
+  "muted": "#6b7280",
+  "heading": "#1e3a5f"
+ },
+ "palette_css": ""
+}

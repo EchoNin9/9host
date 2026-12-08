@@ -1,0 +1,24 @@
+{
+ "description": "body_font set, heading_font unset, template has a heading_font token: h1-h4 re-assert the token face.",
+ "template": "personal-resume",
+ "style": {
+  "body_font": "lora"
+ },
+ "tokens": {
+  "heading_font": "Georgia, serif",
+  "body_font": "Arial"
+ },
+ "legacy_branding": null,
+ "force_derived": false,
+ "defaults": {
+  "primary": "#2563eb",
+  "secondary": "#0c4a6e",
+  "bg": "#fafafa",
+  "text": "#334155",
+  "surface": "#ffffff",
+  "border": "#e2e8f0",
+  "muted": "#64748b",
+  "heading": "#0f172a"
+ },
+ "palette_css": ""
+}

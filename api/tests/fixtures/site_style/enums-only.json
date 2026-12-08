@@ -1,0 +1,23 @@
+{
+ "description": "Radius, spacing and pill button with no colour keys.",
+ "template": "professional-services",
+ "style": {
+  "radius": "lg",
+  "spacing": "normal",
+  "button": "pill"
+ },
+ "tokens": null,
+ "legacy_branding": null,
+ "force_derived": false,
+ "defaults": {
+  "primary": "#0d9488",
+  "secondary": "#0f766e",
+  "bg": "#f8fafc",
+  "text": "#475569",
+  "surface": "#ffffff",
+  "border": "#e2e8f0",
+  "muted": "#94a3b8",
+  "heading": "#0f172a"
+ },
+ "palette_css": ""
+}

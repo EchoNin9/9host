@@ -105,8 +105,10 @@ POST /api/tenant/sites accepts optional `template_id`. If provided:
 4. schema-2 token CSS (`T-47`)
 5. used **CSS modules**, sorted by key
 6. `font_face_css` (`T-42`)
-7. `derived_colors_css` (`T-41`; emitted whenever `sections` or `chrome` is used)
-8. `site_style_css` (`T-41`)
+7. `derived_colors_css` (`T-41`; emitted once, whenever `sections` or `chrome` is used or site style
+   sets a colour or `button: outline|soft`. Effective colours: site style, else legacy branding
+   with any alpha dropped, then the pinned version's tokens, then the renderer's `DEFAULT_COLORS`)
+8. `site_style_css` (`T-41`; any editor, "" without `site.style`)
 
 Items 4–8 are empty when unused, so existing sites are byte-identical. Existing CSS strings are
 frozen (ADR-0004 §0); new shared CSS goes in `api/templates/css_modules.py` (`CSS_MODULES`).

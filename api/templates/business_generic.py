@@ -10,6 +10,17 @@ from .base_layout import TemplateRenderer, rich_text_content_css
 class BusinessGenericRenderer(TemplateRenderer):
     """Business style with features grid and team section."""
 
+    DEFAULT_COLORS = {
+        "primary": "#2563eb",
+        "secondary": "#3b82f6",
+        "bg": "#fafbfc",
+        "text": "#1f2937",
+        "surface": "#ffffff",
+        "border": "#e5e7eb",
+        "muted": "#6b7280",
+        "heading": "#1e3a5f",
+    }
+
     def render_css(self) -> str:
         return """
 /* Business Generic template — professional light theme, CTA hero, service cards */

@@ -1,0 +1,23 @@
+{
+ "description": "style present: legacy branding is ignored for effective colours.",
+ "template": "business-generic",
+ "style": {
+  "button": "soft"
+ },
+ "tokens": null,
+ "legacy_branding": {
+  "primary_color": "#ff0000"
+ },
+ "force_derived": false,
+ "defaults": {
+  "primary": "#2563eb",
+  "secondary": "#3b82f6",
+  "bg": "#fafbfc",
+  "text": "#1f2937",
+  "surface": "#ffffff",
+  "border": "#e5e7eb",
+  "muted": "#6b7280",
+  "heading": "#1e3a5f"
+ },
+ "palette_css": ""
+}

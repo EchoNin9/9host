@@ -1,0 +1,21 @@
+{
+ "description": "Only bg set: text comes from the template; derived surface/border/muted/heading.",
+ "template": "personal-resume",
+ "style": {
+  "bg": "#1e293b"
+ },
+ "tokens": null,
+ "legacy_branding": null,
+ "force_derived": false,
+ "defaults": {
+  "primary": "#2563eb",
+  "secondary": "#0c4a6e",
+  "bg": "#fafafa",
+  "text": "#334155",
+  "surface": "#ffffff",
+  "border": "#e2e8f0",
+  "muted": "#64748b",
+  "heading": "#0f172a"
+ },
+ "palette_css": ""
+}
