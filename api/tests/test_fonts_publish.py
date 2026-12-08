@@ -2,6 +2,7 @@
 
 import hashlib
 import re
+from html.parser import HTMLParser
 
 import boto3
 import pytest
@@ -10,7 +11,7 @@ from moto import mock_aws
 import publish_handler
 from fonts.catalog import FONT_CATALOG_VERSION, font_file_path, font_files
 from request_context import HttpError
-from site_compiler import compile_site
+from site_compiler import _version_css_link, compile_site
 from site_storage import FONT_CACHE_CONTROL, HTML_CACHE_CONTROL, InMemorySiteStorage, S3SiteStorageAdapter
 from templates import TEMPLATE_RENDERERS
 from tests.test_site_compiler import make_snapshot
@@ -124,6 +125,52 @@ def test_font_sites_link_a_content_versioned_stylesheet():
     other = compile_site(make_snapshot(site=_site(style={"body_font": "lora"})))
     assert other.files["index.html"] != bundle.files["index.html"]
     assert b"/style.css?v=" in other.files["index.html"]
+
+
+class _StylesheetLinks(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.hrefs = []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "link" and (a.get("rel") or "").lower() == "stylesheet":
+            self.hrefs.append(a.get("href") or "")
+
+
+def _stylesheet_hrefs(html: str) -> list[str]:
+    parser = _StylesheetLinks()
+    parser.feed(html)
+    return parser.hrefs
+
+
+@pytest.mark.parametrize("slug", TEMPLATES)
+@pytest.mark.parametrize("editor", ["blocks", None])
+def test_every_live_page_of_a_font_site_links_the_versioned_stylesheet(slug, editor):
+    """Review on PR #26: the versioned link is a string replace on rendered pages, so a change to
+    the link markup must not leave any page on the plain (stale-cacheable) URL. Parses the link
+    tags rather than matching the exact markup the replace looks for."""
+    site = _site(style=dict(TWO_FONTS), **({"editor": editor} if editor else {}))
+    pages = [{"path": "about", "title": "About", "body": "<p>Hi</p>"}]
+    if editor == "blocks":
+        pages.append({"path": "_home", "title": "Home", "doc": '{"content":[],"root":{"props":{}}}'})
+    bundle = compile_site(make_snapshot(slug, site=site, pages=pages))
+    version = hashlib.sha256(bundle.files["style.css"]).hexdigest()[:12]
+    html_paths = {p for p in bundle.files if p.endswith(".html")}
+    assert {"index.html", "about/index.html", "blog/index.html", "posts/hello/index.html",
+            "404.html"} <= html_paths
+    for path in sorted(html_paths):
+        hrefs = _stylesheet_hrefs(bundle.files[path].decode())
+        css_hrefs = [h for h in hrefs if h.split("?")[0].endswith("/style.css")]
+        assert css_hrefs == [f"/style.css?v={version}"], (path, hrefs)
+        assert re.fullmatch(r"/style\.css\?v=[0-9a-f]{12}", css_hrefs[0])
+
+
+def test_versioning_a_page_without_the_plain_link_fails_loudly():
+    pages = {"index.html": '<head><link rel="stylesheet" href="/style.css"></head>',
+             "404.html": "<head><link href='/style.css' rel='stylesheet'></head>"}
+    with pytest.raises(RuntimeError, match="404.html"):
+        _version_css_link(pages, "body{}")
 
 
 @pytest.mark.parametrize("slug", TEMPLATES)

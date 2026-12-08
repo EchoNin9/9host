@@ -135,6 +135,27 @@ def _derived_colors(snapshot: SiteSnapshot, renderer, tokens, css_features: set)
     return ""
 
 
+def _version_css_link(pages_html: dict[str, str], css: str) -> dict[str, str]:
+    """Font sites link ``style.css?v=<12-hex>`` (sha256 of the stylesheet). style.css keeps its
+    path while its content changes when the owner picks fonts, so returning visitors must fetch a
+    new URL. Sites without catalogue fonts keep the plain link (golden corpus).
+
+    The href cannot be passed into the renderer: style.css includes the CSS modules collected
+    while the pages render (``css_features``), so its hash is only known afterwards. The swap
+    is therefore a string replace, and it fails loudly if a page lacks the plain link (changed
+    link markup) instead of silently leaving an unversioned stylesheet.
+    """
+    plain = f'<link rel="stylesheet" href="{LIVE_BASE_PATH}/style.css">'
+    version = hashlib.sha256(css.encode("utf-8")).hexdigest()[:12]
+    versioned = f'<link rel="stylesheet" href="{LIVE_BASE_PATH}/style.css?v={version}">'
+    out = {}
+    for path, html in pages_html.items():
+        if plain not in html:
+            raise RuntimeError(f"{path}: stylesheet link not found; cannot version style.css")
+        out[path] = html.replace(plain, versioned, 1)
+    return out
+
+
 def _meta_description(doc: dict | None) -> str:
     props = ((doc or {}).get("root") or {}).get("props")
     value = props.get("meta_description") if isinstance(props, dict) else ""
@@ -236,12 +257,7 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
     if live:
         text_files["style.css"] = css
         if font_faces:
-            # style.css keeps its path while its content changes when the owner picks fonts, so
-            # link a content-versioned URL. Sites without catalogue fonts keep the plain link.
-            plain = f'<link rel="stylesheet" href="{LIVE_BASE_PATH}/style.css">'
-            version = hashlib.sha256(css.encode("utf-8")).hexdigest()[:12]
-            versioned = f'<link rel="stylesheet" href="{LIVE_BASE_PATH}/style.css?v={version}">'
-            pages_html = {path: html.replace(plain, versioned, 1) for path, html in pages_html.items()}
+            pages_html = _version_css_link(pages_html, css)
         text_files.update(pages_html)
         site_slug = (site.get("slug") or "").strip() or "site"
         base_url = f"https://{site_slug}.{snapshot.base_domain}"
