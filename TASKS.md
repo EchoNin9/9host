@@ -323,6 +323,35 @@
 | 2.97 | agent2 | Superadmin quota UI: edit storage quota override in Administer Tenant | DEFERRED | Post-MVP. Depends on 1.103. |
 | 1.95b | agent1 | Orphan cleanup: scheduled Lambda to sweep 9host-media for unreferenced objects | DEFERRED | Post-MVP. DELETE hook in 1.95 handles cleanup. Manual sweep quarterly. |
 
+### Customization Build — `T-40`–`T-61` (2026-12, ADR-0004)
+
+> Plan approved on JIN-36; kickoff JIN-37. Contract: [docs/adr/0004-site-style-chrome-and-sections.md](docs/adr/0004-site-style-chrome-and-sections.md). Lead/reviewer: Capper. agent1 = Kotter (backend), agent2 = Pixel (frontend/design). PRs to `develop`; existing sites stay byte-identical (golden hash corpus, ADR-0004 §6).
+
+| ID | Agent | Task | Status | Notes |
+|----|-------|------|--------|-------|
+| T-40 | lead | ADR-0004: site style, fonts, header/footer, nav model, section props, schema back-compat | DONE | Wave 0. No infra change needed (fonts via existing `/media/*` + SPA `/fonts/`). |
+| T-41 | agent1 | A1 Per-site `style` (colours, fonts, radius, spacing, button); validation, storage, CSS vars, derived palette colours, precedence; golden corpus + read-only `--from-table` check (part 0) | TODO | Wave 1. Depends T-40. |
+| T-42 | agent1 | A2 Self-hosted font catalogue (24 fonts), `@font-face` for used fonts only, `ensure_fonts`, `/fonts/{version}/` for the editor | TODO | Wave 1. Depends T-40. |
+| T-43 | agent1 | B1 Render header/footer config (layouts, sticky, columns, social); per-site override; chrome v2; `chrome-preview` endpoint | TODO | Wave 1. Depends T-40. |
+| T-44 | agent1 | C1 Common `section` props on every block (bg, width, padding, align); CSS modules | TODO | Wave 1. Depends T-40. |
+| T-45 | agent2 | C1 React mirror of section props, visual pickers, parity tests | TODO | Wave 1. Depends T-44. |
+| T-46 | agent2 | A3 "Site style" panel with live preview, palettes, font pairings | TODO | Wave 2. Depends T-41, T-42. |
+| T-47 | agent1 | A4 Real tokens for the five templates (`V0002`); republish script + canvas CSS load tokens and site style | TODO | Wave 2. Depends T-41. |
+| T-48 | agent1 | B2 Site `nav` model: order, labels, hide, external links, one dropdown level, no-JS mobile menu; nav part of `chrome-preview` | TODO | Wave 2. Depends T-43. |
+| T-49 | agent2 | B2/B3 Menu editor and header/footer settings page with previews | TODO | Wave 2. Depends T-43, T-48. |
+| T-50 | agent1 | C2a New blocks: Features, Testimonials, Pricing, FAQ, Stats, Image + text | TODO | Wave 2. Depends T-44. |
+| T-51 | agent1 | C2b New blocks: Team, Logo row, Social links, Button group, Card grid, Banner | TODO | Wave 2. Depends T-44. |
+| T-52 | agent2 | C2 React mirrors, Puck fields, parity tests for T-50/T-51; categorised block picker | TODO | Wave 2. Depends T-45, T-50, T-51. |
+| T-53 | agent1 → agent2 | C3 Variants on Hero, Gallery, CallToAction, PostList/EventList | TODO | Wave 2. Depends T-44, T-45. Backend first. |
+| T-54 | agent2 (+agent1 storage) | D1 Section patterns library (~30 sections, 8–10 page layouts) | TODO | Wave 3. Depends T-52, T-53. |
+| T-55 | agent2 | D2 Autosave with save state and conflict-safe writes; duplicate page | TODO | Wave 3. Depends T-45. |
+| T-56 | agent1 → agent2 | D3 Page manager: reorder, set as home, per-page SEO with preview; any path change rewrites nav/footer page links (ADR-0004 §4) | TODO | Wave 3. Depends T-48. Backend first. |
+| T-57 | agent2 | D4 Guided new-site flow: template → palette/fonts → starter pages → editor | TODO | Wave 3. Depends T-46, T-54. |
+| T-58 | agent2 | D5 Editor fixes: cramped canvas < ~1600px, unsaved-changes ConfirmDialog, loading flashes | TODO | Wave 3. No blockers. |
+| T-59 | lead | Security review of every new input surface (style, fonts, nav, section props, blocks, patterns) | TODO | Wave 4 gate. |
+| T-60 | agent2 + lead | Visual, responsive and accessibility pass on stage across all five templates | TODO | Wave 4 gate. |
+| T-61 | lead | Docs, final report, `develop` → `main` recommendation (owner merges) | TODO | Wave 4. Depends T-59, T-60. |
+
 ---
 
 ## Save Points

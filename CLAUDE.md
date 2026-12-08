@@ -82,7 +82,7 @@ agent1 task 1.11, 1.12: CloudNS provider + DNS records for echo9.net
 | `GLOSSARY.md` | Ubiquitous language & deep-module definitions |
 | `docs/SPEC.md` | Technical specification for the 5 deep modules & 9 bug fixes |
 | `docs/UNATTENDED_ORCHESTRATION.md` | Unattended Opus 4.6 runbook & dependency-graphed tickets (`T-01`–`T-12`) |
-| `docs/adr/` | Architectural Decision Records (`ADR-0001`, `ADR-0002`) |
+| `docs/adr/` | Architectural Decision Records (`ADR-0001`, `ADR-0002`, `ADR-0003` block editor + templates, `ADR-0004` site style, fonts, header/footer, nav, section props) |
 | `api/` | Lambda handler code (Python) |
 | `api/templates/` | Template renderers for static site publish |
 | `frontend/src/` | React SPA source |
