@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from blocks import DocValidationError, RenderContext, legacy_doc, load_doc, render_doc
+from fonts.catalog import font_face_css, font_files, site_font_base, used_font_keys
 from templates import get_renderer
 from templates.base_layout import escape_html, media_url, nav_links
 
@@ -69,6 +70,9 @@ class CompiledSiteBundle:
     files: dict[str, bytes]        # relative path (e.g. "index.html", "blog/index.html") -> UTF-8 bytes
     content_types: dict[str, str]  # relative path -> MIME type
     manifest: dict = field(default_factory=dict)
+    # Catalogue woff2 files the @font-face rules reference (ADR-0004 §2.3). The publisher copies
+    # them to {tenant}/_fonts/{version}/ in the media bucket; never part of the manifest.
+    font_files: tuple[str, ...] = ()
 
 
 def content_type_for(path: str) -> str:
@@ -129,6 +133,27 @@ def _derived_colors(snapshot: SiteSnapshot, renderer, tokens, css_features: set)
     sets a colour. Until then it emits nothing, so output is unchanged for every existing site.
     """
     return ""
+
+
+def _version_css_link(pages_html: dict[str, str], css: str) -> dict[str, str]:
+    """Font sites link ``style.css?v=<12-hex>`` (sha256 of the stylesheet). style.css keeps its
+    path while its content changes when the owner picks fonts, so returning visitors must fetch a
+    new URL. Sites without catalogue fonts keep the plain link (golden corpus).
+
+    The href cannot be passed into the renderer: style.css includes the CSS modules collected
+    while the pages render (``css_features``), so its hash is only known afterwards. The swap
+    is therefore a string replace, and it fails loudly if a page lacks the plain link (changed
+    link markup) instead of silently leaving an unversioned stylesheet.
+    """
+    plain = f'<link rel="stylesheet" href="{LIVE_BASE_PATH}/style.css">'
+    version = hashlib.sha256(css.encode("utf-8")).hexdigest()[:12]
+    versioned = f'<link rel="stylesheet" href="{LIVE_BASE_PATH}/style.css?v={version}">'
+    out = {}
+    for path, html in pages_html.items():
+        if plain not in html:
+            raise RuntimeError(f"{path}: stylesheet link not found; cannot version style.css")
+        out[path] = html.replace(plain, versioned, 1)
+    return out
 
 
 def _meta_description(doc: dict | None) -> str:
@@ -216,13 +241,23 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
         )
     pages_html["404.html"] = renderer.render_404(site_name, branding, media_base, nav, base_path=base_path)
 
+    # Fonts (ADR-0004 §2.4): only catalogue web fonts the site uses get @font-face. Legacy
+    # free-text branding.font_family and pre-schema-2 font tokens are never loaded.
+    template = snapshot.template or {}
+    font_keys = used_font_keys(
+        site.get("style"), tokens, template.get("tokens_schema") if use_blocks else None,
+    )
+    font_faces = font_face_css(font_keys, site_font_base(tenant))
+
     text_files: dict[str, str] = {}
     css = renderer.render_site_css(
-        blocks=use_blocks, tokens=tokens, css_features=css_features,
+        blocks=use_blocks, tokens=tokens, css_features=css_features, font_faces=font_faces,
         derived_colors_css=_derived_colors(snapshot, renderer, tokens, css_features),
     )
     if live:
         text_files["style.css"] = css
+        if font_faces:
+            pages_html = _version_css_link(pages_html, css)
         text_files.update(pages_html)
         site_slug = (site.get("slug") or "").strip() or "site"
         base_url = f"https://{site_slug}.{snapshot.base_domain}"
@@ -250,4 +285,5 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
         files=files,
         content_types={path: content_type_for(path) for path in files},
         manifest=manifest,
+        font_files=font_files(font_keys),
     )

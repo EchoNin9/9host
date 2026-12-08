@@ -211,6 +211,35 @@
    "style.css": "b1a665cb337a2be49cb973674272e3ea658288aad0407effac9ab9aa32f2d4e6"
   }
  },
+ "edge--fonts-schema-2-two-fonts": {
+  "draft": {
+   "404.html": "9b5c8d7b762f6733707fc7344e6a68f98e5801dbdb68eb2c507fb0761a0b8deb",
+   "about/index.html": "c81dbe470699313c18559405d444bbfe864fbb2a6fd6551a93eb2891b283db80",
+   "blog/index.html": "9cea631d35a48b9b4cc3eec9d8d834cf424c088db6e2d41023a56cd97aae0260",
+   "contact/index.html": "29941c94eff1ed71c99938d831e58fb274e2ca5eb74c9b35df22c7cf20b7100e",
+   "events/index.html": "9422f457c02e3dd6322352c6b719c4fe1d1553ab6e62766fe9cd88e1b4f435ff",
+   "gallery/index.html": "7ffccea50fccfd2eb7c3a91d60a999e1bae69381a70cfcc243c367dee92d2f67",
+   "index.html": "0320d292376fb8cf7306c81e066d3e5700ea9a39a9b8ffe5f362f54c9afd63f4",
+   "no-doc/index.html": "8a6aad0310a7a53381ae221ba4fb5f8068c3daec72aa73ab94f2f47ad6204218",
+   "posts/hello/index.html": "689d8ce4c0f87a1222da8cfc8ff57e0fa6a2fcbf9f01b22daf511cf6216b0db5",
+   "posts/older/index.html": "39b641ee07f1a652810c095d30c849837f6d01e8b48fed48d0e814b81d3ea90d"
+  },
+  "live": {
+   "404.html": "6f8e2e7c4d2c619e437e2071f9f4e7aab04fdca2f2508349a5f52417acdc10bd",
+   "about/index.html": "0a1d0862d77161b88333defc199a4af5b59a3b2b7cbec82a4632d1fcbd7a0cb5",
+   "blog/index.html": "f70e21062a12b2e32ca68141c58a9820d48df4ee2951d0d790c459b875865ca3",
+   "contact/index.html": "c45efcf3999263348e20c91d3895efc1c807ba482cd83bf58e465e254db19073",
+   "events/index.html": "58a14e147dcbfb0b11760b27480a6654e2758b5713151d35fc1100644b100f8b",
+   "gallery/index.html": "8e20a66043a490951c05fc50cf232cd4238bcff93c9c3f897bbb712c20d2dde1",
+   "index.html": "606796df2375ed74ce742577fde056cde6d52c29a67726b3cbdede6868a731a5",
+   "no-doc/index.html": "59155c924dcaa060e1dd35e83a5fce4b5376a8ad4d39aa68e722f36026d1e202",
+   "posts/hello/index.html": "305b833b5194293992967e69c566fd4372a10a92850ebb0d4ada3f91c3d0a642",
+   "posts/older/index.html": "b31f81e09b8831c01ec98c2ce5f6a9d3b2675a67f9ac9634294262985d9c5b2a",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "9f563f320164d21133d47525da90db4ae164a78e80bac5882b7001b04c509cf0"
+  }
+ },
  "edge--forked-template-row": {
   "draft": {
    "404.html": "d242562c25ae55bc584a9a9efc68e09fa42e003b0fe648304924b287a56a7200",

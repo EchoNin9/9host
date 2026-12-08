@@ -10,14 +10,17 @@ rich text) -> SiteStoragePort (site_storage.py: v{N}/ + current/ + current.json)
 Site metadata is read and written only through TenantStore (Bug #3).
 """
 
+import logging
 import os
 from datetime import datetime, timezone
 
 from request_context import HttpError, RequestContext, respond
-from site_compiler import SiteSnapshot, compile_site
-from site_storage import S3SiteStorageAdapter, SiteStoragePort
+from site_compiler import CompiledSiteBundle, SiteSnapshot, compile_site
+from site_storage import S3_MEDIA_BUCKET, FontStoragePort, S3SiteStorageAdapter, SiteStoragePort
 from tenant_store import DynamoDBTenantStore
 from tier_config import CONTENT_MODULE_KEYS, FEATURE_KEYS, tier_has_feature, tier_has_module
+
+logger = logging.getLogger(__name__)
 
 MANAGE_ROLES = ("admin", "manager")
 CONTENT_ROLES = ("admin", "manager")
@@ -121,6 +124,19 @@ def _active_custom_domains(store, tenant_slug: str, site_id: str) -> list[str]:
     return out
 
 
+def _ensure_fonts(fonts: FontStoragePort | None, s3_client, tenant_slug: str, bundle: CompiledSiteBundle) -> None:
+    """Copy the catalogue fonts the bundle references into the media bucket before the bundle is
+    written (ADR-0004 §2.3). A site with no catalogue fonts makes no font calls at all."""
+    if not bundle.font_files:
+        return
+    fonts = fonts or S3SiteStorageAdapter(s3_client, S3_MEDIA_BUCKET)
+    try:
+        fonts.ensure_fonts(tenant_slug, bundle.font_files)
+    except Exception:
+        logger.exception("ensure_fonts failed for tenant %s", tenant_slug)
+        raise HttpError(502, "Font upload failed; try again.")
+
+
 def _update_site(store, tenant_slug: str, site_id: str, **fields) -> None:
     """Field-level, atomic site metadata update (SITE_META# + SITE# mirror; T-14).
     A site deleted concurrently is left deleted."""
@@ -140,6 +156,7 @@ def _publish_site(
     media_base: str,
     resolved_features: dict | None = None,
     storage: SiteStoragePort | None = None,
+    fonts: FontStoragePort | None = None,
 ) -> dict:
     """Compile (live) + versioned upload + Site record update."""
     now = _now()
@@ -148,6 +165,7 @@ def _publish_site(
         published_only=True, generated_at=now,
     )
     bundle = compile_site(snapshot, mode="live")
+    _ensure_fonts(fonts, s3_client, tenant_slug, bundle)
     storage = storage or S3SiteStorageAdapter(s3_client)
     result = storage.publish(tenant_slug, site_id, bundle, published_at=now)
 
@@ -175,6 +193,7 @@ def _draft_publish_site(
     media_base: str,
     resolved_features: dict | None = None,
     storage: SiteStoragePort | None = None,
+    fonts: FontStoragePort | None = None,
 ) -> dict:
     """Compile (draft, all statuses) and upload to draft/. No versioning."""
     snapshot = _build_snapshot(
@@ -182,6 +201,7 @@ def _draft_publish_site(
         published_only=False, generated_at=_now(),
     )
     bundle = compile_site(snapshot, mode="draft")
+    _ensure_fonts(fonts, s3_client, tenant_slug, bundle)
     storage = storage or S3SiteStorageAdapter(s3_client)
     return storage.publish_draft(tenant_slug, site_id, bundle)
 
