@@ -56,7 +56,7 @@ function ChoiceGroup<T extends string>({
             />
             <span
               aria-hidden="true"
-              className="flex h-9 w-full items-center justify-center overflow-hidden rounded-md border border-input bg-background text-muted-foreground transition-colors hover:border-foreground/40 peer-checked:border-primary peer-checked:text-foreground peer-checked:ring-2 peer-checked:ring-primary/30 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring"
+              className="flex h-9 w-full items-center justify-center overflow-hidden rounded-md border border-input bg-background text-muted-foreground transition-colors hover:border-foreground/40 peer-checked:border-primary peer-checked:text-foreground peer-checked:ring-2 peer-checked:ring-primary/30 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground"
             >
               {c.visual}
             </span>
@@ -231,7 +231,7 @@ export function SectionField({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
       >
         <ChevronRight aria-hidden="true" className={`size-4 shrink-0 transition-transform ${open ? "rotate-90" : ""}`} />
         Section
@@ -306,7 +306,7 @@ export function SectionField({
                 setPendingImage(false)
                 onChange(undefined)
               }}
-              className="inline-flex items-center gap-1.5 justify-self-start rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex items-center gap-1.5 justify-self-start rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
             >
               <RotateCcw aria-hidden="true" className="size-3.5" />
               Reset section
