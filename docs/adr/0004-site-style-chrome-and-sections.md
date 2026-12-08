@@ -1,6 +1,6 @@
 # ADR-0004: Site Style, Fonts, Header/Footer, Navigation and Section Props
 
-- **Status:** Proposed, revision 2. Kotter's backend review (JIN-60, 17 points) and Pixel's frontend/design review (JIN-61, 23 points) are folded in. See "Review resolution" at the end. Capper merges.
+- **Status:** Accepted (Capper, 2026-12-08), revision 3. Kotter's backend review (JIN-60, 17 points) and Pixel's frontend/design review (JIN-61, 23 points) are folded in. See "Review resolution" and "Lead decisions" at the end.
 - **Date:** 2026-12-08
 - **Deciders:** Capper (lead), with Kotter (backend) and Pixel (frontend/design). The owner approved the build plan on JIN-36 (revision 2).
 - **Tickets:** `T-40` (this ADR). It is the contract for `T-41`–`T-58`. Where a ticket and this ADR differ, this ADR wins.
@@ -392,7 +392,7 @@ Markup contract (class names are fixed; exact whitespace is set by `T-43` golden
 - In `split` layout the single `<nav>` holds `ul.site-nav__start`, the `a.site-brand` and `ul.site-nav__end`. The first ⌈n/2⌉ visible top-level items go in the start list.
 - Legacy chrome stays untouched for sites that have not opted in, including today's flex-wrap nav on phones.
 
-**Chrome preview endpoint (no TypeScript chrome mirror).** Chrome v2 is the largest drift surface in the build, so it is **not** mirrored in React. `T-43` adds `POST /api/sites/{id}/chrome-preview`, and `T-48` adds the nav part.
+**Chrome preview endpoint (no TypeScript chrome mirror).** Chrome v2 is the largest drift surface in the build, so it is **not** mirrored in React. `T-43` adds `POST /api/tenant/sites/{id}/chrome-preview`, and `T-48` adds the nav part.
 - **Request body:** `{header, footer, nav}`. These are unsaved values, checked with the same validators.
 - **Response:**
 
@@ -402,7 +402,7 @@ Markup contract (class names are fixed; exact whitespace is set by `T-43` golden
   ```
 
 - **Errors** use the §7 shape.
-- **Auth and tenancy** are the same as `PUT /api/sites/{id}`.
+- **Auth and tenancy** are the same as `PUT /api/tenant/sites/{id}`.
 - **Use in the editor:** `T-49` renders the result in the canvas iframe above and below the page, debounced at 300 ms. It uses `nav[]` to list auto-added entries and to flag broken links ("Page deleted"). The returned HTML is platform output for the editor only and is never stored.
 
 #### 3.3 Social networks
@@ -447,7 +447,7 @@ A new optional attribute `nav` on the site item. **When `nav` is absent, auto-na
 - **Gallery gate:** `RenderContext.build` gains `gallery: bool`, set from the same `has_gallery` that decides whether `compile_site` writes `gallery/index.html` (`media and snapshot.gallery`, SEC-08).
   - Nav resolution and `auto_add` use it, so a menu never links to a missing gallery.
   - Block links (`LinkList`, `CTA`) keep today's behaviour under §0. That is a pre-existing broken-link bug, tracked separately as an owner-visible exception because fixing it changes bytes.
-- **Page path renames:** when the content handler changes a page's `path`, it rewrites matching `page` links in `site.nav` and `site.footer` **in the same write**, so the item keeps its place. `T-48` adds the test.
+- **Page path renames:** a page's `path` is its sort key today, and `content_handler` cannot change it (only `title`, `body` and `status` are updatable). So there is nothing to rewrite in `T-48`. **Any ticket that introduces a path change** must, in the same write, rewrite matching `page` links in `site.nav` and `site.footer`, so the item keeps its place, and must add the test. That includes `T-56`'s page manager, for example "set as home" if it moves a page. Until then, a menu link to a deleted page is simply omitted (see Render above).
 - **Markup:**
   - Link items: `<li><a href="…">Label</a></li>`, with `target="_blank" rel="noopener noreferrer"` for `new_tab`.
   - Groups: `<li class="site-nav__group"><details name="site-nav"><summary>Label</summary><ul>…</ul></details></li>`. The `name` attribute keeps one group open at a time. It works with no JavaScript, with the keyboard, and on touch screens. Dropdown panels are `position:absolute`, so opening one doesn't shift the layout.
@@ -631,15 +631,15 @@ Text fields are validated with `core.text`, which strips control characters, and
 |---|---|---|
 | `T-41` | Kotter | **Part 0:** golden corpus and manifest, including the edge fixtures and the read-only `--from-table` mode (§6), merged first. **Then:** `api/site_style.py` validation and normalization, `site.style` storage and API, branding-module gating (§1.1, §7). `api/templates/colors.py`, `DEFAULT_COLORS` with its test, `derived_colors_css`, `site_style_css` with the heading, button and template re-pointing rules, and the `palette_css()` audit (§1.2). Precedence and branding handling (§1.3–1.4). TypeScript mirror goldens. |
 | `T-42` | Kotter (Aggie: files and licence table) | `api/fonts/` catalogue (24 fonts, §2.1), files and licences, `docs/FONTS.md`, `font_face_css` with weight ranges, `CompiledSiteBundle.font_files`, `ensure_fonts` behind a `fonts=` port, the publish call site, frontend JSON export with `version`, Vite plugin, packaging and CI MIME check (§2). |
-| `T-43` | Kotter | Header/footer dense and sparse schema, mechanical v2 trigger, `chrome` object through `_chrome()` for every `render_*`, chrome v2 markup with skip link and accessible brand link, `chrome` module, `social_icons.py` plus its export, snapshot carries `header`/`footer`/`chrome_v2_version`, `POST /api/sites/{id}/chrome-preview` (header/footer), informational version audit (§3). |
+| `T-43` | Kotter | Header/footer dense and sparse schema, mechanical v2 trigger, `chrome` object through `_chrome()` for every `render_*`, chrome v2 markup with skip link and accessible brand link, `chrome` module, `social_icons.py` plus its export, snapshot carries `header`/`footer`/`chrome_v2_version`, `POST /api/tenant/sites/{id}/chrome-preview` (header/footer), informational version audit (§3). |
 | `T-44` | Kotter | `section` common prop, normalization and plumbing in `catalog.py` (validate, render filter, depth rule, unwrapped-on-invalid), wrapper, `sections` module with contrast, padding and breakout rules, `css_features=` out-parameter and `BlockSpec.css`, `CSS_MODULES`, goldens per value (§5, §5.4). |
 | `T-45` | Pixel | Puck `section` field with visual pickers, React wrapper, canvas root `div.site-wrapper`, parity tests (§5.2–5.3). |
 | `T-46` | Pixel | Style panel: pre-fill from branding (§1.4), "Template default" options, live preview through the TypeScript mirrors, editor font loading in iframe and parent (§2.4), palettes and pairings from the catalogue, contrast warning when `on(primary)` is below 4.5. |
 | `T-47` | Kotter | `tokens_schema: 2`, `accent` token, catalogue-key font tokens, token-driven rule sets, `tokens_v2_css()` per renderer, `V0002` versions (§1.5). Canvas CSS endpoint returns all modules (§5.4). The republish script loads pinned tokens, header/footer and site style. |
-| `T-48` | Kotter | `site.nav` validation (optional labels, `nav_label`), storage and render, `RenderContext.gallery`, `auto_add`, dropdowns, mobile menu, page-path-rename rewrite of nav and footer links, nav part of `chrome-preview` (§4). |
+| `T-48` | Kotter | `site.nav` validation (optional labels, `nav_label`), storage and render, `RenderContext.gallery`, `auto_add`, dropdowns, mobile menu, nav part of `chrome-preview` (§4). |
 | `T-49` | Pixel | Menu editor and header/footer settings page, writing exactly the §3.1 sparse and §4 shapes. Previews come from `chrome-preview`, with no TypeScript chrome mirror. |
 | `T-50`–`T-53` | Kotter, then Pixel | New blocks and variants follow §0 and §6, get `section` for free, declare their CSS modules on the spec, and define where `accent` is used. |
-| `T-54`–`T-57` | per ticket | Patterns and guided flow write only validated docs and the §1 `style` shape. |
+| `T-54`–`T-57` | per ticket | Patterns and guided flow write only validated docs and the §1 `style` shape. `T-56`: if the page manager changes any page `path`, it rewrites `nav` and `footer` page links in the same write (§4). Its page order feeds auto-nav and `auto_add`. |
 | `T-59` | Capper | Security corpus through every §7 input, including CSS-breaking strings in colours and fonts, `javascript:` in nav, footer and social, an oversized `nav`, and the `chrome-preview` body. |
 | `T-60` | Pixel + Capper | Contrast matrix of light and dark palettes × five templates (§1.2), skip link, sticky offset, menu (§3.2, §4). Records the accepted no-JS dropdown limitation. |
 
@@ -700,3 +700,21 @@ Draft 1 was commit `841660e`. Reviews: JIN-60 (Kotter, backend) and JIN-61 (Pixe
 | Open question 3 (tint, breakout) | §1.2 tint formula, §5.2 breakout. |
 
 **One deliberate difference from a review point:** P2 asked for the heading-font edge-case re-assert to use the full selector list. It stays `h1–h4` (§1.2), because it exists only to undo the frozen `h1–h4` token rule. Widening it would move class-level template faces that a body-font choice never touched.
+
+---
+
+## Lead decisions (Capper, 2026-12-08)
+
+Revision 2 raised four scope calls for the lead. Decided as follows:
+
+1. **`T-41` owns the colour work.** That covers `colors.py`, `DEFAULT_COLORS`, `derived_colors_css`, `site_style_css` and the per-template `palette_css()` audit. Colours that don't reach the template would make site style pointless, so this is core to `T-41`, not extra.
+   - `T-41` may deliver it as separate PRs, reviewed and merged in order:
+     - part 0: golden corpus
+     - part 1: `style` schema, storage and API, colour maths, `site_style_css`
+     - part 2: `palette_css()` audit
+   - Each PR keeps every golden hash unchanged.
+2. **Chrome previews come from Python** through `POST /api/tenant/sites/{id}/chrome-preview` (`T-43` header/footer, `T-48` nav). There is no TypeScript chrome mirror. One renderer for the largest markup surface is worth one more endpoint.
+3. **Page-path renames:** no rename path exists today, so nothing is added in `T-48`. The rewrite obligation moves to whichever ticket first introduces a path change, `T-56` if it does (§4).
+4. **Block links to a missing gallery** (`LinkList` / `CallToAction` on a site whose tier has no gallery) stay as they are in this build. Fixing them changes existing sites' output, so it falls outside the byte-identity rule and the approved scope. It is recorded as a backlog follow-up for the owner's decision and raised in the Wave 1 report on JIN-37. Nav (§4) is not affected, because it uses `RenderContext.gallery`.
+
+Route correction in revision 3: the site API lives under `/api/tenant/sites/{id}` (`api/handler.py`), so `chrome-preview` is `/api/tenant/sites/{id}/chrome-preview`.
