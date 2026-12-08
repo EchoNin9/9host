@@ -11,6 +11,8 @@ from abc import ABC, abstractmethod
 
 from html_sanitizer import sanitize_html
 
+from .css_modules import CSS_MODULES
+
 
 def escape_html(s: str) -> str:
     if not s:
@@ -425,11 +427,30 @@ class TemplateRenderer(ABC):
         return self._chrome(site_name, site_name, branding, media_base, nav, base_path, f"    {main_html}",
                             meta_description, meta_image)
 
-    def render_site_css(self, blocks: bool = False, tokens: dict | None = None) -> str:
-        """Template CSS, plus the shared block styles and template tokens for block-editor sites."""
-        if not blocks:
-            return self.render_css()
-        return self.render_css() + blocks_css() + template_tokens_css(tokens)
+    def render_site_css(self, blocks: bool = False, tokens: dict | None = None, *,
+                        css_features=(), derived_colors_css: str = "") -> str:
+        """The site's style.css, in the fixed ADR-0004 §5.4 order:
+
+        1. ``render_css()``  2. ``blocks_css()`` and 3. ``template_tokens_css`` (block-editor sites)
+        4. schema-2 token CSS (T-47)  5. used CSS modules, sorted by key  6. ``font_face_css`` (T-42)
+        7. ``derived_colors_css``  8. ``site_style_css`` (T-41).
+
+        Items 4-8 are "" when unused, so a site using none of them is byte-identical.
+        """
+        css = self.render_css()
+        if blocks:
+            css += blocks_css() + template_tokens_css(tokens)
+        css += "".join(self.module_css(key) for key in sorted(css_features))
+        return css + derived_colors_css
+
+    def module_css(self, key: str) -> str:
+        """A shared CSS module (``templates.css_modules.CSS_MODULES``); renderers may override one."""
+        return CSS_MODULES[key]
+
+    def canvas_css(self) -> str:
+        """Editor canvas CSS (``GET /api/templates/{slug}/css``): items 1-3 plus every module
+        (ADR-0004 §5.4; not byte-identity-promised)."""
+        return self.render_site_css(blocks=True, css_features=CSS_MODULES)
 
     def render_blog_index(
         self,

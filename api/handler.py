@@ -152,7 +152,7 @@ def _route_template_css(event, context, path, method):
     return {
         "statusCode": 200,
         "headers": {"Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=300"},
-        "body": renderer.render_site_css(blocks=True),
+        "body": renderer.canvas_css(),
     }
 
 

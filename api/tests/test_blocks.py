@@ -60,10 +60,14 @@ def test_goldens_cover_every_block_in_both_modes():
         assert (FIXTURES / f"{stem}.live.json").exists() and (FIXTURES / f"{stem}.draft.json").exists()
 
 
+# Fixtures of docs the save path rejects but render_doc must still handle (lenient render).
+RENDER_ONLY = ("unknown_block_skipped", "section_invalid_unwrapped", "section_nested_width_coerced")
+
+
 def test_goldens_are_valid_docs_except_skip_fixture():
     for path in GOLDENS:
         doc = json.loads(path.read_text())["doc"]
-        if path.name.startswith("unknown_block_skipped"):
+        if path.name.startswith(RENDER_ONLY):
             with pytest.raises(DocValidationError):
                 validate_doc(doc)
         else:

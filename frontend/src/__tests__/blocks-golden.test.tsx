@@ -44,9 +44,14 @@ function normalize(html: string): string {
   return Array.from(div.childNodes).map(canon).join("")
 }
 
-const cases = Object.keys(jsonFiles)
+const allCases = Object.keys(jsonFiles)
   .sort()
   .map((path) => [path.split("/").pop()!.replace(/\.json$/, ""), path] as const)
+// section_* goldens (T-44, ADR-0004 §5) are mirrored by T-45 (React `section` wrapper), which
+// removes this filter. Until then they are listed as skipped, not silently dropped.
+const isPendingT45 = (name: string) => name.startsWith("section_")
+const cases = allCases.filter(([name]) => !isPendingT45(name))
+const pendingT45 = allCases.filter(([name]) => isPendingT45(name))
 
 describe("block goldens: React render matches Python render_doc", () => {
   it("finds every fixture pair (12 blocks x live/draft + legacy + unknown)", () => {
@@ -68,4 +73,5 @@ describe("block goldens: React render matches Python render_doc", () => {
     expect(normalize(expected)).not.toBe("")
     expect(normalize(container.innerHTML)).toBe(normalize(expected))
   })
+  it.skip.each(pendingT45)("%s (pending T-45 React section wrapper)", () => {})
 })
