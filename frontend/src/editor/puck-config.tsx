@@ -102,8 +102,16 @@ export const PUCK_VIEWPORTS: Viewport[] = [
   { width: 768, height: "auto", icon: "Tablet", label: "Medium" },
   { width: 1280, height: "auto", icon: "Monitor", label: "Large" },
 ]
+/**
+ * Puck sizes its sidebars from the viewport (up to 290px each) even when it sits in a narrower
+ * container, which starved the canvas below ~1600px (T-58). Fixed widths fit the block list and
+ * our pickers; editors can still drag them wider. Below 1024px Puck's own responsive layout applies.
+ */
+const PUCK_SIDEBAR_WIDTHS = { left: 208, right: 288 } as const
 export const PUCK_UI: Partial<UiState> = {
   viewports: { current: { width: "100%", height: "auto" }, controlsVisible: true, options: PUCK_VIEWPORTS },
+  leftSideBarWidth: PUCK_SIDEBAR_WIDTHS.left,
+  rightSideBarWidth: PUCK_SIDEBAR_WIDTHS.right,
 }
 
 export const blockLabel = (type: string) => LABELS[type] ?? type

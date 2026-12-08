@@ -17,6 +17,7 @@ import { TenantPage, TenantPageHeader } from "@/components/tenant-page"
 import { SwitchToBlocksButton } from "@/components/switch-editor-button"
 import { useTenantScope } from "@/context/tenant-scope-context"
 import { useSites } from "@/hooks/use-sites"
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard"
 import { templateCssUrl } from "@/lib/api-client"
 import {
   fetchContentEvents,
@@ -189,12 +190,8 @@ function Editor({ siteId, pagePath, templateSlug, loaded, backTo, canPreview }: 
     href?: string
   } | null>(null)
 
-  useEffect(() => {
-    if (!dirty) return
-    const h = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener("beforeunload", h)
-    return () => window.removeEventListener("beforeunload", h)
-  }, [dirty])
+  // T-55 (autosave) will narrow this to "save pending or failed".
+  const leaveGuard = useUnsavedChangesGuard(dirty)
 
   /** Saves the doc; true when saved. `quiet` skips the success notice (Preview shows its own). */
   const save = useCallback(async (quiet = false) => {
@@ -297,6 +294,7 @@ function Editor({ siteId, pagePath, templateSlug, loaded, backTo, canPreview }: 
                 )}
               </Notice>
             )}
+            {leaveGuard}
             <div className="min-h-0 flex-1">
               <Puck
                 config={config}

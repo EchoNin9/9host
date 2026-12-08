@@ -7,6 +7,12 @@ export function useTier(): FeatureTier {
   return ctx?.tier ?? "free";
 }
 
+/** Tier plus whether it is still loading (display code shows a skeleton until it is known). */
+export function useTierState(): { tier: FeatureTier; loading: boolean } {
+  const ctx = useContext(TierContext);
+  return { tier: ctx?.tier ?? "free", loading: !!ctx?.loading };
+}
+
 /**
  * Check if the current tier has access to a feature.
  * Uses resolved_features when present (Task 2.18); otherwise tier-based.
