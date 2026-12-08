@@ -1,0 +1,31 @@
+{
+ "description": "Blocks site with no pages, posts, events or media.",
+ "snapshot": {
+  "tenant_slug": "acme",
+  "site_id": "s1",
+  "site": {
+   "id": "s1",
+   "name": "Ünïcode & <Co>",
+   "slug": "empty",
+   "template_id": "personal-resume",
+   "status": "published",
+   "editor": "blocks"
+  },
+  "template": {
+   "slug": "personal-resume",
+   "name": "Personal Resume",
+   "base_renderer": "personal-resume",
+   "latest_version": 1,
+   "status": "published",
+   "tokens": {}
+  },
+  "pages": [],
+  "posts": [],
+  "events": [],
+  "media": [],
+  "generated_at": "2026-12-08T00:00:00+00:00",
+  "media_base": "/media/",
+  "base_domain": "echo9.net",
+  "gallery": true
+ }
+}

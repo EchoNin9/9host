@@ -330,7 +330,7 @@
 | ID | Agent | Task | Status | Notes |
 |----|-------|------|--------|-------|
 | T-40 | lead | ADR-0004: site style, fonts, header/footer, nav model, section props, schema back-compat | DONE | Wave 0. No infra change needed (fonts via existing `/media/*` + SPA `/fonts/`). |
-| T-41 | agent1 | A1 Per-site `style` (colours, fonts, radius, spacing, button); validation, storage, CSS vars, derived palette colours, precedence; golden corpus + read-only `--from-table` check (part 0) | TODO | Wave 1. Depends T-40. |
+| T-41 | agent1 | A1 Per-site `style` (colours, fonts, radius, spacing, button); validation, storage, CSS vars, derived palette colours, precedence; golden corpus + read-only `--from-table` check (part 0) | IN PROGRESS | Wave 1. Depends T-40. Part 0: `api/tests/golden/sites/` (32 fixtures), `sites.sha256.json` generated on `develop` `922cb9e`, `scripts/golden_sites.py` (check / `--write` / read-only `--from-table`). |
 | T-42 | agent1 | A2 Self-hosted font catalogue (24 fonts), `@font-face` for used fonts only, `ensure_fonts`, `/fonts/{version}/` for the editor | TODO | Wave 1. Depends T-40. |
 | T-43 | agent1 | B1 Render header/footer config (layouts, sticky, columns, social); per-site override; chrome v2; `chrome-preview` endpoint | TODO | Wave 1. Depends T-40. |
 | T-44 | agent1 | C1 Common `section` props on every block (bg, width, padding, align); CSS modules | TODO | Wave 1. Depends T-40. |
