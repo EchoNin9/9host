@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 
 import {
   AlertDialog,
@@ -22,6 +22,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = "Delete",
+  cancelLabel = "Cancel",
   pendingLabel = "Deleting…",
   destructive = true,
   confirmDisabled = false,
@@ -33,6 +34,7 @@ export function ConfirmDialog({
   title: ReactNode
   description?: ReactNode
   confirmLabel?: string
+  cancelLabel?: string
   pendingLabel?: string
   destructive?: boolean
   confirmDisabled?: boolean
@@ -41,6 +43,13 @@ export function ConfirmDialog({
   onConfirm: () => Promise<boolean | void> | boolean | void
 }) {
   const [pending, setPending] = useState(false)
+  const returnTo = useRef<HTMLElement | null>(null)
+  // Layout effect: runs before Radix's FocusScope (a passive effect) moves focus into the dialog.
+  useLayoutEffect(() => {
+    if (!open) return
+    const active = document.activeElement
+    returnTo.current = active instanceof HTMLElement && active !== document.body ? active : null
+  }, [open])
 
   const handleConfirm = async () => {
     setPending(true)
@@ -54,14 +63,22 @@ export function ConfirmDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={(o) => !pending && onOpenChange(o)}>
-      <AlertDialogContent>
+      <AlertDialogContent
+        onCloseAutoFocus={(e) => {
+          const el = returnTo.current
+          if (el?.isConnected) {
+            e.preventDefault()
+            el.focus()
+          }
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
         </AlertDialogHeader>
         {children}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
           <Button variant={destructive ? "destructive" : "default"} onClick={handleConfirm} disabled={pending || confirmDisabled}>
             {pending ? pendingLabel : confirmLabel}
           </Button>

@@ -1,4 +1,14 @@
-import { Link, Navigate, Outlet, Route, BrowserRouter, Routes, useParams, useSearchParams } from "react-router-dom"
+import {
+  createBrowserRouter,
+  Link,
+  Navigate,
+  Outlet,
+  Route,
+  RouterProvider,
+  Routes,
+  useParams,
+  useSearchParams,
+} from "react-router-dom"
 import { lazy, Suspense, useCallback, useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { ArrowRight, Plus, ShieldCheck } from "lucide-react"
@@ -326,12 +336,14 @@ function AppRoutes() {
   )
 }
 
+/**
+ * A data router (not <BrowserRouter>) so editors can block in-app navigation with useBlocker
+ * (T-58 unsaved-changes guard). The existing <Routes> tree is mounted under one splat route.
+ * Created once per App mount, so it reads the current URL (tests push a path, then render).
+ */
 function App() {
-  return (
-    <BrowserRouter>
-      <AppRoutes />
-    </BrowserRouter>
-  )
+  const [router] = useState(() => createBrowserRouter([{ path: "*", element: <AppRoutes /> }]))
+  return <RouterProvider router={router} />
 }
 
 export default App

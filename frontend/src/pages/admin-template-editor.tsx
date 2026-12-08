@@ -4,8 +4,11 @@
  * block config (lazy, only when VITE_ENABLE_BLOCK_EDITOR === "true") or a sandboxed sample-site
  * preview. Right: allowed blocks, header/footer, versions (publish, upgrade sites, view older).
  * Versioned data is saved as a new immutable version; users never see raw JSON.
+ * Layout (T-58): the side panels dock as columns only from 1800px wide; narrower, they open as
+ * drawers over the canvas edge so the Puck canvas keeps its width. Leaving with unsaved changes
+ * (version draft or details) asks first.
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react"
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
 import { ArrowLeft, Eye, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Plus, Save, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -32,6 +35,9 @@ import {
   type TemplateVersionData,
 } from "@/lib/api"
 import { isBlockEditorEnabled } from "@/lib/feature-flags"
+import { cn } from "@/lib/utils"
+import { useMediaQuery } from "@/hooks/use-media-query"
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard"
 import {
   BASE_RENDERERS,
   FONT_OPTIONS,
@@ -70,11 +76,13 @@ function Section({ title, children, action }: { title: string; children: ReactNo
 
 // --- left panel ----------------------------------------------------------------------------
 
-function DetailsForm({ head, base, setBase, onSaved }: {
+function DetailsForm({ head, base, setBase, onSaved, onChangedChange }: {
   head: AdminTemplate
   base: string
   setBase: (v: string) => void
   onSaved: (h: AdminTemplate) => void
+  /** Unsaved details count as unsaved changes for the leave guard. */
+  onChangedChange: (changed: boolean) => void
 }) {
   const [name, setName] = useState(head.name)
   const [description, setDescription] = useState(head.description)
@@ -84,6 +92,7 @@ function DetailsForm({ head, base, setBase, onSaved }: {
   const [saved, setSaved] = useState(false)
   const changed =
     name !== head.name || description !== head.description || tier !== head.tier_required || base !== (head.base_renderer ?? "")
+  useEffect(() => onChangedChange(changed), [changed, onChangedChange])
 
   const save = async (body: Parameters<typeof updateAdminTemplate>[1]) => {
     setSaving(true)
@@ -314,11 +323,100 @@ function usePanel(key: string): [boolean, () => void] {
   return [open, toggle]
 }
 
-function PanelToggle({ side, open, onClick }: { side: "left" | "right"; open: boolean; onClick: () => void }) {
-  const Icon = side === "left" ? (open ? PanelLeftClose : PanelLeftOpen) : open ? PanelRightClose : PanelRightOpen
-  const label = `${open ? "Hide" : "Show"} ${side === "left" ? "details and theme" : "versions and blocks"} panel`
+const PANEL_LABELS = { left: "Details and theme", right: "Versions and blocks" } as const
+type Side = keyof typeof PANEL_LABELS
+
+/** Docked columns need ~1800px to leave the Puck canvas (with its own two sidebars) usable. */
+const DOCK_PANELS_QUERY = "(min-width: 1800px)"
+
+/**
+ * Docked (wide screens): each panel's open state is remembered per browser.
+ * Overlay (narrower): at most one drawer is open, and none on load.
+ */
+function useSidePanels() {
+  const docked = useMediaQuery(DOCK_PANELS_QUERY)
+  const [leftPref, toggleLeftPref] = usePanel("9host.templateEditor.left")
+  const [rightPref, toggleRightPref] = usePanel("9host.templateEditor.right")
+  const [overlay, setOverlay] = useState<Side | null>(null)
+  const isOpen = (side: Side) => (docked ? (side === "left" ? leftPref : rightPref) : overlay === side)
+  const toggle = (side: Side) => {
+    if (docked) return side === "left" ? toggleLeftPref() : toggleRightPref()
+    setOverlay((o) => (o === side ? null : side))
+  }
+  const close = (side: Side) => {
+    setOverlay(null)
+    document.getElementById(`tpl-toggle-${side}`)?.focus()
+  }
+  return { docked, isOpen, toggle, close }
+}
+
+/**
+ * A docked column, or (below the dock breakpoint) a drawer over the canvas edge. The drawer
+ * starts under the preset tab row (top-12) so the tabs and panel toggles stay reachable.
+ */
+function SidePanel({ side, docked, open, onClose, children }: {
+  side: Side
+  docked: boolean
+  open: boolean
+  onClose: () => void
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLElement>(null)
+  const drawer = !docked && open
+  useEffect(() => {
+    if (drawer) ref.current?.focus({ preventScroll: true })
+  }, [drawer])
+  const label = PANEL_LABELS[side]
   return (
-    <Button size="icon" variant="ghost" className="hidden size-8 xl:inline-flex" onClick={onClick} aria-label={label} aria-expanded={open} title={label}>
+    <aside
+      id={`tpl-panel-${side}`}
+      ref={ref}
+      tabIndex={-1}
+      aria-label={label}
+      data-state={open ? "open" : "closed"}
+      data-mode={docked ? "docked" : "drawer"}
+      onKeyDown={(e) => {
+        if (drawer && e.key === "Escape") {
+          e.stopPropagation()
+          onClose()
+        }
+      }}
+      className={cn(
+        "space-y-4 outline-none",
+        !open && "hidden",
+        drawer &&
+          "absolute top-12 bottom-0 z-30 w-[min(22rem,calc(100%-1.5rem))] overflow-y-auto overscroll-contain rounded-lg border bg-background p-3 shadow-raised",
+        drawer && (side === "left" ? "left-0" : "right-0")
+      )}
+    >
+      {drawer && (
+        <div className="flex items-center justify-between gap-2 pl-1">
+          <p className="eyebrow">{label}</p>
+          <Button size="icon" variant="ghost" className="size-8" onClick={onClose} aria-label={`Close ${label.toLowerCase()} panel`}>
+            <X className="size-4" />
+          </Button>
+        </div>
+      )}
+      {children}
+    </aside>
+  )
+}
+
+function PanelToggle({ side, open, onClick }: { side: Side; open: boolean; onClick: () => void }) {
+  const Icon = side === "left" ? (open ? PanelLeftClose : PanelLeftOpen) : open ? PanelRightClose : PanelRightOpen
+  const label = `${open ? "Hide" : "Show"} ${PANEL_LABELS[side].toLowerCase()} panel`
+  return (
+    <Button
+      id={`tpl-toggle-${side}`}
+      size="icon"
+      variant={open ? "secondary" : "ghost"}
+      className="size-8"
+      onClick={onClick}
+      aria-label={label}
+      aria-expanded={open}
+      aria-controls={`tpl-panel-${side}`}
+      title={label}
+    >
       <Icon className="size-4" />
     </Button>
   )
@@ -343,8 +441,10 @@ export default function AdminTemplateEditorPage() {
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [newPath, setNewPath] = useState<string | null>(null)
   const [editorKey, setEditorKey] = useState(0)
-  const [leftOpen, toggleLeft] = usePanel("9host.templateEditor.left")
-  const [rightOpen, toggleRight] = usePanel("9host.templateEditor.right")
+  const panels = useSidePanels()
+  const leftOpen = panels.isOpen("left")
+  const rightOpen = panels.isOpen("right")
+  const [detailsChanged, setDetailsChanged] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -370,12 +470,8 @@ export default function AdminTemplateEditorPage() {
 
   const dirty = useMemo(() => normJson(draft) !== normJson(saved ?? emptyDraft()), [draft, saved])
 
-  useEffect(() => {
-    if (!dirty) return
-    const h = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener("beforeunload", h)
-    return () => window.removeEventListener("beforeunload", h)
-  }, [dirty])
+  // T-55 (autosave) will narrow this to "save pending or failed".
+  const leaveGuard = useUnsavedChangesGuard(dirty || detailsChanged)
 
   const shown = viewing ? versionData(viewing) : draft
   const readOnly = !!viewing
@@ -554,12 +650,12 @@ export default function AdminTemplateEditorPage() {
             )}
 
             <div
-              className="grid gap-4 xl:grid-cols-[var(--cols)]"
+              className={cn("relative grid gap-4", panels.docked && "grid-cols-[var(--cols)]")}
               style={{ "--cols": [leftOpen && "18rem", "minmax(0,1fr)", rightOpen && "18rem"].filter(Boolean).join(" ") } as CSSProperties}
             >
-              {/* Left: details + theme (collapsible at xl) */}
-              <div className={leftOpen ? "space-y-4" : "space-y-4 xl:hidden"}>
-                <DetailsForm head={head} base={base} setBase={setBase} onSaved={setHead} />
+              {/* Left: details + theme (docked column from 1800px, drawer below) */}
+              <SidePanel side="left" docked={panels.docked} open={leftOpen} onClose={() => panels.close("left")}>
+                <DetailsForm head={head} base={base} setBase={setBase} onSaved={setHead} onChangedChange={setDetailsChanged} />
                 <Section title="Theme">
                   <fieldset disabled={readOnly} className="space-y-3">
                     {TOKENS.map((t) => (
@@ -568,12 +664,12 @@ export default function AdminTemplateEditorPage() {
                   </fieldset>
                   <TokenSwatch tokens={tokens} />
                 </Section>
-              </div>
+              </SidePanel>
 
               {/* Center: presets */}
               <Card className="min-w-0 gap-0 overflow-hidden py-0">
                 <div className="flex flex-wrap items-center gap-1 border-b px-3 py-2" role="tablist" aria-label="Preset pages">
-                  <PanelToggle side="left" open={leftOpen} onClick={toggleLeft} />
+                  <PanelToggle side="left" open={leftOpen} onClick={() => panels.toggle("left")} />
                   {presetPaths.map((p) => (
                     <Button
                       key={p}
@@ -647,7 +743,7 @@ export default function AdminTemplateEditorPage() {
                       <Eye className="size-4" />
                       Preview
                     </Button>
-                    <PanelToggle side="right" open={rightOpen} onClick={toggleRight} />
+                    <PanelToggle side="right" open={rightOpen} onClick={() => panels.toggle("right")} />
                   </div>
                 </div>
                 {newPath && addPathError && <p className="px-3 pt-2 text-xs text-destructive">{addPathError}</p>}
@@ -685,8 +781,8 @@ export default function AdminTemplateEditorPage() {
                 </div>
               </Card>
 
-              {/* Right: blocks, chrome, versions (collapsible at xl) */}
-              <div className={rightOpen ? "space-y-4" : "space-y-4 xl:hidden"}>
+              {/* Right: versions, blocks, header/footer (docked column from 1800px, drawer below) */}
+              <SidePanel side="right" docked={panels.docked} open={rightOpen} onClose={() => panels.close("right")}>
                 <Section title="Versions">
                   {versions.length === 0 ? (
                     <p className="text-sm text-muted-foreground">No versions yet. Save to create v1.</p>
@@ -730,10 +826,11 @@ export default function AdminTemplateEditorPage() {
                     <HeaderFooter data={shown} onChange={update} />
                   </fieldset>
                 </Section>
-              </div>
+              </SidePanel>
             </div>
           </div>
 
+          {leaveGuard}
           <ConfirmDialog
             open={!!confirm}
             onOpenChange={(o) => !o && setConfirm(null)}

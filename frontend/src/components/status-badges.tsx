@@ -3,10 +3,21 @@
 import { Loader2 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
+import { Skeleton } from "@/components/ui/skeleton"
+import { cn } from "@/lib/utils"
 import type { Domain, Site } from "@/lib/api"
 import { tierLabel } from "@/lib/site-format"
 
-export function TierBadge({ tier, className }: { tier?: string | null; className?: string }) {
+/** `loading`: the tier is not known yet, so show a badge-sized skeleton rather than "Free" (T-58). */
+export function TierBadge({ tier, loading, className }: { tier?: string | null; loading?: boolean; className?: string }) {
+  if (loading) {
+    return (
+      <span role="status" className={cn("inline-flex", className)}>
+        <Skeleton aria-hidden className="h-5 w-10 rounded-full" />
+        <span className="sr-only">Loading plan</span>
+      </span>
+    )
+  }
   const t = (tier ?? "free").toLowerCase()
   return (
     <Badge mono tone={t === "free" ? "neutral" : "brand"} className={className}>

@@ -6,7 +6,7 @@ import { Link, useNavigate } from "react-router-dom"
 import { useTenant } from "@/hooks/use-tenant"
 import { useTenants } from "@/hooks/use-tenants"
 import { useAuth } from "@/hooks/use-auth"
-import { useTier } from "@/hooks/use-tier"
+import { useTierState } from "@/hooks/use-tier"
 import { BrandMark } from "@/components/app-shell"
 import { TierBadge } from "@/components/status-badges"
 import {
@@ -20,7 +20,7 @@ import {
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar"
 
 function SwitcherLabel({ name, slug }: { name: string; slug: string }) {
-  const tier = useTier()
+  const { tier, loading } = useTierState()
   return (
     <>
       <BrandMark />
@@ -28,7 +28,7 @@ function SwitcherLabel({ name, slug }: { name: string; slug: string }) {
         <span className="truncate text-sm font-semibold text-sidebar-foreground">{name}</span>
         <span className="truncate font-mono text-[0.6875rem] text-muted-foreground">{slug}</span>
       </span>
-      <TierBadge tier={tier} className="group-data-[collapsible=icon]:hidden" />
+      <TierBadge tier={tier} loading={loading} className="group-data-[collapsible=icon]:hidden" />
     </>
   )
 }

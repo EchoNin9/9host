@@ -267,3 +267,57 @@ describe("template editor", () => {
     expect(screen.queryByRole("button", { name: /Add page/ })).toBeNull()
   })
 })
+
+/** The editor's own "← Templates" link (the sidebar and breadcrumb have one too). */
+const backLink = () => within(screen.getByRole("heading", { level: 1, name: "Bold" }).closest("header")!).getByRole("link", { name: "Templates" })
+
+describe("template editor layout and leave guard (T-58)", () => {
+  it("below the dock breakpoint the side panels are drawers: closed on load, Escape closes, focus returns", async () => {
+    renderAt("/admin/templates/bold/edit")
+    const toggle = await screen.findByRole("button", { name: "Show details and theme panel" })
+    expect(toggle.getAttribute("aria-expanded")).toBe("false")
+    const panel = document.getElementById("tpl-panel-left")!
+    expect(panel.dataset.mode).toBe("drawer")
+    expect(panel.dataset.state).toBe("closed")
+
+    fireEvent.click(toggle)
+    expect(panel.dataset.state).toBe("open")
+    await waitFor(() => expect(document.activeElement).toBe(panel))
+    // Opening the other drawer closes this one.
+    fireEvent.click(screen.getByRole("button", { name: "Show versions and blocks panel" }))
+    expect(panel.dataset.state).toBe("closed")
+    expect(document.getElementById("tpl-panel-right")!.dataset.state).toBe("open")
+    fireEvent.click(screen.getByRole("button", { name: "Show details and theme panel" }))
+
+    fireEvent.keyDown(screen.getByLabelText("Primary"), { key: "Escape" })
+    expect(panel.dataset.state).toBe("closed")
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Show details and theme panel" }))
+  })
+
+  it("asks before leaving with an unsaved draft and stays on cancel", async () => {
+    renderAt("/admin/templates/bold/edit")
+    fireEvent.change(await screen.findByLabelText("Footer text"), { target: { value: "changed" } })
+    fireEvent.click(backLink())
+    const dialog = await screen.findByRole("alertdialog")
+    expect(within(dialog).getByText("Leave without saving?")).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep editing" }))
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    expect(window.location.pathname).toBe("/admin/templates/bold/edit")
+  })
+
+  it("asks before leaving with unsaved details too, and leaves on confirm", async () => {
+    renderAt("/admin/templates/bold/edit")
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Bolder" } })
+    fireEvent.click(backLink())
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Leave without saving" }))
+    await waitFor(() => expect(window.location.pathname).toBe("/admin/templates"))
+  })
+
+  it("leaves without asking when nothing changed", async () => {
+    renderAt("/admin/templates/bold/edit")
+    await screen.findByLabelText("Footer text")
+    fireEvent.click(backLink())
+    await waitFor(() => expect(window.location.pathname).toBe("/admin/templates"))
+    expect(screen.queryByRole("alertdialog")).toBeNull()
+  })
+})

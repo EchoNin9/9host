@@ -21,7 +21,7 @@ import {
 
 function SuperadminSidebar() {
   const navigate = useNavigate()
-  const { userDisplay } = useAuth()
+  const { userDisplay, loading: authLoading } = useAuth()
 
   const overviewNav: NavItem[] = [{ title: "Dashboard", href: "/admin", icon: LayoutDashboard, exact: true }]
   const platformNav: NavItem[] = [
@@ -69,7 +69,7 @@ function SuperadminSidebar() {
       </SidebarContent>
 
       <SidebarFooter>
-        <UserMenu userDisplay={userDisplay} subtitle="Superadmin" onSignOut={handleSignOut}>
+        <UserMenu userDisplay={userDisplay} loading={authLoading} subtitle="Superadmin" onSignOut={handleSignOut}>
           <DropdownMenuItem asChild>
             <Link to="/?choose=1">
               <LayoutGrid className="size-4" />

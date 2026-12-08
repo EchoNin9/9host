@@ -27,7 +27,7 @@ import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarRail } fr
 function TenantAdminSidebar() {
   const { tenantSlug, tenantBasePath } = useTenant()
   const { isSuperadmin } = useAdminTenants()
-  const { isSiteUser, userDisplay } = useAuth()
+  const { isSiteUser, userDisplay, loading: authLoading } = useAuth()
   const navigate = useNavigate()
   const base = tenantBasePath || `/${tenantSlug}`
 
@@ -71,6 +71,7 @@ function TenantAdminSidebar() {
       <SidebarFooter>
         <UserMenu
           userDisplay={userDisplay}
+          loading={authLoading}
           subtitle={isSiteUser ? "Site login" : undefined}
           onSignOut={handleSignOut}
         >

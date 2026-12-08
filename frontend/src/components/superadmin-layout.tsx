@@ -30,10 +30,14 @@ function useAdminCrumbs(): Crumb[] {
   return crumbs
 }
 
+/** Full-width work surfaces: the nav starts collapsed to icons there (T-58). */
+const WIDE_ROUTES = /^\/admin\/templates\/[^/]+\/edit\/?$/
+
 function SuperadminLayout() {
   const { isAuthenticated, loading: authLoading } = useAuth()
   const { loading, isSuperadmin } = useAdminTenants()
   const crumbs = useAdminCrumbs()
+  const wide = WIDE_ROUTES.test(useLocation().pathname)
 
   if (authLoading || loading) return <FullScreenLoading />
 
@@ -56,7 +60,8 @@ function SuperadminLayout() {
   }
 
   return (
-    <SidebarProvider>
+    // Keyed so entering or leaving a wide route resets the nav to that route's default.
+    <SidebarProvider key={wide ? "wide" : "default"} defaultOpen={!wide}>
       <SuperadminSidebar />
       <SidebarInset>
         <ShellHeader crumbs={crumbs} />
