@@ -2,6 +2,7 @@
 
 import handler
 from templates import TEMPLATE_RENDERERS, get_renderer
+from templates.css_modules import CSS_MODULES
 
 
 def _get(path, method="GET"):
@@ -16,8 +17,10 @@ def test_css_for_every_renderer_includes_block_styles():
         assert resp["headers"]["Content-Type"].startswith("text/css")
         assert "public" in resp["headers"]["Cache-Control"]
         assert resp["headers"]["Access-Control-Allow-Origin"] == "*"
-        assert resp["body"] == get_renderer(slug).render_site_css(blocks=True)
-        assert ".b-hero" in resp["body"]
+        # Template + block CSS, then every shared module (ADR-0004 §5.4), e.g. T-43 chrome v2.
+        assert resp["body"] == get_renderer(slug).render_site_css(blocks=True, modules=CSS_MODULES)
+        assert resp["body"].startswith(get_renderer(slug).render_site_css(blocks=True))
+        assert ".b-hero" in resp["body"] and ".site-header--sticky" in resp["body"]
 
 
 def test_css_needs_no_auth_or_tenant():

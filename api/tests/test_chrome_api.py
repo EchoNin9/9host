@@ -1,0 +1,168 @@
+"""T-43: site header/footer API (sparse overrides), snapshot plumbing and POST .../chrome-preview."""
+
+import pytest
+
+from publish_handler import _compile_inputs, pinned_chrome
+from tenant_store import DynamoDBTenantStore
+from tests.test_handlers_integration import api, call, cognito, create_site, owner, rsa_key, superadmin, tuser  # noqa: F401
+
+SOCIAL = [{"network": "github", "url": "https://github.com/acme"}]
+
+
+def put(api, site_id, body, token=None):
+    return call("PUT", f"/api/tenant/sites/{site_id}", token or owner(api), body=body)
+
+
+def preview(api, site_id, body, token=None):
+    return call("POST", f"/api/tenant/sites/{site_id}/chrome-preview", token or owner(api), body=body)
+
+
+def stored(api, site_id):
+    return DynamoDBTenantStore(api.table).get_site("acme", site_id)
+
+
+def test_put_stores_sparse_header_footer_and_null_removes(api):
+    site_id = create_site(api)
+    code, body = put(api, site_id, {"header": {"sticky": True, "layout": None}, "footer": {"social": SOCIAL}})
+    assert code == 200, body
+    assert body["site"]["header"] == {"sticky": True} and body["site"]["footer"] == {"social": SOCIAL}
+    assert stored(api, site_id)["header"] == {"sticky": True}
+    # single-site GET returns them; the list does not
+    assert call("GET", f"/api/tenant/sites/{site_id}", owner(api))[1]["site"]["footer"] == {"social": SOCIAL}
+    listed = call("GET", "/api/tenant/sites", owner(api))[1]["sites"][0]
+    assert "header" not in listed and "footer" not in listed
+    # an object replaces the stored object; omitting a key leaves it alone; null removes it
+    assert put(api, site_id, {"header": {"layout": "split"}})[1]["site"]["header"] == {"layout": "split"}
+    assert put(api, site_id, {"name": "Renamed"})[1]["site"]["header"] == {"layout": "split"}
+    code, body = put(api, site_id, {"header": None, "footer": None})
+    assert code == 200 and "header" not in body["site"] and "footer" not in body["site"]
+    assert "header" not in stored(api, site_id) and "footer" not in stored(api, site_id)
+
+
+@pytest.mark.parametrize("body,path", [
+    ({"header": {"layout": "mega"}}, "header.layout"),
+    ({"header": {"bogus": 1}}, "header.bogus"),
+    ({"header": {"show_logo": False, "show_title": False}}, "header.show_title"),
+    ({"footer": {"social": [{"network": "x", "url": "javascript:alert(1)"}]}}, "footer.social[0].url"),
+    ({"footer": {"social": [{"network": "x", "url": "data:text/html,hi"}]}}, "footer.social[0].url"),
+    ({"footer": {"social": [{"network": "x", "url": "x.com/acme"}]}}, "footer.social[0].url"),
+    ({"footer": {"links": [{"label": "a", "link": {"kind": "external", "url": "javascript:1"}}]}},
+     "footer.links[0].link.url"),
+    ({"footer": {"layout": "mega"}}, "footer.layout"),
+    ({"footer": "simple"}, "footer"),
+])
+def test_put_rejects_invalid_with_400_and_writes_nothing(api, body, path):
+    site_id = create_site(api)
+    before = stored(api, site_id)
+    code, resp = put(api, site_id, {**body, "name": "Changed"})
+    assert code == 400 and resp["path"] == path and resp["error"], resp
+    assert stored(api, site_id) == before
+
+
+def test_put_rejects_settings_over_32kb(api):
+    site_id = create_site(api)
+    big = {"columns": [{"heading": "h" * 60, "links": [
+        {"label": "l" * 100, "link": {"kind": "external", "url": "https://example.com/" + "p" * 1500}}] * 8}] * 4}
+    code, resp = put(api, site_id, {"footer": big})
+    assert code == 400 and resp == {"error": "Site settings larger than 32 KB", "path": ""}
+
+
+def test_footer_links_to_own_host_become_internal(api, monkeypatch):
+    monkeypatch.setenv("DOMAINS", "echo9.net")
+    site_id = create_site(api)
+    DynamoDBTenantStore(api.table).put_content("acme", site_id, "PAGE", {"path": "about", "title": "About",
+                                                                          "status": "PUBLISHED"})
+    code, body = put(api, site_id, {"footer": {
+        "links": [{"label": "Home", "link": {"kind": "external", "url": "https://band.echo9.net/"}}],
+        "columns": [{"heading": "C", "links": [{"label": "About", "link": {"kind": "external",
+                                                                           "url": "https://band.echo9.net/about/"}}]}]}})
+    assert code == 200, body
+    footer = body["site"]["footer"]
+    assert footer["links"][0]["link"]["kind"] == "home"
+    assert footer["columns"][0]["links"][0]["link"] == {"kind": "page", "path": "about", "url": "", "new_tab": False}
+
+
+def test_member_cannot_put_or_preview(api):
+    site_id = create_site(api)
+    DynamoDBTenantStore(api.table).put_member("acme", {"sub": "m-1", "role": "member", "name": "M"})
+    member = cognito(api.key, "m-1")
+    assert put(api, site_id, {"header": {"sticky": True}}, member)[0] == 403
+    assert preview(api, site_id, {"header": {"sticky": True}}, member)[0] == 403
+    assert preview(api, site_id, {}, tuser(role="member"))[0] == 403
+    assert preview(api, site_id, {}, tuser(role="manager"))[0] == 200
+    assert call("POST", f"/api/tenant/sites/{site_id}/chrome-preview", None, body={})[0] == 401
+
+
+def test_chrome_preview_renders_unsaved_settings(api):
+    site_id = create_site(api)
+    store = DynamoDBTenantStore(api.table)
+    store.put_content("acme", site_id, "PAGE", {"path": "about", "title": "About", "status": "DRAFT"})
+    put(api, site_id, {"footer": {"text": "Saved text"}})
+    code, out = preview(api, site_id, {"header": {"layout": "minimal", "sticky": True}})
+    assert code == 200, out
+    assert out["header_html"].startswith('<header class="site-header site-header--minimal site-header--sticky">')
+    assert '<p class="site-footer__text">Saved text</p>' in out["footer_html"]  # omitted key: saved value
+    assert out["nav"] == [{"label": "About", "href": "/about/", "source": "auto", "resolved": True, "children": []}]
+    code, out = preview(api, site_id, {"footer": None})  # null: inherit (no site footer)
+    assert code == 200 and "Saved text" not in out["footer_html"]
+    assert stored(api, site_id)["footer"] == {"text": "Saved text"}  # nothing is written
+    assert "header" not in stored(api, site_id)
+
+
+@pytest.mark.parametrize("body,path", [
+    ({"header": {"layout": "mega"}}, "header.layout"),
+    ({"footer": {"social": [{"network": "x", "url": "javascript:x"}]}}, "footer.social[0].url"),
+    ({"style": {}}, "style"),
+    ({"nav": {"items": []}}, "nav"),
+])
+def test_chrome_preview_errors(api, body, path):
+    site_id = create_site(api)
+    code, resp = preview(api, site_id, body)
+    assert code == 400 and resp["path"] == path
+
+
+def test_chrome_preview_unknown_site_404_and_admin_route(api):
+    assert preview(api, "nope", {})[0] == 404
+    site_id = create_site(api)
+    code, out = call("POST", f"/api/admin/tenants/acme/sites/{site_id}/chrome-preview", superadmin(api), body={})
+    assert code == 200 and "header_html" in out
+
+
+def test_compile_inputs_carry_raw_header_footer_and_trigger(dynamodb_table):
+    store = DynamoDBTenantStore(dynamodb_table)
+    dynamodb_table.put_item(Item={"pk": "TENANT#acme", "sk": "TENANT", "tier": "PRO"})
+    store.put_template_head("studio", {"name": "S", "base_renderer": "musician-band", "latest_version": 0,
+                                       "published_version": 0})
+    old = {"header": {"show_logo": False, "nav_style": "minimal"}, "footer": {"text": "t", "links": []}}
+    store.put_template_version("studio", {"tokens": {}, **old})                       # V1: pre-T-43
+    store.put_template_version("studio", {"tokens": {}, "header": {"layout": "classic"}, "footer": {}})  # V2
+    site = {"template_id": "studio", "template_version": 1, "editor": "blocks"}
+    template, _, _ = _compile_inputs(store, "acme", site)
+    assert template["header"] == old["header"] and template["chrome_v2_version"] is False
+    template, _, _ = _compile_inputs(store, "acme", {**site, "template_version": 2})
+    assert template["chrome_v2_version"] is True
+    template, _, _ = _compile_inputs(store, "acme", {**site, "template_version": 2, "editor": "richtext"})
+    assert "header" not in template and "chrome_v2_version" not in template  # blocks sites only
+    assert pinned_chrome(None) == {"header": {}, "footer": {}, "chrome_v2_version": False}
+
+
+def test_admin_template_versions_are_dense_and_accept_nav_style_alias(api):
+    from tests.test_templates_versioning import T, make_template, sa
+    make_template(api)
+    code, v = sa(api, "POST", f"{T}/studio/versions", {"header": {"nav_style": "centered"}})
+    assert code == 201 and v["header"] == {"layout": "centered", "sticky": False, "show_logo": True, "show_title": True}
+    assert v["footer"]["layout"] == "simple" and v["footer"]["social"] == []
+    code, bad = sa(api, "POST", f"{T}/studio/versions", {"footer": {"social": [{"network": "x", "url": "javascript:1"}]}})
+    assert code == 400 and bad["path"] == "footer.social[0].url"
+
+
+def test_publish_end_to_end_switches_to_v2_only_with_site_settings(api):
+    from tests.test_templates_versioning import make_template
+    make_template(api)  # V1 created through the admin API after T-43: dense header -> v2 for blocks sites
+    site_id = create_site(api, slug="gig")
+    code, _ = put(api, site_id, {"template_id": "studio"})
+    assert code == 200
+    code, _ = call("POST", f"/api/tenant/sites/{site_id}/publish", owner(api))
+    assert code == 200
+    html = api.storage.files[f"acme/{site_id}/published/current/index.html"].decode()
+    assert 'class="site-header site-header--classic"' in html and 'id="main"' in html

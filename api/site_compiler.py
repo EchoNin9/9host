@@ -13,6 +13,11 @@ Rich-text bodies are sanitized by the template renderers (Bug #8 stored XSS).
 
 snapshot.template may carry ``base_renderer`` and ``tokens`` (from the site's pinned template
 version, loaded by publish_handler); tokens become --template-* CSS for block-editor sites only.
+It may also carry the version's raw ``header``/``footer`` and ``chrome_v2_version`` (T-43).
+
+Chrome v2 (ADR-0004 §3.2) is used when the site has a ``header``/``footer``/``nav`` attribute, or
+(blocks sites) when the pinned version was written by post-T-43 code. Otherwise every page keeps
+today's header/footer markup byte for byte and style.css gets no chrome CSS.
 
 Block docs (ADR-0003): only when site.editor == "blocks" are page `doc`s rendered through
 blocks.render_doc (and a reserved `_home` doc becomes index.html). Otherwise `doc` is ignored and
@@ -22,12 +27,14 @@ every page compiles as a one-block legacy RichText doc, byte-identical to the pr
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from blocks import DocValidationError, RenderContext, legacy_doc, load_doc, render_doc
+from site_chrome import build_chrome, uses_chrome_v2
 from templates import get_renderer
 from templates.base_layout import escape_html, media_url, nav_links
+from templates.chrome import render_footer, render_header
 
 LIVE_BASE_PATH = ""
 DRAFT_BASE_PATH = "/preview"
@@ -161,6 +168,15 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
     )
 
     nav = nav_links(pages, bool(posts), bool(events), has_gallery, base_path=base_path)
+    chrome = None
+    if uses_chrome_v2(site, snapshot.template or {}, use_blocks):
+        chrome = build_chrome(site, snapshot.template or {}, blocks=use_blocks, rctx=rctx, pages=pages,
+                              has_posts=bool(posts), has_events=bool(events), has_gallery=has_gallery)
+
+    def at(href: str = ""):
+        """The chrome for one page (aria-current on its nav item); None on legacy chrome."""
+        return replace(chrome, current_href=href) if chrome else None
+
     pages_html: dict[str, str] = {}
 
     meta_image = media_url(branding.get("logo_s3_key", ""), media_base) if branding.get("logo_s3_key") else ""
@@ -169,11 +185,12 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
         pages_html["index.html"] = renderer.render_home(
             site_name, render_doc(home_doc, rctx), branding, media_base, nav, base_path=base_path,
             meta_description=_meta_description(home_doc) or site_name, meta_image=meta_image,
+            chrome=at(f"{base_path}/"),
         )
     else:
         pages_html["index.html"] = renderer.render_index(
             site_name, pages, posts, events, branding, media_base, has_gallery, base_path=base_path,
-            meta_description=site_name, meta_image=meta_image,
+            meta_description=site_name, meta_image=meta_image, chrome=at(f"{base_path}/"),
         )
     for p in pages:
         doc = _page_doc(p) if use_blocks else None
@@ -181,27 +198,29 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
             p["path"], p.get("title", ""), p.get("body", ""), site_name, branding, media_base, nav,
             tenant, site_id, base_path=base_path, meta_description=_meta_description(doc),
             main_html=render_doc(doc or legacy_doc(p.get("body", "")), rctx),
+            chrome=at(f"{base_path}/{p['path']}/"),
         )
     if posts:
         pages_html["blog/index.html"] = renderer.render_blog_index(
-            site_name, posts, branding, media_base, nav, base_path=base_path,
+            site_name, posts, branding, media_base, nav, base_path=base_path, chrome=at(f"{base_path}/blog/"),
         )
     for post in posts:
         pages_html[f"posts/{post['slug']}/index.html"] = renderer.render_post_detail(
-            post, site_name, branding, media_base, nav, tenant, site_id, base_path=base_path,
+            post, site_name, branding, media_base, nav, tenant, site_id, base_path=base_path, chrome=at(),
         )
     if events:
         pages_html["events/index.html"] = renderer.render_events(
-            site_name, events, branding, media_base, nav, base_path=base_path,
+            site_name, events, branding, media_base, nav, base_path=base_path, chrome=at(f"{base_path}/events/"),
         )
     if has_gallery:
         pages_html["gallery/index.html"] = renderer.render_gallery(
-            site_name, media, branding, media_base, nav, base_path=base_path,
+            site_name, media, branding, media_base, nav, base_path=base_path, chrome=at(f"{base_path}/gallery/"),
         )
-    pages_html["404.html"] = renderer.render_404(site_name, branding, media_base, nav, base_path=base_path)
+    pages_html["404.html"] = renderer.render_404(site_name, branding, media_base, nav, base_path=base_path,
+                                                 chrome=at())
 
     text_files: dict[str, str] = {}
-    css = renderer.render_site_css(blocks=use_blocks, tokens=tokens)
+    css = renderer.render_site_css(blocks=use_blocks, tokens=tokens, modules=("chrome",) if chrome else ())
     if live:
         text_files["style.css"] = css
         text_files.update(pages_html)
@@ -232,3 +251,31 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
         content_types={path: content_type_for(path) for path in files},
         manifest=manifest,
     )
+
+
+def chrome_preview(snapshot: SiteSnapshot) -> dict:
+    """Chrome v2 header/footer for the editor canvas (POST .../chrome-preview, ADR-0004 §3.2):
+    the same effective config, link resolution and markup as compile_site, with live links. Pure.
+    ``nav`` lists today's auto-nav entries (T-48 adds listed items, groups and broken links)."""
+    site = snapshot.site or {}
+    site_name = site.get("name") or "Site"
+    branding = site.get("branding") if isinstance(site.get("branding"), dict) else {}
+    use_blocks = site.get("editor") == "blocks"
+    pages = [{**p, "path": path} for p in snapshot.pages
+             if (path := (p.get("path") or "").strip().strip("/")) and not (use_blocks and path == "_home")]
+    posts = [{**p, "slug": (p.get("slug") or "").strip()} for p in snapshot.posts if (p.get("slug") or "").strip()]
+    has_gallery = bool(snapshot.media) and snapshot.gallery
+    rctx = RenderContext.build(
+        base_path=LIVE_BASE_PATH, media_base=snapshot.media_base, tenant_slug=snapshot.tenant_slug,
+        site_id=snapshot.site_id, media=snapshot.media, pages=pages, posts=posts, events=snapshot.events,
+    )
+    chrome = build_chrome(site, snapshot.template or {}, blocks=use_blocks, rctx=rctx, pages=pages,
+                          has_posts=bool(posts), has_events=bool(snapshot.events), has_gallery=has_gallery)
+    logo_key = branding.get("logo_s3_key")
+    logo_url = media_url(logo_key, snapshot.media_base) if logo_key else ""
+    return {
+        "header_html": render_header(chrome, site_name, logo_url, LIVE_BASE_PATH),
+        "footer_html": render_footer(chrome, site_name, (snapshot.generated_at or "")[:4]),
+        "nav": [{"label": i.label, "href": i.href, "source": "auto", "resolved": True, "children": []}
+                for i in chrome.nav],
+    }

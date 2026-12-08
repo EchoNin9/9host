@@ -40,12 +40,13 @@ from request_context import (
 from roles_handler import roles_handler
 from rollback_handler import rollback_handler
 from site_auth_handler import site_login_handler
-from sites_handler import site_template_update_handler, sites_handler
+from sites_handler import site_chrome_preview_handler, site_template_update_handler, sites_handler
 from stripe_webhook_handler import stripe_webhook_handler
 from tenant_handler import get_tenant_handler, patch_tenant_handler, put_tenant_handler
 from tenant_store import DynamoDBTenantStore
 from tenant_users_handler import tenant_users_handler
 from templates import get_renderer
+from templates.css_modules import CSS_MODULES
 from templates_handler import get_templates_handler
 from tenants_handler import create_tenant_handler as self_serve_create_tenant_handler, get_tenants_handler
 from upload_handler import upload_url_handler
@@ -73,6 +74,7 @@ _SITE_ACTIONS = {
     ("POST", "upload-url"): upload_url_handler,
     ("POST", "publish"): publish_handler,
     ("POST", "template-update"): site_template_update_handler,
+    ("POST", "chrome-preview"): site_chrome_preview_handler,
     ("POST", "rollback"): rollback_handler,
     ("GET", "draft-token"): draft_token_handler,
     ("POST", "draft-publish"): draft_publish_handler,
@@ -137,7 +139,8 @@ def _route_admin_tenants(event, context, path, method):
 
 
 def _route_template_css(event, context, path, method):
-    """GET /api/templates/{slug}/css — public template + block CSS for the editor canvas (ADR-0003 §2)."""
+    """GET /api/templates/{slug}/css — public template + block CSS for the editor canvas (ADR-0003 §2),
+    plus every shared CSS module (ADR-0004 §5.4: byte-identity is not promised for this endpoint)."""
     parts = [p for p in path[len("/api/templates/"):].split("/") if p]
     if len(parts) != 2 or parts[1] != "css":
         return respond(404, NOT_FOUND)
@@ -152,7 +155,7 @@ def _route_template_css(event, context, path, method):
     return {
         "statusCode": 200,
         "headers": {"Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=300"},
-        "body": renderer.render_site_css(blocks=True),
+        "body": renderer.render_site_css(blocks=True, modules=CSS_MODULES),
     }
 
 

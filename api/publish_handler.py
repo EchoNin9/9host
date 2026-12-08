@@ -14,6 +14,7 @@ import os
 from datetime import datetime, timezone
 
 from request_context import HttpError, RequestContext, respond
+from site_chrome import chrome_v2_version
 from site_compiler import SiteSnapshot, compile_site
 from site_storage import S3SiteStorageAdapter, SiteStoragePort
 from tenant_store import DynamoDBTenantStore
@@ -222,6 +223,17 @@ def load_site(ctx: RequestContext, action: str, roles: tuple[str, ...], module: 
     return store, tenant_slug, parts[0], site
 
 
+def pinned_chrome(version: dict | None) -> dict:
+    """The pinned version's raw header/footer for the snapshot template, plus the §3.2 trigger
+    computed from that raw stored data (ADR-0004 §3.1). Blocks sites only (caller)."""
+    header, footer = (version or {}).get("header"), (version or {}).get("footer")
+    return {
+        "header": dict(header) if isinstance(header, dict) else {},
+        "footer": dict(footer) if isinstance(footer, dict) else {},
+        "chrome_v2_version": chrome_v2_version(header, footer),
+    }
+
+
 def _compile_inputs(store, tenant_slug: str, site: dict) -> tuple[dict, dict, str]:
     """(template, resolved_features, media_base); template resolved tenant-first (Task 1.125)."""
     template_id = (site.get("template_id") or "").strip().lower()
@@ -235,7 +247,7 @@ def _compile_inputs(store, tenant_slug: str, site: dict) -> tuple[dict, dict, st
         # (pre-T-32a) sites render with V0001, the seeded migration of the old template.
         version = store.get_template_version(template_id, int(site.get("template_version") or 1))
         if version:
-            template = {**template, "tokens": dict(version.get("tokens") or {})}
+            template = {**template, "tokens": dict(version.get("tokens") or {}), **pinned_chrome(version)}
     features = _resolve_features(store.get_tenant(tenant_slug) or {})
     return template, features, os.environ.get("CLOUDFRONT_MEDIA_URL", "/media/")
 
