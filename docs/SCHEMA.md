@@ -209,11 +209,29 @@ SK: SITE#{site_id}#PAGE#{path}
 path: string           # URL path, e.g. "home", "about"
 title: string
 body: string           # HTML or markdown
+doc: string            # (optional) block doc JSON, schema 1 (ADR-0003; blocks sites only)
 status: string         # DRAFT | PUBLISHED
 published_at: string   # (optional) ISO8601 when published
 created_at: string
 updated_at: string
 ```
+
+**Block doc `section` prop (ADR-0004 §5, T-44).** Every block, nested ones included, accepts one
+optional common prop, `section`. Closed enums only (first value is the default):
+
+| Field | Values | Rule |
+|---|---|---|
+| `bg` | `none`, `tint`, `brand`, `image` | |
+| `bg_image` | `{media_id}` (≤ 64 chars) | Required when `bg = image` (`section.bg_image: required for image background`); dropped otherwise. Resolves only against the site's media; if it doesn't, the section renders as `bg = none`. |
+| `overlay` | `dark`, `light`, `none` | Kept only with `bg = image`. |
+| `width` | `default`, `narrow`, `wide`, `full` | Must be `default` inside `Columns` (`section.width: must be default inside Columns`); coerced to `default` at render. |
+| `padding` | `default`, `sm`, `md`, `lg`, `xl` | |
+| `align` | `default`, `left`, `center`, `right` | |
+
+Stored form is normalized by `validate_doc`: dependent fields are dropped first, then defaults; if
+nothing is left (or `section: null`) the key is removed. Docs without `section` are unchanged
+(`SCHEMA_VERSION` stays `1`). Unknown keys fail with `unknown prop`; errors use the usual
+`content[i].props.section.<field>` path.
 
 **POST** — Blog posts, updates.
 

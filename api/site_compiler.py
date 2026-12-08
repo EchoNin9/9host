@@ -123,6 +123,21 @@ def _page_doc(page: dict) -> dict | None:
         return None
 
 
+# CSS modules whose rules read the derived colours (--brand-tint, --brand-on-primary,
+# --brand-primary-ink); derived_colors_css is emitted whenever one is used (ADR-0004 §1.2).
+DERIVED_COLOR_MODULES = frozenset({"sections", "chrome"})
+
+
+def _derived_colors(snapshot: SiteSnapshot, renderer, tokens, css_features: set) -> str:
+    """style.css item 7 (ADR-0004 §5.4): ``derived_colors_css`` of the site's effective colours.
+
+    T-41 fills this in (``derived_colors_css(effective_colors(style, branding, tokens,
+    renderer.DEFAULT_COLORS))``) when ``css_features & DERIVED_COLOR_MODULES`` or ``site.style``
+    sets a colour. Until then it emits nothing, so output is unchanged for every existing site.
+    """
+    return ""
+
+
 def _meta_description(doc: dict | None) -> str:
     props = ((doc or {}).get("root") or {}).get("props")
     value = props.get("meta_description") if isinstance(props, dict) else ""
@@ -178,12 +193,13 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
         return replace(chrome, current_href=href) if chrome else None
 
     pages_html: dict[str, str] = {}
+    css_features: set[str] = set()  # CSS modules used anywhere on the site (ADR-0004 §5.4)
 
     meta_image = media_url(branding.get("logo_s3_key", ""), media_base) if branding.get("logo_s3_key") else ""
     home_doc = _page_doc(home) if home else None
     if home_doc:
         pages_html["index.html"] = renderer.render_home(
-            site_name, render_doc(home_doc, rctx), branding, media_base, nav, base_path=base_path,
+            site_name, render_doc(home_doc, rctx, css_features=css_features), branding, media_base, nav, base_path=base_path,
             meta_description=_meta_description(home_doc) or site_name, meta_image=meta_image,
             chrome=at(f"{base_path}/"),
         )
@@ -197,7 +213,7 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
         pages_html[f"{p['path']}/index.html"] = renderer.render_page(
             p["path"], p.get("title", ""), p.get("body", ""), site_name, branding, media_base, nav,
             tenant, site_id, base_path=base_path, meta_description=_meta_description(doc),
-            main_html=render_doc(doc or legacy_doc(p.get("body", "")), rctx),
+            main_html=render_doc(doc or legacy_doc(p.get("body", "")), rctx, css_features=css_features),
             chrome=at(f"{base_path}/{p['path']}/"),
         )
     if posts:
@@ -220,7 +236,12 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
                                                  chrome=at())
 
     text_files: dict[str, str] = {}
-    css = renderer.render_site_css(blocks=use_blocks, tokens=tokens, modules=("chrome",) if chrome else ())
+    if chrome:
+        css_features.add("chrome")
+    css = renderer.render_site_css(
+        blocks=use_blocks, tokens=tokens, css_features=css_features,
+        derived_colors_css=_derived_colors(snapshot, renderer, tokens, css_features),
+    )
     if live:
         text_files["style.css"] = css
         text_files.update(pages_html)

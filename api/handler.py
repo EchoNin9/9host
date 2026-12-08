@@ -46,7 +46,6 @@ from tenant_handler import get_tenant_handler, patch_tenant_handler, put_tenant_
 from tenant_store import DynamoDBTenantStore
 from tenant_users_handler import tenant_users_handler
 from templates import get_renderer
-from templates.css_modules import CSS_MODULES
 from templates_handler import get_templates_handler
 from tenants_handler import create_tenant_handler as self_serve_create_tenant_handler, get_tenants_handler
 from upload_handler import upload_url_handler
@@ -155,7 +154,7 @@ def _route_template_css(event, context, path, method):
     return {
         "statusCode": 200,
         "headers": {"Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=300"},
-        "body": renderer.render_site_css(blocks=True, modules=CSS_MODULES),
+        "body": renderer.canvas_css(),
     }
 
 

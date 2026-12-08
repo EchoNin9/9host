@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from typing import Callable
+from typing import Callable, Mapping
 from urllib.parse import quote
 
 from html_sanitizer import sanitize_html
@@ -27,23 +27,97 @@ MAX_DOC_BYTES = 256 * 1024
 SLOTS = ("col_0", "col_1", "col_2")
 
 
+# --- common section props (ADR-0004 §5) ------------------------------------------------------
+# One optional ``section`` prop on every block, handled here once (not per BlockSpec). Closed
+# enums only (first value = default) plus a ``media`` reference; Python renders the classes.
+
+SECTION_FIELDS: dict[str, tuple[str, ...]] = {
+    "bg": ("none", "tint", "brand", "image"),
+    "overlay": ("dark", "light", "none"),
+    "width": ("default", "narrow", "wide", "full"),
+    "padding": ("default", "sm", "md", "lg", "xl"),
+    "align": ("default", "left", "center", "right"),
+}
+_section_obj = obj({
+    "bg": enum(*SECTION_FIELDS["bg"]),
+    "bg_image": media,
+    "overlay": enum(*SECTION_FIELDS["overlay"]),
+    "width": enum(*SECTION_FIELDS["width"]),
+    "padding": enum(*SECTION_FIELDS["padding"]),
+    "align": enum(*SECTION_FIELDS["align"]),
+})
+
+
+def validate_section(value, path: str = "section") -> dict | None:
+    """Validate and normalize a ``section`` prop. Returns None for "no section".
+
+    Normalized form (ADR-0004 §5.1): ``bg_image`` / ``overlay`` are dropped unless ``bg`` is
+    ``image``, then every default value is dropped; an empty result (or ``null``) is None, so a
+    stored doc has exactly one form of "no section": no key.
+    """
+    out = _section_obj(value, path)
+    if out is None:
+        return None
+    if out["bg"] == "image":
+        if not out["bg_image"]:
+            raise DocValidationError(f"{path}.bg_image", "required for image background")
+    else:
+        out["bg_image"] = out["overlay"] = None
+    norm = {k: v for k, v in out.items()
+            if v is not None and (k not in SECTION_FIELDS or v != SECTION_FIELDS[k][0])}
+    return norm or None
+
+
+def _section_wrap(html: str, section: Mapping, rctx: RenderContext, depth: int) -> str | None:
+    """Wrap block HTML in the §5.2 section markup. ``width`` is coerced to default inside Columns
+    (depth > 1); an image that doesn't resolve against snapshot media renders as ``bg = none``.
+    Returns None (no wrapper) when nothing non-default is left."""
+    bg, img = section.get("bg", "none"), ""
+    if bg == "image":
+        src, _ = media_src(section.get("bg_image"), rctx)
+        if src:
+            img = f'<img class="b-section__bg" src="{escape_html(src)}" alt="" loading="lazy">'
+        else:
+            bg = "none"
+    classes = []
+    if bg != "none":
+        classes.append(f"b-section--bg-{bg}")
+    if bg == "image":
+        classes.append(f"b-section--overlay-{section.get('overlay', 'dark')}")
+    for key, prefix in (("width", "w"), ("padding", "pad"), ("align", "align")):
+        if key == "width" and depth > 1:
+            continue
+        if section.get(key, "default") != "default":
+            classes.append(f"b-section--{prefix}-{section[key]}")
+    if not classes:
+        return None
+    return (f'<div class="b-section {" ".join(classes)}">{img}'
+            f'<div class="b-section__inner">{html}</div></div>')
+
+
 @dataclass(frozen=True)
 class BlockSpec:
     fields: dict[str, Validator]
     render_fn: Callable[[dict, RenderContext], str]
     post: Callable[[dict, str], dict] | None = None  # cross-prop checks / normalization
     slots: tuple[str, ...] = ()                      # child-block lists (validated by validate_doc)
+    css: Callable[[dict], tuple[str, ...]] = lambda p: ()  # CSS modules used (ADR-0004 §5.4)
 
     def validate(self, props, path: str = "props") -> dict:
-        """Validate and normalize non-slot props (unknown props rejected)."""
+        """Validate and normalize non-slot props (unknown props rejected). The common ``section``
+        prop is accepted on every block and normalized by validate_section (absent if default)."""
         if not isinstance(props, dict):
             raise DocValidationError(path, "must be an object")
         for key in props:
-            if key != "id" and key not in self.fields and key not in self.slots:
+            if key not in ("id", "section") and key not in self.fields and key not in self.slots:
                 raise DocValidationError(f"{path}.{key}", "unknown prop")
         out = {"id": _id(props.get("id"), f"{path}.id")}
         out.update({k: v(props.get(k), f"{path}.{k}") for k, v in self.fields.items()})
-        return self.post(out, path) if self.post else out
+        out = self.post(out, path) if self.post else out
+        section = validate_section(props.get("section"), f"{path}.section")
+        if section:
+            out["section"] = section
+        return out
 
     def render(self, props: dict, rctx: RenderContext) -> str:
         return self.render_fn(props, rctx)
@@ -104,9 +178,10 @@ def _gallery(p, rctx):
     return f'<div class="b-gallery b-gallery--{p["columns"]}">{figs}</div>' if figs else ""
 
 
-def _columns(p, rctx, depth=1, budget=None):
+def _columns(p, rctx, depth=1, budget=None, features=None):
     budget = [MAX_BLOCKS] if budget is None else budget
-    cols = "".join(f'<div class="b-columns__col">{_render_list(p.get(s), rctx, depth + 1, budget)}</div>'
+    features = set() if features is None else features
+    cols = "".join(f'<div class="b-columns__col">{_render_list(p.get(s), rctx, depth + 1, budget, features)}</div>'
                    for s in SLOTS[: p["count"]])
     return f'<div class="b-columns b-columns--{p["count"]}">{cols}</div>'
 
@@ -262,6 +337,8 @@ def validate_doc(doc) -> dict:
                 raise DocValidationError(f"{bp}.type", f"unknown block type {b.get('type')!r}")
             raw = b.get("props") or {}
             props = spec.validate(raw, f"{bp}.props")
+            if depth > 1 and (props.get("section") or {}).get("width"):
+                raise DocValidationError(f"{bp}.props.section.width", "must be default inside Columns")
             for s in spec.slots:
                 props[s] = blocks(raw.get(s) or [], f"{bp}.props.{s}", depth + 1)
             out.append({"type": b["type"], "props": props})
@@ -274,7 +351,7 @@ def validate_doc(doc) -> dict:
     }
 
 
-def _render_list(items, rctx: RenderContext, depth: int, budget: list) -> str:
+def _render_list(items, rctx: RenderContext, depth: int, budget: list, features: set) -> str:
     out = []
     for b in items if isinstance(items, list) else []:
         if depth > MAX_DEPTH or budget[0] <= 0:
@@ -288,23 +365,35 @@ def _render_list(items, rctx: RenderContext, depth: int, budget: list) -> str:
             props = spec.validate({k: v for k, v in raw.items() if k == "id" or k in spec.fields})
         except DocValidationError:
             continue  # invalid props: skipped (the save path rejects them)
+        try:  # validated separately: an invalid section renders the block unwrapped, never hidden
+            section = validate_section(raw.get("section"))
+        except DocValidationError:
+            section = None
         if spec.slots:
-            html = _columns({**props, **{s: raw.get(s) for s in spec.slots}}, rctx, depth, budget)
+            html = _columns({**props, **{s: raw.get(s) for s in spec.slots}}, rctx, depth, budget, features)
         else:
             html = spec.render(props, rctx)
         if html:
+            features.update(spec.css(props))
+            if section and (wrapped := _section_wrap(html, section, rctx, depth)) is not None:
+                html = wrapped
+                features.add("sections")
             out.append(html)
     return "\n".join(out)
 
 
-def render_doc(doc, rctx: RenderContext) -> str:
+def render_doc(doc, rctx: RenderContext, *, css_features: set[str] | None = None) -> str:
     """Render a block doc to main-column HTML. Lenient: unknown/invalid blocks and unknown props
-    are skipped; caps (depth 3, 200 blocks, 256 KB stored JSON) still bound the work."""
+    are skipped; caps (depth 3, 200 blocks, 256 KB stored JSON) still bound the work.
+
+    ``css_features`` (optional out-parameter, ADR-0004 §5.4) collects the CSS module keys the
+    rendered blocks use, e.g. ``sections`` when a block is wrapped."""
+    features = set() if css_features is None else css_features
     try:
         doc = load_doc(doc)
     except DocValidationError:
         return ""
-    return _render_list(doc.get("content"), rctx, 1, [MAX_BLOCKS])
+    return _render_list(doc.get("content"), rctx, 1, [MAX_BLOCKS], features)
 
 
 def legacy_doc(body: str) -> dict:

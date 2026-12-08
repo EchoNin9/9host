@@ -277,7 +277,7 @@ def test_every_template_supports_every_layout(slug):
             assert f"site-header--{layout}" in html and f"site-footer--{f_layout}" in html
             css = bundle.files["style.css"].decode()
             renderer = TEMPLATE_RENDERERS[slug]()
-            assert css == renderer.render_site_css(blocks=True, modules=("chrome",))
+            assert css == renderer.render_site_css(blocks=True, css_features=("chrome",))
             assert css.endswith(CHROME_CSS) and css.count("Chrome v2") == 1
 
 

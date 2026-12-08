@@ -359,4 +359,4 @@ def test_template_css_resolves_data_only_template(api):
     from tests.test_template_css import _get
     from templates import get_renderer
     resp = _get("/api/templates/studio/css")
-    assert resp["statusCode"] == 200 and resp["body"].startswith(get_renderer("musician-band").render_site_css(blocks=True))
+    assert resp["statusCode"] == 200 and resp["body"] == get_renderer("musician-band").canvas_css()
