@@ -3,6 +3,10 @@ Sites API — GET/POST/PUT/DELETE /api/tenant/sites (also serves /api/admin/tena
 
 GET /api/tenant/sites/{id}/preview — merge site + template for live preview (Task 1.79).
 Query param template={slug} overrides site.template_id.
+POST /api/tenant/sites/{id}/chrome-preview — chrome v2 header/footer HTML for unsaved settings (T-43).
+
+Site ``header`` / ``footer`` (ADR-0004 §3.1) are sparse overrides of the pinned template version:
+a PUT with an object replaces the stored object, ``null`` removes it (the site inherits again).
 
 Site metadata goes exclusively through TenantStore (Bug #3: list_sites never reads content
 rows). Host-mapping hygiene: a slug change or delete removes the old {slug}.{domain} KVS key;
@@ -10,6 +14,7 @@ delete also tears down the site's custom domains (Cloudflare + KVS + row).
 """
 
 import json
+import os
 import re
 import uuid
 from datetime import datetime, timezone
@@ -18,9 +23,14 @@ import site_storage
 from cloudflare_saas import CloudflareAPIError
 from cloudns_helpers import add_site_cname, delete_site_cname
 from custom_domain_handler import remove_domain
-from blocks import RenderContext, render_doc
-from publish_handler import MANAGE_ROLES as PUBLISH_ROLES, _base_domain, load_site
+from blocks import DocValidationError, RenderContext, normalize_own_links, render_doc
+from content_handler import _own_hosts
+from publish_handler import (
+    MANAGE_ROLES as PUBLISH_ROLES, _base_domain, _build_snapshot, _compile_inputs, _resolve_features, load_site,
+)
 from request_context import RequestContext, respond
+from site_chrome import MAX_SITE_SETTINGS_BYTES, settings_size, validate_site_footer, validate_site_header
+from site_compiler import chrome_preview
 from reserved_slugs import is_reserved_slug, reserved_slug_error
 from template_schema import presets_from_store
 from tenant_store import DynamoDBTenantStore
@@ -40,7 +50,9 @@ def pinned_template_version(site: dict) -> int | None:
     return int(site.get("template_version") or 1)
 
 
-def _site_to_response(site: dict, head: dict | None = None) -> dict:
+def _site_to_response(site: dict, head: dict | None = None, detail: bool = False) -> dict:
+    """Site JSON. ``detail`` (single-site GET/PUT/POST) adds the raw header/footer settings;
+    the list endpoint leaves them out (ADR-0004 §1.1)."""
     pinned = pinned_template_version(site)
     published = (head or {}).get("published_version") or 0
     out = {
@@ -59,7 +71,42 @@ def _site_to_response(site: dict, head: dict | None = None) -> dict:
     }
     if isinstance(site.get("branding"), dict):
         out["branding"] = site["branding"]
+    if detail:
+        for key in CHROME_FIELDS:
+            if isinstance(site.get(key), dict):
+                out[key] = site[key]
     return out
+
+
+_CHROME_VALIDATORS = {"header": validate_site_header, "footer": validate_site_footer}
+CHROME_FIELDS = tuple(_CHROME_VALIDATORS)  # T-48 adds "nav"
+
+
+def _validated_chrome(store, tenant_slug: str, site_id: str, key: str, value) -> dict:
+    """Sparse header/footer from a request (DocValidationError on bad input). Footer links to the
+    site's own host become internal links, as for page docs (ADR-0004 §3.1)."""
+    out = _CHROME_VALIDATORS[key](value, key)
+    if key == "footer" and (out.get("links") or out.get("columns")):
+        page_paths = {p.get("path") for p in store.list_content(tenant_slug, site_id, "PAGE")}
+        out = normalize_own_links(out, _own_hosts(store, tenant_slug, site_id), page_paths)
+    return out
+
+
+def _apply_chrome(store, tenant_slug: str, site_id: str, site: dict, body: dict) -> dict | None:
+    """Apply header/footer from a PUT body to ``site`` in place. Returns a 400 response or None."""
+    try:
+        for key in CHROME_FIELDS:
+            if key not in body:
+                continue
+            if body[key] is None:
+                site.pop(key, None)
+            else:
+                site[key] = _validated_chrome(store, tenant_slug, site_id, key, body[key])
+    except DocValidationError as e:
+        return respond(400, {"error": e.message, "path": e.path})
+    if settings_size(site) > MAX_SITE_SETTINGS_BYTES:
+        return respond(400, {"error": "Site settings larger than 32 KB", "path": ""})
+    return None
 
 
 def _slug_taken(store, slug: str, site_id: str | None = None) -> bool:
@@ -138,7 +185,7 @@ def _create_site(store, tenant_slug: str, body: dict) -> dict:
             site["template_version"] = template["published_version"]
     site = store.put_site(tenant_slug, site)
     add_site_cname(slug)
-    return respond(201, {"site": _site_to_response(site, template)})
+    return respond(201, {"site": _site_to_response(site, template, detail=True)})
 
 
 def _seed_preset_pages(store, tenant_slug: str, site_id: str, template_id: str, n: int | None) -> list[str]:
@@ -169,6 +216,9 @@ def _update_site(store, tenant_slug: str, site_id: str, body: dict) -> dict:
     if not site:
         return respond(404, {"error": "Site not found."})
     old_slug = site.get("slug", "")
+    err = _apply_chrome(store, tenant_slug, site_id, site, body)
+    if err:
+        return err
 
     if body.get("name") is not None:
         site["name"] = str(body["name"]).strip()
@@ -228,7 +278,7 @@ def _update_site(store, tenant_slug: str, site_id: str, body: dict) -> dict:
     if new_slug and new_slug != old_slug:  # SEC-11: ClouDNS only on an actual slug change
         add_site_cname(new_slug)
     head = applied or (store.get_template(site["template_id"]) if site.get("template_id") else None)
-    out = {"site": _site_to_response(site, head)}
+    out = {"site": _site_to_response(site, head, detail=True)}
     if seeded:
         out["seeded_pages"] = seeded
     return respond(200, out)
@@ -295,7 +345,7 @@ def sites_handler(ctx: RequestContext) -> dict:
         if len(parts) == 2 and parts[1] == "preview":
             return _preview_site(store, tenant_slug, site_id, ctx.query("template") or ctx.query("template_id"))
         site = store.get_site(tenant_slug, site_id) if len(parts) == 1 else None
-        return respond(200, {"site": _site_to_response(site, head(site))}) if site else respond(404, {"error": "Site not found."})
+        return respond(200, {"site": _site_to_response(site, head(site), detail=True)}) if site else respond(404, {"error": "Site not found."})
 
     if method not in ("POST", "PUT", "PATCH", "DELETE"):
         return respond(405, {"error": "Method not allowed."})
@@ -320,4 +370,33 @@ def site_template_update_handler(ctx: RequestContext) -> dict:
         "template_version": template["published_version"],
         "updated_at": datetime.now(timezone.utc).isoformat(),
     })
-    return respond(200, {"site": _site_to_response(site, template)})
+    return respond(200, {"site": _site_to_response(site, template, detail=True)})
+
+
+def site_chrome_preview_handler(ctx: RequestContext) -> dict:
+    """POST /api/tenant/sites/{id}/chrome-preview — {header, footer, nav} (unsaved) ->
+    {header_html, footer_html, nav[]} (ADR-0004 §3.2). Same validators, limits and roles as the
+    site PUT. A key left out of the body uses the saved value; ``null`` means "inherit". The HTML
+    is platform output for the editor canvas only and is never stored. ``nav`` is T-48."""
+    store, tenant_slug, site_id, site = load_site(ctx, "chrome-preview", MANAGE_ROLES)
+    body = ctx.json_body()
+    if not isinstance(body, dict):
+        return respond(400, {"error": "must be an object", "path": ""})
+    unknown = sorted(set(body) - {"header", "footer", "nav"})
+    if unknown:
+        return respond(400, {"error": "unknown field", "path": unknown[0]})
+    if body.get("nav") is not None:
+        return respond(400, {"error": "menu editing is not available yet", "path": "nav"})
+    site = dict(site)
+    err = _apply_chrome(store, tenant_slug, site_id, site, body)
+    if err:
+        return err
+    if site.get("template_id"):
+        template, features, media_base = _compile_inputs(store, tenant_slug, site)
+    else:
+        template, media_base = {}, os.environ.get("CLOUDFRONT_MEDIA_URL", "/media/")
+        features = _resolve_features(store.get_tenant(tenant_slug) or {})
+    now = datetime.now(timezone.utc).isoformat()
+    snapshot = _build_snapshot(store.table, tenant_slug, site_id, site, template, media_base, features,
+                               published_only=False, generated_at=now)
+    return respond(200, chrome_preview(snapshot))

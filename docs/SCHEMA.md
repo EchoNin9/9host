@@ -78,6 +78,8 @@ name: string
 slug: string           # URL path segment, e.g. "my-site"
 status: string         # draft | published
 template_id: string    # (optional) Task 1.32. Template slug used to create site.
+header: map            # (optional) T-43 sparse override: layout|sticky|show_logo|show_title (only keys set)
+footer: map            # (optional) T-43 sparse override: layout|text|links|columns|social|show_copyright
 created_at: string
 updated_at: string
 ```
@@ -98,6 +100,17 @@ components: map        # JSON structure: which backend components/pages to inclu
 created_at: string
 updated_at: string
 ```
+
+**Header/footer on template versions (T-43, ADR-0004 §3.1):** a `TEMPLATE#{slug}` version item
+stores `header` and `footer` **dense**, with every field resolved:
+`header = {layout, sticky, show_logo, show_title}` and
+`footer = {layout, text, links, columns, social, show_copyright}`. The deprecated `nav_style`
+(`default|centered|minimal`) is accepted on write as an alias for `layout`. A site's effective config is
+built key by key: defaults, then the pinned version, then the site's sparse `header`/`footer`. The
+version's header/footer reach the publish snapshot for `editor=blocks` sites only. A site renders
+**chrome v2** only when it has `header`, `footer` or `nav`, or when its raw stored version has a post-T-43
+key (`layout`, `sticky`, `show_title`, `columns`, `social`, `show_copyright`). Otherwise it renders the
+legacy markup, byte-identical.
 
 **Templates:** musician-band, personal-tech, personal-resume, professional-services, business-generic
 

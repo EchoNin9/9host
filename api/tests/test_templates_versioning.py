@@ -104,7 +104,9 @@ def test_preset_and_allowed_blocks_validation():
     with pytest.raises(DocValidationError):
         validate_version({"header": {"nav_style": "fancy"}})
     v = validate_version({"footer": {"text": "Hi", "links": [{"label": "X", "link": {"kind": "page", "path": "about"}}]}})
-    assert v["header"] == {"show_logo": True, "nav_style": "default"} and v["footer"]["text"] == "Hi"
+    # T-43: dense header/footer (ADR-0004 §3.1); nav_style is an input-only alias, never stored.
+    assert v["header"] == {"layout": "classic", "sticky": False, "show_logo": True, "show_title": True}
+    assert v["footer"]["text"] == "Hi" and v["footer"]["layout"] == "simple" and v["footer"]["show_copyright"] is True
     with pytest.raises(DocValidationError):
         validate_version({"footer": {"links": [{"label": "X", "link": {"kind": "external", "url": "javascript:x"}}]}})
 

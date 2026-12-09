@@ -137,9 +137,18 @@ def v1_presets(components: dict) -> dict:
     return presets
 
 
+V0001_HEADER = {"show_logo": True, "nav_style": "default"}  # what validate_version stored before T-43
+V0001_FOOTER = {"text": "", "links": []}
+
+
 def v1_version(t: dict, now: str) -> dict:
     version = validate_version({"page_presets": v1_presets(t["components"])})
     version["page_presets"] = presets_to_store(version["page_presets"])
+    # V0001 is the migration of the pre-versioning template, so it keeps the pre-T-43 header/footer
+    # shape everywhere: a fresh environment seeds the same legacy-chrome V0001 that stage and prod
+    # already store (ADR-0004 §3.2: only versions written from T-43 on switch to chrome v2).
+    version["header"] = dict(V0001_HEADER)
+    version["footer"] = {**V0001_FOOTER, "links": []}
     version["created_at"] = now
     return version
 

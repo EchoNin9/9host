@@ -94,6 +94,35 @@ API Gateway HTTP API — routes require `Authorization: Bearer <token>` (Cognito
 
 **PUT /api/tenant/sites/{id}** — Update site. Body: `{"name", "slug", "status"}` (all optional).
 
+`PUT` also accepts `header` and `footer` (T-43, ADR-0004 §3). Both are **sparse per-site overrides**:
+an object replaces the stored object, an omitted key leaves it alone, and `null` removes it (the site
+then inherits from its template version). Only the keys you send are stored. Admin/manager only.
+
+- `header`: `layout` (`classic|centered|minimal|split`), `sticky`, `show_logo`, `show_title` (booleans;
+  `show_logo` and `show_title` cannot both be false). `nav_style` is not accepted on a site.
+- `footer`: `layout` (`simple|columns|social`), `text` (≤500), `links` (≤20 `{label, link}`), `columns`
+  (≤4 `{heading, links}` with ≤8 links each), `social` (≤12 `{network, url}`, each network at most
+  once), `show_copyright` (boolean). `network` is one of facebook, instagram, x, threads, bluesky,
+  mastodon, linkedin, youtube, tiktok, github, spotify, soundcloud, bandcamp, email. `url` must be
+  `https://` (`mailto:` for email) and pass the external-link rules, so `javascript:`, `data:` and URLs
+  without a scheme are rejected. External links to the site's own host are stored as internal links.
+- Errors: `400 {"error", "path"}`, for example `{"error": "unknown field", "path": "header.bogus"}`.
+  `style`, `header`, `footer` and `nav` together must stay under 32 KB
+  (`{"error": "Site settings larger than 32 KB", "path": ""}`). Nothing is written on a 400.
+- `GET /api/tenant/sites/{id}` returns `header`/`footer` when they are set. The list endpoint does not.
+
+**POST /api/tenant/sites/{id}/chrome-preview** — Render unsaved header/footer settings for the editor
+canvas. Body: `{"header"?, "footer"?, "nav"?}`. Validation, limits and roles are the same as `PUT`. A key
+left out uses the saved value, and `null` means inherit. Response:
+`{"header_html", "footer_html", "nav": [{"label", "href", "source", "resolved", "children"}]}`. Nothing
+is stored. `nav` editing is T-48: a non-null `nav` gets `400` with path `nav`. Also served as
+`POST /api/admin/tenants/{slug}/sites/{id}/chrome-preview` for superadmins. Errors: `401`, `403`
+(member), `404` (unknown site), `400` as above.
+
+**GET /api/templates/{slug}/css** — Public CSS for the editor canvas. It contains the template CSS, block
+CSS and every shared CSS module, including the `chrome` module, so the canvas can show any layout.
+This endpoint is not byte-identical to published `style.css`.
+
 **DELETE /api/tenant/sites/{id}** — Delete site. 204 No Content.
 
 ## Domains API (/api/tenant/domains)

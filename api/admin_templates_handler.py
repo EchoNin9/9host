@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 
 from blocks import DocValidationError
 from request_context import RequestContext, respond
+from site_chrome import pinned_chrome
 from site_compiler import _DRAFT_TOKEN_SCRIPT, SiteSnapshot, compile_site
 from template_schema import (
     VERSION_FIELDS,
@@ -224,7 +225,10 @@ def _sample_snapshot(head: dict, version: dict | None) -> SiteSnapshot:
         tenant_slug="_preview", site_id="sample",
         site={"name": "Sample Site", "slug": "sample", "editor": "blocks"},
         template={"slug": head["slug"], "base_renderer": head.get("base_renderer") or head["slug"],
-                  "tokens": (version or {}).get("tokens") or {}},
+                  "tokens": (version or {}).get("tokens") or {},
+                  # the sample site is a blocks site, so it gets the version's header/footer and
+                  # the §3.2 trigger exactly as a pinned site does at publish (ADR-0004 §3.1)
+                  **pinned_chrome(version)},
         pages=pages, posts=list(_SAMPLE_POSTS), events=list(_SAMPLE_EVENTS), media=[],
         generated_at=_SAMPLE_GENERATED_AT,
     )

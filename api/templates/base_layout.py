@@ -11,6 +11,7 @@ from abc import ABC, abstractmethod
 
 from html_sanitizer import sanitize_html
 
+from .chrome import Chrome, render_footer, render_header
 from .css_modules import CSS_MODULES
 
 
@@ -345,10 +346,29 @@ class TemplateRenderer(ABC):
         """Generate complete CSS for this template. Includes reset, typography, components."""
         pass
 
+    def html_header_v2(self, chrome: Chrome, site_name: str, branding: dict, media_base: str,
+                       base_path: str = "") -> str:
+        """Chrome v2 (ADR-0004 §3.2): skip link + layout-driven header. Opens .site-wrapper."""
+        logo_key = branding.get("logo_s3_key") if isinstance(branding, dict) else ""
+        logo_url = media_url(logo_key, media_base) if logo_key else ""
+        return (f'<div class="site-wrapper">\n  <a class="skip-link" href="#main">Skip to content</a>\n  '
+                + render_header(chrome, site_name, logo_url, base_path))
+
+    def html_footer_v2(self, chrome: Chrome, site_name: str) -> str:
+        """Chrome v2 footer (year from self.footer_year). Closes .site-wrapper."""
+        return f"  {render_footer(chrome, site_name, self.footer_year)}\n</div>"
+
     def _chrome(self, title, site_name, branding, media_base, nav, base_path, main,
-                meta_description="", meta_image="", hero=False) -> str:
+                meta_description="", meta_image="", hero=False, chrome: Chrome | None = None) -> str:
         head = self.html_head(title, site_name, branding, media_base, base_path,
                               meta_description=meta_description, meta_image=meta_image)
+        if chrome is not None:  # chrome v2; None keeps the legacy markup byte-identical
+            parts = [self.html_header_v2(chrome, site_name, branding, media_base, base_path)]
+            if hero:
+                parts.append(self.html_hero(site_name))
+            parts.append(f'  <main class="main-content" id="main">\n{main}\n  </main>')
+            parts.append(self.html_footer_v2(chrome, site_name))
+            return _document(head, "\n".join(parts))
         parts = [self.html_header(site_name, branding, media_base, nav)]
         if hero:
             parts.append(self.html_hero(site_name))
@@ -368,6 +388,7 @@ class TemplateRenderer(ABC):
         base_path: str = "",
         meta_description: str = "",
         meta_image: str = "",
+        chrome: Chrome | None = None,
     ) -> str:
         """Render index.html."""
         sb = base_path.rstrip("/")
@@ -386,7 +407,7 @@ class TemplateRenderer(ABC):
         items = _list_or(links, "    <li>No pages yet.</li>\n")
         main = f'    <nav class="page-nav"><ul>\n{items}    </ul></nav>'
         return self._chrome(site_name, site_name, branding, media_base, nav, base_path, main,
-                            meta_description, meta_image, hero=True)
+                            meta_description, meta_image, hero=True, chrome=chrome)
 
     def render_page(
         self,
@@ -403,6 +424,7 @@ class TemplateRenderer(ABC):
         meta_description: str = "",
         meta_image: str = "",
         main_html: str | None = None,
+        chrome: Chrome | None = None,
     ) -> str:
         """Render a single page. main_html (from blocks.render_doc) replaces the legacy
         rich-text body (sanitized) under the page title."""
@@ -410,7 +432,7 @@ class TemplateRenderer(ABC):
             main_html = legacy_content_html(body, tenant_slug, site_id, media_base)
         main = f'    <h2 class="page-title">{escape_html(title or path)}</h2>\n    {main_html}'
         return self._chrome(title or path, site_name, branding, media_base, nav, base_path, main,
-                            meta_description, meta_image)
+                            meta_description, meta_image, chrome=chrome)
 
     def render_home(
         self,
@@ -422,10 +444,11 @@ class TemplateRenderer(ABC):
         base_path: str = "",
         meta_description: str = "",
         meta_image: str = "",
+        chrome: Chrome | None = None,
     ) -> str:
         """Render index.html from the reserved `_home` block doc (replaces render_index's hero + nav list)."""
         return self._chrome(site_name, site_name, branding, media_base, nav, base_path, f"    {main_html}",
-                            meta_description, meta_image)
+                            meta_description, meta_image, chrome=chrome)
 
     def render_site_css(self, blocks: bool = False, tokens: dict | None = None, *,
                         css_features=(), font_faces: str = "", derived_colors_css: str = "") -> str:
@@ -462,6 +485,7 @@ class TemplateRenderer(ABC):
         media_base: str,
         nav: str,
         base_path: str = "",
+        chrome: Chrome | None = None,
     ) -> str:
         """Render /blog/ index."""
         sb = base_path.rstrip("/")
@@ -472,7 +496,7 @@ class TemplateRenderer(ABC):
         )
         items = _list_or(items, "    <li>No posts yet.</li>\n")
         main = f'    <h2 class="page-title">Blog</h2>\n    <ul class="posts-list">\n{items}    </ul>'
-        return self._chrome("Blog", site_name, branding, media_base, nav, base_path, main)
+        return self._chrome("Blog", site_name, branding, media_base, nav, base_path, main, chrome=chrome)
 
     def render_post_detail(
         self,
@@ -484,6 +508,7 @@ class TemplateRenderer(ABC):
         tenant_slug: str = "",
         site_id: str = "",
         base_path: str = "",
+        chrome: Chrome | None = None,
     ) -> str:
         """Render /posts/{slug}/ detail (body is rich text → sanitized)."""
         body = post.get("body", "") or ""
@@ -499,7 +524,7 @@ class TemplateRenderer(ABC):
             f'    <div class="content post-body">{sanitize_html(body_rewritten)}</div>'
         )
         return self._chrome(post.get("title", ""), site_name, branding, media_base, nav, base_path, main,
-                            meta_desc, meta_img)
+                            meta_desc, meta_img, chrome=chrome)
 
     def render_events(
         self,
@@ -509,6 +534,7 @@ class TemplateRenderer(ABC):
         media_base: str,
         nav: str,
         base_path: str = "",
+        chrome: Chrome | None = None,
     ) -> str:
         """Render /events/ page."""
         items = "".join(
@@ -519,7 +545,7 @@ class TemplateRenderer(ABC):
         )
         items = _list_or(items, "    <li>No events yet.</li>\n")
         main = f'    <h2 class="page-title">Events</h2>\n    <ul class="events-list">\n{items}    </ul>'
-        return self._chrome("Events", site_name, branding, media_base, nav, base_path, main)
+        return self._chrome("Events", site_name, branding, media_base, nav, base_path, main, chrome=chrome)
 
     def render_gallery(
         self,
@@ -529,6 +555,7 @@ class TemplateRenderer(ABC):
         media_base: str,
         nav: str,
         base_path: str = "",
+        chrome: Chrome | None = None,
     ) -> str:
         """Render /gallery/ page."""
         items = "".join(
@@ -538,7 +565,7 @@ class TemplateRenderer(ABC):
         )
         items = _list_or(items, "    <p>No media yet.</p>\n")
         main = f'    <h2 class="page-title">Gallery</h2>\n    <div class="media-gallery">\n{items}    </div>'
-        return self._chrome("Gallery", site_name, branding, media_base, nav, base_path, main)
+        return self._chrome("Gallery", site_name, branding, media_base, nav, base_path, main, chrome=chrome)
 
     def render_404(
         self,
@@ -547,6 +574,7 @@ class TemplateRenderer(ABC):
         media_base: str,
         nav: str,
         base_path: str = "",
+        chrome: Chrome | None = None,
     ) -> str:
         """Render template-aware 404 page (Task 1.127)."""
         sb = base_path.rstrip("/")
@@ -555,4 +583,4 @@ class TemplateRenderer(ABC):
             '    <p>The page you requested could not be found.</p>\n'
             f'    <p><a href="{sb}/">Return to home</a></p>'
         )
-        return self._chrome("Page not found", site_name, branding, media_base, nav, base_path, main)
+        return self._chrome("Page not found", site_name, branding, media_base, nav, base_path, main, chrome=chrome)

@@ -18,7 +18,7 @@ def test_css_for_every_renderer_includes_block_styles():
         assert resp["headers"]["Access-Control-Allow-Origin"] == "*"
         assert resp["body"] == get_renderer(slug).canvas_css()  # items 1-3 + every CSS module (ADR-0004 §5.4)
         assert resp["body"].startswith(get_renderer(slug).render_site_css(blocks=True)) and ".b-section" in resp["body"]
-        assert ".b-hero" in resp["body"]
+        assert ".b-hero" in resp["body"] and ".site-header--sticky" in resp["body"]  # T-43 chrome module
 
 
 def test_css_needs_no_auth_or_tenant():

@@ -15,6 +15,7 @@ import os
 from datetime import datetime, timezone
 
 from request_context import HttpError, RequestContext, respond
+from site_chrome import pinned_chrome  # noqa: F401 (re-exported for callers and tests)
 from site_compiler import CompiledSiteBundle, SiteSnapshot, compile_site
 from site_storage import S3_MEDIA_BUCKET, FontStoragePort, S3SiteStorageAdapter, SiteStoragePort
 from tenant_store import DynamoDBTenantStore
@@ -255,7 +256,7 @@ def _compile_inputs(store, tenant_slug: str, site: dict) -> tuple[dict, dict, st
         # (pre-T-32a) sites render with V0001, the seeded migration of the old template.
         version = store.get_template_version(template_id, int(site.get("template_version") or 1))
         if version:
-            template = {**template, "tokens": dict(version.get("tokens") or {})}
+            template = {**template, "tokens": dict(version.get("tokens") or {}), **pinned_chrome(version)}
     features = _resolve_features(store.get_tenant(tenant_slug) or {})
     return template, features, os.environ.get("CLOUDFRONT_MEDIA_URL", "/media/")
 
