@@ -15,6 +15,7 @@ from site_compiler import compile_site
 from templates import TEMPLATE_RENDERERS
 from templates.base_layout import blocks_css
 from templates.css_modules import CSS_MODULES
+from templates.site_style import derived_colors_css, effective_colors
 from tests.test_site_compiler import html_files, make_snapshot, parse
 
 CTX = RenderContext.build(tenant_slug="acme", site_id="s1",
@@ -246,7 +247,10 @@ def test_sections_module_appended_only_when_used(slug):
     assert plain.endswith(blocks_css()) and "b-section" not in plain
     styled = compile_site(_site(_doc(_with({"bg": "tint"})), slug))
     css = styled.files["style.css"].decode()
-    assert css.startswith(plain) and css.endswith(CSS_MODULES["sections"])
+    # Item 7 (T-41): the sections module reads the derived colours, so they follow it once.
+    derived = derived_colors_css(effective_colors(None, None, None, TEMPLATE_RENDERERS[slug].DEFAULT_COLORS))
+    assert css.startswith(plain) and css.endswith(CSS_MODULES["sections"] + derived)
+    assert css.count("--brand-on-primary:") == 1
     assert 'class="b-section b-section--bg-tint"' in html_files(styled)["about/index.html"]
     draft = html_files(compile_site(_site(_doc(_with({"bg": "tint"})), slug), mode="draft"))["about/index.html"]
     assert CSS_MODULES["sections"] in draft  # inlined in draft pages

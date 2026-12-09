@@ -1,0 +1,23 @@
+{
+ "description": "No style: effective colours from legacy 8-digit/4-digit branding (alpha dropped); derived colours only (as when a sections/chrome module is used).",
+ "template": "business-generic",
+ "style": null,
+ "tokens": null,
+ "legacy_branding": {
+  "primary_color": "#1d4ed8cc",
+  "background_color": "#ffff",
+  "text_color": "#12345"
+ },
+ "force_derived": true,
+ "defaults": {
+  "primary": "#2563eb",
+  "secondary": "#3b82f6",
+  "bg": "#fafbfc",
+  "text": "#1f2937",
+  "surface": "#ffffff",
+  "border": "#e5e7eb",
+  "muted": "#6b7280",
+  "heading": "#1e3a5f"
+ },
+ "palette_css": ""
+}

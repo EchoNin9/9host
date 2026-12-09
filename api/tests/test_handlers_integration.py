@@ -949,3 +949,85 @@ def test_site_delete_removes_its_media_only(api):
     assert call("DELETE", f"/api/tenant/sites/{gone}", owner(api))[0] == 204
     keys = [o["Key"] for o in s3.list_objects_v2(Bucket="9host-media").get("Contents", [])]
     assert keys == [f"acme/{kept}/b.png"]
+
+
+# ---------------------------------------------------------------------------
+# T-41: site style (ADR-0004 §1.1, §1.4, §7)
+# ---------------------------------------------------------------------------
+
+
+def test_site_style_put_get_normalizes_and_lists_omit_it(api):
+    site_id = create_site(api, slug="styled")
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"style": {
+        "primary": "#ABC", "bg": "#FFFFFF", "body_font": "inter", "radius": "default", "button": "pill", "accent": ""}})
+    assert code == 200, body
+    assert body["site"]["style"] == {"primary": "#aabbcc", "bg": "#ffffff", "body_font": "inter", "button": "pill"}
+    code, body = call("GET", f"/api/tenant/sites/{site_id}", owner(api))
+    assert body["site"]["style"]["primary"] == "#aabbcc"
+    code, body = call("GET", "/api/tenant/sites", owner(api))
+    assert all("style" not in s for s in body["sites"])
+    # PUT replaces the whole object; {} is valid; null removes the attribute.
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"style": {"radius": "lg"}})
+    assert body["site"]["style"] == {"radius": "lg"}
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"style": {}})
+    assert body["site"]["style"] == {}
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"style": None})
+    assert code == 200 and "style" not in body["site"]
+    assert "style" not in api.table.get_item(Key={"pk": "TENANT#acme", "sk": f"SITE_META#{site_id}"})["Item"]
+    # A PUT without `style` leaves it alone.
+    call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"style": {"spacing": "compact"}})
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"name": "Renamed"})
+    assert body["site"]["style"] == {"spacing": "compact"}
+
+
+@pytest.mark.parametrize("style,path", [
+    ({"primary": "#12"}, "style.primary"),
+    ({"primary": "url(x)"}, "style.primary"),
+    ({"bg": "#fff;}"}, "style.bg"),
+    ({"text": "</style>"}, "style.text"),
+    ({"accent": "expression(1)"}, "style.accent"),
+    ({"body_font": "x" * 100}, "style.body_font"),
+    ({"body_font": "caveat"}, "style.body_font"),
+    ({"radius": "huge"}, "style.radius"),
+    ({"colour": "#fff"}, "style.colour"),
+    ("blue", "style"),
+])
+def test_site_style_rejects_invalid_with_path(api, style, path):
+    site_id = create_site(api, slug="bad-style")
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"style": style, "name": "Nope"})
+    assert code == 400 and body["path"] == path, body
+    row = api.table.get_item(Key={"pk": "TENANT#acme", "sk": f"SITE_META#{site_id}"})["Item"]
+    assert "style" not in row and row["name"] == "Band"  # nothing written
+
+
+def test_site_style_write_strips_legacy_branding_and_refuses_legacy_colours(api):
+    site_id = create_site(api, slug="brandy")
+    call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"branding": {
+        "logo_s3_key": "acme/x/logo.png", "primary_color": "#ff0000", "font_family": "Arial"}})
+    api.table.update_item(Key={"pk": "TENANT#acme", "sk": f"SITE_META#{site_id}"},  # older data
+                          UpdateExpression="SET branding.text_color = :t", ExpressionAttributeValues={":t": "#000"})
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"style": {"primary": "#123456"}})
+    assert code == 200 and body["site"]["branding"] == {"logo_s3_key": "acme/x/logo.png"}
+    # Legacy colour/font on a styled site: 400 with the field path.
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"branding": {"primary_color": "#ff0000"}})
+    assert code == 400 and body == {"error": "This site uses Site style; edit colours and fonts there.",
+                                    "path": "branding.primary_color"}
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"branding": {"font_family": "Lato"}})
+    assert code == 400 and body["path"] == "branding.font_family"
+    # A logo-only save (the card omits empty values) keeps working.
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api),
+                      body={"branding": {"logo_s3_key": "acme/x/new.png", "primary_color": ""}})
+    assert code == 200 and body["site"]["branding"] == {"logo_s3_key": "acme/x/new.png"}
+
+
+def test_site_style_and_legacy_colour_in_one_put_fails(api):
+    site_id = create_site(api, slug="both")
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api),
+                      body={"style": {"primary": "#123456"}, "branding": {"primary_color": "#ff0000"}})
+    assert code == 400 and body["path"] == "branding.primary_color"
+    assert "style" not in api.table.get_item(Key={"pk": "TENANT#acme", "sk": f"SITE_META#{site_id}"})["Item"]
+    # Removing style returns the site to legacy branding: the legacy writer works again.
+    call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"style": {}})
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api),
+                      body={"style": None, "branding": {"primary_color": "#ff0000"}})
+    assert code == 200 and body["site"]["branding"] == {"primary_color": "#ff0000"}

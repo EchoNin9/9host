@@ -1,0 +1,8 @@
+
+/* Derived colours (ADR-0004 §1.2) */
+:root{--brand-on-primary:#111827;--brand-tint:#faf8ee;--brand-primary-ink:#6f6744}
+
+/* Site style (ADR-0004 §1.2) */
+:root{--brand-primary:#facc15}
+.b-button{color:var(--brand-on-primary)}
+.b-button{background:transparent;color:var(--brand-primary-ink);border:2px solid var(--brand-primary, var(--template-primary, #2563eb));padding:calc(0.65rem - 2px) calc(1.4rem - 2px)}

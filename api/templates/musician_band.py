@@ -10,6 +10,18 @@ from .base_layout import TemplateRenderer, rich_text_content_css
 class MusicianBandRenderer(TemplateRenderer):
     """Dark theme with accent colors, sidebar-style nav, tour dates grid."""
 
+    # :root has no --template-heading; headings inherit text.
+    DEFAULT_COLORS = {
+        "primary": "#e11d48",
+        "secondary": "#7c3aed",
+        "bg": "#0f0f0f",
+        "text": "#f5f5f5",
+        "surface": "#1a1a1a",
+        "border": "#333333",
+        "muted": "#a3a3a3",
+        "heading": "#f5f5f5",
+    }
+
     def render_css(self) -> str:
         return """
 /* Musician/Band template — dark theme, bold hero, tour dates, gallery focus */

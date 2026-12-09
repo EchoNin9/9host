@@ -10,6 +10,18 @@ from .base_layout import TemplateRenderer, rich_text_content_css
 class PersonalTechRenderer(TemplateRenderer):
     """Light theme, monospace accents, clean typography."""
 
+    # :root has no --template-heading; headings inherit text.
+    DEFAULT_COLORS = {
+        "primary": "#58a6ff",
+        "secondary": "#3fb950",
+        "bg": "#0e1117",
+        "text": "#c9d1d9",
+        "surface": "#161b22",
+        "border": "#30363d",
+        "muted": "#8b949e",
+        "heading": "#c9d1d9",
+    }
+
     def render_css(self) -> str:
         return """
 /* Personal Tech template — dark IDE theme, monospace accents, project cards */

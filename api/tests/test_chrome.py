@@ -75,6 +75,16 @@ def footer_of(html: str) -> str:
     return re.search(r"<footer .*?</footer>", html, re.S).group(0)
 
 
+# The chrome module reads the derived colours, so style.css carries the §1.2 block (§5.4 item 7).
+DERIVED_RE = re.compile(r"\n/\* Derived colours \(ADR-0004 §1\.2\) \*/\n:root\{[^}]*\}\n")
+
+
+def derived_block(css: str) -> str:
+    found = DERIVED_RE.findall(css)
+    assert len(found) == 1, "style.css must carry exactly one derived-colour block"
+    return found[0]
+
+
 def golden(name: str, html: str, ext: str = "html"):
     path = GOLDENS / f"{name}.{ext}"
     if os.environ.get("UPDATE_CHROME_GOLDENS"):
@@ -277,8 +287,9 @@ def test_every_template_supports_every_layout(slug):
             assert f"site-header--{layout}" in html and f"site-footer--{f_layout}" in html
             css = bundle.files["style.css"].decode()
             renderer = TEMPLATE_RENDERERS[slug]()
-            assert css == renderer.render_site_css(blocks=True, css_features=("chrome",))
-            assert css.endswith(CHROME_CSS) and css.count("Chrome v2") == 1
+            derived = derived_block(css)
+            assert css == renderer.render_site_css(blocks=True, css_features=("chrome",), derived_colors_css=derived)
+            assert css.endswith(CHROME_CSS + derived) and css.count("Chrome v2") == 1
 
 
 def test_split_with_fewer_than_two_items_renders_centered():
@@ -412,7 +423,8 @@ def test_no_inline_style_or_script_from_this_feature():
 def test_chrome_module_only_when_v2():
     plain = compile_site(snap()).files["style.css"].decode()
     v2 = compile_site(snap(site_extra={"footer": {}})).files["style.css"].decode()
-    assert "Chrome v2" not in plain and v2 == plain + CSS_MODULES["chrome"]
+    assert "Chrome v2" not in plain and not DERIVED_RE.search(plain)
+    assert v2 == plain + CSS_MODULES["chrome"] + derived_block(v2)
     assert v2.index(".b-hero") < v2.index("Chrome v2")
 
 

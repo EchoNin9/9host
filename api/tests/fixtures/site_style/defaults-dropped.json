@@ -1,0 +1,24 @@
+{
+ "description": "Every value at its default or empty: nothing emitted.",
+ "template": "business-generic",
+ "style": {
+  "radius": "default",
+  "spacing": "default",
+  "button": "solid",
+  "primary": ""
+ },
+ "tokens": null,
+ "legacy_branding": null,
+ "force_derived": false,
+ "defaults": {
+  "primary": "#2563eb",
+  "secondary": "#3b82f6",
+  "bg": "#fafbfc",
+  "text": "#1f2937",
+  "surface": "#ffffff",
+  "border": "#e5e7eb",
+  "muted": "#6b7280",
+  "heading": "#1e3a5f"
+ },
+ "palette_css": ""
+}

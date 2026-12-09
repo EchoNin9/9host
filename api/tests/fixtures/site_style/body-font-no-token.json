@@ -1,0 +1,21 @@
+{
+ "description": "body_font only, no heading token: no re-assert.",
+ "template": "personal-resume",
+ "style": {
+  "body_font": "jetbrains-mono"
+ },
+ "tokens": null,
+ "legacy_branding": null,
+ "force_derived": false,
+ "defaults": {
+  "primary": "#2563eb",
+  "secondary": "#0c4a6e",
+  "bg": "#fafafa",
+  "text": "#334155",
+  "surface": "#ffffff",
+  "border": "#e2e8f0",
+  "muted": "#64748b",
+  "heading": "#0f172a"
+ },
+ "palette_css": ""
+}

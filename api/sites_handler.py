@@ -32,6 +32,7 @@ from request_context import RequestContext, respond
 from site_chrome import MAX_SITE_SETTINGS_BYTES, settings_size, validate_site_footer, validate_site_header
 from site_compiler import chrome_preview
 from reserved_slugs import is_reserved_slug, reserved_slug_error
+from site_style import validate_style
 from template_schema import presets_from_store
 from tenant_store import DynamoDBTenantStore
 from tier_config import max_sites, tier_rank
@@ -40,6 +41,10 @@ SITE_SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]$")
 BASE_PATH = "/api/tenant/sites"
 MANAGE_ROLES = ("admin", "manager")
 EDITORS = ("blocks", "richtext")  # site.editor (ADR-0003 §4); absent = "richtext"
+# Legacy branding colour/font keys: ignored at render once a site has `style`, removed on a style write
+# (ADR-0004 §1.4). logo_s3_key stays in branding (identity, not style).
+LEGACY_STYLE_KEYS = ("primary_color", "secondary_color", "background_color", "text_color", "font_family")
+SITE_STYLE_ERROR = "This site uses Site style; edit colours and fonts there."
 
 
 def pinned_template_version(site: dict) -> int | None:
@@ -51,8 +56,8 @@ def pinned_template_version(site: dict) -> int | None:
 
 
 def _site_to_response(site: dict, head: dict | None = None, detail: bool = False) -> dict:
-    """Site JSON. ``detail`` (single-site GET/PUT/POST) adds the raw header/footer settings;
-    the list endpoint leaves them out (ADR-0004 §1.1)."""
+    """Site JSON. ``detail`` (single-site GET/PUT/POST) adds the raw site settings (style,
+    header, footer); the list endpoint leaves them out (ADR-0004 §1.1)."""
     pinned = pinned_template_version(site)
     published = (head or {}).get("published_version") or 0
     out = {
@@ -72,7 +77,7 @@ def _site_to_response(site: dict, head: dict | None = None, detail: bool = False
     if isinstance(site.get("branding"), dict):
         out["branding"] = site["branding"]
     if detail:
-        for key in CHROME_FIELDS:
+        for key in ("style", *CHROME_FIELDS):
             if isinstance(site.get(key), dict):
                 out[key] = site[key]
     return out
@@ -92,8 +97,11 @@ def _validated_chrome(store, tenant_slug: str, site_id: str, key: str, value) ->
     return out
 
 
-def _apply_chrome(store, tenant_slug: str, site_id: str, site: dict, body: dict) -> dict | None:
-    """Apply header/footer from a PUT body to ``site`` in place. Returns a 400 response or None."""
+def _apply_chrome(store, tenant_slug: str, site_id: str, site: dict, body: dict,
+                  check_size: bool = True) -> dict | None:
+    """Apply header/footer from a PUT body to ``site`` in place. Returns a 400 response or None.
+    ``check_size=False`` leaves the §7 32 KB check to the caller, which runs it once every field of
+    the request (e.g. ``style``) is applied, never on a mixed old/new state."""
     try:
         for key in CHROME_FIELDS:
             if key not in body:
@@ -104,7 +112,7 @@ def _apply_chrome(store, tenant_slug: str, site_id: str, site: dict, body: dict)
                 site[key] = _validated_chrome(store, tenant_slug, site_id, key, body[key])
     except DocValidationError as e:
         return respond(400, {"error": e.message, "path": e.path})
-    if settings_size(site) > MAX_SITE_SETTINGS_BYTES:
+    if check_size and settings_size(site) > MAX_SITE_SETTINGS_BYTES:
         return respond(400, {"error": "Site settings larger than 32 KB", "path": ""})
     return None
 
@@ -216,7 +224,15 @@ def _update_site(store, tenant_slug: str, site_id: str, body: dict) -> dict:
     if not site:
         return respond(404, {"error": "Site not found."})
     old_slug = site.get("slug", "")
-    err = _apply_chrome(store, tenant_slug, site_id, site, body)
+    if not isinstance(body, dict):
+        return respond(400, {"error": "Body must be a JSON object."})
+    style_written = "style" in body
+    if style_written:
+        try:
+            style = validate_style(body["style"])
+        except DocValidationError as e:
+            return respond(400, {"error": e.message, "path": e.path})
+    err = _apply_chrome(store, tenant_slug, site_id, site, body, check_size=False)  # size: after style
     if err:
         return err
 
@@ -263,6 +279,26 @@ def _update_site(store, tenant_slug: str, site_id: str, body: dict) -> dict:
             site["branding"] = clean
         else:
             site.pop("branding", None)
+    if style_written:
+        if style is None:
+            site.pop("style", None)  # back to legacy branding
+        else:
+            site["style"] = style
+    if isinstance(site.get("style"), dict):
+        # ADR-0004 §1.4: a legacy colour/font written to a styled site (in this request) is refused;
+        # stale legacy values are removed, so they can never resurface.
+        sent = body.get("branding") if isinstance(body.get("branding"), dict) else {}
+        for key in ("primary_color", "font_family"):
+            if sent.get(key) not in (None, ""):
+                return respond(400, {"error": SITE_STYLE_ERROR, "path": f"branding.{key}"})
+        old = site.get("branding") if isinstance(site.get("branding"), dict) else {}
+        branding = {k: v for k, v in old.items() if k not in LEGACY_STYLE_KEYS}
+        if branding:
+            site["branding"] = branding
+        else:
+            site.pop("branding", None)
+    if settings_size(site) > MAX_SITE_SETTINGS_BYTES:
+        return respond(400, {"error": "Site settings larger than 32 KB", "path": ""})
 
     site["updated_at"] = datetime.now(timezone.utc).isoformat()
     site = store.put_site(tenant_slug, site)
@@ -345,7 +381,8 @@ def sites_handler(ctx: RequestContext) -> dict:
         if len(parts) == 2 and parts[1] == "preview":
             return _preview_site(store, tenant_slug, site_id, ctx.query("template") or ctx.query("template_id"))
         site = store.get_site(tenant_slug, site_id) if len(parts) == 1 else None
-        return respond(200, {"site": _site_to_response(site, head(site), detail=True)}) if site else respond(404, {"error": "Site not found."})
+        return (respond(200, {"site": _site_to_response(site, head(site), detail=True)}) if site
+                else respond(404, {"error": "Site not found."}))
 
     if method not in ("POST", "PUT", "PATCH", "DELETE"):
         return respond(405, {"error": "Method not allowed."})

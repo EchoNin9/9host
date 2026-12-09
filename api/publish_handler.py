@@ -97,6 +97,8 @@ def _build_snapshot(
     site = dict(site_item)
     if not features.get("branding", True) or not isinstance(site.get("branding"), dict):
         site["branding"] = {}
+    if not features.get("branding", True):
+        site.pop("style", None)  # ADR-0004 §1.1: site style is gated with the branding module
     content = _collect_content(table, tenant_slug, site_id, published_only=published_only)
     return SiteSnapshot(
         tenant_slug=tenant_slug,

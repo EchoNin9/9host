@@ -53,19 +53,33 @@ def test_corpus_shape():
     assert len(FIXTURES["edge--branding-8-digit-hex"].site["branding"]["primary_color"]) == 9
 
 
+# Fixtures whose style.css carries any of ADR-0004 §5.4 slots 6-8 (catalogue fonts, derived
+# colours, site style) and so link a versioned style.css; every other fixture keeps the plain link.
+FONT_FIXTURES = {"edge--fonts-schema-2-two-fonts", "style--business-generic-all-keys",
+                 "style--musician-band-tokens-light-primary"}
+VERSIONED_FIXTURES = FONT_FIXTURES | {
+    "sections--business-generic-legacy-branding", "sections--musician-band-tokens-no-branding",
+    "sections--personal-tech-style-colour",
+}
+
+
 def test_font_fixture_loads_two_catalogue_fonts_and_others_load_none():
-    """T-42: only the font fixture emits @font-face and a versioned style.css link."""
+    """T-42: only fixtures using catalogue fonts emit @font-face. T-41: fonts, derived colours or
+    site style version the style.css link; fixtures using none of them keep the plain link."""
     for name, snap in FIXTURES.items():
         live = golden.compile_site(snap, mode="live")
         pages = [b for p, b in live.files.items() if p.endswith(".html")]
         if name == "edge--fonts-schema-2-two-fonts":
             assert snap.template["tokens_schema"] == 2 and snap.site["editor"] == "blocks"
-            assert live.font_files and live.files["style.css"].count(b"@font-face") == len(live.font_files)
             for family in (b'@font-face{font-family:"Playfair Display"', b'@font-face{font-family:"Inter"'):
                 assert family in live.files["style.css"]
-            assert all(b"/style.css?v=" in b and b'href="/style.css"' not in b for b in pages)
+        if name in FONT_FIXTURES:
+            assert live.font_files and live.files["style.css"].count(b"@font-face") == len(live.font_files), name
         else:
             assert live.font_files == () and b"@font-face" not in live.files.get("style.css", b""), name
+        if name in VERSIONED_FIXTURES:
+            assert all(b"/style.css?v=" in b and b'href="/style.css"' not in b for b in pages), name
+        else:
             assert all(b"style.css?v=" not in b for b in pages), name
 
 

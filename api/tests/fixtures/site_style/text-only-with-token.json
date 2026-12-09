@@ -1,0 +1,24 @@
+{
+ "description": "Only text set, template token bg/primary in play.",
+ "template": "personal-tech",
+ "style": {
+  "text": "#e2e8f0"
+ },
+ "tokens": {
+  "primary": "#ff00aa",
+  "bg": "#101010"
+ },
+ "legacy_branding": null,
+ "force_derived": false,
+ "defaults": {
+  "primary": "#58a6ff",
+  "secondary": "#3fb950",
+  "bg": "#0e1117",
+  "text": "#c9d1d9",
+  "surface": "#161b22",
+  "border": "#30363d",
+  "muted": "#8b949e",
+  "heading": "#c9d1d9"
+ },
+ "palette_css": ""
+}

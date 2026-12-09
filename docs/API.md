@@ -90,9 +90,21 @@ API Gateway HTTP API — routes require `Authorization: Bearer <token>` (Cognito
 
 **POST /api/tenant/sites** — Create site. Body: `{"name": "My Site", "slug": "my-site", "status": "draft"}`. slug optional (auto from name). status: draft | published.
 
-**GET /api/tenant/sites/{id}** — Get site. Response: `{"site": {...}}`
+**GET /api/tenant/sites/{id}** — Get site. Response: `{"site": {...}}`. Single-site responses (GET and PUT) include the raw `style` when it is set. The list endpoint does not.
 
-**PUT /api/tenant/sites/{id}** — Update site. Body: `{"name", "slug", "status"}` (all optional).
+**PUT /api/tenant/sites/{id}** — Update site. Body: `{"name", "slug", "status", "template_id", "editor", "branding", "style"}` (all optional).
+
+- **`style` (T-41, ADR-0004 §1)**
+  - An object replaces the whole stored style. Fields are described in `docs/SCHEMA.md`.
+  - `null` removes it, and the site returns to legacy branding.
+  - Omitting `style` leaves it unchanged.
+  - Values are normalized: colours become lower-case `#rrggbb`. Empty values and enum defaults (`radius: default`, `spacing: default`, `button: solid`) are dropped.
+  - Validation errors return `400 {"error": "<message>", "path": "style.<key>"}`. Example messages: `unknown field`, `must be a #rgb or #rrggbb colour`, `unknown font`, `font cannot be used for body text`, `must be one of …`. Nothing is written.
+- **Legacy branding on a styled site**
+  - A successful `style` write removes the legacy colour/font keys from `branding` and keeps `logo_s3_key`.
+  - While the site has `style`, a non-empty `branding.primary_color` or `branding.font_family` returns `400 {"error": "This site uses Site style; edit colours and fonts there.", "path": "branding.primary_color"}`. This includes a request that sends `style` too.
+  - A logo-only `branding` save still works.
+- **Size limit:** site settings (`style`, and later `header`/`footer`/`nav`) larger than 32 KB return `400 {"error": "Site settings larger than 32 KB", "path": ""}`.
 
 `PUT` also accepts `header` and `footer` (T-43, ADR-0004 §3). Both are **sparse per-site overrides**:
 an object replaces the stored object, an omitted key leaves it alone, and `null` removes it (the site

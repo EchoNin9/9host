@@ -1,0 +1,297 @@
+/**
+ * Site style mirror (ADR-0004 §1.2) of api/templates/colors.py and api/templates/site_style.py.
+ *
+ * Python output is the truth. This mirror only previews (the Style panel, T-46); it never writes CSS
+ * that gets stored. The shared goldens api/tests/fixtures/site_style/*.json -> *.css are checked by
+ * pytest and vitest, so any drift in the colour maths or the emitted text fails both suites.
+ */
+import fontCatalog from "./font-catalog.json"
+
+export type Rgb = [number, number, number]
+export type SiteStyle = Partial<Record<StyleKey, string>>
+export type StyleKey = (typeof STYLE_KEYS)[number]
+export interface EffectiveColors {
+  primary: string
+  bg: string
+  text: string
+}
+export interface Palette {
+  on_primary: string
+  tint: string
+  primary_ink: string
+  surface: string
+  border: string
+  muted: string
+  heading: string
+}
+
+const WHITE = "#ffffff"
+const DARK_TEXT = "#111827"
+const AA = 4.5
+
+export const COLOR_KEYS = ["primary", "secondary", "accent", "bg", "text"] as const
+export const FONT_KEYS = { heading_font: "heading", body_font: "body" } as const
+export const ENUMS = {
+  radius: ["default", "none", "sm", "md", "lg"],
+  spacing: ["default", "compact", "normal", "relaxed"],
+  button: ["solid", "outline", "pill", "soft"],
+} as const
+export const STYLE_KEYS = [...COLOR_KEYS, "heading_font", "body_font", "radius", "spacing", "button"] as const
+const RADIUS: Record<string, string> = { none: "0", sm: "4px", md: "8px", lg: "16px" }
+const SPACING: Record<string, string> = { compact: "0.75rem", normal: "1rem", relaxed: "1.375rem" }
+const STYLE_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
+const HEX_RE = /^#([0-9a-fA-F]{3,8})$/
+const TOKEN_FONT_RE = /^[A-Za-z0-9 ,'-]{1,100}$/ // base_layout._FONT_RE
+const LEGACY_COLOR_KEYS = { primary: "primary_color", bg: "background_color", text: "text_color" } as const
+
+interface CatalogFont {
+  key: string
+  family: string
+  roles: string[]
+  stack: string
+}
+const FONTS: Record<string, CatalogFont> = Object.fromEntries(
+  (fontCatalog.fonts as CatalogFont[]).map((f) => [f.key, f]),
+)
+
+/** fonts.catalog.font_family_css: '"Family", <stack>', or the stack alone for system fonts. */
+export function fontFamilyCss(font: CatalogFont): string {
+  return font.family ? `"${font.family}", ${font.stack}` : font.stack
+}
+
+export function fontFor(key: unknown, role: "heading" | "body"): CatalogFont | null {
+  const font = typeof key === "string" && Object.hasOwn(FONTS, key) ? FONTS[key] : null
+  return font && font.roles.includes(role) ? font : null
+}
+
+// --- colour maths (api/templates/colors.py) -------------------------------------------------------
+
+export function parseHex(value: unknown): Rgb | null {
+  const m = typeof value === "string" ? HEX_RE.exec(value) : null
+  if (!m) return null
+  const d = m[1]
+  if (d.length === 3 || d.length === 4) return [0, 1, 2].map((i) => parseInt(d[i] + d[i], 16)) as Rgb
+  if (d.length === 6 || d.length === 8) return [0, 2, 4].map((i) => parseInt(d.slice(i, i + 2), 16)) as Rgb
+  return null
+}
+
+export function toHex(rgb: Rgb | number[]): string {
+  return "#" + rgb.map((c) => c.toString(16).padStart(2, "0")).join("")
+}
+
+export function normalizeHex(value: unknown): string | null {
+  const rgb = parseHex(value)
+  return rgb ? toHex(rgb) : null
+}
+
+function lin(v: number): number {
+  const c = v / 255
+  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+}
+
+export function luminance(color: string): number {
+  const [r, g, b] = parseHex(color)!
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+}
+
+export function contrast(a: string, b: string): number {
+  const la = luminance(a)
+  const lb = luminance(b)
+  const [hi, lo] = la >= lb ? [la, lb] : [lb, la]
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+function toOklab(color: string): [number, number, number] {
+  const [r, g, b] = parseHex(color)!.map(lin)
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ]
+}
+
+function gamma(c: number): number {
+  return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055
+}
+
+function fromOklab([L, a, b]: [number, number, number]): string {
+  const l_ = L + 0.3963377774 * a + 0.2158037573 * b
+  const m_ = L - 0.1055613458 * a - 0.0638541728 * b
+  const s_ = L - 0.0894841775 * a - 1.291485548 * b
+  const l = l_ * l_ * l_
+  const m = m_ * m_ * m_
+  const s = s_ * s_ * s_
+  const rgb = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ]
+  return toHex(rgb.map((c) => Math.floor(Math.min(1, Math.max(0, gamma(c))) * 255 + 0.5)))
+}
+
+export function mix(a: string, b: string, t: number): string {
+  if (t <= 0) return normalizeHex(a)!
+  if (t >= 1) return normalizeHex(b)!
+  const la = toOklab(a)
+  const lb = toOklab(b)
+  return fromOklab([0, 1, 2].map((i) => la[i] + (lb[i] - la[i]) * t) as [number, number, number])
+}
+
+export function onColor(primary: string): string {
+  const white = contrast(WHITE, primary)
+  if (white >= AA) return WHITE
+  return white >= contrast(DARK_TEXT, primary) ? WHITE : DARK_TEXT
+}
+
+export function step(color: string, against: string[], text: string): string {
+  for (let i = 0; i <= 10; i++) {
+    const candidate = mix(color, text, i / 10)
+    if (against.every((c) => contrast(candidate, c) >= AA)) return candidate
+  }
+  return normalizeHex(text)!
+}
+
+export function tint(bg: string, primary: string): string {
+  return mix(bg, primary, luminance(bg) > 0.2 ? 0.08 : 0.14)
+}
+
+export function muted(bg: string, text: string): string {
+  for (let k = 0; k < 7; k++) {
+    const candidate = mix(bg, text, (70 + 5 * k) / 100)
+    if (contrast(candidate, bg) >= AA) return candidate
+  }
+  return normalizeHex(text)!
+}
+
+export function derivePalette(primary: string, bg: string, text: string): Palette {
+  const t = tint(bg, primary)
+  return {
+    on_primary: onColor(primary),
+    tint: t,
+    primary_ink: step(primary, [bg, t], text),
+    surface: mix(bg, text, 0.04),
+    border: mix(bg, text, 0.14),
+    muted: muted(bg, text),
+    heading: normalizeHex(text)!,
+  }
+}
+
+// --- site style CSS (api/templates/site_style.py) ------------------------------------------------
+
+const HEADING_SELECTORS =
+  "h1,h2,h3,h4,h5,h6,.site-title,.page-title,.hero-title,.content h1,.content h2,.content h3," +
+  ".content h4,.content h5,.content h6,.b-hero__heading"
+const RADIUS_SELECTORS = ".b-button,.b-cta,.b-hero__image,.b-image img,.b-gallery__img,.b-embed__frame"
+const SPACE = "var(--brand-space, var(--template-spacing))"
+const RHYTHM =
+  `.b-hero{padding:calc(${SPACE} * 3) 1.5rem;margin-bottom:calc(${SPACE} * 2)}\n` +
+  `.b-cta{padding:calc(${SPACE} * 2) 1.5rem;margin-bottom:calc(${SPACE} * 1.5)}\n` +
+  `.b-richtext,.b-image,.b-gallery,.b-columns,.b-postlist,.b-eventlist,.b-linklist,.b-embed` +
+  `{margin-bottom:calc(${SPACE} * 1.5)}\n` +
+  `.b-columns{gap:calc(${SPACE} * 1.5)}\n` +
+  `.b-gallery{gap:${SPACE}}\n` +
+  `.b-divider{margin:calc(${SPACE} * 2) 0}\n`
+const PRIMARY = "var(--brand-primary, var(--template-primary, #2563eb))"
+const BUTTONS: Record<string, string> = {
+  outline:
+    `.b-button{background:transparent;color:var(--brand-primary-ink);border:2px solid ${PRIMARY};` +
+    "padding:calc(0.65rem - 2px) calc(1.4rem - 2px)}\n",
+  pill: ".b-button{border-radius:999px}\n",
+  soft: ".b-button{background:var(--brand-tint);color:var(--brand-primary-ink)}\n",
+}
+
+function cleanValue(key: StyleKey, value: unknown): string | null {
+  if (typeof value !== "string" || value === "") return null
+  if ((COLOR_KEYS as readonly string[]).includes(key)) return STYLE_COLOR_RE.test(value) ? normalizeHex(value) : null
+  if (key === "heading_font" || key === "body_font") return fontFor(value, FONT_KEYS[key]) ? value : null
+  const choices = ENUMS[key as keyof typeof ENUMS] as readonly string[]
+  return choices.slice(1).includes(value) ? value : null
+}
+
+/** Known, valid, non-default keys only; null when there is no style object. */
+export function cleanStyle(style: unknown): SiteStyle | null {
+  if (!style || typeof style !== "object" || Array.isArray(style)) return null
+  const out: SiteStyle = {}
+  for (const key of STYLE_KEYS) {
+    const v = cleanValue(key, (style as Record<string, unknown>)[key])
+    if (v !== null) out[key] = v
+  }
+  return out
+}
+
+function firstColor(...candidates: unknown[]): string | null {
+  for (const c of candidates) {
+    const h = normalizeHex(c)
+    if (h !== null) return h
+  }
+  return null
+}
+
+export function effectiveColors(
+  style: SiteStyle | null,
+  legacyBranding: Record<string, unknown> | null,
+  tokens: Record<string, unknown> | null,
+  defaults: Record<string, string>,
+): EffectiveColors {
+  const legacy = style === null && legacyBranding ? legacyBranding : {}
+  const tok = tokens ?? {}
+  const pick = (key: "primary" | "bg" | "text") =>
+    firstColor(style?.[key], legacy[LEGACY_COLOR_KEYS[key]], tok[key], defaults[key])!
+  return { primary: pick("primary"), bg: pick("bg"), text: pick("text") }
+}
+
+export function wantsDerivedColors(style: SiteStyle | null): boolean {
+  if (!style || Object.keys(style).length === 0) return false
+  return COLOR_KEYS.some((k) => k in style) || style.button === "outline" || style.button === "soft"
+}
+
+export function derivedColorsCss(eff: EffectiveColors): string {
+  const p = derivePalette(eff.primary, eff.bg, eff.text)
+  return (
+    "\n/* Derived colours (ADR-0004 §1.2) */\n" +
+    `:root{--brand-on-primary:${p.on_primary};--brand-tint:${p.tint};--brand-primary-ink:${p.primary_ink}}\n`
+  )
+}
+
+function tokenHeadingFont(tokens: Record<string, unknown> | null): boolean {
+  const v = tokens?.heading_font
+  return typeof v === "string" && TOKEN_FONT_RE.test(v)
+}
+
+/** Site style variables and rule sets; "" for null or {}. `style` must already be clean. */
+export function siteStyleCss(
+  style: SiteStyle | null,
+  eff: EffectiveColors,
+  tokens: Record<string, unknown> | null,
+  paletteCss = "",
+): string {
+  if (!style || Object.keys(style).length === 0) return ""
+  const v: string[] = []
+  if (style.primary) v.push(`--brand-primary:${style.primary}`)
+  if (style.secondary) v.push(`--brand-secondary:${style.secondary}`, "--template-secondary:var(--brand-secondary)")
+  if (style.accent) v.push(`--brand-accent:${style.accent}`)
+  const bgText = "bg" in style || "text" in style
+  if (bgText) {
+    for (const k of ["bg", "text"] as const) if (style[k]) v.push(`--brand-${k}:${style[k]}`)
+    const p = derivePalette(eff.primary, eff.bg, eff.text)
+    for (const k of ["surface", "border", "muted", "heading"] as const) v.push(`--template-${k}:${p[k]}`)
+  }
+  if (style.body_font) v.push(`--brand-font:${fontFamilyCss(fontFor(style.body_font, "body")!)}`)
+  if (style.heading_font) v.push(`--brand-heading-font:${fontFamilyCss(fontFor(style.heading_font, "heading")!)}`)
+  if (style.radius) v.push(`--brand-radius:${RADIUS[style.radius]}`)
+  if (style.spacing) v.push(`--brand-space:${SPACING[style.spacing]}`)
+
+  let css = "\n/* Site style (ADR-0004 §1.2) */\n"
+  if (v.length) css += ":root{" + v.join(";") + "}\n"
+  if (style.primary) css += ".b-button{color:var(--brand-on-primary)}\n"
+  if (bgText) css += paletteCss
+  if (style.heading_font) css += HEADING_SELECTORS + "{font-family:var(--brand-heading-font)}\n"
+  else if (style.body_font && tokenHeadingFont(tokens)) css += "h1,h2,h3,h4{font-family:var(--template-heading-font)}\n"
+  if (style.radius) css += RADIUS_SELECTORS + "{border-radius:var(--brand-radius, var(--template-radius))}\n"
+  if (style.spacing) css += RHYTHM
+  if (style.button && style.button in BUTTONS) css += BUTTONS[style.button]
+  return css
+}

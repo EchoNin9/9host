@@ -3,6 +3,7 @@
 import pytest
 
 from publish_handler import _compile_inputs, pinned_chrome
+from site_chrome import MAX_SITE_SETTINGS_BYTES, settings_size, validate_site_footer
 from tenant_store import DynamoDBTenantStore
 from tests.test_handlers_integration import api, call, cognito, create_site, owner, rsa_key, superadmin, tuser  # noqa: F401
 
@@ -65,6 +66,35 @@ def test_put_rejects_settings_over_32kb(api):
         {"label": "l" * 100, "link": {"kind": "external", "url": "https://example.com/" + "p" * 1500}}] * 8}] * 4}
     code, resp = put(api, site_id, {"footer": big})
     assert code == 400 and resp == {"error": "Site settings larger than 32 KB", "path": ""}
+
+
+def test_put_size_check_uses_post_update_style(api):
+    """§7: the 32 KB limit applies to the settings the PUT leaves behind. Shrinking style while growing
+    header/footer in one request must not be checked against the old style (mixed old/new state)."""
+    site_id = create_site(api)
+    full_style = {"primary": "#112233", "secondary": "#223344", "accent": "#334455", "bg": "#fefefe",
+                  "text": "#111111", "heading_font": "figtree", "body_font": "inter", "radius": "lg",
+                  "spacing": "relaxed", "button": "soft"}
+    assert put(api, site_id, {"style": full_style})[0] == 200
+    header = {"sticky": True, "layout": "split"}
+    link = {"label": "l" * 100, "link": {"kind": "external", "path": "", "new_tab": False,
+                                         "url": "https://example.com/" + "p" * 800}}  # stored (normalized) form
+
+    def footer(pad):
+        return {"columns": [{"heading": "h" * 60, "links": [link] * 8}] * 4,
+                "social": [{"network": "github", "url": "https://github.com/" + "a" * pad}]}
+
+    pad = MAX_SITE_SETTINGS_BYTES - settings_size({"style": {}, "header": header, "footer": footer(0)})
+    final = {"style": {}, "header": header, "footer": footer(pad)}
+    assert validate_site_footer(footer(pad)) == footer(pad)
+    assert settings_size(final) == MAX_SITE_SETTINGS_BYTES
+    assert settings_size({**final, "style": full_style}) > MAX_SITE_SETTINGS_BYTES  # old style + new chrome
+    code, resp = put(api, site_id, {"header": header, "footer": footer(pad)})  # keeps the large style
+    assert code == 400 and resp == {"error": "Site settings larger than 32 KB", "path": ""}
+    code, body = put(api, site_id, final)
+    assert code == 200, body
+    saved = stored(api, site_id)
+    assert saved["style"] == {} and saved["header"] == header and saved["footer"] == footer(pad)
 
 
 def test_footer_links_to_own_host_become_internal(api, monkeypatch):
