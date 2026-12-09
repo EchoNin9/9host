@@ -16,8 +16,10 @@ import {
   type BlockItem,
   type BlockLink,
   type MediaRef,
+  type PostRow,
 } from "@/editor/block-env"
 import { normalizeSection, sectionClasses } from "@/editor/section"
+import { variantProps } from "@/editor/variants"
 
 type P = Record<string, unknown>
 type Cta = { label?: string; link?: BlockLink | null } | null | undefined
@@ -36,6 +38,8 @@ export const BLOCK_DEFAULTS: Record<string, P> = {
   LinkList: { heading: "", items: [] },
   Embed: { provider: "youtube", embed_id: "", title: "" },
 }
+
+const DATE_RE = /^(\d{4}-\d{2}-\d{2})/
 
 export const SLOTS = ["col_0", "col_1", "col_2"] as const
 
@@ -80,6 +84,32 @@ function anchor(link: BlockLink | null | undefined, label: unknown, env: BlockEn
   )
 }
 
+/** PostList / EventList `display: cards` (Python _list_mods). */
+function listMods(block: string, p: P) {
+  return p.display === "cards" ? ` b-${block}--cards b-${block}--cols-${p.per_row}` : ""
+}
+
+/** The post's featured image, only when it is one of this site's media rows (never a raw URL). */
+function postImage(x: PostRow, env: BlockEnv) {
+  const key = x.featured_image_s3_key
+  if (!key) return null
+  for (const row of env.media.values()) {
+    if (row.s3_key !== key) continue
+    const [src] = mediaSrc({ media_id: row.id }, env)
+    return src ? <img className="b-postlist__image" src={src} alt="" loading="lazy" /> : null
+  }
+  return null
+}
+
+function postDate(x: PostRow) {
+  const m = DATE_RE.exec(String(x.date || x.published_at || x.created_at || ""))
+  return m ? (
+    <time className="b-postlist__date" dateTime={m[1]}>
+      {m[1]}
+    </time>
+  ) : null
+}
+
 function titleCase(s: string) {
   return s.replace(/\w+/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase())
 }
@@ -95,16 +125,29 @@ export function renderBlock(
   slot: (name: (typeof SLOTS)[number]) => ReactNode
 ): ReactElement | null {
   if (!(type in BLOCK_DEFAULTS)) return null
-  const p = withDefaults(type, raw)
+  const v = variantProps(type, raw)
+  if (!v) return null // Python's validate rejects the block, so render_doc skips it
+  const p = { ...withDefaults(type, raw), ...v }
   switch (type) {
     case "Hero": {
+      // Split needs a resolved image (otherwise the stacked markup); the background image is `section`.
       const cta = p.cta as Cta
-      return (
-        <section className={`b-hero b-hero--${str(p.align)}`}>
-          {img(p.image, env, "b-hero__image")}
+      const cta2 = p.cta2 as Cta
+      const image = img(p.image, env, "b-hero__image")
+      const split = p.layout !== "stacked" && !!image
+      const body = (
+        <>
           {heading("b-hero__heading", p.heading)}
           {str(p.subheading) && <p className="b-hero__subheading">{str(p.subheading)}</p>}
           {anchor(cta?.link, cta?.label, env, "b-button b-hero__cta")}
+          {anchor(cta2?.link, cta2?.label, env, "b-button b-button--alt b-hero__cta")}
+        </>
+      )
+      const mods = (split ? ` b-hero--${p.layout}` : "") + (p.height !== "auto" ? ` b-hero--h-${p.height}` : "")
+      return (
+        <section className={`b-hero b-hero--${str(p.align)}${mods}`}>
+          {image}
+          {split ? <div className="b-hero__body">{body}</div> : body}
         </section>
       )
     }
@@ -131,10 +174,19 @@ export function renderBlock(
       const figs = refs
         .map((r, i) => {
           const image = img(r, env, "b-gallery__img")
-          return image && <figure key={`${r?.media_id}-${i}`}>{image}</figure>
+          const caption = p.captions === true && image ? mediaSrc(r, env)[1]?.caption : ""
+          return (
+            image && (
+              <figure key={`${r?.media_id}-${i}`}>
+                {image}
+                {caption && <figcaption>{caption}</figcaption>}
+              </figure>
+            )
+          )
         })
         .filter(Boolean)
-      return figs.length ? <div className={`b-gallery b-gallery--${p.columns}`}>{figs}</div> : null
+      const mods = (p.layout !== "grid" ? " b-gallery--masonry" : "") + (p.aspect !== "auto" ? ` b-gallery--aspect-${p.aspect}` : "")
+      return figs.length ? <div className={`b-gallery b-gallery--${p.columns}${mods}`}>{figs}</div> : null
     }
     case "Columns": {
       const count = p.count === 3 ? 3 : 2
@@ -142,10 +194,16 @@ export function renderBlock(
     }
     case "CallToAction": {
       const btn = p.button as Cta
-      return (
-        <section className={`b-cta b-cta--${str(p.variant)}`}>
+      const head = (
+        <>
           {heading("b-cta__heading", p.heading)}
           {str(p.text) && <p className="b-cta__text">{str(p.text)}</p>}
+        </>
+      )
+      const mods = (p.layout !== "centered" ? ` b-cta--${p.layout}` : "") + (p.tone !== "default" ? ` b-cta--tone-${p.tone}` : "")
+      return (
+        <section className={`b-cta b-cta--${str(p.variant)}${mods}`}>
+          {p.layout === "split" ? <div className="b-cta__body">{head}</div> : head}
           {anchor(btn?.link, btn?.label, env, "b-button")}
         </section>
       )
@@ -161,14 +219,16 @@ export function renderBlock(
         .slice(0, Number(p.count))
       const base = env.basePath.replace(/\/+$/, "")
       return (
-        <section className="b-postlist">
+        <section className={`b-postlist${listMods("postlist", p)}`}>
           {heading("b-postlist__heading", p.heading)}
           {posts.length ? (
             <ul className="b-postlist__list">
               {posts.map((x) => (
                 <li key={x.slug}>
+                  {p.show_image === true && postImage(x, env)}
                   <a href={`${base}/posts/${x.slug}/`}>{x.title || x.slug}</a>
-                  {x.excerpt && <p className="b-postlist__excerpt">{x.excerpt}</p>}
+                  {p.show_date === true && postDate(x)}
+                  {p.show_excerpt === true && x.excerpt && <p className="b-postlist__excerpt">{x.excerpt}</p>}
                 </li>
               ))}
             </ul>
@@ -183,14 +243,20 @@ export function renderBlock(
         .sort((a, b) => (String(a.event_date ?? "") < String(b.event_date ?? "") ? -1 : String(a.event_date ?? "") > String(b.event_date ?? "") ? 1 : 0))
         .slice(0, Number(p.count))
       return (
-        <section className="b-eventlist">
+        <section className={`b-eventlist${listMods("eventlist", p)}`}>
           {heading("b-eventlist__heading", p.heading)}
           {events.length ? (
             <ul className="b-eventlist__list">
               {events.map((e, i) => (
                 <li key={i}>
-                  <strong>{e.title ?? ""}</strong> <span className="b-eventlist__date">{e.event_date ?? ""}</span>
-                  {e.venue && (
+                  <strong>{e.title ?? ""}</strong>
+                  {p.show_date === true && (
+                    <>
+                      {" "}
+                      <span className="b-eventlist__date">{e.event_date ?? ""}</span>
+                    </>
+                  )}
+                  {p.show_venue === true && e.venue && (
                     <>
                       {" "}
                       <span className="b-eventlist__venue">{e.venue}</span>
