@@ -451,11 +451,13 @@ class TemplateRenderer(ABC):
                             meta_description, meta_image, chrome=chrome)
 
     def render_site_css(self, blocks: bool = False, tokens: dict | None = None, *,
-                        css_features=(), derived_colors_css: str = "") -> str:
-        """The site's style.css, in the fixed ADR-0004 §5.4 order:
+                        css_features=(), font_faces: str = "", derived_colors_css: str = "") -> str:
+        """The site's style.css, in the fixed ADR-0004 §5.4 order. This is its single
+        concatenation point:
 
         1. ``render_css()``  2. ``blocks_css()`` and 3. ``template_tokens_css`` (block-editor sites)
-        4. schema-2 token CSS (T-47)  5. used CSS modules, sorted by key  6. ``font_face_css`` (T-42)
+        4. schema-2 token CSS (T-47)  5. used CSS modules, sorted by key  6. ``font_faces``
+        (``fonts.catalog.font_face_css`` for the catalogue fonts the site uses, §2.4)
         7. ``derived_colors_css``  8. ``site_style_css`` (T-41).
 
         Items 4-8 are "" when unused, so a site using none of them is byte-identical.
@@ -464,7 +466,7 @@ class TemplateRenderer(ABC):
         if blocks:
             css += blocks_css() + template_tokens_css(tokens)
         css += "".join(self.module_css(key) for key in sorted(css_features))
-        return css + derived_colors_css
+        return css + font_faces + derived_colors_css
 
     def module_css(self, key: str) -> str:
         """A shared CSS module (``templates.css_modules.CSS_MODULES``); renderers may override one."""
