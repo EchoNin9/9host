@@ -14,6 +14,7 @@ import { PAIRINGS, PALETTES, type FontPairing, type StylePalette } from "@/edito
 import { useFontSamples } from "./font-samples"
 
 const HEX_INPUT_RE = /^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
+const FULL_HEX_RE = /^#?[0-9a-fA-F]{6}$/
 
 const TILE =
   "flex w-full flex-col overflow-hidden rounded-lg border border-input bg-card text-left transition-[border-color,box-shadow] " +
@@ -212,7 +213,9 @@ export function ColorField({
           className="h-9 w-[5.75rem] font-mono text-xs uppercase"
           onChange={(e) => {
             setDraft(e.target.value)
-            if (HEX_INPUT_RE.test(e.target.value.trim())) commit(e.target.value)
+            // Live-apply only a complete #rrggbb: a 3-digit prefix of a longer value must not
+            // expand (#1d4 -> #11dd44) mid-typing. Short forms apply on blur or Enter.
+            if (FULL_HEX_RE.test(e.target.value.trim())) commit(e.target.value)
           }}
           onBlur={(e) => commit(e.target.value)}
           onKeyDown={(e) => {

@@ -71,11 +71,26 @@ describe("SiteStylePanel", () => {
   it("a hex entry writes a normalized colour; an invalid one is not written", async () => {
     const { onSave, save } = setup({ style: {} })
     fireEvent.change(hex("Accent"), { target: { value: "#F5A" } })
+    fireEvent.blur(hex("Accent"))
     fireEvent.change(hex("Text"), { target: { value: "red" } })
     fireEvent.blur(hex("Text"))
     expect(screen.getByText(/use a hex colour/i)).toBeTruthy()
     await act(async () => fireEvent.click(save()))
     expect(lastBody(onSave)).toEqual({ style: { accent: "#ff55aa" }, branding: {} })
+  })
+
+  it("typing a 6-digit hex one key at a time is not cut short by the 3-digit form", async () => {
+    const { onSave, save } = setup({ style: {} })
+    const input = hex("Primary")
+    let typed = ""
+    for (const ch of "#1d4ed8") {
+      typed = input.value + ch
+      fireEvent.change(input, { target: { value: typed } })
+    }
+    expect(input.value).toBe("#1d4ed8")
+    fireEvent.blur(input)
+    await act(async () => fireEvent.click(save()))
+    expect(lastBody(onSave)).toEqual({ style: { primary: "#1d4ed8" }, branding: {} })
   })
 
   it("radius, spacing, button and font pickers write closed-enum values and catalogue keys", async () => {

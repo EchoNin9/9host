@@ -180,7 +180,13 @@ export function templateDefaults(renderer: string): Record<string, string> {
 /**
  * CSS appended after the template's canvas stylesheet in the preview. `style` null means the
  * site has no style yet (legacy branding path). The canvas stylesheet carries every CSS module,
- * so derived colours are always emitted, as on the editor canvas.
+ * so derived colours are always emitted, as on the editor canvas (published style.css emits
+ * them only when a colour/button style or a sections/chrome module asks for them; the rules
+ * that read them are module rules, so the visible result is the same).
+ *
+ * Known limit: the editor does not have the pinned template version's tokens (as on the
+ * canvas), so effective colours resolve style -> renderer DEFAULT_COLORS. A site whose
+ * version sets colour or schema-2 font tokens can differ in those inherited values.
  */
 export function previewCss(style: SiteStyle | null, branding: Record<string, unknown> | null, renderer: string): string {
   const defaults = templateDefaults(renderer)
