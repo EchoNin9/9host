@@ -266,6 +266,11 @@ function Editor({ siteId, pagePath, templateSlug, loaded, backTo, canPreview, on
           setMessage((m) => (m?.tone === "danger" ? null : m))
         } else if (r.path) {
           setMessage({ tone: "danger", title: r.error, where: describeDocPath(doc, r.path) })
+        } else if (r.status === 404 && !isNewRef.current) {
+          // Deleted elsewhere since we loaded it. Say so, and don't quietly re-create it.
+          const error = "This page was deleted in another tab or by someone else. Your changes here are not saved."
+          setMessage({ tone: "danger", title: error })
+          return toOutcome({ ...r, error })
         }
         return toOutcome(r)
       },

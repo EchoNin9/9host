@@ -200,6 +200,19 @@ describe("page editor autosave", () => {
     expect(saveState()).toBe("saved")
   })
 
+  it("a page deleted elsewhere: autosave 404 shows Save failed with a clear message and does not re-create it", async () => {
+    putResponder = () => json({ error: "Page not found." }, 404)
+    await openEditor()
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }))
+    await advance(2100)
+    await advance(0)
+    expect(statusText()).toBe("Save failed")
+    expect(screen.getByText(/This page was deleted in another tab or by someone else/)).toBeTruthy()
+    // Not retried on its own, and never silently re-created with a POST.
+    await advance(30000)
+    expect(writes().map((w) => w.call)).toEqual(["PUT /api/tenant/sites/s1/pages/about"])
+  })
+
   it("a network failure shows Offline", async () => {
     putResponder = () => Promise.reject(new TypeError("Failed to fetch"))
     await openEditor()
