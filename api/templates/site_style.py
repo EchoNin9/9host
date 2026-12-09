@@ -45,6 +45,9 @@ _RHYTHM = (
     f".b-gallery{{gap:{_SPACE}}}\n"
     f".b-divider{{margin:calc({_SPACE} * 2) 0}}\n"
 )
+# The rhythm rule set is shared with the token-driven one (templates.tokens_v2, ADR-0004 §1.5): with
+# spacing 1rem it reproduces blocks_css() exactly.
+RHYTHM_RULES = _RHYTHM
 _PRIMARY = "var(--brand-primary, var(--template-primary, #2563eb))"  # as blocks_css .b-button
 BUTTONS = {
     "outline": (f".b-button{{background:transparent;color:var(--brand-primary-ink);border:2px solid {_PRIMARY};"

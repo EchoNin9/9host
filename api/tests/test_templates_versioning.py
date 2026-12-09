@@ -79,11 +79,12 @@ def test_head_create_only_conflicts(store):
 def test_token_validation():
     good = {"primary": "#ff0000", "secondary": "#0f0", "bg": "#ffffff", "text": "#111111",
             "heading_font": "Georgia, 'Times New Roman'", "body_font": "Inter", "radius": "8px", "spacing": "1.5rem"}
-    assert validate_tokens(good) == good
+    assert validate_tokens(good, schema=1) == good  # pre-T-47 rule: free-text fonts (schema 2: test_tokens_v2)
     for bad in ({"primary": "red"}, {"primary": "#fff;}body{x:y"}, {"radius": "100px"}, {"radius": "8em"},
                 {"spacing": "1rem;"}, {"body_font": "x</style>"}, {"nope": "#fff"}, {"primary": 3}):
-        with pytest.raises(DocValidationError):
-            validate_tokens(bad)
+        for schema in (1, 2):
+            with pytest.raises(DocValidationError):
+                validate_tokens(bad, schema=schema)
     css = template_tokens_css({"primary": "#ff0000", "radius": "8px", "bg": "url(x)"})
     assert "--template-primary: #ff0000;" in css and "--template-radius: 8px;" in css and "url(" not in css
 
@@ -137,16 +138,17 @@ def test_seed_migrates_legacy_heads_once():
                     "name": "Edited", "tier_required": t["tier_required"], "components": t["components"]})
     store.writes.clear()
 
-    assert seed_templates.seed(store, dry_run=True) == {"heads_created": 0, "heads_updated": 5, "versions_created": 5}
+    assert seed_templates.seed(store, dry_run=True) == {"heads_created": 0, "heads_updated": 5, "versions_created": 5,
+                                                         "token_versions_created": 5}
     assert store.writes == []
 
     counts = seed_templates.seed(store)
-    assert counts == {"heads_created": 0, "heads_updated": 5, "versions_created": 5}
-    assert len(store.writes) == 10
+    assert counts == {"heads_created": 0, "heads_updated": 5, "versions_created": 5, "token_versions_created": 5}
+    assert len(store.writes) == 20  # + V0002 and its head latest_version (T-47)
     assert all(pk == "TENANT#_platform" and sk.startswith("TEMPLATE#") for pk, sk in store.items)
     head = store.get_template("personal-tech")
     assert head["name"] == "Edited"  # never overwritten
-    assert (head["base_renderer"], head["latest_version"], head["published_version"]) == ("personal-tech", 1, 1)
+    assert (head["base_renderer"], head["latest_version"], head["published_version"]) == ("personal-tech", 2, 1)
     v1 = store.get_template_version("personal-tech", 1)
     presets = {p: json.loads(d) for p, d in v1["page_presets"].items()}
     assert sorted(presets) == ["_home", "about", "contact", "projects"]  # "blog" is compiler-generated
@@ -154,16 +156,19 @@ def test_seed_migrates_legacy_heads_once():
     validate_page_presets(presets)
 
     store.writes.clear()
-    assert seed_templates.seed(store) == {"heads_created": 0, "heads_updated": 0, "versions_created": 0}
+    assert seed_templates.seed(store) == {"heads_created": 0, "heads_updated": 0, "versions_created": 0,
+                                          "token_versions_created": 0}
     assert store.writes == []
 
 
 def test_seed_creates_missing_templates_and_is_idempotent_on_dynamodb(dynamodb_table):
     store = DynamoDBTenantStore(dynamodb_table)
-    assert seed_templates.seed(store) == {"heads_created": 5, "heads_updated": 0, "versions_created": 5}
+    assert seed_templates.seed(store) == {"heads_created": 5, "heads_updated": 0, "versions_created": 5,
+                                          "token_versions_created": 5}
     before = sorted(json.dumps(i, default=str, sort_keys=True) for i in dynamodb_table.scan()["Items"])
-    assert len(before) == 10
-    assert seed_templates.seed(store) == {"heads_created": 0, "heads_updated": 0, "versions_created": 0}
+    assert len(before) == 15
+    assert seed_templates.seed(store) == {"heads_created": 0, "heads_updated": 0, "versions_created": 0,
+                                          "token_versions_created": 0}
     assert sorted(json.dumps(i, default=str, sort_keys=True) for i in dynamodb_table.scan()["Items"]) == before
 
 

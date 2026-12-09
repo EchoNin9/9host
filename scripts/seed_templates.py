@@ -11,6 +11,12 @@ For each template below, in the TENANT#_platform partition only:
   - version TEMPLATE#{slug}#V#0001 missing -> write it (conditional put; never overwritten).
     Presets come from components.pages: one placeholder RichText block per section
     ("home" -> "_home"; compiler-generated paths like "blog" are skipped).
+  - version TEMPLATE#{slug}#V#0002 (T-47, ADR-0004 §1.5): the template's real design tokens
+    (renderer DEFAULT_TOKENS, tokens_schema 2), same presets and the same legacy header/footer as
+    V0001, so a site that updates to it changes only by the token CSS. Written only when the
+    head's latest_version is 1 (no superadmin-authored versions yet); latest_version then becomes 2.
+    published_version is never touched: publishing V0002, and updating sites to it, stay a
+    superadmin decision in the admin UI. Sites pinned to V0001 are unaffected.
 Idempotent: a second run performs no writes.
 
 Usage:
@@ -27,6 +33,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
 from datetime import datetime, timezone  # noqa: E402
 
 from template_schema import GENERATED_PATHS, presets_to_store, validate_version  # noqa: E402
+from templates import TEMPLATE_RENDERERS  # noqa: E402
 
 TEMPLATES = [
     {
@@ -149,6 +156,20 @@ def v1_version(t: dict, now: str) -> dict:
     # already store (ADR-0004 §3.2: only versions written from T-43 on switch to chrome v2).
     version["header"] = dict(V0001_HEADER)
     version["footer"] = {**V0001_FOOTER, "links": []}
+    # ...and no tokens_schema: V0001 stores exactly what it stored before T-47 (ADR-0004 §0, §1.5).
+    version.pop("tokens_schema", None)
+    version["created_at"] = now
+    return version
+
+
+def v2_version(t: dict, now: str) -> dict:
+    """V0002: the renderer's DEFAULT_TOKENS as a tokens_schema 2 version (ADR-0004 §1.5). Chrome
+    stays V0001's legacy header/footer, so updating a site to V0002 changes only its token CSS."""
+    renderer = TEMPLATE_RENDERERS[t["slug"]]
+    version = validate_version({"tokens": dict(renderer.DEFAULT_TOKENS), "page_presets": v1_presets(t["components"])})
+    version["page_presets"] = presets_to_store(version["page_presets"])
+    version["header"] = dict(V0001_HEADER)
+    version["footer"] = {**V0001_FOOTER, "links": []}
     version["created_at"] = now
     return version
 
@@ -156,7 +177,7 @@ def v1_version(t: dict, now: str) -> dict:
 def seed(store, dry_run: bool = False, now: str | None = None) -> dict:
     """Migrate/seed every template through TenantStore. Returns write counts (planned on dry run)."""
     now = now or datetime.now(timezone.utc).isoformat()
-    counts = {"heads_created": 0, "heads_updated": 0, "versions_created": 0}
+    counts = {"heads_created": 0, "heads_updated": 0, "versions_created": 0, "token_versions_created": 0}
     tag = "[dry-run] " if dry_run else ""
     for t in TEMPLATES:
         slug = t["slug"]
@@ -188,7 +209,23 @@ def seed(store, dry_run: bool = False, now: str | None = None) -> dict:
             counts["versions_created"] += 1
             if not dry_run:
                 store.put_template_version(slug, v1_version(t, now), n=1)
+        _seed_v2(store, t, head, now, dry_run, tag, counts)
     return counts
+
+
+def _seed_v2(store, t: dict, head: dict | None, now: str, dry_run: bool, tag: str, counts: dict) -> None:
+    slug = t["slug"]
+    if store.get_template_version(slug, 2) is not None:
+        return
+    latest = int((head or {}).get("latest_version") or 1)
+    if latest > 1:  # a superadmin already authored V0002+: never guess, report it
+        print(f"  {tag}skip {slug} V0002 tokens: head is at V{latest:04d} without a V0002")
+        return
+    print(f"  {tag}write {slug} V0002 (design tokens, tokens_schema 2)")
+    counts["token_versions_created"] += 1
+    if not dry_run:
+        store.put_template_version(slug, v2_version(t, now), n=2)
+        store.update_template_head(slug, {"latest_version": 2})
 
 
 def main(argv=None) -> int:

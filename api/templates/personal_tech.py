@@ -4,11 +4,47 @@ Personal Tech template (Task 1.113).
 Clean, code-friendly, project cards. For developer/tech portfolios.
 """
 
-from .base_layout import TemplateRenderer, rich_text_content_css
+from .base_layout import ACCENT, TemplateRenderer, radius_css, rich_text_content_css, space_css
+
+
+_R = "8px"
+
+
+def _r(k: str = "1") -> str:
+    return radius_css(_R, k)
 
 
 class PersonalTechRenderer(TemplateRenderer):
     """Light theme, monospace accents, clean typography."""
+
+    # V0002 tokens (ADR-0004 §1.5). 'Segoe UI', system-ui body -> system-sans (the same face on
+    # Windows, macOS, Linux and Android). No heading_font: the 'SF Mono', 'Fira Code', 'Cascadia
+    # Code' stack has no catalogue equivalent, so --template-mono stays the fallback.
+    DEFAULT_TOKENS = {
+        "primary": "#58a6ff", "secondary": "#3fb950", "accent": "#58a6ff", "bg": "#0e1117", "text": "#c9d1d9",
+        "body_font": "system-sans", "radius": _R, "spacing": "1rem",
+    }
+    RADIUS_BASE = _R
+
+    def tokens_v2_css(self) -> str:
+        """Body and heading fonts (code, nav and captions stay monospace), corner radii, hero/main
+        padding and the accent prompt glyphs."""
+        return (
+            "body{font-family:var(--brand-font, var(--template-body-font, 'Segoe UI', system-ui, -apple-system, "
+            "sans-serif))}\n"
+            ".site-title,.hero-title,.page-title,.content h1,.content h2,.content h3,.content h4"
+            "{font-family:var(--template-heading-font, var(--template-mono))}\n"
+            f".page-title::before,.page-nav li a::before{{color:{ACCENT}}}\n"
+            f".site-logo,.content code{{border-radius:{_r('0.5')}}}\n"
+            f".site-nav a,.content img{{border-radius:{_r('0.75')}}}\n"
+            f".content blockquote{{border-radius:0 {_r('0.75')} {_r('0.75')} 0}}\n"
+            f".page-nav li a,.content pre,.posts-list li,.events-list li,.media-gallery figure"
+            f"{{border-radius:{_r()}}}\n"
+            f".hero{{padding:{space_css('4')} {space_css('2')}}}\n"
+            f".main-content{{padding:{space_css('2.5')} {space_css('1.5')}}}\n"
+            f"@media (max-width: 768px){{.hero{{padding:{space_css('2.5')} {space_css()}}}"
+            f".main-content{{padding:{space_css('1.5')} {space_css()}}}}}\n"
+        )
 
     # :root has no --template-heading; headings inherit text.
     DEFAULT_COLORS = {

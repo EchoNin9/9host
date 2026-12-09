@@ -4,11 +4,43 @@ Business Generic template (Task 1.113).
 Features grid, team section, CTA. For generic business sites.
 """
 
-from .base_layout import TemplateRenderer, rich_text_content_css
+from .base_layout import ACCENT, TemplateRenderer, radius_css, rich_text_content_css, space_css
+
+_R = "8px"
+
+
+def _r(k: str = "1") -> str:
+    return radius_css(_R, k)
 
 
 class BusinessGenericRenderer(TemplateRenderer):
     """Business style with features grid and team section."""
+
+    # V0002 tokens (ADR-0004 §1.5). Fonts: Georgia headings -> system-serif (Georgia first);
+    # 'Inter', system-ui body -> system-sans (system-ui first: Inter was named but never loaded).
+    DEFAULT_TOKENS = {
+        "primary": "#2563eb", "secondary": "#3b82f6", "accent": "#2563eb", "bg": "#fafbfc", "text": "#1f2937",
+        "heading_font": "system-serif", "body_font": "system-sans", "radius": _R, "spacing": "1rem",
+    }
+    RADIUS_BASE = _R
+
+    def tokens_v2_css(self) -> str:
+        """Fonts, corner radii, the hero/main padding and the events accent border as tokens."""
+        return (
+            "body{font-family:var(--brand-font, var(--template-body-font, 'Inter', system-ui, -apple-system, "
+            "sans-serif))}\n"
+            ".site-title,.hero-title,.page-title{font-family:var(--template-heading-font, 'Georgia', "
+            "'Times New Roman', serif)}\n"
+            f".site-logo{{border-radius:{_r('0.75')}}}\n"
+            f".page-nav a,.content img{{border-radius:{_r()}}}\n"
+            f".content blockquote{{border-radius:0 {_r('0.75')} {_r('0.75')} 0}}\n"
+            f".posts-list li,.media-gallery figure{{border-radius:{_r('1.25')}}}\n"
+            f".events-list li{{border-radius:{_r()};border-left-color:{ACCENT}}}\n"
+            f".hero{{padding:{space_css('5')} {space_css('2')}}}\n"
+            f".main-content{{padding:{space_css('2.5')} {space_css('2')}}}\n"
+            f"@media (max-width: 768px){{.hero{{padding:{space_css('3')} {space_css()}}}"
+            f".main-content{{padding:{space_css('1.5')} {space_css()}}}}}\n"
+        )
 
     DEFAULT_COLORS = {
         "primary": "#2563eb",

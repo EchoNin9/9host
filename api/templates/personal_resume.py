@@ -4,11 +4,46 @@ Personal Resume template (Task 1.113).
 Single-page feel, timeline, skills bars. For resume/CV sites.
 """
 
-from .base_layout import TemplateRenderer, rich_text_content_css
+from .base_layout import ACCENT, TemplateRenderer, radius_css, rich_text_content_css, space_css
+
+
+_R = "4px"
+
+
+def _r(k: str = "1") -> str:
+    return radius_css(_R, k)
 
 
 class PersonalResumeRenderer(TemplateRenderer):
     """Professional resume style with timeline and section dividers."""
+
+    # V0002 tokens (ADR-0004 §1.5). --template-font-serif (Georgia, Cambria, Times New Roman) ->
+    # system-serif; --template-font-sans ('Segoe UI', system-ui) -> system-sans. Radius 4px: the
+    # template's own card radius.
+    DEFAULT_TOKENS = {
+        "primary": "#2563eb", "secondary": "#0c4a6e", "accent": "#2563eb", "bg": "#fafafa", "text": "#334155",
+        "heading_font": "system-serif", "body_font": "system-sans", "radius": _R, "spacing": "1rem",
+    }
+    RADIUS_BASE = _R
+
+    def tokens_v2_css(self) -> str:
+        """The two font variables, corner radii, hero/main padding and the accent rules. The print
+        rules that these override are re-asserted after them."""
+        return (
+            ":root{--template-font-serif:var(--template-heading-font, 'Georgia', 'Cambria', 'Times New Roman', "
+            "serif);--template-font-sans:var(--template-body-font, 'Segoe UI', system-ui, -apple-system, "
+            "sans-serif)}\n"
+            f".site-header{{border-bottom-color:{ACCENT}}}\n"
+            f".site-nav a,.content img,.posts-list a,.events-list li,.media-gallery figure{{border-radius:{_r()}}}\n"
+            f".page-nav li a{{border-radius:{_r()};border-left-color:{ACCENT}}}\n"
+            f".content blockquote{{border-radius:0 {_r('1.5')} {_r('1.5')} 0}}\n"
+            f".hero{{padding:{space_css('3.5')} {space_css('2')}}}\n"
+            f".main-content{{padding:{space_css('2.5')} {space_css('2')}}}\n"
+            "@media print{.site-header{border-bottom-color:#000}.main-content{padding:0}"
+            ".page-nav li a{border-color:#999}}\n"
+            f"@media (max-width: 768px){{.hero{{padding:{space_css('2')} {space_css()}}}"
+            f".main-content{{padding:{space_css('1.5')} {space_css()}}}}}\n"
+        )
 
     DEFAULT_COLORS = {
         "primary": "#2563eb",

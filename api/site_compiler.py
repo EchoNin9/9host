@@ -13,6 +13,7 @@ Rich-text bodies are sanitized by the template renderers (Bug #8 stored XSS).
 
 snapshot.template may carry ``base_renderer`` and ``tokens`` (from the site's pinned template
 version, loaded by publish_handler); tokens become --template-* CSS for block-editor sites only.
+A ``tokens_schema: 2`` version (T-47, ADR-0004 §1.5) adds style.css item 4 (templates.tokens_v2).
 It may also carry the version's raw ``header``/``footer`` and ``chrome_v2_version`` (T-43).
 
 Chrome v2 (ADR-0004 §3.2) is used when the site has a ``header``/``footer``/``nav`` attribute, or
@@ -43,6 +44,7 @@ from templates.chrome import render_footer, render_header
 from templates.site_style import (
     clean_style, derived_colors_css, effective_colors, site_style_block, wants_derived_colors,
 )
+from templates.tokens_v2 import item3_tokens, schema2_token_css
 
 LIVE_BASE_PATH = ""
 DRAFT_BASE_PATH = "/preview"
@@ -156,7 +158,8 @@ def _derived_colors(snapshot: SiteSnapshot, renderer, tokens, css_features: set)
 
 
 def _version_css_link(pages_html: dict[str, str], css: str) -> dict[str, str]:
-    """Sites with any of §5.4 slots 6-8 (catalogue fonts, derived colours, site style) link
+    """Sites with any of §5.4 slots 4 and 6-8 (schema-2 token CSS, catalogue fonts, derived colours,
+    site style) link
     ``style.css?v=<12-hex>`` (sha256 of the stylesheet). style.css keeps its path while its content
     changes when the owner picks fonts or colours, so returning visitors must fetch a new URL.
     Sites using none of them keep the plain link (golden corpus).
@@ -290,15 +293,20 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
     text_files: dict[str, str] = {}
     if chrome:
         css_features.add("chrome")
+    # Schema-2 tokens (ADR-0004 §1.5, T-47): catalogue-key font tokens leave item 3 for item 4,
+    # which also carries the token-driven rule sets and the renderer's tokens_v2_css().
+    tokens_schema = template.get("tokens_schema") if use_blocks else None
+    tokens3 = item3_tokens(tokens, tokens_schema)
+    token_css = schema2_token_css(renderer, tokens, tokens_schema, site.get("style")) if use_blocks else ""
     derived = _derived_colors(snapshot, renderer, tokens, css_features)
-    style_css = site_style_block(renderer, style, tokens)
+    style_css = site_style_block(renderer, style, tokens3)
     css = renderer.render_site_css(
-        blocks=use_blocks, tokens=tokens, css_features=css_features, font_faces=font_faces,
-        derived_colors_css=derived, site_style_css=style_css,
+        blocks=use_blocks, tokens=tokens3, token_css=token_css, css_features=css_features,
+        font_faces=font_faces, derived_colors_css=derived, site_style_css=style_css,
     )
     if live:
         text_files["style.css"] = css
-        if font_faces or derived or style_css:  # §5.4 slots 6-8 change style.css in place
+        if token_css or font_faces or derived or style_css:  # §5.4 slots 4, 6-8 change style.css in place
             pages_html = _version_css_link(pages_html, css)
         text_files.update(pages_html)
         site_slug = (site.get("slug") or "").strip() or "site"

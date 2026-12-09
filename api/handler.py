@@ -46,6 +46,7 @@ from tenant_handler import get_tenant_handler, patch_tenant_handler, put_tenant_
 from tenant_store import DynamoDBTenantStore
 from tenant_users_handler import tenant_users_handler
 from templates import get_renderer
+from templates.tokens_v2 import pinned_tokens
 from templates_handler import get_templates_handler
 from tenants_handler import create_tenant_handler as self_serve_create_tenant_handler, get_tenants_handler
 from upload_handler import upload_url_handler
@@ -138,8 +139,9 @@ def _route_admin_tenants(event, context, path, method):
 
 
 def _route_template_css(event, context, path, method):
-    """GET /api/templates/{slug}/css — public template + block CSS for the editor canvas (ADR-0003 §2),
-    plus every shared CSS module (ADR-0004 §5.4: byte-identity is not promised for this endpoint)."""
+    """GET /api/templates/{slug}/css[?version=N] — public template + block CSS for the editor canvas
+    (ADR-0003 §2), plus every shared CSS module (ADR-0004 §5.4: byte-identity is not promised for
+    this endpoint) and, with ``version``, that template version's token CSS (§1.5)."""
     parts = [p for p in path[len("/api/templates/"):].split("/") if p]
     if len(parts) != 2 or parts[1] != "css":
         return respond(404, NOT_FOUND)
@@ -151,10 +153,22 @@ def _route_template_css(event, context, path, method):
         renderer = get_renderer((head or {}).get("base_renderer") or "")
     if renderer is None:
         return respond(404, {"error": "Template not found."})
+    # ?version=N (T-47): that platform template version's tokens, as a site pinned to it compiles
+    # them (items 3-4). Without it the output is the token-free canvas CSS, as before.
+    raw = ((event.get("queryStringParameters") or {}).get("version") or "").strip()
+    tokens = tokens_schema = None
+    if raw:
+        if not raw.isdigit() or not 0 < int(raw) < 10000:
+            return respond(400, {"error": "version must be a positive integer.", "path": "version"})
+        version = DynamoDBTenantStore().get_template_version(parts[0].lower(), int(raw))
+        if version is None:
+            return respond(404, {"error": "Template version not found."})
+        pinned = pinned_tokens(version)
+        tokens, tokens_schema = pinned["tokens"], pinned.get("tokens_schema")
     return {
         "statusCode": 200,
         "headers": {"Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=300"},
-        "body": renderer.canvas_css(),
+        "body": renderer.canvas_css(tokens, tokens_schema),
     }
 
 

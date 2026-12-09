@@ -1,8 +1,13 @@
 /**
- * Template data helpers (ADR-0003 §5, T-32b). Pure: mirrors api/templates/base_layout.py
- * (TEMPLATE_TOKENS regexes, template_tokens_css) and api/template_schema.py (preset paths)
- * so the admin editor validates and previews exactly what the backend accepts and emits.
+ * Template data helpers (ADR-0003 §5, T-32b; ADR-0004 §1.5, T-47). Pure: mirrors
+ * api/templates/base_layout.py (TEMPLATE_TOKENS regexes, template_tokens_css),
+ * api/template_schema.py (schema-2 token rules, preset paths) and api/templates/tokens_v2.py
+ * so the admin editor validates exactly what the backend accepts.
+ *
+ * Every version saved from T-47 on is `tokens_schema: 2`: font tokens are font-catalogue keys
+ * (heading or body role) and `accent` is a colour token.
  */
+import { fontFaceCss, fontFamilyCss, fontsForRole, getFont, type CatalogFont, type FontRole } from "@/editor/fonts"
 
 export const BASE_RENDERERS = [
   "business-generic",
@@ -19,40 +24,59 @@ const COLOR_RE = /^#[0-9a-fA-F]{3,8}$/
 const FONT_RE = /^[A-Za-z0-9 ,'-]{1,100}$/
 const LENGTH_RE = /^\d{1,2}(\.\d{1,2})?(px|rem)$/
 
-export type TokenKey = "primary" | "secondary" | "bg" | "text" | "heading_font" | "body_font" | "radius" | "spacing"
+export type TokenKey =
+  | "primary"
+  | "secondary"
+  | "bg"
+  | "text"
+  | "heading_font"
+  | "body_font"
+  | "radius"
+  | "spacing"
+  | "accent"
 export type Tokens = Partial<Record<TokenKey, string>>
 
-/** Order matches TEMPLATE_TOKENS (so the emitted CSS matches byte for byte). */
-export const TOKENS: { key: TokenKey; label: string; kind: "color" | "font" | "length"; re: RegExp; prop: string }[] = [
+type TokenDef = {
+  key: TokenKey
+  label: string
+  kind: "color" | "font" | "length"
+  re: RegExp
+  prop: string
+  role?: FontRole
+}
+
+/** Order matches TEMPLATE_TOKENS (so the emitted CSS matches byte for byte); accent is last. */
+export const TOKENS: TokenDef[] = [
   { key: "primary", label: "Primary", kind: "color", re: COLOR_RE, prop: "--template-primary" },
   { key: "secondary", label: "Secondary", kind: "color", re: COLOR_RE, prop: "--template-secondary" },
   { key: "bg", label: "Background", kind: "color", re: COLOR_RE, prop: "--template-bg" },
   { key: "text", label: "Text", kind: "color", re: COLOR_RE, prop: "--template-text" },
-  { key: "heading_font", label: "Heading font", kind: "font", re: FONT_RE, prop: "--template-heading-font" },
-  { key: "body_font", label: "Body font", kind: "font", re: FONT_RE, prop: "--template-body-font" },
+  { key: "heading_font", label: "Heading font", kind: "font", re: FONT_RE, prop: "--template-heading-font", role: "heading" },
+  { key: "body_font", label: "Body font", kind: "font", re: FONT_RE, prop: "--template-body-font", role: "body" },
   { key: "radius", label: "Corner radius", kind: "length", re: LENGTH_RE, prop: "--template-radius" },
   { key: "spacing", label: "Spacing", kind: "length", re: LENGTH_RE, prop: "--template-spacing" },
+  { key: "accent", label: "Accent", kind: "color", re: COLOR_RE, prop: "--template-accent" },
 ]
 
-export const FONT_OPTIONS = [
-  "system-ui, sans-serif",
-  "Helvetica Neue, Arial, sans-serif",
-  "Inter, sans-serif",
-  "Georgia, serif",
-  "Merriweather, serif",
-  "Playfair Display, serif",
-  "Courier New, monospace",
-]
+/** Catalogue fonts offered for a font token (validate_font_key: the key must have the role). */
+export function fontOptions(role: FontRole): CatalogFont[] {
+  return fontsForRole(role)
+}
 
 /** Error message for one token value, or null (empty = template default). */
 export function tokenError(key: TokenKey, value: string | undefined): string | null {
   if (!value) return null
   const t = TOKENS.find((x) => x.key === key)
   if (!t) return "Unknown token"
+  if (t.kind === "font") {
+    const font = getFont(value)
+    if (!font) return "Pick a font from the list"
+    if (t.role && !font.roles.includes(t.role)) return `${font.name} is a heading-only font`
+    return null
+  }
   if (t.re.test(value)) return null
   if (t.kind === "color") return "Use a hex colour like #2563eb"
-  if (t.kind === "font") return "Letters, numbers, spaces, commas, hyphens and ' only"
-  return "Use a size like 8px or 1.5rem"
+  return "Use a size like 8px or 1rem"
 }
 
 export function tokenErrors(tokens: Tokens): Partial<Record<TokenKey, string>> {
@@ -71,18 +95,27 @@ export function cleanTokens(tokens: Tokens): Tokens {
   return out
 }
 
-/** Same output as base_layout.template_tokens_css (invalid values are skipped, never emitted). */
+/**
+ * Preview CSS for unsaved schema-2 tokens in the admin editor canvas. Colour, length and accent
+ * tokens are exactly base_layout.template_tokens_css (style.css item 3); font tokens resolve to
+ * their catalogue family and stack (item 4's :root) with their @font-face from the SPA's
+ * /fonts/{version}/. The template-specific item 4 rules (tokens_v2_css) come from the server: a
+ * saved version previews them through GET /api/templates/{slug}/css?version=N.
+ */
 export function templateTokensCss(tokens: Tokens | null | undefined): string {
   if (!tokens || typeof tokens !== "object") return ""
-  const props = TOKENS.filter(({ key, re }) => typeof tokens[key] === "string" && re.test(tokens[key]!)).map(
-    ({ key, prop }) => `  ${prop}: ${tokens[key]};`
-  )
-  if (!props.length) return ""
-  let css = "\n/* Template tokens (ADR-0003 §5) */\n:root {\n" + props.join("\n") + "\n}\n"
-  if (props.some((p) => p.startsWith("  --template-body-font")))
-    css += "body { font-family: var(--brand-font, var(--template-body-font)); }\n"
-  if (props.some((p) => p.startsWith("  --template-heading-font")))
-    css += "h1, h2, h3, h4 { font-family: var(--brand-font, var(--template-heading-font)); }\n"
+  const props = TOKENS.filter(
+    ({ key, kind, re }) => kind !== "font" && typeof tokens[key] === "string" && re.test(tokens[key]!)
+  ).map(({ key, prop }) => `  ${prop}: ${tokens[key]};`)
+  let css = props.length ? "\n/* Template tokens (ADR-0003 §5) */\n:root {\n" + props.join("\n") + "\n}\n" : ""
+  const fonts = TOKENS.filter(({ key, kind }) => kind === "font" && !tokenError(key, tokens[key]) && tokens[key])
+  if (fonts.length) {
+    css +=
+      "\n/* Template tokens, schema 2 (ADR-0004 §1.5) */\n:root{" +
+      fonts.map(({ key, prop }) => `${prop}:${fontFamilyCss(tokens[key]!)}`).join(";") +
+      "}\n" +
+      fontFaceCss(fonts.map(({ key }) => tokens[key]!))
+  }
   return css
 }
 

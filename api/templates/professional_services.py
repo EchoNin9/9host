@@ -4,11 +4,48 @@ Professional Services template (Task 1.113).
 Corporate, case study cards. For consultant/agency sites.
 """
 
-from .base_layout import TemplateRenderer, rich_text_content_css
+from .base_layout import ACCENT, TemplateRenderer, radius_css, rich_text_content_css, space_css
+
+
+_R = "8px"
+_BODY = "'Segoe UI', system-ui, -apple-system, sans-serif"
+
+
+def _r(k: str = "1") -> str:
+    return radius_css(_R, k)
 
 
 class ProfessionalServicesRenderer(TemplateRenderer):
     """Corporate style with case study cards and professional typography."""
+
+    # V0002 tokens (ADR-0004 §1.5). 'Segoe UI', system-ui body -> system-sans. No heading_font:
+    # headings use the body face, so tokens_v2_css falls back to it.
+    DEFAULT_TOKENS = {
+        "primary": "#0d9488", "secondary": "#0f766e", "accent": "#0d9488", "bg": "#f8fafc", "text": "#475569",
+        "body_font": "system-sans", "radius": _R, "spacing": "1rem",
+    }
+    RADIUS_BASE = _R
+
+    def tokens_v2_css(self) -> str:
+        """Fonts (headings fall back to the body face, as today), corner radii, hero/main padding
+        and the accent arrows on the index cards."""
+        body = f"var(--brand-font, var(--template-body-font, {_BODY}))"
+        return (
+            f"body{{font-family:{body}}}\n"
+            ".site-title,.hero-title,.page-title,.content h1,.content h2,.content h3,.content h4"
+            f"{{font-family:var(--template-heading-font, {body})}}\n"
+            f".page-nav li a::before{{color:{ACCENT}}}\n"
+            f".site-nav a{{border-radius:{_r('0.75')}}}\n"
+            f".page-nav li a,.posts-list li,.media-gallery figure{{border-radius:{_r('1.25')}}}\n"
+            f".content img,.events-list li{{border-radius:{_r()}}}\n"
+            f".content blockquote{{border-radius:0 {_r()} {_r()} 0}}\n"
+            '.content a[href*="contact"],.content a[href*="consult"],.content a[href*="book"]'
+            f"{{border-radius:{_r()}}}\n"
+            f".hero{{padding:{space_css('4.5')} {space_css('2')}}}\n"
+            f".main-content{{padding:{space_css('2.5')} {space_css('2')}}}\n"
+            f"@media (max-width: 768px){{.hero{{padding:{space_css('3')} {space_css()}}}"
+            f".main-content{{padding:{space_css('1.5')} {space_css()}}}}}\n"
+        )
 
     DEFAULT_COLORS = {
         "primary": "#0d9488",

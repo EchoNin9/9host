@@ -104,9 +104,14 @@ function apiBase(): string {
   return url ? url.replace(/\/$/, "") : ""
 }
 
-/** Public template CSS (template + block styles) for the editor canvas and template previews. */
-export function templateCssUrl(slug: string): string {
-  return `${apiBase()}/api/templates/${encodeURIComponent(slug)}/css`
+/**
+ * Public template CSS (template + block styles) for the editor canvas and template previews. With
+ * a pinned template version above 1 it also carries that version's token CSS (T-47); V0001 has no
+ * tokens, so it keeps the plain URL.
+ */
+export function templateCssUrl(slug: string, version?: number | null): string {
+  const url = `${apiBase()}/api/templates/${encodeURIComponent(slug)}/css`
+  return version && version > 1 ? `${url}?version=${version}` : url
 }
 
 async function send<T>(

@@ -66,7 +66,30 @@ TEMPLATE_TOKENS: dict[str, tuple[re.Pattern, str]] = {
     "body_font": (_FONT_RE, "--template-body-font"),
     "radius": (_LENGTH_RE, "--template-radius"),
     "spacing": (_LENGTH_RE, "--template-spacing"),
+    # T-47 (ADR-0004 §1.5): schema-2 versions only. Appended last, so the output for every token set
+    # stored before T-47 (none has ``accent``: validate_tokens rejected it) is unchanged.
+    "accent": (_COLOR_RE, "--template-accent"),
 }
+
+# Schema-2 helpers for TemplateRenderer.tokens_v2_css() (ADR-0004 §1.5). A site style value wins,
+# then the version's token, then the renderer's own literal. ACCENT falls back to the site primary
+# before the template accent, so a site that only sets ``primary`` recolours accents exactly as on
+# a V0001 version, where those rules read the primary colour.
+ACCENT = "var(--brand-accent, var(--brand-primary, var(--template-accent, var(--template-primary))))"
+
+
+def _times(base: str, k: str) -> str:
+    return base if k == "1" else f"calc({base} * {k})"
+
+
+def radius_css(base: str, k: str = "1") -> str:
+    """``k`` times the effective radius. ``base`` is the renderer's RADIUS_BASE (its V0002 token)."""
+    return _times(f"var(--brand-radius, var(--template-radius, {base}))", k)
+
+
+def space_css(k: str = "1") -> str:
+    """``k`` times the effective spacing unit (1rem: every template's V0002 spacing token)."""
+    return _times("var(--brand-space, var(--template-spacing, 1rem))", k)
 
 
 def template_tokens_css(tokens: dict | None) -> str:
@@ -285,6 +308,13 @@ class TemplateRenderer(ABC):
     # The renderer's own :root colours (ADR-0004 §1.2), mirrored from render_css(); a test keeps
     # them equal. Keys: primary, secondary, bg, text, surface, border, muted, heading.
     DEFAULT_COLORS: dict[str, str] = {}
+    # The template's real design tokens (ADR-0004 §1.5, T-47): seeded as its V0002 (tokens_schema 2)
+    # by scripts/seed_templates.py. Colours equal the render_css() :root literals; fonts are
+    # catalogue keys; radius and spacing are the bases tokens_v2_css() scales from. Tests keep
+    # them in step with render_css() and with the RADIUS_BASE below.
+    DEFAULT_TOKENS: dict[str, str] = {}
+    # The length tokens_v2_css() multiplies (radius_css): the V0002 radius token.
+    RADIUS_BASE: str = "8px"
 
     def html_head(
         self,
@@ -458,14 +488,23 @@ class TemplateRenderer(ABC):
         (ADR-0004 §1.2). Emitted only when site style sets ``bg`` or ``text``."""
         return ""
 
+    def tokens_v2_css(self) -> str:
+        """Rule sets re-expressing this template's hard-coded fonts, radii, spacing and accent
+        decorations as the token variables (ADR-0004 §1.5), each with the renderer's own literal as
+        the last fallback. Emitted only for a ``tokens_schema: 2`` version that sets tokens
+        (``templates.tokens_v2``); render_css() text never changes. With the renderer's
+        DEFAULT_TOKENS every declaration resolves to exactly what render_css() gives."""
+        return ""
+
     def render_site_css(self, blocks: bool = False, tokens: dict | None = None, *,
-                        css_features=(), font_faces: str = "", derived_colors_css: str = "",
-                        site_style_css: str = "") -> str:
+                        token_css: str = "", css_features=(), font_faces: str = "",
+                        derived_colors_css: str = "", site_style_css: str = "") -> str:
         """The site's style.css, in the fixed ADR-0004 §5.4 order. This is its single
         concatenation point:
 
         1. ``render_css()``  2. ``blocks_css()`` and 3. ``template_tokens_css`` (block-editor sites)
-        4. schema-2 token CSS (T-47)  5. used CSS modules, sorted by key  6. ``font_faces``
+        4. ``token_css``: schema-2 token CSS (``templates.tokens_v2.schema2_token_css``, T-47)
+        5. used CSS modules, sorted by key  6. ``font_faces``
         (``fonts.catalog.font_face_css`` for the catalogue fonts the site uses, §2.4)
         7. ``derived_colors_css``  8. ``site_style_css`` (T-41, any editor).
 
@@ -473,7 +512,7 @@ class TemplateRenderer(ABC):
         """
         css = self.render_css()
         if blocks:
-            css += blocks_css() + template_tokens_css(tokens)
+            css += blocks_css() + template_tokens_css(tokens) + token_css
         css += "".join(self.module_css(key) for key in sorted(css_features))
         return css + font_faces + derived_colors_css + site_style_css
 
@@ -481,10 +520,17 @@ class TemplateRenderer(ABC):
         """A shared CSS module (``templates.css_modules.CSS_MODULES``); renderers may override one."""
         return CSS_MODULES[key]
 
-    def canvas_css(self) -> str:
+    def canvas_css(self, tokens: dict | None = None, tokens_schema=None) -> str:
         """Editor canvas CSS (``GET /api/templates/{slug}/css``): items 1-3 plus every module
-        (ADR-0004 §5.4; not byte-identity-promised)."""
-        return self.render_site_css(blocks=True, css_features=CSS_MODULES)
+        (ADR-0004 §5.4; not byte-identity-promised). With a template version's ``tokens`` it also
+        carries that version's token CSS (item 3 and, for ``tokens_schema: 2``, item 4). Site style
+        and ``@font-face`` are layered on by the editor's TypeScript mirrors (§1.2, §2.4): this
+        stylesheet is served from the API origin, where root-relative font URLs would not resolve."""
+        from .tokens_v2 import item3_tokens, schema2_token_css  # lazy: tokens_v2 imports this module
+
+        return self.render_site_css(blocks=True, tokens=item3_tokens(tokens, tokens_schema),
+                                    token_css=schema2_token_css(self, tokens, tokens_schema),
+                                    css_features=CSS_MODULES)
 
     def render_blog_index(
         self,
