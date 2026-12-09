@@ -195,6 +195,13 @@ def boolean(value, path):
     return value
 
 
+def flag(default: bool) -> Validator:
+    """A boolean prop with an explicit default (``boolean`` itself defaults to False)."""
+    def v(value, path):
+        return default if value is None else boolean(value, path)
+    return v
+
+
 def enum(*choices: str) -> Validator:
     def v(value, path):
         if value is None:

@@ -13,10 +13,10 @@ from typing import Callable, Mapping
 from urllib.parse import quote
 
 from html_sanitizer import sanitize_html
-from templates.base_layout import escape_html, legacy_content_html, rewrite_body_media_urls
+from templates.base_layout import escape_html, legacy_content_html, media_url, rewrite_body_media_urls
 
 from .core import (
-    DocValidationError, RenderContext, Validator, anchor, boolean, enum, integer, link, list_of,
+    DocValidationError, RenderContext, Validator, anchor, boolean, enum, flag, integer, link, list_of,
     media, media_src, obj, rewrite_internal_hrefs, richtext, text,
 )
 
@@ -141,12 +141,32 @@ def _img(ref, rctx, cls, alt=None) -> str:
 
 # --- renderers -------------------------------------------------------------------------------
 
+# T-53 variants (ADR-0004 §0/§6): every variant prop is a closed enum, boolean or bounded integer
+# whose default renders today's markup exactly: no modifier class, no wrapper, no CSS module.
+# Modifier classes come after the existing ones, in the order the props are listed in the spec.
+
 def _hero(p, rctx):
+    # Split needs a resolved image (otherwise today's stacked markup). The brief's background image
+    # and overlay are the common ``section`` prop (bg: image), not a second mechanism here.
     sub = f'<p class="b-hero__subheading">{escape_html(p["subheading"])}</p>' if p["subheading"] else ""
-    cta = p["cta"] or {}
-    return (f'<section class="b-hero b-hero--{p["align"]}">{_img(p["image"], rctx, "b-hero__image")}'
-            f'{_h("b-hero__heading", p["heading"])}{sub}'
-            f'{anchor(cta.get("link"), cta.get("label"), rctx, "b-button b-hero__cta")}</section>')
+    cta, cta2 = p["cta"] or {}, p["cta2"] or {}
+    img = _img(p["image"], rctx, "b-hero__image")
+    body = (f'{_h("b-hero__heading", p["heading"])}{sub}'
+            f'{anchor(cta.get("link"), cta.get("label"), rctx, "b-button b-hero__cta")}'
+            f'{anchor(cta2.get("link"), cta2.get("label"), rctx, "b-button b-button--alt b-hero__cta")}')
+    mods = ""
+    if p["layout"] != "stacked" and img:
+        mods += f" b-hero--{p['layout']}"
+        body = f'<div class="b-hero__body">{body}</div>'
+    if p["height"] != "auto":
+        mods += f" b-hero--h-{p['height']}"
+    return f'<section class="b-hero b-hero--{p["align"]}{mods}">{img}{body}</section>'
+
+
+def _hero_css(p):
+    used = (p["layout"] != "stacked" or p["height"] != "auto" or p["align"] not in ("center", "left")
+            or p["cta2"] is not None)
+    return ("hero-variants",) if used else ()
 
 
 def _richtext_post(p, path):
@@ -172,10 +192,33 @@ def _image(p, rctx):
     return f'<figure class="b-image b-image--{p["size"]}">{img}{cap}</figure>'
 
 
+def _gallery_fig(ref, rctx, captions: bool) -> str:
+    img = _img(ref, rctx, "b-gallery__img")
+    if not img:
+        return ""
+    cap = ""
+    if captions and (caption := media_src(ref, rctx)[1].get("caption")):
+        cap = f"<figcaption>{escape_html(caption)}</figcaption>"
+    return f"<figure>{img}{cap}</figure>"
+
+
 def _gallery(p, rctx):
     refs = [{"media_id": k} for k in rctx.media] if p["source"] == "all" else p["items"]
-    figs = "".join(f"<figure>{img}</figure>" for r in refs if (img := _img(r, rctx, "b-gallery__img")))
-    return f'<div class="b-gallery b-gallery--{p["columns"]}">{figs}</div>' if figs else ""
+    figs = "".join(_gallery_fig(r, rctx, p["captions"]) for r in refs)
+    mods = (" b-gallery--masonry" if p["layout"] != "grid" else "") + (
+        f" b-gallery--aspect-{p['aspect']}" if p["aspect"] != "auto" else "")
+    return f'<div class="b-gallery b-gallery--{p["columns"]}{mods}">{figs}</div>' if figs else ""
+
+
+def _gallery_post(p, path):
+    if p["layout"] == "masonry":
+        p["aspect"] = "auto"  # masonry keeps each image's own ratio
+    return p
+
+
+def _gallery_css(p):
+    used = p["columns"] == 5 or p["layout"] != "grid" or p["captions"] or p["aspect"] != "auto"
+    return ("gallery-variants",) if used else ()
 
 
 def _columns(p, rctx, depth=1, budget=None, features=None):
@@ -189,8 +232,48 @@ def _columns(p, rctx, depth=1, budget=None, features=None):
 def _cta_block(p, rctx):
     txt = f'<p class="b-cta__text">{escape_html(p["text"])}</p>' if p["text"] else ""
     btn = p["button"] or {}
-    return (f'<section class="b-cta b-cta--{p["variant"]}">{_h("b-cta__heading", p["heading"])}{txt}'
+    head = f'{_h("b-cta__heading", p["heading"])}{txt}'
+    mods = ""
+    if p["layout"] != "centered":
+        mods += f" b-cta--{p['layout']}"
+        if p["layout"] == "split":
+            head = f'<div class="b-cta__body">{head}</div>'
+    if p["tone"] != "default":
+        mods += f" b-cta--tone-{p['tone']}"
+    return (f'<section class="b-cta b-cta--{p["variant"]}{mods}">{head}'
             f'{anchor(btn.get("link"), btn.get("label"), rctx, "b-button")}</section>')
+
+
+def _cta_css(p):
+    return ("cta-variants",) if p["layout"] != "centered" or p["tone"] != "default" else ()
+
+
+# PostList / EventList: ``display: cards`` lays the same <ul>/<li> markup out as a grid of cards,
+# ``per_row`` columns (normalized to its default unless cards). The item limit is the existing ``count``.
+_DATE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
+
+
+def _list_mods(block: str, p) -> str:
+    return f" b-{block}--cards b-{block}--cols-{p['per_row']}" if p["display"] == "cards" else ""
+
+
+def _list_post(p, path):
+    if p["display"] != "cards":
+        p["per_row"] = 3
+    return p
+
+
+def _post_image(x, rctx) -> str:
+    # The post's featured image, only when it is one of this site's snapshot media (never a raw URL).
+    key = x.get("featured_image_s3_key")
+    if not key or not any(m.get("s3_key") == key for m in rctx.media.values()):
+        return ""
+    return f'<img class="b-postlist__image" src="{escape_html(media_url(key, rctx.media_base))}" alt="" loading="lazy">'
+
+
+def _post_date(x) -> str:
+    m = _DATE_RE.match(str(x.get("date") or x.get("published_at") or x.get("created_at") or ""))
+    return f'<time class="b-postlist__date" datetime="{m.group(1)}">{m.group(1)}</time>' if m else ""
 
 
 def _post_list(p, rctx):
@@ -198,27 +281,41 @@ def _post_list(p, rctx):
                    reverse=True)[: p["count"]]
     base = rctx.base_path.rstrip("/")
     items = "".join(
-        f'<li><a href="{base}/posts/{escape_html(x["slug"])}/">{escape_html(x.get("title") or x["slug"])}</a>'
-        + (f'<p class="b-postlist__excerpt">{escape_html(x["excerpt"])}</p>' if x.get("excerpt") else "")
+        "<li>" + (_post_image(x, rctx) if p["show_image"] else "")
+        + f'<a href="{base}/posts/{escape_html(x["slug"])}/">{escape_html(x.get("title") or x["slug"])}</a>'
+        + (_post_date(x) if p["show_date"] else "")
+        + (f'<p class="b-postlist__excerpt">{escape_html(x["excerpt"])}</p>'
+           if p["show_excerpt"] and x.get("excerpt") else "")
         + "</li>"
         for x in posts
     )
     body = f'<ul class="b-postlist__list">{items}</ul>' if items else '<p class="b-postlist__empty">No posts yet.</p>'
-    return f'<section class="b-postlist">{_h("b-postlist__heading", p["heading"])}{body}</section>'
+    return (f'<section class="b-postlist{_list_mods("postlist", p)}">'
+            f'{_h("b-postlist__heading", p["heading"])}{body}</section>')
+
+
+def _post_list_css(p):
+    return ("list-variants",) if p["display"] != "list" or p["show_image"] or p["show_date"] else ()
 
 
 def _event_list(p, rctx):
     # Pure: no clock. Events sorted by their date string, first N (handler filters past events if needed).
     events = sorted(rctx.events, key=lambda e: str(e.get("event_date") or ""))[: p["count"]]
     items = "".join(
-        f'<li><strong>{escape_html(e.get("title", ""))}</strong> '
-        f'<span class="b-eventlist__date">{escape_html(e.get("event_date", ""))}</span>'
-        + (f' <span class="b-eventlist__venue">{escape_html(e["venue"])}</span>' if e.get("venue") else "")
+        f'<li><strong>{escape_html(e.get("title", ""))}</strong>'
+        + (f' <span class="b-eventlist__date">{escape_html(e.get("event_date", ""))}</span>' if p["show_date"] else "")
+        + (f' <span class="b-eventlist__venue">{escape_html(e["venue"])}</span>'
+           if p["show_venue"] and e.get("venue") else "")
         + "</li>"
         for e in events
     )
     body = f'<ul class="b-eventlist__list">{items}</ul>' if items else '<p class="b-eventlist__empty">No events yet.</p>'
-    return f'<section class="b-eventlist">{_h("b-eventlist__heading", p["heading"])}{body}</section>'
+    return (f'<section class="b-eventlist{_list_mods("eventlist", p)}">'
+            f'{_h("b-eventlist__heading", p["heading"])}{body}</section>')
+
+
+def _event_list_css(p):
+    return ("list-variants",) if p["display"] != "list" else ()
 
 
 def _link_list(p, rctx):
@@ -258,21 +355,32 @@ def _embed(p, rctx):
 
 
 BLOCKS: dict[str, BlockSpec] = {
+    # Existing enums keep their order (first = default); T-53 values and props are appended (§6).
     "Hero": BlockSpec({"heading": text(200), "subheading": text(500), "image": media, "cta": _cta,
-                       "align": enum("center", "left")}, _hero),
+                       "align": enum("center", "left", "right"),
+                       "layout": enum("stacked", "split-left", "split-right"),
+                       "height": enum("auto", "medium", "tall", "full"), "cta2": _cta}, _hero, css=_hero_css),
     "RichText": BlockSpec({"html": richtext, "legacy": boolean}, _richtext, post=_richtext_post),
     "Image": BlockSpec({"image": media, "alt": text(300), "caption": text(500),
                         "size": enum("full", "medium", "small")}, _image),
     "Gallery": BlockSpec({"source": enum("selected", "all"), "items": list_of(media, 100),
-                          "columns": integer(2, 4, 3)}, _gallery),
+                          "columns": integer(2, 5, 3), "layout": enum("grid", "masonry"), "captions": boolean,
+                          "aspect": enum("auto", "square", "landscape", "portrait")},
+                         _gallery, post=_gallery_post, css=_gallery_css),
     "Columns": BlockSpec({"count": integer(2, 3, 2)}, _columns, slots=SLOTS),
     "CallToAction": BlockSpec({"heading": text(200), "text": text(1000), "button": _cta,
-                               "variant": enum("primary", "secondary")}, _cta_block),
+                               "variant": enum("primary", "secondary"),
+                               "layout": enum("centered", "split", "boxed"),
+                               "tone": enum("default", "plain", "brand", "accent")}, _cta_block, css=_cta_css),
     "Divider": BlockSpec({}, lambda p, r: '<hr class="b-divider">'),
     "Spacer": BlockSpec({"size": enum("md", "sm", "lg")},
                         lambda p, r: f'<div class="b-spacer b-spacer--{p["size"]}" aria-hidden="true"></div>'),
-    "PostList": BlockSpec({"heading": text(200), "count": integer(1, 20, 5)}, _post_list),
-    "EventList": BlockSpec({"heading": text(200), "count": integer(1, 20, 5)}, _event_list),
+    "PostList": BlockSpec({"heading": text(200), "count": integer(1, 20, 5), "display": enum("list", "cards"),
+                           "per_row": integer(2, 4, 3), "show_image": boolean, "show_date": boolean,
+                           "show_excerpt": flag(True)}, _post_list, post=_list_post, css=_post_list_css),
+    "EventList": BlockSpec({"heading": text(200), "count": integer(1, 20, 5), "display": enum("list", "cards"),
+                            "per_row": integer(2, 4, 3), "show_date": flag(True), "show_venue": flag(True)},
+                           _event_list, post=_list_post, css=_event_list_css),
     "LinkList": BlockSpec({"heading": text(200),
                            "items": list_of(obj({"label": text(100), "link": link}, nullable=False), 50)}, _link_list),
     "Embed": BlockSpec({"provider": enum(*_EMBED_PATTERNS), "embed_id": text(200), "title": text(200)},
