@@ -5,6 +5,11 @@
  * The canvas iframe loads the site template's real CSS; Save sends the block doc.
  * Preview (T-31e, ADR-0003 §6) saves if dirty, then draft-publish + draft-token, opening a new tab.
  * The reserved `_home` path edits the home page doc (404 -> starter doc, created on save).
+ * Autosave (T-55): the doc saves ~2 s after the last edit and when the tab is hidden or loses
+ * focus. Autosave never changes the page status (so it never publishes); the manual Save
+ * button writes the status too and shares the same save path. Every PUT sends the
+ * `updated_at` this editor last saw, so a save from another tab or user is a conflict the
+ * owner resolves ("Reload theirs" / "Overwrite with mine"), never a silent overwrite.
  */
 import { Puck, type Data } from "@puckeditor/core"
 import "@puckeditor/core/puck.css"
@@ -30,8 +35,11 @@ import {
   fetchMediaPresignedUrl,
   fetchSite,
   getToken,
+  isSaveConflict,
   saveContentPageDoc,
 } from "@/lib/api"
+import { createAutosaver, type Autosaver, type SaveOutcome, type SaveState } from "@/editor/autosave"
+import { SaveStatus } from "@/editor/save-status"
 import type { CanvasSiteColors } from "@/editor/canvas-colors"
 import { CanvasCss } from "@/editor/canvas-css"
 import { BlockEnvContext, buildEnv, type BlockDoc, type BlockEnv } from "@/editor/block-env"
@@ -43,6 +51,8 @@ interface Loaded {
   doc: BlockDoc
   isNew: boolean
   status: string
+  /** The page's `updated_at` when loaded: the version the first save is conditional on. */
+  updatedAt: string | null
   data: EditorData
   env: BlockEnv
   /** Site style and legacy branding for the canvas derived colours. */
@@ -54,15 +64,16 @@ interface Actions {
   status: string
   setStatus: (v: string) => void
   save: () => void
-  saving: boolean
-  label: string
+  saveState: SaveState
+  statusUnsaved: boolean
+  retry: () => void
   preview: () => void
   previewing: boolean
   canPreview: boolean
 }
 const ActionsContext = createContext<Actions | null>(null)
 
-/** Puck header actions: back, page status, Preview, Save. */
+/** Puck header actions: back, save state, page status, Preview, Save. */
 function HeaderActions() {
   const a = useContext(ActionsContext)
   if (!a) return null
@@ -74,6 +85,7 @@ function HeaderActions() {
           Back
         </Link>
       </Button>
+      <SaveStatus state={a.saveState} extraUnsaved={a.statusUnsaved} onRetry={a.retry} />
       <select
         aria-label="Page status"
         value={a.status}
@@ -87,15 +99,20 @@ function HeaderActions() {
         size="sm"
         variant="outline"
         onClick={a.preview}
-        disabled={a.previewing || a.saving || !a.canPreview}
+        disabled={a.previewing || !a.canPreview || a.saveState.kind === "conflict"}
         title={a.canPreview ? "Save, then open a draft preview in a new tab" : "Give the site a slug to preview drafts"}
       >
         <Eye className="size-4" />
         {a.previewing ? "Preparing…" : "Preview"}
       </Button>
-      <Button size="sm" onClick={a.save} disabled={a.saving || a.previewing}>
+      <Button
+        size="sm"
+        onClick={a.save}
+        disabled={a.previewing || a.saveState.kind === "saving" || a.saveState.kind === "conflict"}
+        title="Save now, including the page status. Edits also save automatically."
+      >
         <Save className="size-4" />
-        {a.label}
+        Save
       </Button>
     </>
   )
@@ -116,6 +133,12 @@ function homeStarterDoc(siteName: string, hasPosts: boolean): BlockDoc {
 function useEditorLoad(siteId: string, pagePath: string, enabled: boolean, siteName: string) {
   const { api, tenantSlug } = useTenantScope()
   const [state, setState] = useState<{ loaded?: Loaded; error?: string }>({})
+  const [generation, setGeneration] = useState(0)
+  /** Load again from the server (conflict: "Reload theirs"). */
+  const reload = useCallback(() => {
+    setState({})
+    setGeneration((g) => g + 1)
+  }, [])
 
   useEffect(() => {
     if (!enabled) return
@@ -151,32 +174,67 @@ function useEditorLoad(siteId: string, pagePath: string, enabled: boolean, siteN
       const data: EditorData = { siteId, pages, posts, media: mediaRows, linkTargets }
       const env = buildEnv({ basePath: "", mediaBase: null, tenantSlug, siteId, media: mediaRows, pages, posts, events, editing: true })
       if (!cancelled)
-        setState({ loaded: { doc, isNew: !page, status: page?.status?.toUpperCase() || "DRAFT", data, env, colors } })
+        setState({
+          loaded: {
+            doc,
+            isNew: !page,
+            status: page?.status?.toUpperCase() || "DRAFT",
+            updatedAt: page?.updated_at ?? null,
+            data,
+            env,
+            colors,
+          },
+        })
     })().catch(() => !cancelled && setState({ error: "Could not load the page" }))
     return () => {
       cancelled = true
     }
-  }, [api, tenantSlug, siteId, pagePath, enabled, siteName])
-  return state
+  }, [api, tenantSlug, siteId, pagePath, enabled, siteName, generation])
+  return { ...state, generation, reload }
 }
 
-function Editor({ siteId, pagePath, templateSlug, loaded, backTo, canPreview }: {
+const sameDoc = (a: Data, b: Data) => JSON.stringify(toDoc(a)) === JSON.stringify(toDoc(b))
+
+/** API outcome -> autosave outcome. Network errors (status 0) are "offline". */
+function toOutcome(r: { ok: boolean; status: number; error?: string; code?: string }): SaveOutcome {
+  if (r.ok) return { ok: true }
+  const offline = r.status === 0 || (typeof navigator !== "undefined" && navigator.onLine === false)
+  return {
+    ok: false,
+    error: r.error || "Save failed",
+    offline,
+    conflict: isSaveConflict(r),
+    // A rejected doc will be rejected again: wait for an edit or Retry instead of backing off.
+    retryable: offline || r.status >= 500 || r.status === 408 || r.status === 429,
+  }
+}
+
+function Editor({ siteId, pagePath, templateSlug, loaded, backTo, canPreview, onReload }: {
   siteId: string
   canPreview: boolean
   pagePath: string
   templateSlug: string
   loaded: Loaded
   backTo: string
+  /** Throw away this editor and load the page again from the server. */
+  onReload: () => void
 }) {
   const { api } = useTenantScope()
   const config = useMemo(() => makeBlockConfig(), [])
   const initial = useMemo(() => toPuckData(loaded.doc), [loaded.doc])
   const dataRef = useRef<Data>(initial)
-  const [isNew, setIsNew] = useState(loaded.isNew)
-  const [status, setStatus] = useState(loaded.status)
-  const [dirty, setDirty] = useState(false)
-  const [saving, setSaving] = useState(false)
+  // Refs, not state: the autosaver's save callback is created once and must see the latest.
+  const isNewRef = useRef(loaded.isNew)
+  const versionRef = useRef<string | null>(loaded.updatedAt)
+  const statusRef = useRef(loaded.status)
+  const savedStatusRef = useRef(loaded.status)
+  /** Set by the manual Save: the next save also writes the page status. */
+  const writeStatusRef = useRef(false)
+  const [status, setStatusState] = useState(loaded.status)
+  const [statusUnsaved, setStatusUnsaved] = useState(false)
+  const [saveState, setSaveState] = useState<SaveState>({ kind: "saved", at: null })
   const [previewing, setPreviewing] = useState(false)
+  const [resolving, setResolving] = useState(false)
   const [message, setMessage] = useState<{
     tone: "success" | "danger" | "info"
     title: string
@@ -184,25 +242,97 @@ function Editor({ siteId, pagePath, templateSlug, loaded, backTo, canPreview }: 
     href?: string
   } | null>(null)
 
-  // T-55 (autosave) will narrow this to "save pending or failed".
-  const leaveGuard = useUnsavedChangesGuard(dirty)
+  const autosaverRef = useRef<Autosaver<Data> | null>(null)
+  if (!autosaverRef.current) {
+    autosaverRef.current = createAutosaver<Data>({
+      onState: setSaveState,
+      save: async (data) => {
+        const doc = toDoc(data)
+        const writeStatus = writeStatusRef.current || isNewRef.current
+        // Autosave never changes the status: a new page is created as a draft unless the
+        // owner pressed Save with another status chosen.
+        const sentStatus = writeStatusRef.current ? statusRef.current : "DRAFT"
+        const body = writeStatus ? { status: sentStatus, doc } : { doc }
+        const r = await saveContentPageDoc(api, siteId, pagePath, body, isNewRef.current, versionRef.current)
+        if (r.ok) {
+          isNewRef.current = false
+          versionRef.current = r.data.page?.updated_at ?? versionRef.current
+          if (writeStatus) savedStatusRef.current = sentStatus
+          if (writeStatus) {
+            // Only the Save press writes the status; a later change waits for the next press.
+            writeStatusRef.current = false
+            setStatusUnsaved(statusRef.current !== sentStatus)
+          }
+          setMessage((m) => (m?.tone === "danger" ? null : m))
+        } else if (r.path) {
+          setMessage({ tone: "danger", title: r.error, where: describeDocPath(doc, r.path) })
+        } else if (r.status === 404 && !isNewRef.current) {
+          // Deleted elsewhere since we loaded it. Say so, and don't quietly re-create it.
+          const error = "This page was deleted in another tab or by someone else. Your changes here are not saved."
+          setMessage({ tone: "danger", title: error })
+          return toOutcome({ ...r, error })
+        }
+        return toOutcome(r)
+      },
+    })
+  }
+  const autosaver = autosaverRef.current
+  useEffect(() => () => autosaver.dispose(), [autosaver])
 
-  /** Saves the doc; true when saved. `quiet` skips the success notice (Preview shows its own). */
-  const save = useCallback(async (quiet = false) => {
-    const doc = toDoc(dataRef.current)
-    setSaving(true)
-    setMessage(null)
-    const r = await saveContentPageDoc(api, siteId, pagePath, { status, doc }, isNew)
-    setSaving(false)
-    if (r.ok) {
-      setIsNew(false)
-      setDirty(false)
-      if (!quiet) setMessage({ tone: "success", title: "Saved. Preview the draft or publish from the content editor." })
-      return true
+  // Save when the owner leaves the tab or the window (not when focus moves into the canvas iframe).
+  useEffect(() => {
+    const onHidden = () => {
+      if (document.visibilityState === "hidden") void autosaver.flush()
     }
-    setMessage({ tone: "danger", title: r.error, where: r.path ? describeDocPath(doc, r.path) : undefined })
-    return false
-  }, [api, siteId, pagePath, status, isNew])
+    const onBlur = () => {
+      setTimeout(() => {
+        if (!document.hasFocus() && document.activeElement?.tagName !== "IFRAME") void autosaver.flush()
+      }, 0)
+    }
+    const onOnline = () => autosaver.retry()
+    document.addEventListener("visibilitychange", onHidden)
+    window.addEventListener("blur", onBlur)
+    window.addEventListener("pagehide", onHidden)
+    window.addEventListener("online", onOnline)
+    return () => {
+      document.removeEventListener("visibilitychange", onHidden)
+      window.removeEventListener("blur", onBlur)
+      window.removeEventListener("pagehide", onHidden)
+      window.removeEventListener("online", onOnline)
+    }
+  }, [autosaver])
+
+  // T-58 guard: only while something is not saved yet (queued, saving, failed or in conflict).
+  const leaveGuard = useUnsavedChangesGuard(saveState.kind !== "saved" || statusUnsaved)
+
+  /** Manual Save: same path as autosave, plus the page status. True when saved. */
+  const save = useCallback(async () => {
+    writeStatusRef.current = true
+    return autosaver.saveNow(dataRef.current)
+  }, [autosaver])
+
+  /** Conflict: keep mine. Re-base on the version now on the server, then save over it. */
+  const overwrite = useCallback(async () => {
+    setResolving(true)
+    try {
+      const r = await fetchContentPage(api, siteId, pagePath)
+      if (r.ok) versionRef.current = r.data.page.updated_at ?? null
+      else if (r.status === 404) isNewRef.current = true
+      else {
+        setMessage({ tone: "danger", title: "Could not check the saved version. Try again." })
+        return
+      }
+      await autosaver.overwrite()
+    } finally {
+      setResolving(false)
+    }
+  }, [api, siteId, pagePath, autosaver])
+
+  /** Conflict: take theirs. Drop local changes and load the saved page. */
+  const reloadTheirs = useCallback(() => {
+    autosaver.discard()
+    onReload()
+  }, [autosaver, onReload])
 
   const preview = useCallback(async () => {
     // Open the tab inside the click: window.open after an await is often popup-blocked.
@@ -214,7 +344,8 @@ function Editor({ siteId, pagePath, templateSlug, loaded, backTo, canPreview }: 
     }
     setPreviewing(true)
     try {
-      if ((dirty || isNew) && !(await save(true))) {
+      const saved = isNewRef.current ? await autosaver.saveNow(dataRef.current) : await autosaver.flush()
+      if (!saved) {
         tab?.close()
         return
       }
@@ -234,7 +365,7 @@ function Editor({ siteId, pagePath, templateSlug, loaded, backTo, canPreview }: 
     } finally {
       setPreviewing(false)
     }
-  }, [api, siteId, dirty, isNew, save])
+  }, [api, siteId, autosaver])
 
   const cssHref = templateCssUrl(templateSlug)
   const colors = loaded.colors
@@ -254,15 +385,17 @@ function Editor({ siteId, pagePath, templateSlug, loaded, backTo, canPreview }: 
     backTo,
     status,
     setStatus: (v) => {
-      setStatus(v)
-      setDirty(true)
+      statusRef.current = v
+      setStatusState(v)
+      setStatusUnsaved(v !== savedStatusRef.current)
     },
     save: () => void save(),
-    saving,
+    saveState,
+    statusUnsaved,
+    retry: () => autosaver.retry(),
     preview: () => void preview(),
     previewing,
     canPreview,
-    label: saving ? "Saving…" : dirty || isNew ? "Save" : "Saved",
   }
 
   return (
@@ -289,14 +422,37 @@ function Editor({ siteId, pagePath, templateSlug, loaded, backTo, canPreview }: 
                 )}
               </Notice>
             )}
+            {saveState.kind === "conflict" && (
+              <Notice
+                tone="danger"
+                title="This page was changed in another tab or by someone else"
+                className="m-2"
+                action={
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" size="sm" onClick={reloadTheirs} disabled={resolving}>
+                      Reload theirs
+                    </Button>
+                    <Button size="sm" onClick={() => void overwrite()} disabled={resolving}>
+                      {resolving ? "Saving…" : "Overwrite with mine"}
+                    </Button>
+                  </div>
+                }
+              >
+                Autosave is paused so nothing is overwritten. Reload theirs to drop your changes since
+                the last save, or overwrite to replace their version with yours.
+              </Notice>
+            )}
             {leaveGuard}
             <div className="min-h-0 flex-1">
               <Puck
                 config={config}
                 data={initial}
                 onChange={(d) => {
+                  // Puck also calls onChange without a content change (on mount, on selection):
+                  // only a different doc is an edit worth saving.
+                  if (d === dataRef.current || sameDoc(d, dataRef.current)) return
                   dataRef.current = d
-                  setDirty(true)
+                  autosaver.change(d)
                 }}
                 overrides={overrides}
                 iframe={{ enabled: true }}
@@ -320,7 +476,7 @@ export default function PageEditorPage() {
   const { sites, loading, refetch } = useSites()
   const site = sites.find((s) => s.id === siteId)
   const blocks = site?.editor === "blocks"
-  const { loaded, error } = useEditorLoad(siteId, pagePath, blocks, site?.name ?? "")
+  const { loaded, error, generation, reload } = useEditorLoad(siteId, pagePath, blocks, site?.name ?? "")
   const backTo = `${basePath}/sites/${siteId}/edit`
 
   if (loading) return <TenantPage><LoadingState label="Loading site…" /></TenantPage>
@@ -357,13 +513,14 @@ export default function PageEditorPage() {
   if (!loaded) return <TenantPage><LoadingState label="Loading page…" /></TenantPage>
   return (
     <Editor
-      key={`${siteId}/${pagePath}`}
+      key={`${siteId}/${pagePath}/${generation}`}
       siteId={siteId}
       pagePath={pagePath}
       templateSlug={site.template_id || "business-generic"}
       loaded={loaded}
       backTo={backTo}
       canPreview={!!site.slug}
+      onReload={reload}
     />
   )
 }
