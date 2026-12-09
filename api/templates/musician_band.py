@@ -22,6 +22,19 @@ class MusicianBandRenderer(TemplateRenderer):
         "heading": "#f5f5f5",
     }
 
+    def palette_css(self) -> str:
+        """ADR-0004 §1.2 audit: text on the page background and on surfaces, the gallery caption
+        strip and the footer follow the site palette. Kept: the #000 header bar and the hero
+        gradient with their own #fff/#aaa/#bbb text (self-contained), and translucent shadows."""
+        return (".content{color:var(--template-text)}\n"
+                ".content h1,.content h2,.content h3,.content h4,.posts-list a,.events-list li strong"
+                "{color:var(--template-heading)}\n"
+                ".content blockquote{color:var(--template-muted)}\n"
+                ".media-gallery figcaption{color:var(--template-muted);background:var(--template-surface)}\n"
+                ".site-footer{color:var(--template-muted);border-top-color:var(--template-border);"
+                "background:var(--template-surface)}\n"
+                ".site-footer a{color:var(--template-muted)}\n")
+
     def render_css(self) -> str:
         return """
 /* Musician/Band template — dark theme, bold hero, tour dates, gallery focus */

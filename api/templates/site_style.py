@@ -137,6 +137,9 @@ def site_style_css(style: dict | None, eff: dict, tokens: dict | None, palette_c
     bg_text = "bg" in style or "text" in style
     if bg_text:
         v += [f"--brand-{k}:{style[k]}" for k in ("bg", "text") if k in style]
+        # --template-bg/--template-text too: frozen template rules (and palette_css) read them
+        # directly, and section modules override them locally on .b-section--bg-brand / overlays.
+        v += [f"--template-bg:{eff['bg']}", f"--template-text:{eff['text']}"]
         p = derived_palette(eff["primary"], eff["bg"], eff["text"])
         v += [f"--template-{k}:{p[k]}" for k in ("surface", "border", "muted", "heading")]
     if "body_font" in style:

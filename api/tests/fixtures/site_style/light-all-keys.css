@@ -3,8 +3,11 @@
 :root{--brand-on-primary:#ffffff;--brand-tint:#ecf2fe;--brand-primary-ink:#1d4ed8}
 
 /* Site style (ADR-0004 §1.2) */
-:root{--brand-primary:#1d4ed8;--brand-secondary:#0f766e;--template-secondary:var(--brand-secondary);--brand-accent:#f59e0b;--brand-bg:#ffffff;--brand-text:#111827;--template-surface:#f4f4f5;--template-border:#d9dadd;--template-muted:#4e5561;--template-heading:#111827;--brand-font:"Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;--brand-heading-font:"Playfair Display", Georgia, Cambria, "Times New Roman", Times, serif;--brand-radius:8px;--brand-space:1.375rem}
+:root{--brand-primary:#1d4ed8;--brand-secondary:#0f766e;--template-secondary:var(--brand-secondary);--brand-accent:#f59e0b;--brand-bg:#ffffff;--brand-text:#111827;--template-bg:#ffffff;--template-text:#111827;--template-surface:#f4f4f5;--template-border:#d9dadd;--template-muted:#4e5561;--template-heading:#111827;--brand-font:"Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;--brand-heading-font:"Playfair Display", Georgia, Cambria, "Times New Roman", Times, serif;--brand-radius:8px;--brand-space:1.375rem}
 .b-button{color:var(--brand-on-primary)}
+.content blockquote{background:var(--brand-tint);color:var(--template-text)}
+.media-gallery figcaption{color:var(--template-muted)}
+.site-footer{background:var(--template-surface)}
 h1,h2,h3,h4,h5,h6,.site-title,.page-title,.hero-title,.content h1,.content h2,.content h3,.content h4,.content h5,.content h6,.b-hero__heading{font-family:var(--brand-heading-font)}
 .b-button,.b-cta,.b-hero__image,.b-image img,.b-gallery__img,.b-embed__frame{border-radius:var(--brand-radius, var(--template-radius))}
 .b-hero{padding:calc(var(--brand-space, var(--template-spacing)) * 3) 1.5rem;margin-bottom:calc(var(--brand-space, var(--template-spacing)) * 2)}

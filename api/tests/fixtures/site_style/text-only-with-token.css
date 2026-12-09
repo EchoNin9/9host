@@ -3,4 +3,6 @@
 :root{--brand-on-primary:#111827;--brand-tint:#2d1822;--brand-primary-ink:#ff00aa}
 
 /* Site style (ADR-0004 §1.2) */
-:root{--brand-text:#e2e8f0;--template-surface:#171717;--template-border:#282929;--template-muted:#9b9fa5;--template-heading:#e2e8f0}
+:root{--brand-text:#e2e8f0;--template-bg:#101010;--template-text:#e2e8f0;--template-surface:#171717;--template-border:#282929;--template-muted:#9b9fa5;--template-heading:#e2e8f0}
+:root{--template-surface-hover:var(--template-surface)}
+.hero-title,.page-title,.content h1,.content h2,.content h3,.content h4,.events-list li strong{color:var(--template-heading)}

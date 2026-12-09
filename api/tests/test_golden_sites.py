@@ -59,7 +59,8 @@ FONT_FIXTURES = {"edge--fonts-schema-2-two-fonts", "style--business-generic-all-
                  "style--musician-band-tokens-light-primary"}
 VERSIONED_FIXTURES = FONT_FIXTURES | {
     "sections--business-generic-legacy-branding", "sections--musician-band-tokens-no-branding",
-    "sections--personal-tech-style-colour",
+    "sections--personal-tech-style-colour", "style--musician-band-light-palette",
+    "style--personal-resume-dark-palette", "style--professional-services-dark-palette",
 }
 
 

@@ -26,5 +26,5 @@
   "muted": "#a3a3a3",
   "heading": "#f5f5f5"
  },
- "palette_css": ""
+ "palette_css": ".content{color:var(--template-text)}\n.content h1,.content h2,.content h3,.content h4,.posts-list a,.events-list li strong{color:var(--template-heading)}\n.content blockquote{color:var(--template-muted)}\n.media-gallery figcaption{color:var(--template-muted);background:var(--template-surface)}\n.site-footer{color:var(--template-muted);border-top-color:var(--template-border);background:var(--template-surface)}\n.site-footer a{color:var(--template-muted)}\n"
 }

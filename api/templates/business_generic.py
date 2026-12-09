@@ -21,6 +21,14 @@ class BusinessGenericRenderer(TemplateRenderer):
         "heading": "#1e3a5f",
     }
 
+    def palette_css(self) -> str:
+        """ADR-0004 §1.2 audit: the blockquote, gallery caption and footer literals follow the site
+        palette. Kept: the hero gradient with #fff text (self-contained), the primary-derived
+        a:hover #1d4ed8 and #fff-on-primary nav hover (primary, not bg/text) and shadows."""
+        return (".content blockquote{background:var(--brand-tint);color:var(--template-text)}\n"
+                ".media-gallery figcaption{color:var(--template-muted)}\n"
+                ".site-footer{background:var(--template-surface)}\n")
+
     def render_css(self) -> str:
         return """
 /* Business Generic template — professional light theme, CTA hero, service cards */
