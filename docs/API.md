@@ -137,6 +137,16 @@ This endpoint is not byte-identical to published `style.css`.
 
 **DELETE /api/tenant/sites/{id}** — Delete site. 204 No Content.
 
+**PUT /api/tenant/sites/{id}/pages/{path}** — Update a page. Body: `{"title", "body", "status", "doc", "if_updated_at"}` (all optional). Response: `{"page": {...}}` with a new `updated_at`.
+
+- **`if_updated_at` (T-55b)** is the page's `updated_at` as the client last saw it. It makes the save conditional, so two editors (or two tabs autosaving) can't silently overwrite each other.
+  - Absent, `null` or `""`: no check. The save is last-write-wins, as before.
+  - Equal to the stored `updated_at`: the save goes ahead.
+  - Different: nothing is written. The response is `409 {"error": "Page was changed elsewhere.", "code": "conflict", "page": {...}}`, where `page` is the page as stored now (same shape as `GET`). Reload or merge it, then retry with its `updated_at`.
+  - Not a string: `400 {"error": "if_updated_at must be a string."}`.
+  - The check is atomic: the store writes with a DynamoDB condition on `updated_at`, so a save that loses a race also gets the 409. If the page was deleted in the meantime, the response is `404`.
+  - `if_updated_at` is never stored. Pages only: posts, events and media ignore it.
+
 ## Domains API (/api/tenant/domains)
 
 **Requirements:** Cognito auth, tenant membership, tenant tier Pro or Business (X-Tenant-Slug or subdomain).

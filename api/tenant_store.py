@@ -22,6 +22,9 @@ T-17: tenant (sk=TENANT) and custom-domain (sk=DOMAIN#{d}) rows carry byEntity G
 by backfill_by_entity: run by scripts/backfill_by_entity.py in CI and, as a safety net, lazily on
 the first superadmin list when the MIGRATION#BY_ENTITY marker (platform partition) is absent.
 That one-off backfill is the only Scan left in this module.
+
+T-55b: put_content(..., expected_updated_at=...) is a conditional write (DynamoDB
+ConditionExpression "updated_at = :expected"); a lost race raises StaleWriteError and writes nothing.
 """
 
 from __future__ import annotations
@@ -69,6 +72,10 @@ _KEY_ATTRS = frozenset(
 )
 
 
+class StaleWriteError(Exception):
+    """A conditional content write found the row changed (or gone) since the caller read it."""
+
+
 class TenantStore(Protocol):
     # Tenant metadata & storage quota
     def get_tenant(self, tenant_slug: str) -> dict | None: ...
@@ -88,7 +95,8 @@ class TenantStore(Protocol):
     # Content (PAGE, POST, EVENT, MEDIA)
     def list_content(self, tenant_slug: str, site_id: str, content_type: str, status: str | None = None) -> list[dict]: ...
     def get_content(self, tenant_slug: str, site_id: str, content_type: str, item_id: str) -> dict | None: ...
-    def put_content(self, tenant_slug: str, site_id: str, content_type: str, item: dict) -> dict: ...
+    def put_content(self, tenant_slug: str, site_id: str, content_type: str, item: dict,
+                    expected_updated_at: str | None = None) -> dict: ...
     def delete_content(self, tenant_slug: str, site_id: str, content_type: str, item_id: str) -> dict | None: ...
 
     # Hybrid Auth Entities (USER, TUSER, ROLE, PERMISSIONS)
@@ -214,6 +222,11 @@ class _StoreBase:
 
     def _put_if_absent(self, item: dict) -> bool:
         """Conditional create. False (nothing written) if the row already exists."""
+        raise NotImplementedError
+
+    def _put_if_updated_at(self, item: dict, expected: str) -> bool:
+        """Conditional replace: write only if the stored row exists and its updated_at equals
+        `expected`. False (nothing written) otherwise."""
         raise NotImplementedError
 
     def _query_prefix(self, pk: str, sk_prefix: str) -> list[dict]:
@@ -358,7 +371,11 @@ class _StoreBase:
         item = self._get(pk_tenant(tenant_slug), _content_sk(site_id, _content_type(content_type), item_id))
         return _strip(item) if item else None
 
-    def put_content(self, tenant_slug: str, site_id: str, content_type: str, item: dict) -> dict:
+    def put_content(self, tenant_slug: str, site_id: str, content_type: str, item: dict,
+                    expected_updated_at: str | None = None) -> dict:
+        """Write a content row. With `expected_updated_at`, the write is atomic compare-and-set on
+        the stored row's updated_at and raises StaleWriteError (nothing written) on a mismatch or
+        a missing row."""
         ct = _content_type(content_type)
         body = _strip(item)
         if ct == "PAGE":
@@ -367,7 +384,11 @@ class _StoreBase:
             item_id = body["path"]
         else:
             item_id = body.setdefault("id", str(uuid.uuid4()))
-        self._put({**body, "pk": pk_tenant(tenant_slug), "sk": _content_sk(site_id, ct, item_id)})
+        row = {**body, "pk": pk_tenant(tenant_slug), "sk": _content_sk(site_id, ct, item_id)}
+        if expected_updated_at is None:
+            self._put(row)
+        elif not self._put_if_updated_at(row, expected_updated_at):
+            raise StaleWriteError(f"{ct} {item_id} changed since {expected_updated_at}")
         return body
 
     def delete_content(self, tenant_slug: str, site_id: str, content_type: str, item_id: str) -> dict | None:
@@ -572,6 +593,18 @@ class DynamoDBTenantStore(_StoreBase):
             raise
         return True
 
+    def _put_if_updated_at(self, item: dict, expected: str) -> bool:
+        assert item["pk"].startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        try:
+            # A missing row has no updated_at, so the condition also fails for a deleted page.
+            self.table.put_item(Item=item, ConditionExpression="updated_at = :expected",
+                                ExpressionAttributeValues={":expected": expected})
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+                return False
+            raise
+        return True
+
     def _delete(self, pk: str, sk: str) -> dict | None:
         return self.table.delete_item(Key={"pk": pk, "sk": sk}, ReturnValues="ALL_OLD").get("Attributes")
 
@@ -756,6 +789,14 @@ class InMemoryTenantStore(_StoreBase):
     def _put_if_absent(self, item: dict) -> bool:
         assert item["pk"].startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
         if (item["pk"], item["sk"]) in self.items:
+            return False
+        self._put(item)
+        return True
+
+    def _put_if_updated_at(self, item: dict, expected: str) -> bool:
+        assert item["pk"].startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        current = self.items.get((item["pk"], item["sk"]))
+        if current is None or current.get("updated_at") != expected:
             return False
         self._put(item)
         return True

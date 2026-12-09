@@ -7,6 +7,9 @@ the 'sites' permission (T-15; an impersonating
 superadmin is "admin", Bug #5). All rows go through TenantStore. MEDIA create/delete adjusts
 tenant storage via TenantStore.adjust_storage_bytes (floor at 0, Bug #4); bytes are added when
 the upload URL is issued (SEC-09, upload_handler), not when the media row is created.
+
+Page PUT takes an optional ``if_updated_at`` (T-55b): when set, the write is a conditional put on
+the stored ``updated_at`` and a mismatch returns 409 ``code: "conflict"`` with the current page.
 """
 
 import json
@@ -23,7 +26,7 @@ from middleware import validate_content_status, validate_slug_format
 from publish_handler import _collect_content
 from request_context import RequestContext, respond
 from reserved_slugs import HOME_PAGE_PATH, RESERVED_PAGE_PATHS
-from tenant_store import DynamoDBTenantStore
+from tenant_store import DynamoDBTenantStore, StaleWriteError
 
 S3_MEDIA_BUCKET = "9host-media"
 CONTENT_ROLES = ("admin", "manager")
@@ -83,6 +86,11 @@ def _page_out(item: dict) -> dict:
         except (TypeError, ValueError):
             pass
     return out
+
+
+def _page_conflict(current: dict) -> dict:
+    """409 for a stale ``if_updated_at``, carrying the page as stored now (T-55b)."""
+    return respond(409, {"error": "Page was changed elsewhere.", "code": "conflict", "page": _page_out(current)})
 
 
 def _own_hosts(store, tenant_slug: str, site_id: str) -> set[str]:
@@ -245,6 +253,13 @@ def content_handler(ctx: RequestContext) -> dict:
         return respond(204)
 
     body = ctx.json_body()  # PUT
+    expected = body.get("if_updated_at") if entity == "pages" else None
+    if expected is not None and not isinstance(expected, str):
+        return respond(400, {"error": "if_updated_at must be a string."})
+    expected = expected or None  # "" means "no precondition", like absent
+    if expected is not None and expected != item.get("updated_at"):
+        # Fast path; the conditional write below is what makes this safe under a race.
+        return _page_conflict(item)
     if entity == "posts" and "slug" in body:
         slug = (body["slug"] or "").strip().lower()
         err = _validate_slug(slug, "slug", RESERVED_POST_SLUGS)
@@ -264,5 +279,12 @@ def content_handler(ctx: RequestContext) -> dict:
         item["doc"] = json.dumps(legacy_doc(sanitize_html(item.get("body") or "")), separators=(",", ":"),  # SEC-19
                                  ensure_ascii=False, sort_keys=True)
     item["updated_at"] = _now()
-    store.put_content(tenant_slug, site_id, ctype, item)
+    try:
+        store.put_content(tenant_slug, site_id, ctype, item, expected_updated_at=expected)
+    except StaleWriteError:  # lost the race after our read: answer with the winner's page
+        current = store.get_content(tenant_slug, site_id, ctype, item_id)
+        if not current:
+            return respond(404, {"error": f"{label} not found."})
+        current.setdefault("path", item_id)
+        return _page_conflict(current)
     return respond(200, {key: out(item)})
