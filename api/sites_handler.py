@@ -97,8 +97,11 @@ def _validated_chrome(store, tenant_slug: str, site_id: str, key: str, value) ->
     return out
 
 
-def _apply_chrome(store, tenant_slug: str, site_id: str, site: dict, body: dict) -> dict | None:
-    """Apply header/footer from a PUT body to ``site`` in place. Returns a 400 response or None."""
+def _apply_chrome(store, tenant_slug: str, site_id: str, site: dict, body: dict,
+                  check_size: bool = True) -> dict | None:
+    """Apply header/footer from a PUT body to ``site`` in place. Returns a 400 response or None.
+    ``check_size=False`` leaves the §7 32 KB check to the caller, which runs it once every field of
+    the request (e.g. ``style``) is applied, never on a mixed old/new state."""
     try:
         for key in CHROME_FIELDS:
             if key not in body:
@@ -109,7 +112,7 @@ def _apply_chrome(store, tenant_slug: str, site_id: str, site: dict, body: dict)
                 site[key] = _validated_chrome(store, tenant_slug, site_id, key, body[key])
     except DocValidationError as e:
         return respond(400, {"error": e.message, "path": e.path})
-    if settings_size(site) > MAX_SITE_SETTINGS_BYTES:
+    if check_size and settings_size(site) > MAX_SITE_SETTINGS_BYTES:
         return respond(400, {"error": "Site settings larger than 32 KB", "path": ""})
     return None
 
@@ -229,7 +232,7 @@ def _update_site(store, tenant_slug: str, site_id: str, body: dict) -> dict:
             style = validate_style(body["style"])
         except DocValidationError as e:
             return respond(400, {"error": e.message, "path": e.path})
-    err = _apply_chrome(store, tenant_slug, site_id, site, body)
+    err = _apply_chrome(store, tenant_slug, site_id, site, body, check_size=False)  # size: after style
     if err:
         return err
 
