@@ -53,6 +53,7 @@ import { createTenantWithError, getToken } from "@/lib/api"
 import { isBlockEditorEnabled } from "@/lib/feature-flags"
 import { TenantTierProvider } from "@/contexts/tenant-tier-provider"
 import { SiteTemplateGallery } from "@/pages/site-template-gallery"
+import { SiteStylePage } from "@/pages/site-style"
 
 // Block editor (ADR-0003): Puck lives in its own lazy chunk and is only routed behind the flag.
 const PageEditor = lazy(() => import("@/pages/page-editor"))
@@ -313,6 +314,7 @@ function AppRoutes() {
           <Route path="sites" element={<TenantSites />} />
           <Route path="sites/:siteId/edit" element={<SiteContentEditor />} />
           <Route path="sites/:siteId/template" element={<SiteTemplateGallery />} />
+          <Route path="sites/:siteId/style" element={<SiteStylePage />} />
           <Route path="domains" element={<TenantDomains />} />
           <Route path="users" element={<TenantUsers />} />
           <Route path="modules" element={<TenantModules />} />
