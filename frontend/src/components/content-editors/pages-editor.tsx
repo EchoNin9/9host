@@ -5,8 +5,8 @@
 import { useState, useCallback, useEffect, useRef } from "react"
 import { EmptyState, LoadingState, Notice } from "@/components/page"
 import { Badge } from "@/components/ui/badge"
-import { Plus, Pencil, Trash2, FileText, Home, LayoutTemplate } from "lucide-react"
-import { Link } from "react-router-dom"
+import { Plus, Pencil, Trash2, FileText, Home, LayoutTemplate, Copy } from "lucide-react"
+import { Link, useNavigate } from "react-router-dom"
 import { SwitchToBlocksButton } from "@/components/switch-editor-button"
 import { isBlockEditorEnabled } from "@/lib/feature-flags"
 import { HOME_PAGE_PATH, siteLinkTargets } from "@/lib/link-targets"
@@ -48,6 +48,7 @@ import {
   type Site,
 } from "@/lib/api"
 import { useTenant } from "@/hooks/use-tenant"
+import { duplicatePage } from "@/lib/duplicate-page"
 import { useDiscardGuard } from "@/hooks/use-unsaved-changes-guard"
 import { useTenantScope } from "@/context/tenant-scope-context"
 
@@ -74,6 +75,9 @@ export function PagesEditor({
   const [deleteTarget, setDeleteTarget] = useState<ContentPage | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [duplicating, setDuplicating] = useState<string | null>(null)
+  const [listError, setListError] = useState<string | null>(null)
+  const navigate = useNavigate()
 
   const load = useCallback(async () => {
     if (!tenantSlug || !siteId) return
@@ -120,6 +124,28 @@ export function PagesEditor({
     }
   }
 
+  /** Draft copy at a free path, then open it (visual editor, or the edit sheet). */
+  const handleDuplicate = async (page: ContentPage) => {
+    setDuplicating(page.path)
+    setListError(null)
+    try {
+      // `_home` is hidden from the list but its path is still taken.
+      const r = await duplicatePage(api, siteId, page.path, [HOME_PAGE_PATH, ...pages.map((p) => p.path)])
+      if (!r.ok) {
+        setListError(`Could not duplicate "${page.title || page.path}": ${r.error}`)
+        return
+      }
+      if (visual) {
+        navigate(visualHref(r.page.path))
+        return
+      }
+      await load()
+      handleEdit(r.page)
+    } finally {
+      setDuplicating(null)
+    }
+  }
+
   if (!tenantSlug) return null
 
   return (
@@ -158,6 +184,7 @@ export function PagesEditor({
               </Button>
             </div>
           )}
+          {listError && <Notice tone="danger" className="mb-2">{listError}</Notice>}
           {loading ? (
             <LoadingState rows={2} />
           ) : pages.length === 0 ? (
@@ -169,14 +196,14 @@ export function PagesEditor({
                   key={page.path}
                   className="flex items-center justify-between gap-3 rounded-md border bg-card px-3 py-2.5 transition-colors hover:bg-accent/40"
                 >
-                  <div>
-                    <p className="font-medium">{page.title || "(Untitled)"}</p>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{page.title || "(Untitled)"}</p>
                     <p className="text-xs text-muted-foreground">
                       /{page.path} · {page.status}
                       {page.published_at && ` · ${new Date(page.published_at).toLocaleDateString()}`}
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex shrink-0 gap-2">
                     {visual && (
                       <Button asChild variant="outline" size="sm">
                         <Link to={visualHref(page.path)}>
@@ -196,6 +223,16 @@ export function PagesEditor({
                         <Pencil className="size-4" />
                       </Button>
                     )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => void handleDuplicate(page)}
+                      disabled={duplicating !== null}
+                      aria-label={`Duplicate ${page.title || page.path}`}
+                      title="Duplicate as a draft"
+                    >
+                      <Copy className={duplicating === page.path ? "size-4 animate-pulse" : "size-4"} />
+                    </Button>
                     <Button
                       variant="ghost"
                       size="icon"

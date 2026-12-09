@@ -985,20 +985,32 @@ export async function updateContentPage(
 export const fetchContentPage = (api: TenantApi, siteId: string, pagePath: string) =>
   api.request<{ page: ContentPage }>(contentPath(siteId, `pages/${enc(pagePath)}`))
 
-/** Save a block page: PUT an existing page or POST a new one. 400s carry the doc `path`. */
+/**
+ * Save a block page: PUT an existing page or POST a new one. 400s carry the doc `path`.
+ * `ifUpdatedAt` (T-55) is the page's `updated_at` as this editor last saw it: the API refuses
+ * the PUT with 409 `code: "conflict"` when someone else saved in between.
+ */
 export const saveContentPageDoc = (
   api: TenantApi,
   siteId: string,
   pagePath: string,
   body: { title?: string; status?: string; doc: BlockDoc },
-  isNew: boolean
+  isNew: boolean,
+  ifUpdatedAt?: string | null
 ) =>
   isNew
     ? api.request<{ page: ContentPage }>(contentPath(siteId, "pages"), {
         method: "POST",
         body: { path: pagePath, ...body },
       })
-    : api.request<{ page: ContentPage }>(contentPath(siteId, `pages/${enc(pagePath)}`), { method: "PUT", body })
+    : api.request<{ page: ContentPage }>(contentPath(siteId, `pages/${enc(pagePath)}`), {
+        method: "PUT",
+        body: ifUpdatedAt ? { ...body, if_updated_at: ifUpdatedAt } : body,
+      })
+
+/** True for the API's "someone else saved this page first" refusal (T-55). */
+export const isSaveConflict = (r: { ok: boolean; status: number; code?: string }) =>
+  !r.ok && r.status === 409 && r.code === "conflict"
 
 /** Switch a site between the block and rich-text page editors. */
 export const setSiteEditor = (api: TenantApi, siteId: string, editor: "blocks" | "richtext") =>
