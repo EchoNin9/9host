@@ -375,13 +375,18 @@ export function SiteStylePage() {
     let cancelled = false
     void (async () => {
       const token = await getToken()
-      const [s, templates] = await Promise.all([
-        fetchSite(api, token, siteId).catch(() => null),
-        fetchTemplates(api, token).catch(() => []),
-      ])
+      const s = await fetchSite(api, token, siteId).catch(() => null)
+      // Renderer: the site's read-only base_renderer (T-46b; resolved like publish, so forks and
+      // data-only / deprecated / above-tier templates resolve), else the templates list (API
+      // without base_renderer), else the template slug. No template -> the default renderer.
+      let r = s?.base_renderer || ""
+      if (!r && s?.template_id) {
+        const slug = s.template_id
+        const templates = await fetchTemplates(api, token).catch(() => [])
+        r = templates.find((t) => t.slug === slug)?.base_renderer || slug
+      }
       if (cancelled) return
-      const slug = s?.template_id || "business-generic"
-      setRenderer(templates.find((t) => t.slug === slug)?.base_renderer || slug)
+      setRenderer(r || "business-generic")
       setSite(s)
     })()
     return () => {
