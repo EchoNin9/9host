@@ -562,6 +562,8 @@ export async function updateSite(
     status?: string
     template_id?: string | null
     branding?: SiteBranding | null
+    /** Site style (ADR-0004 §1.1): replaces the whole object; null removes it. */
+    style?: Record<string, string> | null
   }
 ): Promise<Site | null> {
   const data = await call<SiteResponse>(api, `/api/tenant/sites/${enc(siteId)}`, accessToken, {

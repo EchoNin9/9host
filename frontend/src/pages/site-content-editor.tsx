@@ -41,7 +41,6 @@ import { PagesEditor } from "@/components/content-editors/pages-editor"
 import { PostsEditor } from "@/components/content-editors/posts-editor"
 import { EventsEditor } from "@/components/content-editors/events-editor"
 import { MediaEditor } from "@/components/content-editors/media-editor"
-import { BrandingEditor } from "@/components/content-editors/branding-editor"
 import { TenantPage, TenantPageHeader } from "@/components/tenant-page"
 
 /**
@@ -187,7 +186,7 @@ function SiteContentEditor() {
     { value: "posts", label: "Posts", icon: Newspaper },
     { value: "events", label: "Events", icon: Calendar },
     { value: "media", label: "Media", icon: Image },
-    { value: "branding", label: "Branding", icon: Palette },
+    { value: "branding", label: "Style", icon: Palette },
     { value: "templates", label: "Template", icon: LayoutTemplate },
   ] as const
 
@@ -329,7 +328,23 @@ function SiteContentEditor() {
         </TabsContent>
         <TabsContent value="branding" className="mt-0 min-w-0 flex-1">
           <FeatureGate feature="branding" fallback={<ModuleLocked feature="branding" />}>
-            <BrandingEditor site={site!} onSaved={refetch} />
+            <Card>
+              <CardHeader>
+                <CardTitle>Site style</CardTitle>
+                <CardDescription>
+                  Logo, colours, fonts, corners, spacing and buttons, with ready-made palettes and font pairings and a live
+                  preview of your site.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button asChild>
+                  <Link to={`${base}/sites/${site.id}/style`}>
+                    <Palette className="size-4" />
+                    Open site style
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
           </FeatureGate>
         </TabsContent>
         <TabsContent value="templates" className="mt-0 min-w-0 flex-1">
