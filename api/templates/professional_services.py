@@ -21,6 +21,16 @@ class ProfessionalServicesRenderer(TemplateRenderer):
         "heading": "#0f172a",
     }
 
+    def palette_css(self) -> str:
+        """ADR-0004 §1.2 audit: --template-accent-light becomes the derived tint. The hero and
+        footer paint var(--template-heading) as a background, which site style re-points to the
+        text colour, so they are pinned to the template's dark corporate values instead. Kept:
+        the #fff/#cbd5e1 hero text, #fff CTA text on primary (primary, not bg/text) and shadows."""
+        return (":root{--template-accent-light:var(--brand-tint)}\n"
+                ".hero{background:linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%)}\n"
+                ".site-footer{background:#0f172a;color:#94a3b8}\n"
+                ".site-footer a{color:#94a3b8}\n")
+
     def render_css(self) -> str:
         return """
 /* Professional Services template — teal corporate, service cards, CTA buttons */

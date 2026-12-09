@@ -20,5 +20,5 @@
   "muted": "#8b949e",
   "heading": "#c9d1d9"
  },
- "palette_css": ""
+ "palette_css": ":root{--template-surface-hover:var(--template-surface)}\n.hero-title,.page-title,.content h1,.content h2,.content h3,.content h4,.events-list li strong{color:var(--template-heading)}\n"
 }

@@ -22,6 +22,13 @@ class PersonalTechRenderer(TemplateRenderer):
         "heading": "#c9d1d9",
     }
 
+    def palette_css(self) -> str:
+        """ADR-0004 §1.2 audit: the #e6edf3 headings and the --template-surface-hover code,
+        pre and blockquote backgrounds follow the site palette. Kept: a translucent shadow."""
+        return (":root{--template-surface-hover:var(--template-surface)}\n"
+                ".hero-title,.page-title,.content h1,.content h2,.content h3,.content h4,"
+                ".events-list li strong{color:var(--template-heading)}\n")
+
     def render_css(self) -> str:
         return """
 /* Personal Tech template — dark IDE theme, monospace accents, project cards */

@@ -276,6 +276,7 @@ export function siteStyleCss(
   const bgText = "bg" in style || "text" in style
   if (bgText) {
     for (const k of ["bg", "text"] as const) if (style[k]) v.push(`--brand-${k}:${style[k]}`)
+    v.push(`--template-bg:${eff.bg}`, `--template-text:${eff.text}`)
     const p = derivePalette(eff.primary, eff.bg, eff.text)
     for (const k of ["surface", "border", "muted", "heading"] as const) v.push(`--template-${k}:${p[k]}`)
   }
@@ -294,4 +295,41 @@ export function siteStyleCss(
   if (style.spacing) css += RHYTHM
   if (style.button && style.button in BUTTONS) css += BUTTONS[style.button]
   return css
+}
+
+/**
+ * Per-template data for the Style-panel preview: each renderer's DEFAULT_COLORS and palette_css()
+ * (ADR-0004 §1.2). Checked against api/tests/fixtures/site_style_templates.json, which pytest checks
+ * against the Python renderers.
+ */
+export const TEMPLATE_DEFAULT_COLORS: Record<string, Record<string, string>> = {
+  "business-generic": { primary: "#2563eb", secondary: "#3b82f6", bg: "#fafbfc", text: "#1f2937", surface: "#ffffff", border: "#e5e7eb", muted: "#6b7280", heading: "#1e3a5f" },
+  "musician-band": { primary: "#e11d48", secondary: "#7c3aed", bg: "#0f0f0f", text: "#f5f5f5", surface: "#1a1a1a", border: "#333333", muted: "#a3a3a3", heading: "#f5f5f5" },
+  "personal-resume": { primary: "#2563eb", secondary: "#0c4a6e", bg: "#fafafa", text: "#334155", surface: "#ffffff", border: "#e2e8f0", muted: "#64748b", heading: "#0f172a" },
+  "personal-tech": { primary: "#58a6ff", secondary: "#3fb950", bg: "#0e1117", text: "#c9d1d9", surface: "#161b22", border: "#30363d", muted: "#8b949e", heading: "#c9d1d9" },
+  "professional-services": { primary: "#0d9488", secondary: "#0f766e", bg: "#f8fafc", text: "#475569", surface: "#ffffff", border: "#e2e8f0", muted: "#94a3b8", heading: "#0f172a" },
+}
+
+export const TEMPLATE_PALETTE_CSS: Record<string, string> = {
+  "business-generic":
+    ".content blockquote{background:var(--brand-tint);color:var(--template-text)}\n" +
+    ".media-gallery figcaption{color:var(--template-muted)}\n" +
+    ".site-footer{background:var(--template-surface)}\n",
+  "musician-band":
+    ".content{color:var(--template-text)}\n" +
+    ".content h1,.content h2,.content h3,.content h4,.posts-list a,.events-list li strong{color:var(--template-heading)}\n" +
+    ".content blockquote{color:var(--template-muted)}\n" +
+    ".media-gallery figcaption{color:var(--template-muted);background:var(--template-surface)}\n" +
+    ".site-footer{color:var(--template-muted);border-top-color:var(--template-border);background:var(--template-surface)}\n" +
+    ".site-footer a{color:var(--template-muted)}\n",
+  "personal-resume":
+    ":root{--template-accent-light:var(--brand-tint)}\n",
+  "personal-tech":
+    ":root{--template-surface-hover:var(--template-surface)}\n" +
+    ".hero-title,.page-title,.content h1,.content h2,.content h3,.content h4,.events-list li strong{color:var(--template-heading)}\n",
+  "professional-services":
+    ":root{--template-accent-light:var(--brand-tint)}\n" +
+    ".hero{background:linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%)}\n" +
+    ".site-footer{background:#0f172a;color:#94a3b8}\n" +
+    ".site-footer a{color:#94a3b8}\n",
 }

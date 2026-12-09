@@ -1,0 +1,10 @@
+
+/* Derived colours (ADR-0004 §1.2) */
+:root{--brand-on-primary:#111827;--brand-tint:#152734;--brand-primary-ink:#379c91}
+
+/* Site style (ADR-0004 §1.2) */
+:root{--brand-bg:#111827;--brand-text:#e5e7eb;--template-bg:#111827;--template-text:#e5e7eb;--template-surface:#181f2e;--template-border:#29303f;--template-muted:#9ea2ab;--template-heading:#e5e7eb}
+:root{--template-accent-light:var(--brand-tint)}
+.hero{background:linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%)}
+.site-footer{background:#0f172a;color:#94a3b8}
+.site-footer a{color:#94a3b8}

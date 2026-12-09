@@ -103,6 +103,7 @@ here and every value is inherited.
 - **Legacy `branding` colours and font** (`primary_color`, `secondary_color`, `background_color`, `text_color`, `font_family`) apply only while `style` is absent. They are removed from `branding` on every `style` write.
 - **`logo_s3_key`** stays in `branding`.
 - **Tier gating:** `style` is dropped from the publish snapshot when the `branding` module is off.
+- **`bg` / `text` output:** besides `--brand-bg` / `--brand-text`, the style sets `--template-bg` and `--template-text` to the effective colours, plus the derived `--template-surface`, `--template-border`, `--template-muted` and `--template-heading`. Then it adds the renderer's `palette_css()`, which re-points the frozen template's colour literals to those variables (ADR-0004 §1.2). Each renderer documents what it re-points and what it keeps. `tests/test_palette_css.py` enforces this audit.
 
 ### Site Template (Task 1.30–1.33)
 

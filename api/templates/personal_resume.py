@@ -21,6 +21,11 @@ class PersonalResumeRenderer(TemplateRenderer):
         "heading": "#0f172a",
     }
 
+    def palette_css(self) -> str:
+        """ADR-0004 §1.2 audit: the --template-accent-light nav-hover and blockquote background
+        becomes the derived tint. Kept: the black-on-white @media print rules and a shadow."""
+        return ":root{--template-accent-light:var(--brand-tint)}\n"
+
     def render_css(self) -> str:
         return """
 /* Personal Resume template — print-friendly CV, timeline, skills grid */

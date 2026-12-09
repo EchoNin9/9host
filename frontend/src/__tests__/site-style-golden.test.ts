@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest"
 import mathSweepJson from "../../../api/tests/fixtures/site_style_math.json"
+import templatesJson from "../../../api/tests/fixtures/site_style_templates.json"
 import {
   cleanStyle,
   contrast,
@@ -13,6 +14,8 @@ import {
   mix,
   onColor,
   siteStyleCss,
+  TEMPLATE_DEFAULT_COLORS,
+  TEMPLATE_PALETTE_CSS,
   wantsDerivedColors,
   type Palette,
 } from "@/editor/site-style"
@@ -31,6 +34,7 @@ const cssFiles = import.meta.glob("../../../api/tests/fixtures/site_style/*.css"
 }) as Record<string, string>
 
 interface Case {
+  template: string
   style: Record<string, unknown> | null
   tokens: Record<string, unknown> | null
   legacy_branding: Record<string, unknown> | null
@@ -75,5 +79,19 @@ describe("colour maths", () => {
     for (const [p, expected] of mathSweep.on) expect(onColor(p), p).toBe(expected)
     for (const [p, bg, text, expected] of mathSweep.palette)
       expect(derivePalette(p, bg, text), `${p} ${bg} ${text}`).toEqual(expected)
+  })
+})
+
+describe("per-template defaults and palette_css shared with pytest", () => {
+  const shared = templatesJson as Record<string, { defaults: Record<string, string>; palette_css: string }>
+  it("TEMPLATE_DEFAULT_COLORS / TEMPLATE_PALETTE_CSS equal the Python renderers", () => {
+    expect(TEMPLATE_DEFAULT_COLORS).toEqual(Object.fromEntries(Object.entries(shared).map(([k, v]) => [k, v.defaults])))
+    expect(TEMPLATE_PALETTE_CSS).toEqual(Object.fromEntries(Object.entries(shared).map(([k, v]) => [k, v.palette_css])))
+  })
+  it("every golden case uses its template's palette_css and defaults", () => {
+    for (const c of Object.values(jsonFiles) as Case[]) {
+      expect(c.palette_css).toBe(TEMPLATE_PALETTE_CSS[c.template])
+      expect(c.defaults).toEqual(TEMPLATE_DEFAULT_COLORS[c.template])
+    }
   })
 })

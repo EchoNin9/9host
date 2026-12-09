@@ -20,5 +20,5 @@
   "muted": "#6b7280",
   "heading": "#1e3a5f"
  },
- "palette_css": ""
+ "palette_css": ".content blockquote{background:var(--brand-tint);color:var(--template-text)}\n.media-gallery figcaption{color:var(--template-muted)}\n.site-footer{background:var(--template-surface)}\n"
 }

@@ -20,5 +20,5 @@
   "muted": "#64748b",
   "heading": "#0f172a"
  },
- "palette_css": ""
+ "palette_css": ":root{--template-accent-light:var(--brand-tint)}\n"
 }

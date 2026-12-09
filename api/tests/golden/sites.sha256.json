@@ -1071,6 +1071,35 @@
    "style.css": "ea33108f141a79a07f9632e9d62fe33ccc8e42bf37644654eae15709d74aa991"
   }
  },
+ "style--musician-band-light-palette": {
+  "draft": {
+   "404.html": "deef594536097f92f7370cd0e2ac3e717c692cbf67462c1f1a8f387df620fcab",
+   "about/index.html": "60425046d02b877dadd852b5af5e63de0413eb4976fdd23d9890cb6801d11700",
+   "blog/index.html": "f8d527f066ee3f766e5b4268c06f0552a935d03948b1fc0123c661317f1d74b7",
+   "contact/index.html": "db79a0e33cd5b538fdc14b988f1e4b6209d2ebe1761d30de6a4705499ec7aff0",
+   "events/index.html": "3cbe0416ed89744f369c6088743f319249f2311589068371e3806e02db3b8411",
+   "gallery/index.html": "e5475657630aa1a95313d9bd5740c830d9673d30b5ddbee52ed89ff39a17d4ac",
+   "index.html": "cdb3eedef7eb3e53f9ea41cb4cb86787db90f6ba0b8e1ad572198af2d30c87ae",
+   "no-doc/index.html": "619a8b32bd2ba345bbbbfd38eff199238a07b3d3ce5586b31330d55f089e42f2",
+   "posts/hello/index.html": "0abd8585c546c25c76ff9c9c6ff64822f3939027a2e2f9e1a8f91186bcb1548a",
+   "posts/older/index.html": "7766b3266b2d5bb98b32791f8f0224d9c3daadc254bb72b8655e9ffc2c039429"
+  },
+  "live": {
+   "404.html": "812c8122a326fdc81b7f7012df5061a6781c7107980cd415814de7c9396560d5",
+   "about/index.html": "ac36c60bec2d0a7b30958c6247275e21eb68cafe1a5c8e7b331811a1ed57b6a9",
+   "blog/index.html": "6d4f299b9ce362572cae5e3f442bc755255d81d8ec1529ad3fcda2e6f291dd04",
+   "contact/index.html": "eb1f291467676a809b7f1a2dc189ab5c55d5b51affbafd3c962b7c76f0f96bda",
+   "events/index.html": "2cf96bd57875be01656f96f6c31d8b695bdeb531edb8a7dbf7658535a82c1144",
+   "gallery/index.html": "958af6a5270d1d36f0ff40ace2358b8afd803f438a59ae25b0311de18dd25ae5",
+   "index.html": "67159db0abd5335f8fbdd35d1307641f244baa80587e9d54e5c7391041ca6196",
+   "no-doc/index.html": "2106201cd8415468554e4fff424b33307fb44a4f6a777d29e4c5ce9947f4572f",
+   "posts/hello/index.html": "63e47f7cb66ed84ca92d857e709836937d4b6a7ffeffa3f4030bb1e37b13a256",
+   "posts/older/index.html": "50a7c4685cfd317ba79ff1ffeaf52c174a31a1afc494df6673573eccec2b292b",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "747719f19fbe3966d27d9a494bd947d18109734783cac6b973c9290e22fe403a"
+  }
+ },
  "style--musician-band-tokens-light-primary": {
   "draft": {
    "404.html": "f5ab23d931c0a52fa0618b6b8b552beb65303e28b82513f97a352a658767fc70",
@@ -1098,6 +1127,64 @@
    "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
    "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
    "style.css": "188743c6b275002419aa18990a63049bd3fd133c30953134b97ed4ca9850ec83"
+  }
+ },
+ "style--personal-resume-dark-palette": {
+  "draft": {
+   "404.html": "ed1d7a650df493902f605feb5d6aa359878e597ec2d3a645da59d64c7dec3ea8",
+   "about/index.html": "d970a65e5c4859dfba34e1f19de4759e4fddc8198a18ec01d7711c2da11ff600",
+   "blog/index.html": "f9dbdb7e9e4a1aab5e25c048983f42c45cccf5625156d2eb7581959e08f288d2",
+   "contact/index.html": "207eb75b518ca00efdb95d17f2d31cf5233bfd71f6175b91a7e7b00b1f7a1030",
+   "events/index.html": "0874dbfc17f09d504fe615a12947dc9e28c8246ddcb8df7713fc4b39b9ee9e57",
+   "gallery/index.html": "b6d6d2a21b87c30b68b4e593a8319ccc9d76ecacc527337029fff17ce015d4cd",
+   "index.html": "4274c545ecf1a8647c0a99191d9791ac51ada027f102c080c9722e03d9a23c0e",
+   "no-doc/index.html": "b7459ba1ae282c99a02f0b1d114ef796e70b8017859be06e4a74398b2c595d78",
+   "posts/hello/index.html": "96a4af3c52280c06e99f2b8f32bff48746709ffa6b2b1ea66a855c185209e3a7",
+   "posts/older/index.html": "ab658bd4606e3e1318081820672727b42cf4e7802a4ec726a9016d66c07183e2"
+  },
+  "live": {
+   "404.html": "5c8e7fb4fde206191935c7ee424446ca4431eb936528ef1bddb453424b761544",
+   "about/index.html": "c4ce24fe53649afd31a7c766360eb3cda6e46d7dedf0ae8fd370fdfec061dce7",
+   "blog/index.html": "cc161ad1512beac1b3aa6fe0a50a5d5dee546e38eb6b189c5c52336e0be084fe",
+   "contact/index.html": "078289b8a41abcb8c70bc826cff745741de8ae4279a6a203ab1f4e3e30676b15",
+   "events/index.html": "91bb9ef5b80bded92efa3ffac9fc652bba2fb25b99f03f68c99c2ee2642a397a",
+   "gallery/index.html": "d3151e1357f955065b9fc9bcf979de615c8aa78def7cadeb3e74d3d695382a19",
+   "index.html": "c66c111b40f2ac8c4f067bd3ebc0352d12d7a7327191f91fc7a261a5f6e0257b",
+   "no-doc/index.html": "cd4ce21fff77522d6c74e95cd5e85c1a0a1166dbd21b3daf94f605569cdc402d",
+   "posts/hello/index.html": "45f53f63aca86de7c2071c134679071a83aa2f1bb8a50de41f3830bc1492e406",
+   "posts/older/index.html": "e6c968855a2ced2e411121fad5bbbefb5b609c9a48493c919c1c23b68a7e072e",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "3d89be9761fc3b12d6c81958525e60185cfd2ac883cac136032aec6a6da0a326"
+  }
+ },
+ "style--professional-services-dark-palette": {
+  "draft": {
+   "404.html": "a379ab055e43543a793f78a58df772fbe3f92cae77bea4a3e8cd26d6f3d67bce",
+   "about/index.html": "de43e681be853b9d7469121478c12f4de8c15ed8c9a26052106ab34043768a67",
+   "blog/index.html": "ba61c433f2628c6200caf04a04c951f71d5f8b69053f96e1ae36d6c9340eeab2",
+   "contact/index.html": "7ad3425d1d5049cf38789eb733494735d1aa0324a4bafcef699c528d508554ce",
+   "events/index.html": "7d8b0dd434d542f3235d8d78ce264533d481068c620e7c2e1d47178f5ab5fe58",
+   "gallery/index.html": "a5233c5f4e2096deb2de5d74b6758435070e5fb240377c1743145b92a494b26e",
+   "index.html": "c1f1be390d528b3f90ee1fd2d68aba3b5a63d604930011ea21d15e0b665eceb6",
+   "no-doc/index.html": "d9aa50a6be1f31dba7fb261d86f4af52ebc5852be3c4e144830b703fd805c40d",
+   "posts/hello/index.html": "84a5cbcde702293446b8cefcc5a5a3431212dc4b93c0746fa3bf81a813b2bad6",
+   "posts/older/index.html": "3dfdecf571dc7472984de56e069bc9fb3cc3874eec97ec8780f02c0ef8e30956"
+  },
+  "live": {
+   "404.html": "06482f468bfb245e55bc02ecdf93db8b133f7923eaa989f954670054d28401f8",
+   "about/index.html": "a5c88535504012f683ffe86f055c3ca319e922ac6f939f023c9e0ff1893827e5",
+   "blog/index.html": "d470f84f2ca5513ed0fb9a90db11cac20206044af1985e2751cc5166f2dc7bc8",
+   "contact/index.html": "4f5ca4a5a7cebf98be8914d204be60b89047e849a8b5ddedf3a29e12fa458781",
+   "events/index.html": "15612aafb38b274c06aec19168aaccc18b76b4289d88799330e60df6001f975f",
+   "gallery/index.html": "e223ef95fa5c332cd19e5a740824822fd7ea32068ebd8787fe7253f470454679",
+   "index.html": "504710931060d486e5c55ee715f6545abc4e7137ce4604a499354dc5d54c6390",
+   "no-doc/index.html": "3181286ca9b0ca2b4732b4dc4b2501cf91d8239416f58b826bda54122fb01e4b",
+   "posts/hello/index.html": "0b2e1976eaadd7dc2211779cc593dcf593de30e03206cd502e3c9f2174485e77",
+   "posts/older/index.html": "69c2d687155506aa29d1b1280a286103f1fcda6fa9b3adb1ddca3520abbc0ebf",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "a042c2144852d6adccba0da0343e56f437d87491b79c23c67d801d4f4f099dff"
   }
  }
 }
