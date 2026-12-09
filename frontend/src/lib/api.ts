@@ -516,6 +516,8 @@ export interface Site {
   /** Page editor for this site (ADR-0003 §4); absent = "richtext". */
   editor?: "blocks" | "richtext"
   branding?: SiteBranding
+  /** Site style (ADR-0004 §1.2); only on single-site responses (GET/PUT/POST /api/tenant/sites/{id}). */
+  style?: Record<string, unknown>
   published_at?: string | null
   published_version?: number | null
   created_at: string
@@ -532,6 +534,11 @@ export interface SiteResponse {
 
 export async function fetchSites(api: TenantApi, accessToken: string | null): Promise<Site[]> {
   return (await call<SitesResponse>(api, "/api/tenant/sites", accessToken))?.sites ?? []
+}
+
+/** One site with its detail fields (style, chrome); null on any error. */
+export async function fetchSite(api: TenantApi, accessToken: string | null, siteId: string): Promise<Site | null> {
+  return (await call<SiteResponse>(api, `/api/tenant/sites/${enc(siteId)}`, accessToken))?.site ?? null
 }
 
 export async function createSite(
