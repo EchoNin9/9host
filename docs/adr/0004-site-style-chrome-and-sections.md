@@ -145,7 +145,7 @@ Derived values:
 
 | Key set | Output |
 |---|---|
-| `primary` | `--brand-primary`. Plus `.b-button{color:var(--brand-on-primary)}`, because `blocks_css` hard-codes `#fff`. |
+| `primary` | `--brand-primary`. Plus `.b-button:not(:where(.b-button--alt)){color:var(--brand-on-primary)}`, because `blocks_css` hard-codes `#fff`. The transparent `.b-button--alt` (hero second CTA) keeps its own colour; `:where()` keeps the specificity at one class so the section and CTA-tone `.b-button` overrides still win (T-46b). |
 | `secondary` | `--brand-secondary`, plus `--template-secondary:var(--brand-secondary)`, because templates read `--template-secondary` directly. |
 | `accent` | `--brand-accent` |
 | `bg` or `text` | `--brand-bg` / `--brand-text` for the keys set, plus `--template-bg` / `--template-text` set to the effective `bg` and `text`, plus the derived `--template-surface`, `--template-border`, `--template-muted` and `--template-heading` from the effective `bg` and `text`. Also the renderer's `palette_css()` (below). `--template-bg` / `--template-text` are set because frozen `render_css()` rules read `var(--template-bg)` and `var(--template-text)` directly, and the sections module overrides `--template-text/heading/muted` locally on `.b-section--bg-brand` and overlays, so text inside a section keeps its on-colour. |

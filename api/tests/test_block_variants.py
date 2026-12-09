@@ -340,3 +340,66 @@ def test_published_snapshot_posts_carry_a_date_for_show_date(dynamodb_table):
     rctx = RenderContext.build(posts=posts)
     html = render_doc({"schema": 1, "content": [{"type": "PostList", "props": {"show_date": True}}]}, rctx)
     assert '<time class="b-postlist__date" datetime="2026-03-02">2026-03-02</time>' in html
+
+
+# --- T-46b: the hero's alt CTA keeps its own colour once a site sets style.primary ---------------
+
+_ALT_CTA = {"b-button", "b-button--alt", "b-hero__cta"}
+
+
+def _compound(sel):
+    """(matches the hero alt CTA, specificity) for a compound class selector, or None when it uses
+    anything this tiny matcher does not model (tags, state pseudo-classes, attributes)."""
+    rest, classes, count = sel, set(), 0
+    while rest:
+        if m := re.match(r"\.([\w-]+)", rest):
+            classes.add(m.group(1)); count += 1
+        elif m := re.match(r":not\(:where\(\.([\w-]+)\)\)", rest):
+            if m.group(1) in _ALT_CTA:
+                return False, 0
+        elif m := re.match(r":not\(\.([\w-]+)\)", rest):
+            if m.group(1) in _ALT_CTA:
+                return False, 0
+            count += 1
+        else:
+            return None
+        rest = rest[m.end():]
+    return classes <= _ALT_CTA, count
+
+
+def _alt_cta_colour(css):
+    """Cascade winner for `color` on <a class="b-button b-button--alt b-hero__cta"> in a hero that
+    is not inside a coloured section: highest specificity, then the later rule."""
+    css = re.sub(r"@media[^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}", "", re.sub(r"/\*.*?\*/", "", css, flags=re.S))
+    best = None
+    for order, (sels, decls) in enumerate(re.findall(r"([^{}]+)\{([^}]*)\}", css)):
+        colour = re.search(r"(?:^|;)\s*color\s*:\s*([^;]+?)\s*(?:;|$)", decls)
+        if not colour:
+            continue
+        for sel in (s.strip() for s in sels.split(",")):
+            if "b-button" not in sel:
+                continue
+            if " " in sel:  # descendant rules: only section / CTA-tone contexts, absent here
+                assert sel.split()[0].startswith((".b-section--", ".b-cta--")), sel
+                continue
+            m = _compound(sel)
+            if m and m[0] and (best is None or (m[1], order) >= best[:2]):
+                best = (m[1], order, colour.group(1), sel)
+    return best
+
+
+@pytest.mark.parametrize("button", [None, "outline", "pill", "soft"])
+def test_alt_cta_keeps_its_colour_with_site_primary(button):
+    home = {"schema": 1, "content": [{"type": "Hero", "props": {
+        "heading": "Hi", "cta": {"label": "About", "link": {"kind": "page", "path": "about"}},
+        "cta2": {"label": "Blog", "link": {"kind": "blog"}}}}]}
+    style = {"primary": "#7c3aed"} | ({"button": button} if button else {})
+    css = compile_site(_variant_site("business-generic", home, style=style)).files["style.css"].decode()
+    _, _, colour, sel = _alt_cta_colour(css)
+    assert "--brand-on-primary" not in colour, sel
+    if button in ("outline", "soft"):  # the button style recolours every button with the readable ink
+        assert colour == "var(--brand-primary-ink)"
+    else:
+        assert (sel, colour) == (".b-button--alt", "var(--brand-primary, var(--template-primary, #2563eb))")
+    # The primary CTA still gets the on-primary colour.
+    assert ".b-button:not(:where(.b-button--alt)){color:var(--brand-on-primary)}" in css

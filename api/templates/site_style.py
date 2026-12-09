@@ -55,6 +55,11 @@ BUTTONS = {
     "pill": ".b-button{border-radius:999px}\n",
     "soft": ".b-button{background:var(--brand-tint);color:var(--brand-primary-ink)}\n",
 }
+# blocks_css hard-codes .b-button{color:#fff}; a site primary needs its on-colour instead. The
+# transparent .b-button--alt (hero second CTA) keeps its own colour, so it is excluded. :where() keeps
+# the specificity at (0,1,0): this rule comes last in style.css, so anything higher would also beat
+# the section/CTA-tone .b-button overrides (.b-section--bg-brand .b-button etc., (0,2,0)).
+ON_PRIMARY_BUTTON_RULE = ".b-button:not(:where(.b-button--alt)){color:var(--brand-on-primary)}\n"
 
 
 def clean_value(key: str, value):
@@ -158,7 +163,7 @@ def site_style_css(style: dict | None, eff: dict, tokens: dict | None, palette_c
     if v:
         css += ":root{" + ";".join(v) + "}\n"
     if "primary" in style:
-        css += ".b-button{color:var(--brand-on-primary)}\n"  # blocks_css hard-codes #fff
+        css += ON_PRIMARY_BUTTON_RULE
     if bg_text:
         css += palette_css
     if "heading_font" in style:

@@ -287,7 +287,9 @@ export function siteStyleCss(
 
   let css = "\n/* Site style (ADR-0004 §1.2) */\n"
   if (v.length) css += ":root{" + v.join(";") + "}\n"
-  if (style.primary) css += ".b-button{color:var(--brand-on-primary)}\n"
+  // The transparent .b-button--alt keeps its own colour; :where() keeps specificity (0,1,0) so the
+  // section/CTA-tone .b-button overrides still win (mirror of api/templates/site_style.py).
+  if (style.primary) css += ".b-button:not(:where(.b-button--alt)){color:var(--brand-on-primary)}\n"
   if (bgText) css += paletteCss
   if (style.heading_font) css += HEADING_SELECTORS + "{font-family:var(--brand-heading-font)}\n"
   else if (style.body_font && tokenHeadingFont(tokens)) css += "h1,h2,h3,h4{font-family:var(--template-heading-font)}\n"
