@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from blocks import DocValidationError
 from request_context import RequestContext, respond
 from site_chrome import pinned_chrome
+from templates.tokens_v2 import is_schema2, pinned_tokens
 from site_compiler import _DRAFT_TOKEN_SCRIPT, SiteSnapshot, compile_site
 from template_schema import (
     VERSION_FIELDS,
@@ -63,6 +64,7 @@ def _version_out(v: dict) -> dict:
         "version": v["version"],
         "schema": v.get("schema"),
         "tokens": v.get("tokens") or {},
+        "tokens_schema": 2 if is_schema2(v.get("tokens_schema")) else 1,
         "allowed_blocks": v.get("allowed_blocks") or {},
         "page_presets": presets_from_store(v.get("page_presets")),
         "header": v.get("header") or {},
@@ -225,7 +227,7 @@ def _sample_snapshot(head: dict, version: dict | None) -> SiteSnapshot:
         tenant_slug="_preview", site_id="sample",
         site={"name": "Sample Site", "slug": "sample", "editor": "blocks"},
         template={"slug": head["slug"], "base_renderer": head.get("base_renderer") or head["slug"],
-                  "tokens": (version or {}).get("tokens") or {},
+                  **pinned_tokens(version),  # tokens, plus tokens_schema 2 when the version has it
                   # the sample site is a blocks site, so it gets the version's header/footer and
                   # the §3.2 trigger exactly as a pinned site does at publish (ADR-0004 §3.1)
                   **pinned_chrome(version)},

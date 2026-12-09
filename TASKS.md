@@ -336,7 +336,7 @@
 | T-44 | agent1 | C1 Common `section` props on every block (bg, width, padding, align); CSS modules | TODO | Wave 1. Depends T-40. |
 | T-45 | agent2 | C1 React mirror of section props, visual pickers, parity tests | TODO | Wave 1. Depends T-44. |
 | T-46 | agent2 | A3 "Site style" panel with live preview, palettes, font pairings | TODO | Wave 2. Depends T-41, T-42. |
-| T-47 | agent1 | A4 Real tokens for the five templates (`V0002`); republish script + canvas CSS load tokens and site style | TODO | Wave 2. Depends T-41. |
+| T-47 | agent1 | A4 Real tokens for the five templates (`V0002`); republish script + canvas CSS load tokens and site style | IN REVIEW | Wave 2. Depends T-41. `tokens_schema: 2`, `accent`, catalogue font tokens, `tokens_v2_css()` per renderer, seeded `V0002`; canvas CSS `?version=N`; republish dry run compiles via `_compile_live`. See docs/TEMPLATES.md "Design tokens". |
 | T-48 | agent1 | B2 Site `nav` model: order, labels, hide, external links, one dropdown level, no-JS mobile menu; nav part of `chrome-preview` | TODO | Wave 2. Depends T-43. |
 | T-49 | agent2 | B2/B3 Menu editor and header/footer settings page with previews | TODO | Wave 2. Depends T-43, T-48. |
 | T-50 | agent1 | C2a New blocks: Features, Testimonials, Pricing, FAQ, Stats, Image + text | TODO | Wave 2. Depends T-44. |

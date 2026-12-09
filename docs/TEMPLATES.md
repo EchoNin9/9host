@@ -102,7 +102,7 @@ POST /api/tenant/sites accepts optional `template_id`. If provided:
 
 1. `render_css()` (the template)
 2. `blocks_css()` and 3. `template_tokens_css(tokens)` (block-editor sites)
-4. schema-2 token CSS (`T-47`)
+4. schema-2 token CSS (`T-47`, `templates/tokens_v2.schema2_token_css`; see "Design tokens" below)
 5. used **CSS modules**, sorted by key
 6. `font_face_css` (`T-42`)
 7. `derived_colors_css` (`T-41`; emitted once, whenever `sections`, `chrome` or `cta-variants` is used or site style
@@ -115,6 +115,78 @@ frozen (ADR-0004 §0); new shared CSS goes in `api/templates/css_modules.py` (`C
 `render_doc(doc, rctx, css_features=set)` collects the modules a page uses (`BlockSpec.css`, plus
 `sections` for every wrapped block). A renderer may override a module with `module_css(key)`.
 `GET /api/templates/{slug}/css` (editor canvas) returns items 1–3 plus every module (`canvas_css()`).
+With `?version=N` it also applies that template version's tokens (items 3–4), exactly as a site
+pinned to it compiles them. The page editor passes the site's pinned `template_version` when it
+is above 1. Site style and `@font-face` are added by the editor's TypeScript mirrors (ADR-0004
+§1.2, §2.4), because this stylesheet is served from the API origin.
+
+## Design tokens (T-47, ADR-0004 §1.5)
+
+A template version's `tokens` are the template's design values. Superadmins author them as data
+(`api/template_schema.validate_tokens`). Every version written from T-47 on is stored with
+`tokens_schema: 2`. Versions stored before that (every `V0001`) are never reinterpreted.
+
+| Token | Value (schema 2) | CSS variable |
+|---|---|---|
+| `primary`, `secondary`, `bg`, `text` | `#hex` (3–8 digits) | `--template-primary` … `--template-text` |
+| `accent` | `#hex` (schema 2 only) | `--template-accent` |
+| `heading_font`, `body_font` | font-catalogue key with that role (`api/fonts/catalog.py`) | `--template-heading-font`, `--template-body-font` (family plus stack) |
+| `radius` | length, `px`/`rem` | `--template-radius` |
+| `spacing` | length, `px`/`rem` | `--template-spacing` |
+
+**How a template consumes them.** For a blocks site pinned to a schema-2 version that sets
+tokens, `style.css` gets:
+
+- item 3, `template_tokens_css`: the colour, length and `accent` tokens, as before;
+- item 4, `schema2_token_css`:
+  - `:root` with the resolved font tokens. Their `@font-face` is emitted in item 6 when they are
+    web fonts; system stacks load nothing.
+  - The token-driven block radius rule set. It keeps `blocks_css()` proportions: 6px and 8px
+    corners at a renderer `RADIUS_BASE` of 8px.
+  - The rhythm rule set (`spacing`).
+  - The CTA accent rule.
+  - The renderer's `tokens_v2_css()`.
+
+The radius and rhythm rule sets are skipped here when the site style sets the same key, because
+item 8 then emits them.
+
+`tokens_v2_css()` re-expresses the template's own hard-coded values as variables, each with the
+template's literal as the last fallback:
+
+- body and heading fonts;
+- every corner radius, as a multiple of `var(--brand-radius, var(--template-radius))`;
+- the hero and main-content padding, as multiples of `var(--brand-space, var(--template-spacing))`,
+  including their `@media` overrides;
+- the template's accent decorations, which read `var(--brand-accent, var(--brand-primary,
+  var(--template-accent)))`.
+
+Print rules that a re-expressed rule would override are re-asserted after it.
+
+**Seeded values.** Each renderer's `DEFAULT_TOKENS` is seeded by `scripts/seed_templates.py` as
+the template's `V0002`. It uses V0001's presets and its legacy header and footer, so updating a
+site to it changes only the token CSS. The seed writes V0002 only while the head is at V0001. It
+sets `latest_version` to 2 and never changes `published_version`: publishing V0002 and updating
+sites to it are superadmin actions.
+
+| Template | Colours (`primary`, `secondary`, `accent`, `bg`, `text`) | Fonts (heading / body) | `radius` | `spacing` |
+|---|---|---|---|---|
+| `business-generic` | `#2563eb` `#3b82f6` `#2563eb` `#fafbfc` `#1f2937` | `system-serif` / `system-sans` | 8px | 1rem |
+| `musician-band` | `#e11d48` `#7c3aed` `#e11d48` `#0f0f0f` `#f5f5f5` | `system-serif` / — | 8px | 1rem |
+| `personal-resume` | `#2563eb` `#0c4a6e` `#2563eb` `#fafafa` `#334155` | `system-serif` / `system-sans` | 4px | 1rem |
+| `personal-tech` | `#58a6ff` `#3fb950` `#58a6ff` `#0e1117` `#c9d1d9` | — / `system-sans` | 8px | 1rem |
+| `professional-services` | `#0d9488` `#0f766e` `#0d9488` `#f8fafc` `#475569` | — / `system-sans` | 8px | 1rem |
+
+A dash means the template's own stack has no catalogue equivalent, or its headings use the body
+face, so `tokens_v2_css()` keeps the template's literal as the fallback.
+`api/tests/test_tokens_v2.py` resolves the full cascade for screen, narrow, print and narrow
+print. It proves that with these tokens every selector gets the same value as on V0001. The only
+exceptions are the font stacks listed in `FONT_EQUIVALENTS`, which render the same face.
+
+**Every code path uses the same tokens.** Publish, draft publish, `golden_sites.py --from-table`
+and `republish_all_sites.py` all build their inputs through `publish_handler._compile_inputs`:
+pinned tokens with `tokens_schema`, header and footer, and the site row with `style`, `header`,
+`footer` and `nav`. The republish dry run compiles through the same `_compile_live` as a publish,
+and writes nothing.
 
 ## Section props (`sections` module, T-44)
 

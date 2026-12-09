@@ -40,7 +40,7 @@ import { useMediaQuery } from "@/hooks/use-media-query"
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard"
 import {
   BASE_RENDERERS,
-  FONT_OPTIONS,
+  fontOptions,
   HOME_PRESET,
   NAV_STYLES,
   TIERS,
@@ -54,6 +54,7 @@ import {
   type Tokens,
 } from "@/lib/template-tokens"
 import { BlockEnvContext, buildEnv, type BlockDoc } from "@/editor/block-env"
+import { fontFamilyCss } from "@/editor/fonts"
 import { BLOCK_NAMES, TOKEN_LABELS, describeTemplatePath, emptyDraft, normJson, versionBody, versionData } from "@/editor/template-data"
 import { EditorDataContext, type EditorData } from "@/editor/editor-data"
 import { LinkPicker } from "@/editor/fields"
@@ -172,10 +173,12 @@ function TokenInput({ k, value, error, onChange }: { k: (typeof TOKENS)[number];
           <Input id={id} value={value} placeholder="Default" aria-invalid={!!error} onChange={(e) => onChange(e.target.value.trim())} />
         </div>
       ) : k.kind === "font" ? (
-        <NativeSelect id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+        <NativeSelect id={id} value={value} aria-invalid={!!error} onChange={(e) => onChange(e.target.value)}>
           <option value="">Design default</option>
-          {[...(value && !FONT_OPTIONS.includes(value) ? [value] : []), ...FONT_OPTIONS].map((f) => (
-            <option key={f} value={f}>{f}</option>
+          {/* A pre-T-47 free-text value stays visible (and flagged) until it is replaced. */}
+          {value && !fontOptions(k.role ?? "body").some((f) => f.key === value) ? <option value={value}>{value}</option> : null}
+          {fontOptions(k.role ?? "body").map((f) => (
+            <option key={f.key} value={f.key}>{f.name}</option>
           ))}
         </NativeSelect>
       ) : (
@@ -189,7 +192,8 @@ function TokenInput({ k, value, error, onChange }: { k: (typeof TOKENS)[number];
 function TokenSwatch({ tokens }: { tokens: Tokens }) {
   const errs = tokenErrors(tokens)
   const vars: Record<string, string> = {}
-  for (const t of TOKENS) if (tokens[t.key] && !errs[t.key]) vars[t.prop] = tokens[t.key]!
+  for (const t of TOKENS)
+    if (tokens[t.key] && !errs[t.key]) vars[t.prop] = t.kind === "font" ? fontFamilyCss(tokens[t.key]!)! : tokens[t.key]!
   return (
     <div
       data-testid="token-swatch"

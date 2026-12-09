@@ -4,11 +4,42 @@ Musician/Band template (Task 1.113).
 Dark theme, hero image, tour dates grid. For band/artist sites.
 """
 
-from .base_layout import TemplateRenderer, rich_text_content_css
+from .base_layout import ACCENT, TemplateRenderer, radius_css, rich_text_content_css, space_css
+
+_R = "8px"
+
+
+def _r(k: str = "1") -> str:
+    return radius_css(_R, k)
 
 
 class MusicianBandRenderer(TemplateRenderer):
     """Dark theme with accent colors, sidebar-style nav, tour dates grid."""
+
+    # V0002 tokens (ADR-0004 §1.5). Georgia headings -> system-serif (Georgia first). No body_font:
+    # the 'Helvetica Neue', Helvetica, Arial stack has no catalogue equivalent, so tokens_v2_css keeps
+    # it as the fallback (a later version or the site style can still set one).
+    DEFAULT_TOKENS = {
+        "primary": "#e11d48", "secondary": "#7c3aed", "accent": "#e11d48", "bg": "#0f0f0f", "text": "#f5f5f5",
+        "heading_font": "system-serif", "radius": _R, "spacing": "1rem",
+    }
+    RADIUS_BASE = _R
+
+    def tokens_v2_css(self) -> str:
+        """Fonts, corner radii (not the round logo), the hero/main padding and the accent rules."""
+        return (
+            "body{font-family:var(--brand-font, var(--template-body-font, 'Helvetica Neue', Helvetica, Arial, "
+            "sans-serif))}\n"
+            ".site-title,.hero-title,.page-title{font-family:var(--template-heading-font, 'Georgia', serif)}\n"
+            f".site-header{{border-bottom-color:{ACCENT}}}\n"
+            f".content img,.media-gallery figure{{border-radius:{_r('0.75')}}}\n"
+            f".posts-list li{{border-radius:{_r()}}}\n"
+            f".events-list li{{border-radius:{_r('0.5')};border-left-color:{ACCENT}}}\n"
+            f".hero{{padding:{space_css('5')} {space_css('2')}}}\n"
+            f".main-content{{padding:{space_css('2.5')} {space_css('2')}}}\n"
+            f"@media (max-width: 768px){{.hero{{padding:{space_css('3')} {space_css()}}}"
+            f".main-content{{padding:{space_css('1.5')} {space_css()}}}}}\n"
+        )
 
     # :root has no --template-heading; headings inherit text.
     DEFAULT_COLORS = {

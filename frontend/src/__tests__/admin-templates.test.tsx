@@ -40,6 +40,7 @@ vi.mock("@puckeditor/core", () => ({
 import App from "@/App"
 import { presetPathError, templateTokensCss, toColorInput, tokenError, tokenErrors } from "@/lib/template-tokens"
 import { describeTemplatePath, emptyDraft } from "@/editor/template-data"
+import { templateCssUrl } from "@/lib/api-client"
 
 const HEAD = {
   slug: "bold",
@@ -115,9 +116,16 @@ describe("token validation (mirrors base_layout TEMPLATE_TOKENS)", () => {
     expect(tokenError("primary", "red")).toMatch(/hex/)
     expect(tokenError("primary", "#12")).toMatch(/hex/)
     expect(tokenError("text", "#123456789")).toMatch(/hex/)
-    expect(tokenError("body_font", "Georgia, 'Times New Roman', serif")).toBeNull()
+    // Schema-2 font tokens (ADR-0004 §1.5, T-47): catalogue keys with the right role.
+    expect(tokenError("body_font", "system-sans")).toBeNull()
+    expect(tokenError("heading_font", "playfair-display")).toBeNull()
+    expect(tokenError("heading_font", "oswald")).toBeNull()
+    expect(tokenError("body_font", "oswald")).toMatch(/heading-only/)
+    expect(tokenError("body_font", "Georgia, 'Times New Roman', serif")).toMatch(/from the list/)
     expect(tokenError("body_font", 'Georgia; } body { color: red')).not.toBeNull()
     expect(tokenError("heading_font", "x".repeat(101))).not.toBeNull()
+    expect(tokenError("accent", "#0d9488")).toBeNull()
+    expect(tokenError("accent", "teal")).toMatch(/hex/)
     expect(tokenError("radius", "8px")).toBeNull()
     expect(tokenError("spacing", "1.25rem")).toBeNull()
     expect(tokenError("radius", "100px")).not.toBeNull()
@@ -127,12 +135,24 @@ describe("token validation (mirrors base_layout TEMPLATE_TOKENS)", () => {
     expect(Object.keys(tokenErrors({ primary: "nope", radius: "8px" }))).toEqual(["primary"])
   })
 
-  it("emits the same CSS as template_tokens_css and skips invalid values", () => {
+  it("emits template_tokens_css for colours and lengths and resolves catalogue font tokens", () => {
     expect(templateTokensCss({})).toBe("")
-    expect(templateTokensCss({ primary: "#f00", radius: "8px", body_font: "Georgia, serif", bg: "bad" })).toBe(
-      "\n/* Template tokens (ADR-0003 §5) */\n:root {\n  --template-primary: #f00;\n  --template-body-font: Georgia, serif;\n" +
-        "  --template-radius: 8px;\n}\nbody { font-family: var(--brand-font, var(--template-body-font)); }\n"
+    expect(templateTokensCss({ primary: "#f00", radius: "8px", accent: "#0f0", body_font: "Georgia, serif", bg: "bad" })).toBe(
+      "\n/* Template tokens (ADR-0003 §5) */\n:root {\n  --template-primary: #f00;\n" +
+        "  --template-radius: 8px;\n  --template-accent: #0f0;\n}\n"
     )
+    const css = templateTokensCss({ heading_font: "lora", body_font: "system-sans" })
+    expect(css).toContain(':root{--template-heading-font:"Lora", Georgia')
+    expect(css).toContain(";--template-body-font:system-ui, -apple-system")
+    expect(css).toContain('@font-face{font-family:"Lora"')
+    expect(css).not.toContain("System sans")
+  })
+
+  it("asks the canvas CSS endpoint for the pinned version's tokens above V0001", () => {
+    expect(templateCssUrl("musician-band")).toMatch(/\/api\/templates\/musician-band\/css$/)
+    expect(templateCssUrl("musician-band", 1)).toMatch(/\/css$/)
+    expect(templateCssUrl("musician-band", null)).toMatch(/\/css$/)
+    expect(templateCssUrl("musician-band", 2)).toMatch(/\/css\?version=2$/)
   })
 
   it("normalizes colours for the native colour input and validates preset paths", () => {

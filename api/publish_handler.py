@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 
 from request_context import HttpError, RequestContext, respond
 from site_chrome import pinned_chrome  # noqa: F401 (re-exported for callers and tests)
+from templates.tokens_v2 import pinned_tokens
 from site_compiler import CompiledSiteBundle, SiteSnapshot, compile_site
 from site_storage import S3_MEDIA_BUCKET, FontStoragePort, S3SiteStorageAdapter, SiteStoragePort
 from tenant_store import DynamoDBTenantStore
@@ -151,6 +152,18 @@ def _update_site(store, tenant_slug: str, site_id: str, **fields) -> None:
         pass
 
 
+def _compile_live(table, tenant_slug: str, site_id: str, site_item: dict, template_item: dict, media_base: str,
+                  resolved_features: dict | None, generated_at: str) -> tuple[SiteSnapshot, CompiledSiteBundle]:
+    """The live compile of a publish, with no writes: snapshot (published content, tier gating) and
+    bundle. ``_publish_site`` and the republish script's dry run share it, so both see the pinned
+    tokens, header/footer and site style that ``_compile_inputs`` / the site item carry."""
+    snapshot = _build_snapshot(
+        table, tenant_slug, site_id, site_item, template_item, media_base, resolved_features,
+        published_only=True, generated_at=generated_at,
+    )
+    return snapshot, compile_site(snapshot, mode="live")
+
+
 def _publish_site(
     table,
     s3_client,
@@ -165,11 +178,9 @@ def _publish_site(
 ) -> dict:
     """Compile (live) + versioned upload + Site record update."""
     now = _now()
-    snapshot = _build_snapshot(
-        table, tenant_slug, site_id, site_item, template_item, media_base, resolved_features,
-        published_only=True, generated_at=now,
+    snapshot, bundle = _compile_live(
+        table, tenant_slug, site_id, site_item, template_item, media_base, resolved_features, now,
     )
-    bundle = compile_site(snapshot, mode="live")
     _ensure_fonts(fonts, s3_client, tenant_slug, bundle)
     storage = storage or S3SiteStorageAdapter(s3_client)
     result = storage.publish(tenant_slug, site_id, bundle, published_at=now)
@@ -260,7 +271,7 @@ def _compile_inputs(store, tenant_slug: str, site: dict) -> tuple[dict, dict, st
         # (pre-T-32a) sites render with V0001, the seeded migration of the old template.
         version = store.get_template_version(template_id, int(site.get("template_version") or 1))
         if version:
-            template = {**template, "tokens": dict(version.get("tokens") or {}), **pinned_chrome(version)}
+            template = {**template, **pinned_tokens(version), **pinned_chrome(version)}
     features = _resolve_features(store.get_tenant(tenant_slug) or {})
     return template, features, os.environ.get("CLOUDFRONT_MEDIA_URL", "/media/")
 

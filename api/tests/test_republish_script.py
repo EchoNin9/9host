@@ -2,6 +2,8 @@
 import importlib.util
 import pathlib
 
+import pytest
+
 import publish_handler
 from tenant_store import DynamoDBTenantStore
 
@@ -9,6 +11,11 @@ _spec = importlib.util.spec_from_file_location(
     "republish_all_sites", pathlib.Path(__file__).resolve().parents[2] / "scripts" / "republish_all_sites.py")
 mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(mod)
+
+
+class _Bundle:
+    files = {"index.html": b"x"}
+    manifest = {"files": [{"path": "index.html", "sha256": "0" * 64}]}
 
 
 def test_dry_run_default_and_apply_uses_compile_inputs(dynamodb_table, monkeypatch):
@@ -20,8 +27,12 @@ def test_dry_run_default_and_apply_uses_compile_inputs(dynamodb_table, monkeypat
     monkeypatch.setattr(publish_handler, "_publish_site", lambda *a, **k: published.append(k) or {"version": 1})
     monkeypatch.setattr(mod.boto3, "resource", lambda *a, **k: type("R", (), {"Table": lambda self, n: dynamodb_table})())
 
-    mod.republish("9host-main", "us-east-1", "acme", dry_run=True)
-    assert published == []
+    compiled = []
+    monkeypatch.setattr(publish_handler, "_compile_live", lambda *a: compiled.append(a) or (None, _Bundle()))
+    monkeypatch.setattr(mod.boto3, "client", lambda *a, **k: pytest.fail("dry run creates no S3 client"))
+    assert [r["status"] for r in mod.republish("9host-main", "us-east-1", "acme", dry_run=True)] == ["ok"]
+    assert published == [] and len(compiled) == 1  # dry run compiles via the publish path, writes nothing
+    monkeypatch.setattr(mod.boto3, "client", lambda *a, **k: object())
     mod.republish("9host-main", "us-east-1", "acme", dry_run=False)
     assert published == [{"resolved_features": {"media_gallery": False}}]
     assert site["id"]

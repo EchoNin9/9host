@@ -209,11 +209,13 @@ function toOutcome(r: { ok: boolean; status: number; error?: string; code?: stri
   }
 }
 
-function Editor({ siteId, pagePath, templateSlug, loaded, backTo, canPreview, onReload }: {
+function Editor({ siteId, pagePath, templateSlug, templateVersion, loaded, backTo, canPreview, onReload }: {
   siteId: string
   canPreview: boolean
   pagePath: string
   templateSlug: string
+  /** The site's pinned template version: the canvas CSS carries its tokens (T-47). */
+  templateVersion?: number | null
   loaded: Loaded
   backTo: string
   /** Throw away this editor and load the page again from the server. */
@@ -367,7 +369,7 @@ function Editor({ siteId, pagePath, templateSlug, loaded, backTo, canPreview, on
     }
   }, [api, siteId, autosaver])
 
-  const cssHref = templateCssUrl(templateSlug)
+  const cssHref = templateCssUrl(templateSlug, templateVersion)
   const colors = loaded.colors
   // Stable overrides: a new iframe renderer would remount the whole canvas.
   const overrides = useMemo(
@@ -517,6 +519,7 @@ export default function PageEditorPage() {
       siteId={siteId}
       pagePath={pagePath}
       templateSlug={site.template_id || "business-generic"}
+      templateVersion={site.template_version}
       loaded={loaded}
       backTo={backTo}
       canPreview={!!site.slug}

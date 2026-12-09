@@ -343,7 +343,7 @@ Read first: `AGENTS.md`, `CLAUDE.md`, `GLOSSARY.md`, this file §1, §2 and §9 
   - draft mode: every HTML file changes, because draft inlines the CSS into each page. That is expected, not a regression.
   - Anything else in the live diff is a bug: stop.
 - A `_home` page doc replaces `index.html` only on blocks sites, and only when it exists. No site has one yet.
-- Templates: all 5 are at `V0001` with empty tokens, so the `--template-*` CSS is empty. `republish_all_sites.py` does not load pinned tokens (`T-38`).
+- Templates: all 5 are at `V0001` with empty tokens, so the `--template-*` CSS is empty. From `T-47`, the seed adds each template's design tokens as an unpublished `V0002`; V0001-pinned sites are unaffected. `republish_all_sites.py` loads pinned tokens, header/footer and site style through `_compile_inputs`, and its dry run compiles every site without writing.
 - In this environment the session's permission check blocked an ad-hoc boto3 read of `9host-main`. `aws dynamodb create-backup` / `describe-backup` were allowed. Do DynamoDB reads and writes through repo scripts. If a step is blocked, ask the owner to run it with `! <command>` instead of working around it.
 - `jinks` sites are not visible on stage in the owner's superadmin session without impersonation, and agents must never start impersonation. Visual checks of the tenant page editor are the owner's.
 - Last backup: `arn:aws:dynamodb:us-east-1:452644920012:table/9host-main/backup/01794699789463-25f6dd1c` (pre-T-32a). Take a new one; don't reuse it.
