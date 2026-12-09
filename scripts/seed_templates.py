@@ -10,13 +10,22 @@ For each template below, in the TENANT#_platform partition only:
                                      name/description/tier are never overwritten
   - version TEMPLATE#{slug}#V#0001 missing -> write it (conditional put; never overwritten).
     Presets come from components.pages: one placeholder RichText block per section
-    ("home" -> "_home"; compiler-generated paths like "blog" are skipped).
+    ("home" -> "_home"; compiler-generated paths like "blog" are skipped). V0001 allows exactly
+    the 12 v1 blocks, the same as the V0001 that stage and prod already store.
   - version TEMPLATE#{slug}#V#0002 (T-47, ADR-0004 §1.5): the template's real design tokens
-    (renderer DEFAULT_TOKENS, tokens_schema 2), same presets and the same legacy header/footer as
-    V0001, so a site that updates to it changes only by the token CSS. Written only when the
-    head's latest_version is 1 (no superadmin-authored versions yet); latest_version then becomes 2.
-    published_version is never touched: publishing V0002, and updating sites to it, stay a
-    superadmin decision in the admin UI. Sites pinned to V0001 are unaffected.
+    (renderer DEFAULT_TOKENS, tokens_schema 2), same presets, the same 12 v1 blocks and the same
+    legacy header/footer as V0001, so a site that updates to it changes only by the token CSS.
+    Written only when the head's latest_version is 1 (no superadmin-authored versions yet);
+    latest_version then becomes 2. published_version is never touched: publishing V0002, and
+    updating sites to it, stay a superadmin decision in the admin UI. Sites pinned to V0001 are
+    unaffected.
+  - block releases (BLOCK_RELEASES, T-50 onwards), after V0002: when no version of the template
+    allows any block of a release yet, append one new version (V{latest+1}) that copies the latest
+    version's stored data unchanged (tokens, tokens_schema, presets, chrome) and adds the release's
+    blocks as `true` to allowed_blocks. Nothing else is re-validated or reinterpreted (a legacy
+    header/footer stays legacy, ADR-0004 §0), existing versions are never edited, and the new
+    version is not published: a superadmin publishes it. A template whose latest allowed_blocks is
+    empty or missing is skipped (its meaning is kept).
 Idempotent: a second run performs no writes.
 
 Usage:
@@ -32,8 +41,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
 
 from datetime import datetime, timezone  # noqa: E402
 
+from blocks.catalog import T50_BLOCKS, V1_BLOCKS  # noqa: E402
 from template_schema import GENERATED_PATHS, presets_to_store, validate_version  # noqa: E402
 from templates import TEMPLATE_RENDERERS  # noqa: E402
+
+# (release name, blocks it adds to every platform template's allowed_blocks), oldest first.
+BLOCK_RELEASES = (("T-50", T50_BLOCKS),)
 
 TEMPLATES = [
     {
@@ -149,7 +162,7 @@ V0001_FOOTER = {"text": "", "links": []}
 
 
 def v1_version(t: dict, now: str) -> dict:
-    version = validate_version({"page_presets": v1_presets(t["components"])})
+    version = validate_version({"page_presets": v1_presets(t["components"]), "allowed_blocks": list(V1_BLOCKS)})
     version["page_presets"] = presets_to_store(version["page_presets"])
     # V0001 is the migration of the pre-versioning template, so it keeps the pre-T-43 header/footer
     # shape everywhere: a fresh environment seeds the same legacy-chrome V0001 that stage and prod
@@ -166,7 +179,8 @@ def v2_version(t: dict, now: str) -> dict:
     """V0002: the renderer's DEFAULT_TOKENS as a tokens_schema 2 version (ADR-0004 §1.5). Chrome
     stays V0001's legacy header/footer, so updating a site to V0002 changes only its token CSS."""
     renderer = TEMPLATE_RENDERERS[t["slug"]]
-    version = validate_version({"tokens": dict(renderer.DEFAULT_TOKENS), "page_presets": v1_presets(t["components"])})
+    version = validate_version({"tokens": dict(renderer.DEFAULT_TOKENS), "page_presets": v1_presets(t["components"]),
+                                "allowed_blocks": list(V1_BLOCKS)})
     version["page_presets"] = presets_to_store(version["page_presets"])
     version["header"] = dict(V0001_HEADER)
     version["footer"] = {**V0001_FOOTER, "links": []}
@@ -177,7 +191,8 @@ def v2_version(t: dict, now: str) -> dict:
 def seed(store, dry_run: bool = False, now: str | None = None) -> dict:
     """Migrate/seed every template through TenantStore. Returns write counts (planned on dry run)."""
     now = now or datetime.now(timezone.utc).isoformat()
-    counts = {"heads_created": 0, "heads_updated": 0, "versions_created": 0, "token_versions_created": 0}
+    counts = {"heads_created": 0, "heads_updated": 0, "versions_created": 0, "token_versions_created": 0,
+              "release_versions_created": 0}
     tag = "[dry-run] " if dry_run else ""
     for t in TEMPLATES:
         slug = t["slug"]
@@ -209,7 +224,12 @@ def seed(store, dry_run: bool = False, now: str | None = None) -> dict:
             counts["versions_created"] += 1
             if not dry_run:
                 store.put_template_version(slug, v1_version(t, now), n=1)
+        planned_v2 = counts["token_versions_created"]
         _seed_v2(store, t, head, now, dry_run, tag, counts)
+        planned_latest = 2 if counts["token_versions_created"] > planned_v2 else 1
+        for release, blocks in BLOCK_RELEASES:
+            if _add_release(store, slug, release, blocks, now, dry_run, tag, planned_latest):
+                counts["release_versions_created"] += 1
     return counts
 
 
@@ -226,6 +246,28 @@ def _seed_v2(store, t: dict, head: dict | None, now: str, dry_run: bool, tag: st
     if not dry_run:
         store.put_template_version(slug, v2_version(t, now), n=2)
         store.update_template_head(slug, {"latest_version": 2})
+
+
+def _add_release(store, slug: str, release: str, blocks, now: str, dry_run: bool, tag: str,
+                 planned_latest: int = 1) -> bool:
+    """Append V{latest+1} = the latest version's stored data + `blocks` allowed (see module doc)."""
+    versions = store.list_template_versions(slug)
+    if any(b in (v.get("allowed_blocks") or {}) for v in versions for b in blocks):
+        return False  # already released (or a superadmin added them): never re-added
+    latest = max(versions, key=lambda v: v["version"], default=None)
+    if dry_run and (latest is None or latest["version"] < planned_latest):
+        # V0001 / V0002 are planned above but not written on a dry run
+        latest = {"version": planned_latest, "allowed_blocks": {b: True for b in V1_BLOCKS}}
+    if not latest or not latest.get("allowed_blocks"):
+        print(f"  {tag}skip {release} blocks for {slug}: latest allowed_blocks is empty")
+        return False
+    version = {k: v for k, v in latest.items() if k not in ("version", "slug", "created_at")}
+    version["allowed_blocks"] = {**latest["allowed_blocks"], **{b: True for b in blocks}}
+    version["created_at"] = now
+    print(f"  {tag}write {slug} V{latest['version'] + 1:04d} (V{latest['version']:04d} + {release} blocks)")
+    if not dry_run:
+        store.put_template_version(slug, version)
+    return True
 
 
 def main(argv=None) -> int:
