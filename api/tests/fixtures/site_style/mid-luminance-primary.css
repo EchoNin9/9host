@@ -4,4 +4,4 @@
 
 /* Site style (ADR-0004 §1.2) */
 :root{--brand-primary:#d9480f}
-.b-button{color:var(--brand-on-primary)}
+.b-button:not(:where(.b-button--alt)){color:var(--brand-on-primary)}

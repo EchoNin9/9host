@@ -207,7 +207,7 @@ def test_each_key_emits_its_variable(key, value, expect):
 
 
 def test_rule_sets_follow_keys():
-    assert ".b-button{color:var(--brand-on-primary)}" in _css({"primary": "#123456"})
+    assert ".b-button:not(:where(.b-button--alt)){color:var(--brand-on-primary)}" in _css({"primary": "#123456"})
     assert "--template-surface:" in _css({"bg": "#000000"}) and "--template-heading:" in _css({"text": "#eeeeee"})
     assert "--template-surface" not in _css({"primary": "#123456"})
     assert ".b-hero__heading{font-family:var(--brand-heading-font)}" in _css({"heading_font": "lora"})
@@ -220,6 +220,26 @@ def test_rule_sets_follow_keys():
     css = _css({"radius": "sm", "button": "pill", "primary": "#123456"})
     assert css.index("{border-radius:var(--brand-radius") < css.index("999px")
     assert css.index("{color:var(--brand-on-primary)}") < css.index("999px")
+
+
+def _class_specificity(selector: str) -> int:
+    """Class count of a compound selector; :where(...) contributes nothing and :not(X) counts X."""
+    return len(re.findall(r"\.[\w-]+", re.sub(r":where\([^)]*\)", "", selector)))
+
+
+@pytest.mark.parametrize("button", [None, "solid", "outline", "pill", "soft"])
+def test_primary_does_not_give_alt_button_the_on_primary_colour(button):
+    """T-46b regression: the hero's transparent second CTA (.b-button--alt, page background) kept
+    getting --brand-on-primary (usually white) from a same-specificity rule emitted after the hero
+    module. The on-primary rule must exclude .b-button--alt and stay at one class of specificity, so
+    the section/CTA-tone .b-button overrides (two classes, earlier in style.css) still win."""
+    style = {"primary": "#1d4ed8"} | ({"button": button} if button else {})
+    css = _css(style)
+    on_primary = [sel for sel, decls in re.findall(r"([^{}\n]+)\{([^}]*)\}", css)
+                  if "color:var(--brand-on-primary)" in decls]
+    assert on_primary == [".b-button:not(:where(.b-button--alt))"]
+    assert _class_specificity(on_primary[0]) == 1
+    assert ".b-button{color:var(--brand-on-primary)}" not in css
 
 
 def test_derived_colors_trigger():

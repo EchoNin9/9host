@@ -4,7 +4,7 @@
 
 /* Site style (ADR-0004 §1.2) */
 :root{--brand-primary:#f43f5e;--brand-secondary:#0f766e;--template-secondary:var(--brand-secondary);--brand-accent:#f59e0b;--brand-bg:#0b0b0f;--brand-text:#f4f4f5;--template-bg:#0b0b0f;--template-text:#f4f4f5;--template-surface:#121216;--template-border:#252529;--template-muted:#a5a5a7;--template-heading:#f4f4f5;--brand-font:system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;--brand-heading-font:"Bebas Neue", "Arial Narrow", Impact, "Helvetica Neue", Arial, sans-serif;--brand-radius:0;--brand-space:0.75rem}
-.b-button{color:var(--brand-on-primary)}
+.b-button:not(:where(.b-button--alt)){color:var(--brand-on-primary)}
 .content{color:var(--template-text)}
 .content h1,.content h2,.content h3,.content h4,.posts-list a,.events-list li strong{color:var(--template-heading)}
 .content blockquote{color:var(--template-muted)}

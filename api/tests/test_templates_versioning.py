@@ -365,3 +365,82 @@ def test_template_css_resolves_data_only_template(api):
     from templates import get_renderer
     resp = _get("/api/templates/studio/css")
     assert resp["statusCode"] == 200 and resp["body"] == get_renderer("musician-band").canvas_css()
+
+
+# ---------------------------------------------------------------------------
+# T-46b: the tenant site response carries the resolved base_renderer
+# ---------------------------------------------------------------------------
+
+def _site(api, site_id):
+    code, body = call("GET", f"/api/tenant/sites/{site_id}", owner(api))
+    assert code == 200, body
+    return body["site"]
+
+
+def _tenant_templates(api):
+    return [t["slug"] for t in call("GET", "/api/templates", owner(api))[1]["templates"]]
+
+
+def test_site_base_renderer_for_deprecated_data_only_template(api):
+    make_template(api)  # data-only "studio" on musician-band
+    code, body = call("POST", "/api/tenant/sites", owner(api), body={"name": "Band", "slug": "band",
+                                                                     "template_id": "studio"})
+    assert code == 201 and body["site"]["base_renderer"] == "musician-band"
+    site_id = body["site"]["id"]
+    sa(api, "PUT", f"{T}/studio", {"deprecated": True})
+    assert "studio" not in _tenant_templates(api)  # the list the preview used to read
+    assert _site(api, site_id)["base_renderer"] == "musician-band"
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"name": "Renamed"})
+    assert code == 200 and body["site"]["base_renderer"] == "musician-band"
+
+
+def test_site_base_renderer_for_above_tier_template(api):
+    make_template(api)
+    site_id = call("POST", "/api/tenant/sites", owner(api), body={"name": "B", "slug": "b",
+                                                                  "template_id": "studio"})[1]["site"]["id"]
+    sa(api, "PUT", f"{T}/studio", {"tier_required": "BUSINESS"})  # tenant acme is PRO
+    assert "studio" not in _tenant_templates(api)
+    assert _site(api, site_id)["base_renderer"] == "musician-band"
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"style": {"primary": "#123456"}})
+    assert code == 200 and body["site"]["base_renderer"] == "musician-band"
+
+
+def test_site_base_renderer_follows_head_and_is_never_stored(api):
+    make_template(api)
+    site_id = call("POST", "/api/tenant/sites", owner(api), body={"name": "B", "slug": "b",
+                                                                  "template_id": "studio"})[1]["site"]["id"]
+    # A client-sent value is ignored: not stored, not echoed.
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api),
+                      body={"name": "B2", "base_renderer": "personal-tech"})
+    assert code == 200 and body["site"]["base_renderer"] == "musician-band"
+    assert "base_renderer" not in DynamoDBTenantStore(api.table).get_site("acme", site_id)
+    # Resolved per request from the head, so a superadmin repointing the template shows up.
+    sa(api, "PUT", f"{T}/studio", {"base_renderer": "personal-resume"})
+    assert _site(api, site_id)["base_renderer"] == "personal-resume"
+    # The list endpoint stays lean (no per-site template reads).
+    sites = call("GET", "/api/tenant/sites", owner(api))[1]["sites"]
+    assert sites and all("base_renderer" not in s for s in sites)
+
+
+def test_site_base_renderer_absent_without_template_and_builtin_without_head(api):
+    code, body = call("POST", "/api/tenant/sites", owner(api), body={"name": "Plain", "slug": "plain",
+                                                                     "base_renderer": "personal-tech"})
+    assert code == 201 and "base_renderer" not in body["site"]
+    site_id = body["site"]["id"]
+    assert "base_renderer" not in _site(api, site_id)
+    assert "base_renderer" not in DynamoDBTenantStore(api.table).get_site("acme", site_id)
+    # A built-in renderer slug with no head row (pre-seed data) still resolves, as publish does.
+    DynamoDBTenantStore(api.table).update_site("acme", site_id, {"template_id": "personal-tech"})
+    assert _site(api, site_id)["base_renderer"] == "personal-tech"
+
+
+def test_site_base_renderer_matches_publish_resolution():
+    """renderer_slug is what the compiler uses, so the preview and the published site agree."""
+    from site_compiler import DEFAULT_TEMPLATE, _renderer_for, renderer_slug
+    from templates import get_renderer
+
+    for template in ({"slug": "studio", "base_renderer": "musician-band"}, {"slug": "personal-tech"},
+                     {"slug": "old-fork", "forked_from": "personal-resume"}, {"slug": "unknown"}, None):
+        assert type(_renderer_for(template)) is type(get_renderer(renderer_slug(template)))
+    assert renderer_slug({"slug": "unknown"}) == DEFAULT_TEMPLATE
+    assert renderer_slug({"slug": "x", "base_renderer": " Musician-Band "}) == "musician-band"

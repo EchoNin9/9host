@@ -98,12 +98,20 @@ def content_type_for(path: str) -> str:
     return "application/octet-stream"
 
 
-def _renderer_for(template: dict):
-    # base_renderer (T-32a) names the Python renderer explicitly. forked_from stays as a fallback
-    # for pre-T-32a tenant fork rows (forks were dropped, their data was not deleted).
+def renderer_slug(template: dict | None) -> str:
+    """Slug of the Python renderer a site on ``template`` (a head row) compiles with.
+
+    base_renderer (T-32a) names the renderer explicitly. forked_from stays as a fallback for
+    pre-T-32a tenant fork rows (forks were dropped, their data was not deleted). An unknown name
+    falls back to DEFAULT_TEMPLATE."""
     t = template or {}
     slug = (t.get("base_renderer") or t.get("forked_from") or t.get("slug") or "").strip().lower()
-    renderer = get_renderer(slug) or get_renderer(DEFAULT_TEMPLATE)
+    return slug if get_renderer(slug) is not None else DEFAULT_TEMPLATE
+
+
+def _renderer_for(template: dict):
+    slug = renderer_slug(template)
+    renderer = get_renderer(slug)
     if renderer is None:
         raise ValueError(f"No renderer for template: {slug}")
     return renderer

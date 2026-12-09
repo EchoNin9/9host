@@ -34,7 +34,7 @@ from publish_handler import (
 from request_context import RequestContext, respond
 from site_chrome import MAX_SITE_SETTINGS_BYTES, settings_size, validate_site_footer, validate_site_header
 from site_nav import validate_nav
-from site_compiler import chrome_preview
+from site_compiler import chrome_preview, renderer_slug
 from reserved_slugs import is_reserved_slug, reserved_slug_error
 from site_style import validate_style
 from template_schema import presets_from_store
@@ -84,6 +84,21 @@ def _site_to_response(site: dict, head: dict | None = None, detail: bool = False
         for key in ("style", *CHROME_FIELDS):
             if isinstance(site.get(key), dict):
                 out[key] = site[key]
+    return out
+
+
+def _site_detail(store, tenant_slug: str, site: dict, head: dict | None) -> dict:
+    """Single-site JSON (GET/PUT/POST): _site_to_response(detail=True) plus the read-only
+    ``base_renderer`` (T-46b): the Python renderer the site compiles with, which supplies the Site
+    style preview's default colours and palette_css. Resolved like publish (_compile_inputs ->
+    site_compiler.renderer_slug), so deprecated, data-only and above-tier templates resolve too.
+    Never stored on the site; left out when the site has no template."""
+    out = _site_to_response(site, head, detail=True)
+    tid = site.get("template_id")
+    if tid:
+        # Tenant fork row first, as publish does (get_template's tenant_slug); base_renderer lives on
+        # the head only (versions don't carry it), so the pinned version doesn't change it.
+        out["base_renderer"] = renderer_slug(store.get_template(tid, tenant_slug) or {"slug": tid})
     return out
 
 
@@ -197,7 +212,7 @@ def _create_site(store, tenant_slug: str, body: dict) -> dict:
             site["template_version"] = template["published_version"]
     site = store.put_site(tenant_slug, site)
     add_site_cname(slug)
-    return respond(201, {"site": _site_to_response(site, template, detail=True)})
+    return respond(201, {"site": _site_detail(store, tenant_slug, site, template)})
 
 
 def _seed_preset_pages(store, tenant_slug: str, site_id: str, template_id: str, n: int | None) -> list[str]:
@@ -318,7 +333,7 @@ def _update_site(store, tenant_slug: str, site_id: str, body: dict) -> dict:
     if new_slug and new_slug != old_slug:  # SEC-11: ClouDNS only on an actual slug change
         add_site_cname(new_slug)
     head = applied or (store.get_template(site["template_id"]) if site.get("template_id") else None)
-    out = {"site": _site_to_response(site, head, detail=True)}
+    out = {"site": _site_detail(store, tenant_slug, site, head)}
     if seeded:
         out["seeded_pages"] = seeded
     return respond(200, out)
@@ -385,7 +400,7 @@ def sites_handler(ctx: RequestContext) -> dict:
         if len(parts) == 2 and parts[1] == "preview":
             return _preview_site(store, tenant_slug, site_id, ctx.query("template") or ctx.query("template_id"))
         site = store.get_site(tenant_slug, site_id) if len(parts) == 1 else None
-        return (respond(200, {"site": _site_to_response(site, head(site), detail=True)}) if site
+        return (respond(200, {"site": _site_detail(store, tenant_slug, site, head(site))}) if site
                 else respond(404, {"error": "Site not found."}))
 
     if method not in ("POST", "PUT", "PATCH", "DELETE"):
@@ -411,7 +426,7 @@ def site_template_update_handler(ctx: RequestContext) -> dict:
         "template_version": template["published_version"],
         "updated_at": datetime.now(timezone.utc).isoformat(),
     })
-    return respond(200, {"site": _site_to_response(site, template, detail=True)})
+    return respond(200, {"site": _site_detail(store, tenant_slug, site, template)})
 
 
 def site_chrome_preview_handler(ctx: RequestContext) -> dict:

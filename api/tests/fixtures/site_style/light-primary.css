@@ -4,5 +4,5 @@
 
 /* Site style (ADR-0004 §1.2) */
 :root{--brand-primary:#facc15}
-.b-button{color:var(--brand-on-primary)}
+.b-button:not(:where(.b-button--alt)){color:var(--brand-on-primary)}
 .b-button{background:transparent;color:var(--brand-primary-ink);border:2px solid var(--brand-primary, var(--template-primary, #2563eb));padding:calc(0.65rem - 2px) calc(1.4rem - 2px)}
