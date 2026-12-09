@@ -80,11 +80,43 @@ status: string         # draft | published
 template_id: string    # (optional) Task 1.32. Template slug used to create site.
 header: map            # (optional) T-43 sparse override: layout|sticky|show_logo|show_title (only keys set)
 footer: map            # (optional) T-43 sparse override: layout|text|links|columns|social|show_copyright
+nav: map               # (optional) T-48 site menu {auto_add, items[]} (ADR-0004 §4) — see below
 branding: map          # (optional) logo_s3_key; legacy primary_color / font_family (see style)
 style: map             # (optional) T-41 site style (ADR-0004 §1.1), strings only — see below
 created_at: string
 updated_at: string
 ```
+
+**`nav` (T-48, ADR-0004 §4).** Optional site menu, stored on the `SITE_META#` row and its `SITE#` mirror
+(booleans and strings only, no numbers). Absent means today's auto-nav (every page, then Blog, Events,
+Gallery). Present switches the site to chrome v2.
+
+```json
+"nav": {
+  "auto_add": true,
+  "items": [
+    {"link": {"kind": "page", "path": "about", "url": "", "new_tab": false}},
+    {"label": "Services", "children": [
+      {"label": "Shop", "link": {"kind": "external", "path": "", "url": "https://shop.example.com", "new_tab": true}}
+    ]},
+    {"link": {"kind": "page", "path": "old", "url": "", "new_tab": false}, "hidden": true}
+  ]
+}
+```
+
+- `items`: ordered, at most 12 top-level, at most 8 `children` each, at most 60 in total; serialized `nav` at
+  most 16 KB. One dropdown level: a child has no `children`.
+- Link item `{label?, link, hidden?}`: `link` is the block `link` shape (`home`, `page`, `post`, `blog`,
+  `events`, `gallery`, `external`; external URLs `http(s)://` or `mailto:` only), stored normalized.
+  `label` (1–60 characters, trimmed, no control characters) is optional for `home`/`page`/`blog`/`events`/
+  `gallery`, which then show the page title or "Home"/"Blog"/"Events"/"Gallery", and required for `post` and
+  `external`.
+- Group item `{label, children, hidden?}`: label only, no `link`.
+- `hidden: true` keeps an item out of the rendered menu (stored only when true). Hidden items still count as
+  referenced for `auto_add`.
+- `auto_add` (default `true`): after the listed items, every auto-nav entry no item or child references.
+- At render, a link that doesn't resolve (deleted page, no posts, no gallery page for the tier) is skipped, and so
+  is a group with no child left. A stored `nav` that no longer validates renders the auto-nav.
 
 **`style` (T-41, ADR-0004 §1.1).** Optional map of strings, stored on the `SITE_META#` row and its `SITE#`
 mirror. Every key is optional and absent means "inherit". `style: {}` means the site's style is managed

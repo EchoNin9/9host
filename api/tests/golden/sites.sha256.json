@@ -499,6 +499,35 @@
    "style.css": "9df682682056d8febf224bc95c1e767775e79b567712545398b740e8597bab18"
   }
  },
+ "nav--musician-band-menu": {
+  "draft": {
+   "404.html": "a62a9a736586630a82fa82146305a6ef331023a3f402fe887ca7e39e87c21867",
+   "about/index.html": "86837523e94a33804306f439c11a7114c6398e03117ce8959163dad0369a63ea",
+   "blog/index.html": "22cac27aafd503f7e6133dee7ea2e1ed41daa34e67970c8887ad661d6e029620",
+   "contact/index.html": "2e6e21b7748bceb1d005b2e7809bc3fae110f26f45b046b369a82bd270414868",
+   "events/index.html": "8c7609679923e98d102e9a61ea0d33352a97ddf1610b7b1afce7bff8c5fddea9",
+   "gallery/index.html": "1094744c3906a4a1239a5827e4aaaa060b8f90228cf6fff1dd3c5efba5c4cafa",
+   "index.html": "009ee307db8bc752fae0af9c3d631c16228aaa37008fbdb3ae25cc6caf392ee0",
+   "no-doc/index.html": "24910db154526e16ef46c0fc84ff3850012967907ce80169367dc07131e4f565",
+   "posts/hello/index.html": "6da67ad04ac684d5695ed7412fc35d973386fe89e19312053f214cbbf54462a2",
+   "posts/older/index.html": "d1fe3f04af2638cfebab847e6f6366db7e6dfb26801e84c5d0c821f825dd7ad3"
+  },
+  "live": {
+   "404.html": "0675d7d8ed5174086a6bb3eb02b23206b5de417221783b371edf9594504b9c30",
+   "about/index.html": "53e4a2bd0cc313afcc4a61d2092b5be50239c5a5c9f22c7cf7a3c4a3b8e69b4b",
+   "blog/index.html": "d14606dd0da938de1bb9921eb17d90aa3bab3edc76e5080af2c41a55e2b0af49",
+   "contact/index.html": "9c3bb248c227acbcf4d8d7b504a44d9df34a163420e52cbd2bf3738c2bdfa6d6",
+   "events/index.html": "cae085c13b56f76c7332ec38c9332bf10ed173955bc3c969c35058bfb8af3a30",
+   "gallery/index.html": "02ef0d306acf1cfa5f94f6902454f9c964b798c06761d2a93fb1550b72247538",
+   "index.html": "aff6ad0ae572d418e305816ac9999eab6e106c6b2d7bfcb558438704bf591f5c",
+   "no-doc/index.html": "68099b87a49af01ed2b2787942271d5c58fb00eeb9ff1e90822c8aab5c4d2a2c",
+   "posts/hello/index.html": "56bddf50c43397c29e2b3f19f5ddf32b25cf967f9eeb7f2dbb33c21c0f98bd12",
+   "posts/older/index.html": "a491a2d2c5d8246e4d63118f7d8219603ee7a46a5d5afba8f97902e99b1784dc",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "b66bbea383446cac6fc27d6484687edde411025d66803f40b6a187b0a1744b72"
+  }
+ },
  "personal-resume--blocks": {
   "draft": {
    "404.html": "948adc393467b4f495dca863b1a106805eed22acafd8e7a73b9d41bd9213116a",

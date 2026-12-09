@@ -10,7 +10,8 @@ Pure: no boto3, clock or env reads. Two shapes share one set of field rules:
 
 Effective config is defaults, then the pinned version, then the site, key by key
 (``effective_header`` / ``effective_footer``). ``build_chrome`` resolves it into the render-ready
-``templates.chrome.Chrome`` object that ``compile_site`` passes to every ``render_*``.
+``templates.chrome.Chrome`` object that ``compile_site`` passes to every ``render_*``. The menu
+model (``site.nav``) is ``site_nav`` (T-48).
 """
 
 from __future__ import annotations
@@ -20,7 +21,8 @@ from collections.abc import Mapping
 
 from blocks import DocValidationError
 from blocks.core import RenderContext, _external_ok, enum, link, resolve_href, text
-from templates.chrome import Chrome, ChromeLink, auto_nav_items
+from site_nav import menu_entries, stored_nav, visible_links
+from templates.chrome import Chrome, ChromeLink
 from templates.social_icons import SOCIAL_NETWORKS
 
 HEADER_LAYOUTS = ("classic", "centered", "minimal", "split")
@@ -207,25 +209,25 @@ def settings_size(site: Mapping) -> int:
     return len(json.dumps(settings, separators=(",", ":"), ensure_ascii=False, default=str).encode())
 
 
-def _resolve(item: Mapping, rctx: RenderContext, has_gallery: bool) -> ChromeLink | None:
+def _resolve(item: Mapping, rctx: RenderContext) -> ChromeLink | None:
     lk = item.get("link")
     label = (item.get("label") or "").strip()
-    if not label or not isinstance(lk, Mapping) or (lk.get("kind") == "gallery" and not has_gallery):
+    if not label or not isinstance(lk, Mapping) or (lk.get("kind") == "gallery" and not rctx.gallery):
         return None
     href = resolve_href(lk, rctx)
     return ChromeLink(label, href, bool(lk.get("new_tab"))) if href else None
 
 
-def build_chrome(site: Mapping, template: Mapping, *, blocks: bool, rctx: RenderContext, pages: list,
-                 has_posts: bool, has_events: bool, has_gallery: bool) -> Chrome:
+def build_chrome(site: Mapping, template: Mapping, *, blocks: bool, rctx: RenderContext, pages: list) -> Chrome:
     """Render-ready chrome v2 for one site: effective header/footer with every link resolved
-    against the snapshot (unresolvable links are omitted) and today's auto-nav list."""
+    against the snapshot (unresolvable links are omitted) and the site menu (``site.nav``, or
+    today's auto-nav when it is absent). ``rctx.gallery`` gates every gallery link (SEC-08)."""
     template = template or {}
     header = effective_header(template.get("header") if blocks else None, site.get("header"))
     footer = effective_footer(template.get("footer") if blocks else None, site.get("footer"))
 
     def links(items):
-        return tuple(x for x in (_resolve(i, rctx, has_gallery) for i in items) if x)
+        return tuple(x for x in (_resolve(i, rctx) for i in items) if x)
 
     columns = tuple((c["heading"], links(c["links"])) for c in footer["columns"])
     return Chrome(
@@ -236,8 +238,7 @@ def build_chrome(site: Mapping, template: Mapping, *, blocks: bool, rctx: Render
         footer_columns=tuple(c for c in columns if c[0] or c[1]),
         footer_social=tuple((s["network"], s["url"]) for s in footer["social"]),
         show_copyright=footer["show_copyright"],
-        nav=tuple(ChromeLink(label, href) for label, href in
-                  auto_nav_items(pages, has_posts, has_events, has_gallery, base_path=rctx.base_path)),
+        nav=visible_links(menu_entries(stored_nav(site.get("nav")), rctx, pages)),
     )
 
 

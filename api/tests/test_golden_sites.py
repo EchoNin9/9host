@@ -61,6 +61,7 @@ VERSIONED_FIXTURES = FONT_FIXTURES | {
     "sections--business-generic-legacy-branding", "sections--musician-band-tokens-no-branding",
     "sections--personal-tech-style-colour", "style--musician-band-light-palette",
     "style--personal-resume-dark-palette", "style--professional-services-dark-palette",
+    "nav--musician-band-menu",  # T-48: chrome v2, whose module reads the derived colours
 }
 
 

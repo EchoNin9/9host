@@ -1,4 +1,5 @@
-"""T-43: site header/footer API (sparse overrides), snapshot plumbing and POST .../chrome-preview."""
+"""T-43/T-48: site header/footer/nav API (sparse overrides, menu), snapshot plumbing and
+POST .../chrome-preview."""
 
 import pytest
 
@@ -132,7 +133,8 @@ def test_chrome_preview_renders_unsaved_settings(api):
     assert code == 200, out
     assert out["header_html"].startswith('<header class="site-header site-header--minimal site-header--sticky">')
     assert '<p class="site-footer__text">Saved text</p>' in out["footer_html"]  # omitted key: saved value
-    assert out["nav"] == [{"label": "About", "href": "/about/", "source": "auto", "resolved": True, "children": []}]
+    assert out["nav"] == [{"label": "About", "href": "/about/", "source": "auto", "resolved": True, "hidden": False,
+                           "children": []}]
     code, out = preview(api, site_id, {"footer": None})  # null: inherit (no site footer)
     assert code == 200 and "Saved text" not in out["footer_html"]
     assert stored(api, site_id)["footer"] == {"text": "Saved text"}  # nothing is written
@@ -143,7 +145,10 @@ def test_chrome_preview_renders_unsaved_settings(api):
     ({"header": {"layout": "mega"}}, "header.layout"),
     ({"footer": {"social": [{"network": "x", "url": "javascript:x"}]}}, "footer.social[0].url"),
     ({"style": {}}, "style"),
-    ({"nav": {"items": []}}, "nav"),
+    ({"nav": {"items": [{"label": "x", "link": {"kind": "external", "url": "javascript:1"}}]}},
+     "nav.items[0].link.url"),
+    ({"nav": {"items": [{"link": {"kind": "home"}, "id": "dnd-1"}]}}, "nav.items[0].id"),
+    ({"nav": "auto"}, "nav"),
 ])
 def test_chrome_preview_errors(api, body, path):
     site_id = create_site(api)
@@ -231,3 +236,90 @@ def test_admin_template_preview_of_pre_t43_version_keeps_legacy_chrome(api):
     code, out = sa(api, "POST", f"{T}/studio/preview", {"version": n})
     assert code == 200, out
     assert 'class="site-header' in out["html"] and 'site-header--classic' not in out["html"]
+
+
+# --- T-48: site nav --------------------------------------------------------------------------
+
+MENU = {"items": [{"link": {"kind": "page", "path": "about"}},
+                  {"label": "More", "children": [{"label": "Shop", "link": {"kind": "external",
+                                                                            "url": "https://shop.example.com"}}]},
+                  {"link": {"kind": "page", "path": "old"}, "hidden": True}]}
+
+
+def test_put_stores_nav_and_null_removes(api):
+    site_id = create_site(api)
+    code, body = put(api, site_id, {"nav": MENU})
+    assert code == 200, body
+    saved = body["site"]["nav"]
+    assert saved["auto_add"] is True and len(saved["items"]) == 3 and saved["items"][2]["hidden"] is True
+    assert saved["items"][0]["link"] == {"kind": "page", "path": "about", "url": "", "new_tab": False}
+    assert stored(api, site_id)["nav"] == saved
+    assert call("GET", f"/api/tenant/sites/{site_id}", owner(api))[1]["site"]["nav"] == saved
+    assert "nav" not in call("GET", "/api/tenant/sites", owner(api))[1]["sites"][0]
+    assert put(api, site_id, {"name": "Renamed"})[1]["site"]["nav"] == saved  # omitted: unchanged
+    code, body = put(api, site_id, {"nav": None})
+    assert code == 200 and "nav" not in body["site"] and "nav" not in stored(api, site_id)
+
+
+@pytest.mark.parametrize("nav,path", [
+    ({"items": [{"label": "x", "link": {"kind": "external", "url": "javascript:alert(1)"}}]}, "nav.items[0].link.url"),
+    ({"items": [{"label": "x", "link": {"kind": "external", "url": "data:text/html,hi"}}]}, "nav.items[0].link.url"),
+    ({"items": [{"label": "x", "link": {"kind": "external", "url": "shop.example.com"}}]}, "nav.items[0].link.url"),
+    ({"items": [{"label": "G", "children": [{"label": "S", "children": []}]}]}, "nav.items[0].children[0].children"),
+    ({"items": [{"link": {"kind": "home"}}] * 13}, "nav.items"),
+    ({"items": [{"label": "x" * 61, "link": {"kind": "home"}}]}, "nav.items[0].label"),
+    ({"items": [{"label": "a\x00b", "link": {"kind": "home"}}]}, "nav.items[0].label"),
+    ({"items": [], "theme": "dark"}, "nav.theme"),
+])
+def test_put_rejects_invalid_nav_and_writes_nothing(api, nav, path):
+    site_id = create_site(api)
+    before = stored(api, site_id)
+    code, resp = put(api, site_id, {"nav": nav, "name": "Changed"})
+    assert code == 400 and resp["path"] == path and resp["error"], resp
+    assert stored(api, site_id) == before
+
+
+def test_nav_counts_toward_the_32kb_site_settings(api):
+    site_id = create_site(api)
+    item = {"label": "l" * 60, "link": {"kind": "external", "url": "https://example.com/" + "p" * 1800}}
+    nav = {"items": [item] * 8}  # under 16 KB on its own
+    footer = {"columns": [{"heading": "h" * 60, "links": [
+        {"label": "l" * 100, "link": {"kind": "external", "url": "https://example.com/" + "p" * 500}}] * 8}] * 4}
+    assert put(api, site_id, {"footer": footer})[0] == 200
+    code, resp = put(api, site_id, {"nav": nav})
+    assert code == 400 and resp == {"error": "Site settings larger than 32 KB", "path": ""}
+
+
+def test_nav_links_to_own_host_become_internal(api, monkeypatch):
+    monkeypatch.setenv("DOMAINS", "echo9.net")
+    site_id = create_site(api)
+    DynamoDBTenantStore(api.table).put_content("acme", site_id, "PAGE", {"path": "about", "title": "About",
+                                                                          "status": "PUBLISHED"})
+    code, body = put(api, site_id, {"nav": {"items": [
+        {"label": "Home", "link": {"kind": "external", "url": "https://band.echo9.net/"}},
+        {"label": "G", "children": [{"label": "About", "link": {"kind": "external",
+                                                                "url": "https://band.echo9.net/about/"}}]}]}})
+    assert code == 200, body
+    items = body["site"]["nav"]["items"]
+    assert items[0]["link"]["kind"] == "home"
+    assert items[1]["children"][0]["link"] == {"kind": "page", "path": "about", "url": "", "new_tab": False}
+
+
+def test_chrome_preview_renders_unsaved_nav(api):
+    site_id = create_site(api)
+    store = DynamoDBTenantStore(api.table)
+    store.put_content("acme", site_id, "PAGE", {"path": "about", "title": "About", "status": "DRAFT"})
+    store.put_content("acme", site_id, "PAGE", {"path": "team", "title": "Team", "status": "DRAFT"})
+    code, out = preview(api, site_id, {"nav": MENU})
+    assert code == 200, out
+    assert [(n["label"], n["source"], n["resolved"], n["hidden"]) for n in out["nav"]] == [
+        ("About", "listed", True, False), ("More", "listed", True, False), ("old", "listed", False, True),
+        ("Team", "auto", True, False)]
+    assert out["nav"][1]["children"][0]["href"] == "https://shop.example.com"
+    assert '<details name="site-nav"><summary>More</summary>' in out["header_html"]
+    assert '<details class="site-menu">' in out["header_html"] and "<script" not in out["header_html"]
+    assert "nav" not in stored(api, site_id)  # nothing is written
+    put(api, site_id, {"nav": MENU})
+    code, out = preview(api, site_id, {"nav": None})  # null: the auto-nav
+    assert code == 200 and [n["label"] for n in out["nav"]] == ["About", "Team"]
+    assert {n["source"] for n in out["nav"]} == {"auto"}

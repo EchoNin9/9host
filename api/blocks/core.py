@@ -35,10 +35,13 @@ class RenderContext:
     posts: tuple = ()                   # post rows (with non-empty slug)
     events: tuple = ()
     tokens: Mapping[str, str] = field(default_factory=dict)  # template tokens (T-32)
+    # compile_site writes gallery/index.html (media and the media_gallery module, SEC-08). The site
+    # menu uses it (ADR-0004 §4); block links keep checking ``media`` only (§0, separate follow-up).
+    gallery: bool = False
 
     @classmethod
     def build(cls, *, base_path="", media_base="/media/", tenant_slug="", site_id="",
-              media=(), pages=(), posts=(), events=(), tokens=None) -> "RenderContext":
+              media=(), pages=(), posts=(), events=(), tokens=None, gallery=False) -> "RenderContext":
         """Index snapshot lists (same path/slug normalization as compile_site)."""
         page_index = {}
         for p in pages:
@@ -55,6 +58,7 @@ class RenderContext:
             posts=tuple({**p, "slug": p["slug"].strip()} for p in posts if (p.get("slug") or "").strip()),
             events=tuple(events),
             tokens=MappingProxyType(dict(tokens or {})),
+            gallery=bool(gallery),
         )
 
 
