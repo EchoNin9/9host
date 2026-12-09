@@ -24,6 +24,7 @@ class ChromeLink:
     label: str
     href: str
     new_tab: bool = False
+    children: tuple = ()  # ChromeLink: a menu dropdown group (label only, href ""), ADR-0004 §4
 
 
 @dataclass(frozen=True)
@@ -35,26 +36,8 @@ class Chrome:
     footer_columns: tuple = ()                      # (heading, (ChromeLink, ...))
     footer_social: tuple = ()                       # (network, url)
     show_copyright: bool = True
-    nav: tuple = ()                                 # ChromeLink: today's auto-nav list (T-48: menu model)
+    nav: tuple = ()                                 # ChromeLink: the resolved menu (site_nav), groups nested
     current_href: str = ""                          # this page's href, for aria-current
-
-
-def auto_nav_items(pages: list, has_posts: bool, has_events: bool, has_media: bool = False,
-                   base_path: str = "") -> list[tuple[str, str]]:
-    """(label, href) for today's auto-nav, in nav_links order: every page, then Blog, Events, Gallery."""
-    base = base_path.rstrip("/")
-    items = []
-    for p in pages:
-        path = (p.get("path") or "").strip().strip("/")
-        if path:
-            items.append((p.get("title") or path, f"{base}/{path}/"))
-    if has_posts:
-        items.append(("Blog", f"{base}/blog/"))
-    if has_events:
-        items.append(("Events", f"{base}/events/"))
-    if has_media:
-        items.append(("Gallery", f"{base}/gallery/"))
-    return items
 
 
 def _a(item: ChromeLink, current: str = "", cls: str = "") -> str:
@@ -67,8 +50,24 @@ def _a(item: ChromeLink, current: str = "", cls: str = "") -> str:
     return f"<a{attrs}>{_esc(item.label)}</a>"
 
 
+def _item(item: ChromeLink, current: str) -> str:
+    if item.children:  # one dropdown level; <details name> keeps one group open, no JavaScript
+        return (f'<li class="site-nav__group"><details name="site-nav"><summary>{_esc(item.label)}</summary>'
+                f"<ul>{_items(item.children, current)}</ul></details></li>")
+    return f"<li>{_a(item, current)}</li>"
+
+
 def _items(items, current: str) -> str:
-    return "".join(f"<li>{_a(i, current)}</li>" for i in items)
+    return "".join(_item(i, current) for i in items)
+
+
+def _mobile_menu(nav, current: str) -> str:
+    """The no-JS menu (ADR-0004 §4): the same list again inside ``details.site-menu``. The chrome
+    module shows it up to 768px (every width for ``minimal``) and hides ``nav.site-nav`` there, so
+    exactly one copy is ever displayed and screen readers announce one menu."""
+    return (f'<details class="site-menu"><summary class="site-menu__toggle">{MENU_ICON}<span>Menu</span>'
+            f'</summary>\n      <nav class="site-menu__nav" aria-label="Main"><ul>{_items(nav, current)}</ul>'
+            f'</nav></details>')
 
 
 def _brand(site_name: str, logo_url: str, header: dict, base_path: str) -> str:
@@ -87,20 +86,16 @@ def render_header(chrome: Chrome, site_name: str, logo_url: str, base_path: str 
         layout = "centered"
     classes = f"site-header site-header--{layout}" + (" site-header--sticky" if header.get("sticky") else "")
     brand = _brand(site_name, logo_url, header, base_path)
+    menu = f"\n    {_mobile_menu(nav, current)}" if nav else ""
     if layout == "split":
         half = (len(nav) + 1) // 2
         body = (f'<nav class="site-nav site-nav--split" aria-label="Main">'
                 f'<ul class="site-nav__start">{_items(nav[:half], current)}</ul>\n      {brand}\n      '
-                f'<ul class="site-nav__end">{_items(nav[half:], current)}</ul></nav>')
+                f'<ul class="site-nav__end">{_items(nav[half:], current)}</ul></nav>{menu}')
     elif layout == "minimal":
-        menu = ""
-        if nav:
-            menu = (f'\n    <details class="site-menu"><summary class="site-menu__toggle">{MENU_ICON}<span>Menu</span>'
-                    f'</summary>\n      <nav class="site-menu__nav" aria-label="Main"><ul>{_items(nav, current)}</ul>'
-                    f'</nav></details>')
         body = brand + menu
     else:
-        body = brand + (f'\n    <nav class="site-nav" aria-label="Main"><ul>{_items(nav, current)}</ul></nav>'
+        body = brand + (f'\n    <nav class="site-nav" aria-label="Main"><ul>{_items(nav, current)}</ul></nav>{menu}'
                         if nav else "")
     return f'<header class="{classes}">\n    {body}\n  </header>'
 

@@ -356,7 +356,7 @@ def test_aria_current_per_page_and_home_nav_equals_inner_nav():
     for path, href in (("about/index.html", "/about/"), ("blog/index.html", "/blog/"),
                        ("events/index.html", "/events/"), ("gallery/index.html", "/gallery/")):
         current = re.findall(r'<a href="([^"]+)" aria-current="page">', header_of(files[path]))
-        assert current == [href], path
+        assert current == [href, href], path  # desktop list + the no-JS mobile copy (T-48)
     for path in ("index.html", "posts/hello/index.html", "404.html"):
         assert 'aria-current' not in header_of(files[path]), path
 
@@ -376,7 +376,7 @@ def test_minimal_layout_uses_details_menu_without_js():
     html = header_of(page(snap(site_extra={"header": {"layout": "minimal"}})))
     assert '<details class="site-menu"><summary class="site-menu__toggle"><svg aria-hidden="true"' in html
     assert "<span>Menu</span></summary>" in html and '<nav class="site-menu__nav" aria-label="Main">' in html
-    assert html.count("<nav") == 1  # one copy of the list (the duplicated mobile menu is T-48)
+    assert html.count("<nav") == 1  # minimal: the toggle menu is the only copy, at every width
 
 
 def test_footer_resolves_links_and_omits_broken_ones():
@@ -448,7 +448,8 @@ def test_chrome_preview_matches_compiled_chrome():
     out = chrome_preview(s)
     html = page(s, "index.html")
     assert out["header_html"] == header_of(html) and out["footer_html"] == footer_of(html)
-    assert out["nav"][0] == {"label": "About", "href": "/about/", "source": "auto", "resolved": True, "children": []}
+    assert out["nav"][0] == {"label": "About", "href": "/about/", "source": "auto", "resolved": True, "hidden": False,
+                             "children": []}
     assert [n["label"] for n in out["nav"]] == ["About", "Privacy", "Contact & us", "Blog", "Events", "Gallery"]
     # A site with no header/footer yet previews the v2 chrome it would get (defaults).
     assert "site-header--classic" in chrome_preview(snap())["header_html"]
@@ -457,6 +458,5 @@ def test_chrome_preview_matches_compiled_chrome():
 def test_per_page_chrome_is_immutable():
     from site_chrome import build_chrome
     from blocks import RenderContext
-    c = build_chrome({}, {}, blocks=True, rctx=RenderContext.build(), pages=[], has_posts=False,
-                     has_events=False, has_gallery=False)
+    c = build_chrome({}, {}, blocks=True, rctx=RenderContext.build(), pages=[])
     assert replace(c, current_href="/x/").current_href == "/x/" and c.current_href == ""

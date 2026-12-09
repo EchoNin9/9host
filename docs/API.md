@@ -104,7 +104,7 @@ API Gateway HTTP API — routes require `Authorization: Bearer <token>` (Cognito
   - A successful `style` write removes the legacy colour/font keys from `branding` and keeps `logo_s3_key`.
   - While the site has `style`, a non-empty `branding.primary_color` or `branding.font_family` returns `400 {"error": "This site uses Site style; edit colours and fonts there.", "path": "branding.primary_color"}`. This includes a request that sends `style` too.
   - A logo-only `branding` save still works.
-- **Size limit:** site settings (`style`, and later `header`/`footer`/`nav`) larger than 32 KB return `400 {"error": "Site settings larger than 32 KB", "path": ""}`.
+- **Size limit:** site settings (`style`, `header`, `footer` and `nav`) larger than 32 KB return `400 {"error": "Site settings larger than 32 KB", "path": ""}`.
 
 `PUT` also accepts `header` and `footer` (T-43, ADR-0004 §3). Both are **sparse per-site overrides**:
 an object replaces the stored object, an omitted key leaves it alone, and `null` removes it (the site
@@ -121,13 +121,31 @@ then inherits from its template version). Only the keys you send are stored. Adm
 - Errors: `400 {"error", "path"}`, for example `{"error": "unknown field", "path": "header.bogus"}`.
   `style`, `header`, `footer` and `nav` together must stay under 32 KB
   (`{"error": "Site settings larger than 32 KB", "path": ""}`). Nothing is written on a 400.
-- `GET /api/tenant/sites/{id}` returns `header`/`footer` when they are set. The list endpoint does not.
+- `GET /api/tenant/sites/{id}` returns `header`/`footer`/`nav` when they are set. The list endpoint does not.
+
+`PUT` also accepts `nav`, the site menu (T-48, ADR-0004 §4). An object replaces the stored menu, an omitted
+key leaves it alone, and `null` removes it (back to the auto-nav). Admin/manager only. Shape and rules:
+`docs/SCHEMA.md` (`nav`).
+
+- `{"auto_add"?: bool (default true), "items": [...]}`. Item: `{"label"?, "link", "hidden"?}` or a group
+  `{"label", "children": [...], "hidden"?}`; children are link items.
+- Limits: 12 top-level items, 8 children per group, 60 items in total, labels 1–60 characters, 16 KB.
+- Rejected with `400 {"error", "path"}` and nothing written: unknown keys including a client `id`
+  (`unknown field`), `children` on a child (`only one dropdown level`), a group with a `link`, a missing
+  label on a `post`/`external` link or group, control characters in a label or link, and external URLs that
+  are not `http(s)://` or `mailto:` (so `javascript:`, `data:` and scheme-less URLs fail). Paths look like
+  `nav.items[2].children[0].link.url`.
+- External links to the site's own host are stored as internal links, as for the footer.
+- A menu link to a page that is later deleted is not an error: it is skipped when the site renders.
 
 **POST /api/tenant/sites/{id}/chrome-preview** — Render unsaved header/footer settings for the editor
 canvas. Body: `{"header"?, "footer"?, "nav"?}`. Validation, limits and roles are the same as `PUT`. A key
-left out uses the saved value, and `null` means inherit. Response:
-`{"header_html", "footer_html", "nav": [{"label", "href", "source", "resolved", "children"}]}`. Nothing
-is stored. `nav` editing is T-48: a non-null `nav` gets `400` with path `nav`. Also served as
+left out uses the saved value, and `null` means inherit (for `nav`: the auto-nav). Response:
+`{"header_html", "footer_html", "nav": [{"label", "href", "source", "resolved", "hidden", "children"}]}`.
+`nav[]` starts with the listed items in request order, index-aligned with `nav.items` and each item's
+`children` (`source: "listed"`, hidden and broken ones included: `resolved: false` and `href: ""` for a
+link that doesn't resolve, such as a deleted page). A group has `href: ""` and is `resolved` when any child
+is. The `auto_add` entries follow (`source: "auto"`). Nothing is stored. Also served as
 `POST /api/admin/tenants/{slug}/sites/{id}/chrome-preview` for superadmins. Errors: `401`, `403`
 (member), `404` (unknown site), `400` as above.
 

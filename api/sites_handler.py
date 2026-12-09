@@ -3,10 +3,13 @@ Sites API — GET/POST/PUT/DELETE /api/tenant/sites (also serves /api/admin/tena
 
 GET /api/tenant/sites/{id}/preview — merge site + template for live preview (Task 1.79).
 Query param template={slug} overrides site.template_id.
-POST /api/tenant/sites/{id}/chrome-preview — chrome v2 header/footer HTML for unsaved settings (T-43).
+POST /api/tenant/sites/{id}/chrome-preview — chrome v2 header/footer HTML and the resolved menu for
+unsaved settings (T-43, T-48).
 
 Site ``header`` / ``footer`` (ADR-0004 §3.1) are sparse overrides of the pinned template version:
 a PUT with an object replaces the stored object, ``null`` removes it (the site inherits again).
+Site ``nav`` (ADR-0004 §4) is the menu: a PUT with an object replaces it, ``null`` removes it (back to
+the auto-nav).
 
 Site metadata goes exclusively through TenantStore (Bug #3: list_sites never reads content
 rows). Host-mapping hygiene: a slug change or delete removes the old {slug}.{domain} KVS key;
@@ -30,6 +33,7 @@ from publish_handler import (
 )
 from request_context import RequestContext, respond
 from site_chrome import MAX_SITE_SETTINGS_BYTES, settings_size, validate_site_footer, validate_site_header
+from site_nav import validate_nav
 from site_compiler import chrome_preview
 from reserved_slugs import is_reserved_slug, reserved_slug_error
 from site_style import validate_style
@@ -57,7 +61,7 @@ def pinned_template_version(site: dict) -> int | None:
 
 def _site_to_response(site: dict, head: dict | None = None, detail: bool = False) -> dict:
     """Site JSON. ``detail`` (single-site GET/PUT/POST) adds the raw site settings (style,
-    header, footer); the list endpoint leaves them out (ADR-0004 §1.1)."""
+    header, footer, nav); the list endpoint leaves them out (ADR-0004 §1.1)."""
     pinned = pinned_template_version(site)
     published = (head or {}).get("published_version") or 0
     out = {
@@ -83,15 +87,15 @@ def _site_to_response(site: dict, head: dict | None = None, detail: bool = False
     return out
 
 
-_CHROME_VALIDATORS = {"header": validate_site_header, "footer": validate_site_footer}
-CHROME_FIELDS = tuple(_CHROME_VALIDATORS)  # T-48 adds "nav"
+_CHROME_VALIDATORS = {"header": validate_site_header, "footer": validate_site_footer, "nav": validate_nav}
+CHROME_FIELDS = tuple(_CHROME_VALIDATORS)
 
 
 def _validated_chrome(store, tenant_slug: str, site_id: str, key: str, value) -> dict:
-    """Sparse header/footer from a request (DocValidationError on bad input). Footer links to the
-    site's own host become internal links, as for page docs (ADR-0004 §3.1)."""
+    """Sparse header/footer or the menu from a request (DocValidationError on bad input). Footer and
+    menu links to the site's own host become internal links, as for page docs (ADR-0004 §3.1, §4)."""
     out = _CHROME_VALIDATORS[key](value, key)
-    if key == "footer" and (out.get("links") or out.get("columns")):
+    if (key == "footer" and (out.get("links") or out.get("columns"))) or (key == "nav" and out["items"]):
         page_paths = {p.get("path") for p in store.list_content(tenant_slug, site_id, "PAGE")}
         out = normalize_own_links(out, _own_hosts(store, tenant_slug, site_id), page_paths)
     return out
@@ -99,7 +103,7 @@ def _validated_chrome(store, tenant_slug: str, site_id: str, key: str, value) ->
 
 def _apply_chrome(store, tenant_slug: str, site_id: str, site: dict, body: dict,
                   check_size: bool = True) -> dict | None:
-    """Apply header/footer from a PUT body to ``site`` in place. Returns a 400 response or None.
+    """Apply header/footer/nav from a PUT body to ``site`` in place. Returns a 400 response or None.
     ``check_size=False`` leaves the §7 32 KB check to the caller, which runs it once every field of
     the request (e.g. ``style``) is applied, never on a mixed old/new state."""
     try:
@@ -413,8 +417,10 @@ def site_template_update_handler(ctx: RequestContext) -> dict:
 def site_chrome_preview_handler(ctx: RequestContext) -> dict:
     """POST /api/tenant/sites/{id}/chrome-preview — {header, footer, nav} (unsaved) ->
     {header_html, footer_html, nav[]} (ADR-0004 §3.2). Same validators, limits and roles as the
-    site PUT. A key left out of the body uses the saved value; ``null`` means "inherit". The HTML
-    is platform output for the editor canvas only and is never stored. ``nav`` is T-48."""
+    site PUT. A key left out of the body uses the saved value; ``null`` means "inherit" (for ``nav``:
+    the auto-nav). The HTML is platform output for the editor canvas only and is never stored.
+    ``nav[]`` lists the listed items index-aligned with ``nav.items`` (hidden and unresolved
+    included), then the ``auto_add`` entries."""
     store, tenant_slug, site_id, site = load_site(ctx, "chrome-preview", MANAGE_ROLES)
     body = ctx.json_body()
     if not isinstance(body, dict):
@@ -422,8 +428,6 @@ def site_chrome_preview_handler(ctx: RequestContext) -> dict:
     unknown = sorted(set(body) - {"header", "footer", "nav"})
     if unknown:
         return respond(400, {"error": "unknown field", "path": unknown[0]})
-    if body.get("nav") is not None:
-        return respond(400, {"error": "menu editing is not available yet", "path": "nav"})
     site = dict(site)
     err = _apply_chrome(store, tenant_slug, site_id, site, body)
     if err:

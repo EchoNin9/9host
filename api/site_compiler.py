@@ -36,6 +36,7 @@ from typing import Literal
 from blocks import DocValidationError, RenderContext, legacy_doc, load_doc, render_doc
 from fonts.catalog import font_face_css, font_files, site_font_base, used_font_keys
 from site_chrome import build_chrome, uses_chrome_v2
+from site_nav import menu_entries, stored_nav
 from templates import get_renderer
 from templates.base_layout import escape_html, media_url, nav_links
 from templates.chrome import render_footer, render_header
@@ -222,14 +223,13 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
         pages = [p for p in pages if p["path"] != "_home"]
     rctx = RenderContext.build(
         base_path=base_path, media_base=media_base, tenant_slug=tenant, site_id=site_id,
-        media=media, pages=pages, posts=posts, events=events, tokens=tokens,
+        media=media, pages=pages, posts=posts, events=events, tokens=tokens, gallery=has_gallery,
     )
 
     nav = nav_links(pages, bool(posts), bool(events), has_gallery, base_path=base_path)
     chrome = None
     if uses_chrome_v2(site, snapshot.template or {}, use_blocks):
-        chrome = build_chrome(site, snapshot.template or {}, blocks=use_blocks, rctx=rctx, pages=pages,
-                              has_posts=bool(posts), has_events=bool(events), has_gallery=has_gallery)
+        chrome = build_chrome(site, snapshot.template or {}, blocks=use_blocks, rctx=rctx, pages=pages)
 
     def at(href: str = ""):
         """The chrome for one page (aria-current on its nav item); None on legacy chrome."""
@@ -265,7 +265,8 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
         )
     for post in posts:
         pages_html[f"posts/{post['slug']}/index.html"] = renderer.render_post_detail(
-            post, site_name, branding, media_base, nav, tenant, site_id, base_path=base_path, chrome=at(),
+            post, site_name, branding, media_base, nav, tenant, site_id, base_path=base_path,
+            chrome=at(f"{base_path}/posts/{post['slug']}/"),
         )
     if events:
         pages_html["events/index.html"] = renderer.render_events(
@@ -333,7 +334,10 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
 def chrome_preview(snapshot: SiteSnapshot) -> dict:
     """Chrome v2 header/footer for the editor canvas (POST .../chrome-preview, ADR-0004 §3.2):
     the same effective config, link resolution and markup as compile_site, with live links. Pure.
-    ``nav`` lists today's auto-nav entries (T-48 adds listed items, groups and broken links)."""
+
+    ``nav`` lists every menu entry: the listed items in request order (index-aligned with
+    ``site.nav.items`` and their ``children``, hidden and unresolved ones included, so the editor can
+    flag "Page deleted"), then the entries ``auto_add`` contributes (``source: "auto"``)."""
     site = snapshot.site or {}
     site_name = site.get("name") or "Site"
     branding = site.get("branding") if isinstance(site.get("branding"), dict) else {}
@@ -341,18 +345,16 @@ def chrome_preview(snapshot: SiteSnapshot) -> dict:
     pages = [{**p, "path": path} for p in snapshot.pages
              if (path := (p.get("path") or "").strip().strip("/")) and not (use_blocks and path == "_home")]
     posts = [{**p, "slug": (p.get("slug") or "").strip()} for p in snapshot.posts if (p.get("slug") or "").strip()]
-    has_gallery = bool(snapshot.media) and snapshot.gallery
     rctx = RenderContext.build(
         base_path=LIVE_BASE_PATH, media_base=snapshot.media_base, tenant_slug=snapshot.tenant_slug,
         site_id=snapshot.site_id, media=snapshot.media, pages=pages, posts=posts, events=snapshot.events,
+        gallery=bool(snapshot.media) and snapshot.gallery,
     )
-    chrome = build_chrome(site, snapshot.template or {}, blocks=use_blocks, rctx=rctx, pages=pages,
-                          has_posts=bool(posts), has_events=bool(snapshot.events), has_gallery=has_gallery)
+    chrome = build_chrome(site, snapshot.template or {}, blocks=use_blocks, rctx=rctx, pages=pages)
     logo_key = branding.get("logo_s3_key")
     logo_url = media_url(logo_key, snapshot.media_base) if logo_key else ""
     return {
         "header_html": render_header(chrome, site_name, logo_url, LIVE_BASE_PATH),
         "footer_html": render_footer(chrome, site_name, (snapshot.generated_at or "")[:4]),
-        "nav": [{"label": i.label, "href": i.href, "source": "auto", "resolved": True, "children": []}
-                for i in chrome.nav],
+        "nav": [e.preview() for e in menu_entries(stored_nav(site.get("nav")), rctx, pages)],
     }
