@@ -28,9 +28,12 @@ import {
   fetchDraftPublish,
   fetchDraftToken,
   fetchMediaPresignedUrl,
+  fetchSite,
   getToken,
   saveContentPageDoc,
 } from "@/lib/api"
+import type { CanvasSiteColors } from "@/editor/canvas-colors"
+import { CanvasCss } from "@/editor/canvas-css"
 import { BlockEnvContext, buildEnv, type BlockDoc, type BlockEnv } from "@/editor/block-env"
 import { EditorDataContext, type EditorData } from "@/editor/editor-data"
 import { HOME_PAGE_PATH, siteLinkTargets } from "@/lib/link-targets"
@@ -42,19 +45,8 @@ interface Loaded {
   status: string
   data: EditorData
   env: BlockEnv
-}
-
-/** Adds the template stylesheet to the Puck canvas iframe. */
-function CanvasCss({ doc, href, children }: { doc?: Document; href: string; children: ReactNode }) {
-  useEffect(() => {
-    if (!doc) return
-    const link = doc.createElement("link")
-    link.rel = "stylesheet"
-    link.href = href
-    doc.head.appendChild(link)
-    return () => link.remove()
-  }, [doc, href])
-  return <>{children}</>
+  /** Site style and legacy branding for the canvas derived colours. */
+  colors: CanvasSiteColors | null
 }
 
 interface Actions {
@@ -130,13 +122,15 @@ function useEditorLoad(siteId: string, pagePath: string, enabled: boolean, siteN
     let cancelled = false
     void (async () => {
       const token = await getToken()
-      const [pageRes, allPages, posts, events, media] = await Promise.all([
+      const [pageRes, allPages, posts, events, media, siteDetail] = await Promise.all([
         fetchContentPage(api, siteId, pagePath),
         fetchContentPages(api, token, siteId),
         fetchContentPosts(api, token, siteId),
         fetchContentEvents(api, token, siteId),
         fetchContentMedia(api, token, siteId),
+        fetchSite(api, token, siteId).catch(() => null),
       ])
+      const colors = siteDetail ? { style: siteDetail.style, branding: siteDetail.branding as Record<string, unknown> | undefined } : null
       if (!pageRes.ok && pageRes.status !== 404) {
         if (!cancelled) setState({ error: pageRes.error })
         return
@@ -157,7 +151,7 @@ function useEditorLoad(siteId: string, pagePath: string, enabled: boolean, siteN
       const data: EditorData = { siteId, pages, posts, media: mediaRows, linkTargets }
       const env = buildEnv({ basePath: "", mediaBase: null, tenantSlug, siteId, media: mediaRows, pages, posts, events, editing: true })
       if (!cancelled)
-        setState({ loaded: { doc, isNew: !page, status: page?.status?.toUpperCase() || "DRAFT", data, env } })
+        setState({ loaded: { doc, isNew: !page, status: page?.status?.toUpperCase() || "DRAFT", data, env, colors } })
     })().catch(() => !cancelled && setState({ error: "Could not load the page" }))
     return () => {
       cancelled = true
@@ -243,17 +237,18 @@ function Editor({ siteId, pagePath, templateSlug, loaded, backTo, canPreview }: 
   }, [api, siteId, dirty, isNew, save])
 
   const cssHref = templateCssUrl(templateSlug)
+  const colors = loaded.colors
   // Stable overrides: a new iframe renderer would remount the whole canvas.
   const overrides = useMemo(
     () => ({
       iframe: ({ children, document }: { children: ReactNode; document?: Document }) => (
-        <CanvasCss doc={document} href={cssHref}>
+        <CanvasCss doc={document} href={cssHref} colors={colors}>
           {children}
         </CanvasCss>
       ),
       headerActions: () => <HeaderActions />,
     }),
-    [cssHref]
+    [cssHref, colors]
   )
   const actions: Actions = {
     backTo,
