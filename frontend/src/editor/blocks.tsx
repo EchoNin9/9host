@@ -17,6 +17,7 @@ import {
   type BlockLink,
   type MediaRef,
 } from "@/editor/block-env"
+import { normalizeSection, sectionClasses } from "@/editor/section"
 
 type P = Record<string, unknown>
 type Cta = { label?: string; link?: BlockLink | null } | null | undefined
@@ -242,6 +243,28 @@ export function renderBlock(
   return null
 }
 
+/**
+ * Wrap a rendered block in the section markup (ADR-0004 §5.2; Python _section_wrap). An invalid
+ * section leaves the block unwrapped; `width` is ignored inside Columns (depth > 1); an image
+ * missing from the site's media renders as `bg = none`. No inline style: the background is a
+ * decorative <img>, the overlay is CSS.
+ */
+export function wrapSection(el: ReactElement, section: unknown, env: BlockEnv, depth: number): ReactElement {
+  const norm = normalizeSection(section)
+  if (!norm) return el
+  const [src] = norm.bg === "image" ? mediaSrc(norm.bg_image, env) : [""]
+  const classes = sectionClasses(norm, depth, !!src)
+  if (!classes.length) return el
+  return (
+    <div className={["b-section", ...classes].join(" ")}>
+      {src && classes.includes("b-section--bg-image") && (
+        <img className="b-section__bg" src={src} alt="" loading="lazy" />
+      )}
+      <div className="b-section__inner">{el}</div>
+    </div>
+  )
+}
+
 /** Render a block list (renderDoc / Columns slots) the way Python's _render_list does. */
 export function renderItems(items: unknown, env: BlockEnv, depth = 1): ReactNode[] {
   if (!Array.isArray(items) || depth > 3) return []
@@ -252,6 +275,6 @@ export function renderItems(items: unknown, env: BlockEnv, depth = 1): ReactNode
         {renderItems(props[s], env, depth + 1)}
       </div>
     ))
-    return el && <Fragment key={String(props.id ?? i)}>{el}</Fragment>
+    return el && <Fragment key={String(props.id ?? i)}>{wrapSection(el, props.section, env, depth)}</Fragment>
   })
 }

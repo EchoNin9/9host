@@ -6,7 +6,9 @@
 import type { Config, Data, Field, UiState, Viewport } from "@puckeditor/core"
 import type { BlockDoc, BlockItem } from "@/editor/block-env"
 import { BLOCK_DEFAULTS, SLOTS } from "@/editor/blocks"
+import { sectionForSave } from "@/editor/section"
 import { BlockCanvas, CtaPicker, LinkPicker, MediaListPicker, MediaPicker, RichTextField } from "@/editor/fields"
+import { SectionField } from "@/editor/section-field"
 
 type P = Record<string, unknown>
 
@@ -86,6 +88,17 @@ const FIELDS: Record<string, Record<string, Field>> = {
   },
 }
 
+/**
+ * The common `section` prop (ADR-0004 §5), attached last to every block so block fields stay on
+ * top. Blocks inside Columns get the variant without a width picker (resolveFields).
+ */
+const sectionField = (inColumns: boolean): Field => ({
+  type: "custom",
+  label: "Section",
+  render: ({ value, onChange }) => <SectionField value={value} onChange={onChange} inColumns={inColumns} />,
+})
+export const sectionFields = { page: sectionField(false), inColumns: sectionField(true) } as const
+
 const LABELS: Record<string, string> = {
   RichText: "Text",
   CallToAction: "Call to action",
@@ -152,7 +165,9 @@ export function makeBlockConfig(): Config {
     if (type === "Columns") for (const s of SLOTS) defaults[s] = []
     components[type] = {
       label: LABELS[type] ?? type,
-      fields: FIELDS[type],
+      fields: { ...FIELDS[type], section: sectionFields.page },
+      resolveFields: (_data: unknown, { parent, fields }: { parent: { type?: string } | null; fields: Record<string, Field> }) =>
+        parent?.type === "Columns" ? { ...fields, section: sectionFields.inColumns } : fields,
       defaultProps: defaults,
       render: (props: P) => <BlockCanvas type={type} props={props} />,
       ...(type === "RichText" && {
@@ -168,7 +183,12 @@ export function makeBlockConfig(): Config {
     components,
     root: {
       fields: { title: text("Page title"), meta_description: textarea("Search description") },
-      render: ({ children }: { children: React.ReactNode }) => <main className="main-content">{children}</main>,
+      // .site-wrapper is the full-width ancestor that full/wide sections break out to (ADR-0004 §5.2).
+      render: ({ children }: { children: React.ReactNode }) => (
+        <div className="site-wrapper">
+          <main className="main-content">{children}</main>
+        </div>
+      ),
     },
   } as Config
 }
@@ -177,20 +197,23 @@ export function makeBlockConfig(): Config {
 
 /** Puck data -> our schema-1 doc: only known types and props (Puck UI state is dropped). */
 export function toDoc(data: Data): BlockDoc {
-  const clean = (items: unknown): BlockItem[] =>
+  const clean = (items: unknown, depth: number): BlockItem[] =>
     (Array.isArray(items) ? items : [])
       .filter((b) => b && typeof b.type === "string" && b.type in BLOCK_DEFAULTS)
       .map((b) => {
         const props: P = { id: b.props?.id }
         for (const k of Object.keys(BLOCK_DEFAULTS[b.type])) if (b.props?.[k] !== undefined) props[k] = b.props[k]
-        if (b.type === "Columns") for (const s of SLOTS) props[s] = clean(b.props?.[s])
+        // Section (ADR-0004 §5.1): stored normalized, and only when something non-default is set.
+        const section = sectionForSave(b.props?.section, depth)
+        if (section !== undefined) props.section = section
+        if (b.type === "Columns") for (const s of SLOTS) props[s] = clean(b.props?.[s], depth + 1)
         return { type: b.type, props }
       })
   const root = (data.root?.props ?? {}) as P
   return {
     schema: 1,
     root: { props: { title: String(root.title ?? ""), meta_description: String(root.meta_description ?? "") } },
-    content: clean(data.content),
+    content: clean(data.content, 1),
   }
 }
 
