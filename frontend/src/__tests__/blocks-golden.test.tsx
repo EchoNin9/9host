@@ -45,9 +45,14 @@ function normalize(html: string): string {
 }
 
 // One case per fixture, so a failing section_* golden names the prop value it covers (ADR-0004 §5).
-const cases = Object.keys(jsonFiles)
+const allCases = Object.keys(jsonFiles)
   .sort()
   .map((path) => [path.split("/").pop()!.replace(/\.json$/, ""), path] as const)
+// variant_* goldens (T-53 Part 1, Python) are mirrored by T-53 Part 2 (React variants), which
+// removes this filter. Until then they are listed as skipped, not silently dropped.
+const isPendingT53 = (name: string) => name.startsWith("variant_")
+const cases = allCases.filter(([name]) => !isPendingT53(name))
+const pendingT53 = allCases.filter(([name]) => isPendingT53(name))
 
 describe("block goldens: React render matches Python render_doc", () => {
   it("finds every fixture pair (12 blocks + section_* props, each live/draft, + legacy + unknown)", () => {
@@ -70,4 +75,5 @@ describe("block goldens: React render matches Python render_doc", () => {
     expect(normalize(expected)).not.toBe("")
     expect(normalize(container.innerHTML)).toBe(normalize(expected))
   })
+  it.skip.each(pendingT53)("%s (pending T-53 Part 2 React variants)", () => {})
 })

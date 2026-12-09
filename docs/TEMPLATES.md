@@ -105,7 +105,7 @@ POST /api/tenant/sites accepts optional `template_id`. If provided:
 4. schema-2 token CSS (`T-47`)
 5. used **CSS modules**, sorted by key
 6. `font_face_css` (`T-42`)
-7. `derived_colors_css` (`T-41`; emitted once, whenever `sections` or `chrome` is used or site style
+7. `derived_colors_css` (`T-41`; emitted once, whenever `sections`, `chrome` or `cta-variants` is used or site style
    sets a colour or `button: outline|soft`. Effective colours: site style, else legacy branding
    with any alpha dropped, then the pinned version's tokens, then the renderer's `DEFAULT_COLORS`)
 8. `site_style_css` (`T-41`; any editor, "" without `site.style`)
@@ -142,3 +142,39 @@ A block with a non-default `section` (see `docs/SCHEMA.md`) is wrapped by Python
   background with content at the main-column width. Breakout relies on `overflow-x: clip` on
   `.site-wrapper`, which the module sets.
 - Golden parity fixtures: `api/tests/fixtures/blocks/section_*.json` → `.html` (mirrored in React by `T-45`).
+
+## Block variants (`*-variants` modules, T-53)
+
+Layout choices on existing blocks. Every new prop is a closed enum, boolean or bounded integer whose
+**default renders today's markup exactly**: no modifier class, no wrapper, no CSS module. Existing
+enums keep their order; new values are appended (ADR-0004 §6). `SCHEMA_VERSION` stays 1.
+
+| Block | Prop (default first) | Markup when non-default | Module |
+|---|---|---|---|
+| Hero | `align`: `center`, `left`, **`right`** | `b-hero--right` | `hero-variants` (right only) |
+| Hero | `layout`: `stacked`, `split-left`, `split-right` | `b-hero--split-*`, text in `b-hero__body`. Needs a resolved `image`, else stacked markup | `hero-variants` |
+| Hero | `height`: `auto`, `medium`, `tall`, `full` | `b-hero--h-*` (min-height 50vh / 75vh / 100svh) | `hero-variants` |
+| Hero | `cta2`: `{label, link}` or absent | second `<a class="b-button b-button--alt b-hero__cta">` | `hero-variants` |
+| Gallery | `columns`: 2–**5** (default 3) | `b-gallery--5` | `gallery-variants` (5 only) |
+| Gallery | `layout`: `grid`, `masonry` | `b-gallery--masonry` (CSS columns, no JavaScript; `aspect` is reset to `auto`) | `gallery-variants` |
+| Gallery | `captions`: false | `<figcaption>` with the media caption, when it has one | `gallery-variants` |
+| Gallery | `aspect`: `auto`, `square`, `landscape` (4:3), `portrait` (3:4) | `b-gallery--aspect-*` (`object-fit: cover`) | `gallery-variants` |
+| CallToAction | `layout`: `centered`, `split`, `boxed` | `b-cta--split` (heading and text in `b-cta__body`), `b-cta--boxed` | `cta-variants` |
+| CallToAction | `tone`: `default`, `plain`, `brand`, `accent` | `b-cta--tone-*`. `default` keeps today's `variant` styling | `cta-variants` |
+| PostList / EventList | `display`: `list`, `cards` | `b-{postlist,eventlist}--cards b-…--cols-{per_row}` on the same `<ul>`/`<li>` | `list-variants` |
+| PostList / EventList | `per_row`: 2–4 (default 3) | only with `cards`; reset to 3 otherwise | `list-variants` |
+| PostList | `show_image`: false | `<img class="b-postlist__image" alt="">` from the post's featured image, **only if it is one of the site's snapshot media** | `list-variants` |
+| PostList | `show_date`: false | `<time class="b-postlist__date" datetime="YYYY-MM-DD">` from an ISO date on the post | `list-variants` |
+| PostList | `show_excerpt`: true | `false` omits `b-postlist__excerpt` | none |
+| EventList | `show_date`, `show_venue`: true | `false` omits `b-eventlist__date` / `b-eventlist__venue` | none |
+
+- The item limit is the existing `count` (1–20, default 5).
+- The Hero background image and overlay are the common `section` prop (`bg: image`, `bg_image`,
+  `overlay`), so they go through the `media` validator and resolve only against snapshot media.
+- `tone: brand` uses `--brand-primary` with `--brand-on-primary` text and an inverted button.
+  `tone: accent` is a `--brand-tint` box with a 4px top rule in `--brand-accent` (falling back to
+  the primary colour), so text contrast never depends on the accent colour. `cta-variants` therefore
+  triggers `derived_colors_css`.
+- Golden parity fixtures: `api/tests/fixtures/blocks/variant_*.json` → `.html`, one per non-default
+  value, plus `variant_defaults_explicit` (every new prop set to its default, same HTML as without
+  them). T-53 Part 2 mirrors them in React; until then the React parity test lists them as skipped.

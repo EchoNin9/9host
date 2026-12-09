@@ -148,7 +148,128 @@ html:has(.site-header--sticky) { scroll-padding-top: 5rem; }
 }
 """
 
+# T-53 block variants. Each family is declared by its BlockSpec.css only for non-default props, so a
+# block on defaults pulls in none of it. Class names come from the closed enums in blocks.catalog.
+HERO_VARIANTS_CSS = """
+/* Hero variants (T-53) */
+.b-hero--right { text-align: right; }
+.b-hero--right .b-hero__image { margin-right: 0; }
+.b-hero--split-left, .b-hero--split-right {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 2rem;
+}
+.b-hero--split-left .b-hero__image, .b-hero--split-right .b-hero__image { width: 100%; margin: 0; }
+.b-hero--split-right .b-hero__image { order: 2; }
+.b-hero--h-medium, .b-hero--h-tall, .b-hero--h-full {
+  display: flex; flex-direction: column; justify-content: center;
+}
+.b-hero--h-medium { min-height: 50vh; }
+.b-hero--h-tall { min-height: 75vh; }
+.b-hero--h-full { min-height: 100vh; min-height: 100svh; }
+.b-hero--h-medium.b-hero--split-left, .b-hero--h-medium.b-hero--split-right,
+.b-hero--h-tall.b-hero--split-left, .b-hero--h-tall.b-hero--split-right,
+.b-hero--h-full.b-hero--split-left, .b-hero--h-full.b-hero--split-right { display: grid; }
+.b-button--alt {
+  background: transparent;
+  color: var(--brand-primary, var(--template-primary, #2563eb));
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.b-hero__cta + .b-hero__cta { margin-left: 0.75rem; }
+.b-section--bg-brand .b-hero__cta.b-button--alt, .b-section--overlay-dark .b-hero__cta.b-button--alt,
+.b-section--overlay-light .b-hero__cta.b-button--alt { background: transparent; color: inherit; }
+@media (max-width: 768px) {
+  .b-hero--split-left, .b-hero--split-right { grid-template-columns: 1fr; }
+  .b-hero--split-right .b-hero__image { order: 0; }
+}
+"""
+
+GALLERY_VARIANTS_CSS = """
+/* Gallery variants (T-53) */
+.b-gallery--5 { grid-template-columns: repeat(5, 1fr); }
+.b-gallery figcaption { font-size: 0.875rem; color: var(--template-muted, #6b7280); margin-top: 0.5rem; }
+.b-gallery--masonry { display: block; columns: 3; column-gap: 1rem; }
+.b-gallery--masonry.b-gallery--2 { columns: 2; }
+.b-gallery--masonry.b-gallery--4 { columns: 4; }
+.b-gallery--masonry.b-gallery--5 { columns: 5; }
+.b-gallery--masonry figure { break-inside: avoid; margin: 0 0 1rem; }
+.b-gallery--aspect-square .b-gallery__img,
+.b-gallery--aspect-landscape .b-gallery__img,
+.b-gallery--aspect-portrait .b-gallery__img { object-fit: cover; }
+.b-gallery--aspect-square .b-gallery__img { aspect-ratio: 1 / 1; }
+.b-gallery--aspect-landscape .b-gallery__img { aspect-ratio: 4 / 3; }
+.b-gallery--aspect-portrait .b-gallery__img { aspect-ratio: 3 / 4; }
+@media (max-width: 768px) {
+  .b-gallery--5 { grid-template-columns: repeat(2, 1fr); }
+  .b-gallery--masonry, .b-gallery--masonry.b-gallery--4, .b-gallery--masonry.b-gallery--5 { columns: 2; }
+}
+"""
+
+# Tones read the derived colours, so site_compiler.DERIVED_COLOR_MODULES includes this module.
+# accent is used as a 4px rule on the tinted box only, so text contrast never depends on it.
+CTA_VARIANTS_CSS = """
+/* Call to action variants (T-53) */
+.b-cta--split {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1.5rem;
+  text-align: left;
+}
+.b-cta--split .b-cta__body > :last-child { margin-bottom: 0; }
+.b-cta--boxed {
+  max-width: 42rem; margin-inline: auto; padding: 2.5rem 2rem;
+  border: 1px solid var(--template-border, rgba(127,127,127,0.25));
+  border-radius: var(--brand-radius, 8px);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+}
+.b-cta--tone-plain { background: transparent; border-color: transparent; box-shadow: none; }
+.b-cta--tone-brand {
+  background: var(--brand-primary, var(--template-primary, #2563eb));
+  border-color: transparent;
+  color: var(--brand-on-primary);
+  --template-text: var(--brand-on-primary);
+  --template-heading: var(--brand-on-primary);
+  --template-muted: var(--brand-on-primary);
+}
+.b-cta--tone-brand .b-cta__heading, .b-cta--tone-brand .b-cta__text { color: inherit; }
+.b-cta--tone-brand .b-button {
+  background: var(--brand-on-primary);
+  color: var(--brand-primary, var(--template-primary, #2563eb));
+}
+.b-cta--tone-accent {
+  background: var(--brand-tint);
+  border: 0;
+  border-top: 4px solid var(--brand-accent, var(--brand-primary, var(--template-primary, #2563eb)));
+}
+@media (max-width: 768px) {
+  .b-cta--split { grid-template-columns: 1fr; }
+}
+"""
+
+LIST_VARIANTS_CSS = """
+/* Post and event list variants (T-53) */
+.b-postlist--cards .b-postlist__list, .b-eventlist--cards .b-eventlist__list {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem;
+}
+.b-postlist--cols-2 .b-postlist__list, .b-eventlist--cols-2 .b-eventlist__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.b-postlist--cols-4 .b-postlist__list, .b-eventlist--cols-4 .b-eventlist__list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.b-postlist--cards .b-postlist__list li, .b-eventlist--cards .b-eventlist__list li {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; padding: 1rem;
+  border: 1px solid var(--template-border, rgba(127,127,127,0.25));
+  border-radius: var(--brand-radius, 8px);
+  background: var(--template-surface, transparent);
+}
+.b-postlist__image { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover;
+  border-radius: var(--brand-radius, 6px); }
+.b-postlist:not(.b-postlist--cards) .b-postlist__image { max-width: 12rem; margin-bottom: 0.5rem; }
+.b-postlist__date { display: block; font-size: 0.875rem; color: var(--template-muted, #6b7280); }
+.b-postlist--cards .b-postlist__excerpt { margin: 0; }
+@media (max-width: 768px) {
+  .b-postlist--cards .b-postlist__list, .b-eventlist--cards .b-eventlist__list { grid-template-columns: 1fr; }
+}
+"""
+
 CSS_MODULES: dict[str, str] = {
     "chrome": CHROME_CSS,  # T-43: chrome v2 header/footer, added when the site renders chrome v2
+    "cta-variants": CTA_VARIANTS_CSS,  # T-53
+    "gallery-variants": GALLERY_VARIANTS_CSS,  # T-53
+    "hero-variants": HERO_VARIANTS_CSS,  # T-53
+    "list-variants": LIST_VARIANTS_CSS,  # T-53: PostList and EventList
     "sections": SECTIONS_CSS,
 }

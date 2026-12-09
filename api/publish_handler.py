@@ -55,6 +55,8 @@ def _collect_content(table, tenant_slug: str, site_id: str, published_only: bool
             "body": i.get("body", ""),
             "excerpt": i.get("excerpt", ""),
             "featured_image_s3_key": i.get("featured_image_s3_key", ""),
+            # Shown only by PostList show_date (T-53). A separate key, so post order is unchanged.
+            "date": i.get("published_at") or i.get("created_at") or "",
         }
         for i in store.list_content(tenant_slug, site_id, "POST", status)
     ]
