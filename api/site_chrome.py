@@ -239,3 +239,14 @@ def build_chrome(site: Mapping, template: Mapping, *, blocks: bool, rctx: Render
         nav=tuple(ChromeLink(label, href) for label, href in
                   auto_nav_items(pages, has_posts, has_events, has_gallery, base_path=rctx.base_path)),
     )
+
+
+def pinned_chrome(version: dict | None) -> dict:
+    """The pinned version's raw header/footer for the snapshot template, plus the §3.2 trigger
+    computed from that raw stored data (ADR-0004 §3.1). Blocks sites only (caller)."""
+    header, footer = (version or {}).get("header"), (version or {}).get("footer")
+    return {
+        "header": dict(header) if isinstance(header, dict) else {},
+        "footer": dict(footer) if isinstance(footer, dict) else {},
+        "chrome_v2_version": chrome_v2_version(header, footer),
+    }

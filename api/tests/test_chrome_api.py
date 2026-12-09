@@ -176,3 +176,28 @@ def test_publish_snapshot_from_admin_created_version_is_v2(api):
     html = compile_site(snapshot, mode="live").files["index.html"]
     html = html.decode() if isinstance(html, bytes) else html
     assert 'class="site-header site-header--classic"' in html and 'id="main"' in html
+
+
+def test_admin_template_preview_shows_the_version_chrome(api):
+    """The superadmin preview compiles what a blocks site pinned to the version will publish."""
+    from tests.test_templates_versioning import T, make_template, sa
+    make_template(api)
+    code, v = sa(api, "POST", f"{T}/studio/versions",
+                 {"header": {"layout": "split", "sticky": True}, "footer": {"layout": "social", "social": SOCIAL}})
+    assert code == 201, v
+    code, out = sa(api, "POST", f"{T}/studio/preview", {"version": v["version"]})
+    assert code == 200, out
+    html = out["html"]
+    assert 'site-header--split' in html and 'site-header--sticky' in html and 'id="main"' in html
+    assert 'href="https://github.com/acme"' in html
+
+
+def test_admin_template_preview_of_pre_t43_version_keeps_legacy_chrome(api):
+    from tests.test_templates_versioning import T, make_template, sa
+    make_template(api)
+    store = DynamoDBTenantStore(api.table)
+    n = store.put_template_version("studio", {"tokens": {}, "header": {"show_logo": True, "nav_style": "default"},
+                                              "footer": {"text": "", "links": []}})
+    code, out = sa(api, "POST", f"{T}/studio/preview", {"version": n})
+    assert code == 200, out
+    assert 'class="site-header' in out["html"] and 'site-header--classic' not in out["html"]

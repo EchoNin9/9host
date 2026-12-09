@@ -15,7 +15,7 @@ import os
 from datetime import datetime, timezone
 
 from request_context import HttpError, RequestContext, respond
-from site_chrome import chrome_v2_version
+from site_chrome import pinned_chrome  # noqa: F401 (re-exported for callers and tests)
 from site_compiler import CompiledSiteBundle, SiteSnapshot, compile_site
 from site_storage import S3_MEDIA_BUCKET, FontStoragePort, S3SiteStorageAdapter, SiteStoragePort
 from tenant_store import DynamoDBTenantStore
@@ -241,17 +241,6 @@ def load_site(ctx: RequestContext, action: str, roles: tuple[str, ...], module: 
     if not site:
         raise HttpError(404, "Site not found.")
     return store, tenant_slug, parts[0], site
-
-
-def pinned_chrome(version: dict | None) -> dict:
-    """The pinned version's raw header/footer for the snapshot template, plus the §3.2 trigger
-    computed from that raw stored data (ADR-0004 §3.1). Blocks sites only (caller)."""
-    header, footer = (version or {}).get("header"), (version or {}).get("footer")
-    return {
-        "header": dict(header) if isinstance(header, dict) else {},
-        "footer": dict(footer) if isinstance(footer, dict) else {},
-        "chrome_v2_version": chrome_v2_version(header, footer),
-    }
 
 
 def _compile_inputs(store, tenant_slug: str, site: dict) -> tuple[dict, dict, str]:
