@@ -8,7 +8,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { createMemoryRouter, RouterProvider } from "react-router-dom"
 import { SiteStylePanel } from "@/pages/site-style"
 import { PAIRINGS, PALETTES } from "@/editor/style-presets"
-import type { StylePayload } from "@/editor/style-form"
+import { styleCssHref, type StylePayload } from "@/editor/style-form"
 
 afterEach(cleanup)
 
@@ -164,5 +164,15 @@ describe("SiteStylePanel", () => {
     expect(screen.getByRole("radio", { name: `${PALETTES[0].name} palette` }).matches(":disabled")).toBe(true)
     expect(screen.getByRole("textbox", { name: "Primary" }).matches(":disabled")).toBe(true)
     expect(screen.queryByRole("button", { name: /save style/i })).toBeNull()
+  })
+})
+
+describe("styleCssHref", () => {
+  it("uses the site's pinned template version, as the page editor canvas does (T-47)", () => {
+    expect(styleCssHref({ template_id: "personal-tech", template_version: 3 })).toMatch(/\/api\/templates\/personal-tech\/css\?version=3$/)
+  })
+  it("falls back to the unversioned canvas CSS and the default template", () => {
+    expect(styleCssHref({ template_id: "personal-tech" })).toMatch(/\/api\/templates\/personal-tech\/css$/)
+    expect(styleCssHref({})).toMatch(/\/api\/templates\/business-generic\/css$/)
   })
 })

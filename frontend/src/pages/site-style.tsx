@@ -17,7 +17,6 @@ import { ModuleLocked } from "@/components/module-locked"
 import { useTenantScope } from "@/context/tenant-scope-context"
 import { useTenantRole } from "@/hooks/use-tenant-role"
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard"
-import { templateCssUrl } from "@/lib/api-client"
 import { fetchSite, fetchTemplates, fetchUploadUrl, getToken, updateSite, type Site } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { derivePalette, effectiveColors, onColor, type SiteStyle } from "@/editor/site-style"
@@ -27,6 +26,7 @@ import {
   initialStyleForm,
   previewCss,
   sameStyle,
+  styleCssHref,
   stylePayload,
   templateDefaults,
   type StylePayload,
@@ -354,7 +354,7 @@ export function SiteStylePanel({
           siteName={site.name}
           logoUrl={logo ? `/media/${logo}` : null}
           className={cn(
-            "order-first h-[22rem] sm:h-[28rem] lg:sticky lg:top-6 lg:order-none lg:h-[calc(100dvh-8rem)] lg:min-h-[32rem]",
+            "order-first h-[16rem] sm:h-[28rem] lg:sticky lg:top-6 lg:order-none lg:h-[calc(100dvh-8rem)] lg:min-h-[32rem]",
             "max-lg:sticky max-lg:top-0 max-lg:z-10",
           )}
         />
@@ -440,7 +440,7 @@ export function SiteStylePage() {
       <SiteStylePanel
         site={site as StylePanelSite}
         renderer={renderer}
-        cssHref={templateCssUrl(site.template_id || "business-generic")}
+        cssHref={styleCssHref(site)}
         canEdit={canEdit}
         onSave={onSave}
         onUploadLogo={onUploadLogo}

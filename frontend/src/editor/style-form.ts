@@ -25,6 +25,7 @@ import {
   type SiteStyle,
 } from "./site-style"
 import fontCatalog from "./font-catalog.json"
+import { templateCssUrl } from "@/lib/api-client"
 
 export interface StyleForm {
   style: SiteStyle
@@ -195,4 +196,10 @@ export function previewCss(style: SiteStyle | null, branding: Record<string, unk
   const eff = effectiveColors(clean, null, null, defaults)
   const fonts = [clean.heading_font, clean.body_font].filter((k): k is string => !!k)
   return fontFaceCss(fonts) + derivedColorsCss(eff) + siteStyleCss(clean, eff, null, TEMPLATE_PALETTE_CSS[renderer] ?? "")
+}
+
+/** The canvas stylesheet for the preview: the site's template at its pinned version (T-47), as
+ *  the page editor canvas loads it, so the preview carries the same token CSS the site publishes. */
+export function styleCssHref(site: { template_id?: string | null; template_version?: number | null }): string {
+  return templateCssUrl(site.template_id || "business-generic", site.template_version)
 }
