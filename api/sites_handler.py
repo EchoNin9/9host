@@ -92,13 +92,28 @@ def _site_detail(store, tenant_slug: str, site: dict, head: dict | None) -> dict
     ``base_renderer`` (T-46b): the Python renderer the site compiles with, which supplies the Site
     style preview's default colours and palette_css. Resolved like publish (_compile_inputs ->
     site_compiler.renderer_slug), so deprecated, data-only and above-tier templates resolve too.
-    Never stored on the site; left out when the site has no template."""
+    Never stored on the site; left out when the site has no template.
+
+    ``allowed_blocks`` (T-52b): the block types the page editor offers, ``{block_type: true | TIER}``
+    as stored on the template version the site is pinned to (template_schema.validate_allowed_blocks).
+    Resolved like publish (_compile_inputs): the head tenant fork row first, then the platform
+    template; the version row is the platform version pinned_template_version() names. Rule, the
+    same as the admin template API (admin_templates_handler._version_out) and the seed: a version's
+    allowlist is explicit, so a stored empty or missing one is ``{}`` (no blocks), never the whole
+    catalog. ``null`` when the site has no template, its head is missing (publish 404s) or the pinned
+    version doesn't exist (e.g. a legacy fork slug with no versions); the editor then offers the v1
+    blocks. Read-only: a client-sent value is ignored and it is never stored on the site."""
     out = _site_to_response(site, head, detail=True)
+    out["allowed_blocks"] = None
     tid = site.get("template_id")
     if tid:
         # Tenant fork row first, as publish does (get_template's tenant_slug); base_renderer lives on
         # the head only (versions don't carry it), so the pinned version doesn't change it.
-        out["base_renderer"] = renderer_slug(store.get_template(tid, tenant_slug) or {"slug": tid})
+        resolved = store.get_template(tid, tenant_slug)
+        out["base_renderer"] = renderer_slug(resolved or {"slug": tid})
+        version = store.get_template_version(tid, pinned_template_version(site)) if resolved else None
+        if version is not None:
+            out["allowed_blocks"] = version.get("allowed_blocks") or {}
     return out
 
 
