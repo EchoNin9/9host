@@ -32,6 +32,10 @@ export interface PostRow {
   excerpt?: string
   published_at?: string | null
   created_at?: string
+  /** T-53 PostList show_date reads `date` first, like Python _post_date. */
+  date?: string | null
+  /** T-53 PostList show_image: shown only when it is one of the site's media rows. */
+  featured_image_s3_key?: string | null
 }
 export interface EventRow {
   title?: string

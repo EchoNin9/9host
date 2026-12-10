@@ -5,73 +5,16 @@
  * between choices, and writes only closed-enum values: defaults are never written, and clearing
  * everything removes the prop (normalizeSection).
  */
-import { useId, useState, type ReactNode } from "react"
+import { useId, useState } from "react"
+import { ChoiceGroup, type Choice } from "@/editor/choice-group"
 import { AlignCenter, AlignLeft, AlignRight, ChevronRight, ImageIcon, RotateCcw, TriangleAlert, Type } from "lucide-react"
 import { MediaPicker } from "@/editor/fields"
 import { SECTION_FIELDS, normalizeSection, type Section, type SectionEnumKey } from "@/editor/section"
 import type { MediaRef } from "@/editor/block-env"
 
-type Choice<T extends string> = { value: T; label: string; short?: string; visual: ReactNode }
 type Values<K extends SectionEnumKey> = (typeof SECTION_FIELDS)[K][number]
 
-const GRID_COLS = { 3: "grid-cols-3", 4: "grid-cols-4", 5: "grid-cols-5" } as const
-
 export const OVERLAY_WARNING = "Text contrast isn't guaranteed without an overlay"
-
-function ChoiceGroup<T extends string>({
-  legend,
-  value,
-  choices,
-  onChange,
-  cols,
-}: {
-  legend: string
-  value: T
-  choices: Choice<T>[]
-  onChange: (v: T) => void
-  cols: 3 | 4 | 5
-}) {
-  const name = useId()
-  const legendId = `${name}-legend`
-  return (
-    <div className="grid gap-1.5">
-      <p id={legendId} className="text-xs font-medium text-foreground">
-        {legend}
-      </p>
-      <div
-        role="radiogroup"
-        aria-labelledby={legendId}
-        className={`grid gap-1.5 ${GRID_COLS[cols]}`}
-      >
-        {choices.map((c) => (
-          <label key={c.value} className="flex min-w-0 cursor-pointer flex-col items-center gap-1" title={c.label}>
-            <input
-              type="radio"
-              className="peer sr-only"
-              name={name}
-              value={c.value}
-              aria-label={c.label}
-              checked={value === c.value}
-              onChange={() => onChange(c.value)}
-            />
-            <span
-              aria-hidden="true"
-              className="flex h-9 w-full items-center justify-center overflow-hidden rounded-md border border-input bg-background text-muted-foreground transition-colors hover:border-foreground/40 peer-checked:border-primary peer-checked:text-foreground peer-checked:ring-2 peer-checked:ring-primary/30 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground"
-            >
-              {c.visual}
-            </span>
-            <span
-              aria-hidden="true"
-              className="w-full truncate text-center text-[11px] leading-tight text-muted-foreground peer-checked:font-medium peer-checked:text-foreground"
-            >
-              {c.short ?? c.label}
-            </span>
-          </label>
-        ))}
-      </div>
-    </div>
-  )
-}
 
 // --- visuals (decorative; the radio's aria-label carries the name) ---------------------------
 

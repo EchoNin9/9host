@@ -9,6 +9,8 @@ import { BLOCK_DEFAULTS, SLOTS } from "@/editor/blocks"
 import { sectionForSave } from "@/editor/section"
 import { BlockCanvas, CtaPicker, LinkPicker, MediaListPicker, MediaPicker, RichTextField } from "@/editor/fields"
 import { SectionField } from "@/editor/section-field"
+import { VariantPicker, VariantToggle } from "@/editor/variant-fields"
+import { VARIANT_KEYS } from "@/editor/variants"
 
 type P = Record<string, unknown>
 
@@ -28,6 +30,13 @@ const custom = (label: string, render: (p: { value: never; onChange: (v: unknown
 const mediaField = (label: string) => custom(label, ({ value, onChange }) => <MediaPicker value={value} onChange={onChange} />)
 const ctaField = (label: string) => custom(label, ({ value, onChange }) => <CtaPicker value={value} onChange={onChange} />)
 const count = (label: string): Field => ({ type: "number", label, min: 1, max: 20 })
+// T-53 variants (ADR-0004 §6): visual pickers for the choices, switches for show/hide toggles.
+// The picker draws its own legend, so Puck's label is left empty to avoid naming it twice.
+const picker = (type: string, prop: string): Field =>
+  custom("", ({ value, onChange }) => <VariantPicker type={type} prop={prop} value={value} onChange={onChange} />)
+const toggle = (type: string, prop: string, label: string): Field =>
+  custom("", ({ value, onChange }) => <VariantToggle type={type} prop={prop} label={label} value={value} onChange={onChange} />)
+const note = (message: string): Field => custom("", () => <p className="text-xs text-muted-foreground">{message}</p>)
 
 const FIELDS: Record<string, Record<string, Field>> = {
   Hero: {
@@ -35,7 +44,10 @@ const FIELDS: Record<string, Record<string, Field>> = {
     subheading: textarea("Subheading"),
     image: mediaField("Image"),
     cta: ctaField("Button"),
-    align: select("Alignment", [["center", "Centered"], ["left", "Left"]]),
+    cta2: ctaField("Second button"),
+    layout: picker("Hero", "layout"),
+    align: picker("Hero", "align"),
+    height: picker("Hero", "height"),
   },
   RichText: {
     html: custom("Text", ({ value, onChange }) => <RichTextField value={value} onChange={onChange} />),
@@ -49,7 +61,10 @@ const FIELDS: Record<string, Record<string, Field>> = {
   Gallery: {
     source: select("Images", [["selected", "Chosen images"], ["all", "All site media"]]),
     items: custom("Chosen images", ({ value, onChange }) => <MediaListPicker value={value} onChange={onChange} />),
-    columns: select("Columns", [[2, "2"], [3, "3"], [4, "4"]]),
+    columns: picker("Gallery", "columns"),
+    layout: picker("Gallery", "layout"),
+    aspect: picker("Gallery", "aspect"),
+    captions: toggle("Gallery", "captions", "Show captions"),
   },
   Columns: {
     count: select("Columns", [[2, "2 columns"], [3, "3 columns"]]),
@@ -62,11 +77,28 @@ const FIELDS: Record<string, Record<string, Field>> = {
     text: textarea("Text"),
     button: ctaField("Button"),
     variant: select("Style", [["primary", "Primary"], ["secondary", "Secondary"]]),
+    layout: picker("CallToAction", "layout"),
+    tone: picker("CallToAction", "tone"),
   },
   Divider: {},
   Spacer: { size: select("Size", [["sm", "Small"], ["md", "Medium"], ["lg", "Large"]]) },
-  PostList: { heading: text("Heading"), count: count("Number of posts") },
-  EventList: { heading: text("Heading"), count: count("Number of events") },
+  PostList: {
+    heading: text("Heading"),
+    count: count("Number of posts"),
+    display: picker("PostList", "display"),
+    per_row: picker("PostList", "per_row"),
+    show_image: toggle("PostList", "show_image", "Show featured image"),
+    show_date: toggle("PostList", "show_date", "Show date"),
+    show_excerpt: toggle("PostList", "show_excerpt", "Show excerpt"),
+  },
+  EventList: {
+    heading: text("Heading"),
+    count: count("Number of events"),
+    display: picker("EventList", "display"),
+    per_row: picker("EventList", "per_row"),
+    show_date: toggle("EventList", "show_date", "Show date"),
+    show_venue: toggle("EventList", "show_venue", "Show venue"),
+  },
   LinkList: {
     heading: text("Heading"),
     items: {
@@ -98,6 +130,26 @@ const sectionField = (inColumns: boolean): Field => ({
   render: ({ value, onChange }) => <SectionField value={value} onChange={onChange} inColumns={inColumns} />,
 })
 export const sectionFields = { page: sectionField(false), inColumns: sectionField(true) } as const
+
+const MASONRY_NOTE = note("Masonry keeps each image’s own shape.")
+
+/**
+ * Fields that only apply to some variants: Gallery's image shape is fixed by masonry, and cards
+ * per row only applies to cards (Python normalizes both away). Blocks inside Columns get the
+ * section field without a width picker.
+ */
+export function resolveBlockFields(
+  type: string,
+  props: P,
+  fields: Record<string, Field>,
+  inColumns: boolean
+): Record<string, Field> {
+  const out: Record<string, Field> = { ...fields }
+  if (type === "Gallery" && props.layout === "masonry") out.aspect = MASONRY_NOTE
+  if ((type === "PostList" || type === "EventList") && props.display !== "cards") delete out.per_row
+  if (inColumns) out.section = sectionFields.inColumns
+  return out
+}
 
 const LABELS: Record<string, string> = {
   RichText: "Text",
@@ -166,8 +218,8 @@ export function makeBlockConfig(): Config {
     components[type] = {
       label: LABELS[type] ?? type,
       fields: { ...FIELDS[type], section: sectionFields.page },
-      resolveFields: (_data: unknown, { parent, fields }: { parent: { type?: string } | null; fields: Record<string, Field> }) =>
-        parent?.type === "Columns" ? { ...fields, section: sectionFields.inColumns } : fields,
+      resolveFields: (data: { props?: P }, { parent }: { parent: { type?: string } | null }) =>
+        resolveBlockFields(type, data.props ?? {}, { ...FIELDS[type], section: sectionFields.page }, parent?.type === "Columns"),
       defaultProps: defaults,
       render: (props: P) => <BlockCanvas type={type} props={props} />,
       ...(type === "RichText" && {
@@ -203,6 +255,8 @@ export function toDoc(data: Data): BlockDoc {
       .map((b) => {
         const props: P = { id: b.props?.id }
         for (const k of Object.keys(BLOCK_DEFAULTS[b.type])) if (b.props?.[k] !== undefined) props[k] = b.props[k]
+        // T-53 variants are not in defaultProps: stored only once a picker sets a non-default value.
+        for (const k of VARIANT_KEYS[b.type] ?? []) if (b.props?.[k] !== undefined) props[k] = b.props[k]
         // Section (ADR-0004 §5.1): stored normalized, and only when something non-default is set.
         const section = sectionForSave(b.props?.section, depth)
         if (section !== undefined) props.section = section
