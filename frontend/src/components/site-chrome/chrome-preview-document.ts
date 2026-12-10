@@ -14,12 +14,9 @@ export function chromePreviewDocument({ cssHref, css, headerHtml, footerHtml }: 
   <a class="skip-link" href="#main">Skip to content</a>
   ${headerHtml || HEADER_SLOT}
   <main class="main-content" id="main">
-<section class="b-hero b-hero--center"><h2 class="b-hero__heading">Your header and footer</h2>
-<p class="b-hero__subheading">This is sample page content. Scroll to see a sticky header stay in place, and switch to the phone width to try the menu button.</p></section>
-<div class="b-richtext content"><h2>About us</h2><p>Tell visitors your story in a few sentences. Your menu, logo and footer links appear on every page of your site.</p>
-<p>Visitors on phones get the same menu behind a Menu button, with no extra setup.</p><h3>What we do</h3><ul><li>Design and planning</li><li>Workshops and events</li><li>Ongoing support</li></ul>
-<p>Keep the menu short: five to seven items is easy to scan. Put the rest in a dropdown, or in footer link columns.</p>
-<p>Footer links are a good place for things people look for but rarely need every day, such as privacy, terms or opening hours.</p></div>
+<section class="b-hero b-hero--center"><h2 class="b-hero__heading">Your page content</h2>
+<p class="b-hero__subheading">Your header and footer appear on every page. Scroll to see a sticky header stay in place; at phone width, try the Menu button.</p></section>
+<div class="b-richtext content"><p>Keep the menu short: five to seven items is easy to scan. Put the rest in a dropdown, or in footer link columns.</p></div>
   </main>
   ${footerHtml || FOOTER_SLOT}
 </div></body></html>`
