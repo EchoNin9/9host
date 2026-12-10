@@ -528,6 +528,79 @@
    "style.css": "b66bbea383446cac6fc27d6484687edde411025d66803f40b6a187b0a1744b72"
   }
  },
+ "page-manager--order-home-pointer": {
+  "draft": {
+   "404.html": "879308cee757f28078dacd683d68fcdcca48ec8aabcbb486af35a3311389074a",
+   "about/index.html": "84085c159db6a9bc566db9f3e0fd92c3288844a4ddc6c5a58d120d7476d189d9",
+   "blog/index.html": "318426856a34ced7683f0e15b7f7875d68f8f7eae1a42dcea3ed7179e04a9556",
+   "contact/index.html": "b8138efb53990fbed0eac861e12ed2455dc3f5b0d2ef88ee6fdf1c1e4053e0dc",
+   "index.html": "93c9c0839a0b908d7b61650a0b8c21b3c77005ef6b840559e7c2380e356e195b",
+   "posts/hello/index.html": "ceb4cbc5b5512283d4a7b170fdeab446a42d86514c6b8574e1364cd7486e6da3",
+   "team/index.html": "34c01722f00e5021f4bd09d84fd5afb05a264ae535d3002951a0ead0f47e4505",
+   "welcome/index.html": "5040e7ae2ac1b9ecff07b52f3915b2c0373905ef2354e7385c3279564a888393"
+  },
+  "live": {
+   "404.html": "5fc97205e49473a3443e73de414a08ff605e3beb4ca6e61619879f52b74546aa",
+   "about/index.html": "5ceea2d909e34b7f5b902cc2782d410e44bee31a95816a347c0a857086986431",
+   "blog/index.html": "ccaa131b3515b05fc5882848258bb7b2d129bc0930f178b99b7e9dcddd371488",
+   "contact/index.html": "3b6f2def1a3666d3b8cbd4e1d03114b0cd7cbf22ddf236819cdec8fdd4939e3e",
+   "index.html": "7de66cd11228c1f2354018185b76824d2364fb8dbb1497810b448189e02eee73",
+   "posts/hello/index.html": "456777b8c5599a91080003e52fc4dfc55b5f24e84ce178af95543a7484c7994f",
+   "robots.txt": "c2bba93603c23cd7982a818e2a6a4d115770fe049d8e6c6c9dfbde1925002ab4",
+   "sitemap.xml": "a8c1c76a539791b3ec9ff876d2b0d2e9e4a02b9ddfe9700787e06b0530fdda42",
+   "style.css": "2462ad6ec58ee4f67e105ba3cc56f02eb13edd3ed6279164ef5eb4c55ce20e64",
+   "team/index.html": "54a7f40c1f20c22aa178094d4ea1631526cbb771afc6646df89cf3a06a36a828",
+   "welcome/index.html": "c63aacf6c153646fd092a8dd43010ddf8932e54474a621560985a9b6d4604a27"
+  }
+ },
+ "page-manager--richtext-order-home": {
+  "draft": {
+   "404.html": "01cc93e094c821ecad82fd9a72c42896a16eea1724348bc99bd5a30315e525db",
+   "about/index.html": "41d5b729eb081bcddc9bc33a56c6373101854a31bb197b746d8ffd076ba249de",
+   "blog/index.html": "94b12d2667588ac954154fe1ce28e3c773420715c4d520d1564f7e10bed4164a",
+   "contact/index.html": "a8422a31c1c57a98ce4e31f17eb5168a035ad9657af23399e30f233d55be5131",
+   "index.html": "e855101b90b920b44ddbae5b3f11abfb6387263dbd0d9b658fd85c332e9d4d59",
+   "posts/hello/index.html": "8223835a3353435c7e7f0864bfe8181ef0721879ba9542ea8e11e96027cfc975",
+   "services/index.html": "6501b83f4984703d392fb4e0345b0e01101ad17c622257ec465bd04112d13d7f"
+  },
+  "live": {
+   "404.html": "ea0e1077d1b3e599a98ffe5f4ee81ebe719abf4c2d66a19b4e802140a55cb7f5",
+   "about/index.html": "256ff8ea25f97a353424444ea03358c34bf2bff847cab18fcf11d6424e678d9f",
+   "blog/index.html": "45c08dfb5c5f15e037585d5e565c29e31aa7d4f3f7e0299b9bada93c4e3fcbbe",
+   "contact/index.html": "d937d1bc6a630913fe1b7a540aaa94ff4343de2e68143d36d38d4a7a76e50d74",
+   "index.html": "550a4c625cca4e5f1a3365bb1a07b4e06c6003a21ed73c311184b37c7b7c64ae",
+   "posts/hello/index.html": "d3891ebbe26a3dafeee424a5399978a61eef6e05ef5c9d4bbd40a276d273259c",
+   "robots.txt": "c2bba93603c23cd7982a818e2a6a4d115770fe049d8e6c6c9dfbde1925002ab4",
+   "services/index.html": "44bb8e0972e6d94d01fcb27434284aa66269bfce64e3b3c465cba82f9089b0e0",
+   "sitemap.xml": "4dc2d0eaf95154a84181842ea9385a90a395d598fcbcc54570bf8871b60bc493",
+   "style.css": "ea33108f141a79a07f9632e9d62fe33ccc8e42bf37644654eae15709d74aa991"
+  }
+ },
+ "page-manager--seo": {
+  "draft": {
+   "404.html": "edc9e9c1b940e5b80a47aea257a4ac6e076a83e8f3ced94f12c361a25ddaa6c3",
+   "blog/index.html": "e0069ab71ae6fc4193788ab0661921328b70b412dfbf31c3a1e93cabece0d7ff",
+   "gallery/index.html": "47973cdc0d07a8db79015ea91b9fe9450a3bc56d7c0dbdf25c163a47eb860784",
+   "index.html": "d6a0986d14c219c43d122c497493bca32c9596ffe933d9453266a7e079c57eee",
+   "menu/index.html": "1281519ae83a426f5f3f591af071ce4e812564caaaf2ffa6169de008fe2e6ce3",
+   "plain/index.html": "e08a05c0658a60da4ac9fe16f56146cb9c1c6651b40d3c44b6288e819bb8b04b",
+   "posts/hello/index.html": "fbe8119b9abafe666244505bb655351f45e74bf19617d7dc116ac4739d77c3db",
+   "visit/index.html": "67031cf4254cec0664bae8bfd4e42ccc2b09a20720ac589edbf55e58458662b4"
+  },
+  "live": {
+   "404.html": "28624129efd9694d355071b22fefeefbce24515b9378b002dc1e0d8aec9503a4",
+   "blog/index.html": "77c8e1793c1130949b8093010cc7661f27350192456646d4dd54bc2ec2b6ac62",
+   "gallery/index.html": "073c27c87b946d9791aaed4af316ca22f68e92dc42aa61e8e1144f26416681dd",
+   "index.html": "50b1dc0d5504df37c28cdc90187130be44e23c94e43a7c0ebac7f1ebdae8bc70",
+   "menu/index.html": "013052fa22d13f6688210dec8a4322c37b604beec11c2013c469b3b43854a242",
+   "plain/index.html": "1a85e2a33143e353b848397245c5828c26e0450c39617d925a4c4779083f24b2",
+   "posts/hello/index.html": "051e77ff918e6b3587af4ea43400f2be5c1b3da2c8b82599397970d20acda375",
+   "robots.txt": "79d5374cc333a7d959288c698b03a0dcbe502e9412e3b5db2b08867461d48df9",
+   "sitemap.xml": "8d2855f6ee9696b2c9d691327371b0d40486d8f9eb6014e1025407af32329e73",
+   "style.css": "13ff3ead1c2b4d0fc3651d1f1c97e53edaf3ea2f046f6ca9b215f90091b12715",
+   "visit/index.html": "d28885f63b41bbe702af4040740e81f341707129095326916ac9d369978492b8"
+  }
+ },
  "personal-resume--blocks": {
   "draft": {
    "404.html": "948adc393467b4f495dca863b1a106805eed22acafd8e7a73b9d41bd9213116a",
