@@ -1,0 +1,86 @@
+{
+  "id": "pricing-three-plans",
+  "name": "Three plans",
+  "category": "pricing",
+  "tags": [
+    "prices",
+    "plans",
+    "packages",
+    "cost"
+  ],
+  "description": "Three plans side by side, with the middle one highlighted.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "PricingTable",
+        "props": {
+          "id": "pricing-three-plans-1",
+          "heading": "Simple, honest pricing",
+          "plans": [
+            {
+              "name": "Basic",
+              "price": "$49",
+              "period": "per visit",
+              "features": [
+                "One-hour visit",
+                "Written summary",
+                "Email support"
+              ],
+              "button": {
+                "label": "Choose Basic",
+                "link": {
+                  "kind": "page",
+                  "path": "contact"
+                }
+              }
+            },
+            {
+              "name": "Standard",
+              "price": "$89",
+              "period": "per visit",
+              "features": [
+                "Two-hour visit",
+                "Written summary",
+                "Priority booking",
+                "Phone support"
+              ],
+              "button": {
+                "label": "Choose Standard",
+                "link": {
+                  "kind": "page",
+                  "path": "contact"
+                }
+              },
+              "highlighted": true
+            },
+            {
+              "name": "Complete",
+              "price": "$149",
+              "period": "per visit",
+              "features": [
+                "Half-day visit",
+                "Detailed report",
+                "Priority booking",
+                "Follow-up call"
+              ],
+              "button": {
+                "label": "Choose Complete",
+                "link": {
+                  "kind": "page",
+                  "path": "contact"
+                }
+              }
+            }
+          ],
+          "section": {
+            "width": "wide"
+          }
+        }
+      }
+    ]
+  }
+}

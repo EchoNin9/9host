@@ -1,0 +1,46 @@
+{
+  "id": "features-three-icons",
+  "name": "Three reasons with icons",
+  "category": "features",
+  "tags": [
+    "benefits",
+    "why us",
+    "icons",
+    "services"
+  ],
+  "description": "Three short selling points, each with an icon.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "Features",
+        "props": {
+          "id": "features-three-icons-1",
+          "heading": "Why people choose us",
+          "intro": "Small team, careful work, and a straight answer whenever you ask.",
+          "items": [
+            {
+              "icon": "clock",
+              "title": "On time, every time",
+              "text": "We agree a date up front and keep to it."
+            },
+            {
+              "icon": "shield",
+              "title": "Fully insured",
+              "text": "Every job is covered, from the first visit to the final check."
+            },
+            {
+              "icon": "chat",
+              "title": "Real people",
+              "text": "Call or message and you reach the person doing the work."
+            }
+          ],
+          "columns": 3
+        }
+      }
+    ]
+  }
+}

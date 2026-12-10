@@ -1,0 +1,63 @@
+{
+  "id": "logos-trusted-by",
+  "name": "Logos of people you work with",
+  "category": "stats",
+  "tags": [
+    "logos",
+    "clients",
+    "partners",
+    "trust"
+  ],
+  "description": "A row of client or partner logos, shown in grey.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "LogoRow",
+        "props": {
+          "id": "logos-trusted-by-1",
+          "heading": "Trusted by local businesses",
+          "greyscale": true,
+          "logos": [
+            {
+              "image": {
+                "media_id": "placeholder-logo-1"
+              },
+              "alt": "Partner logo 1"
+            },
+            {
+              "image": {
+                "media_id": "placeholder-logo-2"
+              },
+              "alt": "Partner logo 2"
+            },
+            {
+              "image": {
+                "media_id": "placeholder-logo-3"
+              },
+              "alt": "Partner logo 3"
+            },
+            {
+              "image": {
+                "media_id": "placeholder-logo-4"
+              },
+              "alt": "Partner logo 4"
+            },
+            {
+              "image": {
+                "media_id": "placeholder-logo-5"
+              },
+              "alt": "Partner logo 5"
+            }
+          ],
+          "section": {
+            "width": "wide"
+          }
+        }
+      }
+    ]
+  }
+}

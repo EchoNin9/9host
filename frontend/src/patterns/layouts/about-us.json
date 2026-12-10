@@ -1,0 +1,21 @@
+{
+  "id": "about-us",
+  "name": "About us",
+  "category": "about",
+  "tags": [
+    "about",
+    "story",
+    "team",
+    "values"
+  ],
+  "description": "Your story, what you stand for and the people behind it.",
+  "title": "About us",
+  "meta_description": "Who we are, how we started and the people you will meet.",
+  "sections": [
+    "about-narrow-text",
+    "about-mission-values",
+    "team-four-grid",
+    "stats-and-logos",
+    "cta-brand-split"
+  ]
+}

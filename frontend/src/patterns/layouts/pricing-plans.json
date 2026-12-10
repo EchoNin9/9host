@@ -1,0 +1,18 @@
+{
+  "id": "pricing-plans",
+  "name": "Pricing",
+  "category": "pricing",
+  "tags": [
+    "pricing",
+    "plans",
+    "faq"
+  ],
+  "description": "Your plans, proof that people like you, and answers to payment questions.",
+  "title": "Pricing",
+  "meta_description": "Simple, honest pricing with no surprises.",
+  "sections": [
+    "pricing-three-plans",
+    "testimonials-with-stats",
+    "faq-with-contact"
+  ]
+}

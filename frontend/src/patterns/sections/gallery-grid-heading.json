@@ -1,0 +1,62 @@
+{
+  "id": "gallery-grid-heading",
+  "name": "Photo grid",
+  "category": "gallery",
+  "tags": [
+    "portfolio",
+    "work",
+    "photos",
+    "images",
+    "grid"
+  ],
+  "description": "A heading and six photos in an even grid.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "RichText",
+        "props": {
+          "id": "gallery-grid-heading-1",
+          "html": "<h2>Recent work</h2><p>A few of the projects we finished this year.</p>",
+          "section": {
+            "align": "center"
+          }
+        }
+      },
+      {
+        "type": "Gallery",
+        "props": {
+          "id": "gallery-grid-heading-2",
+          "items": [
+            {
+              "media_id": "placeholder-scene-1"
+            },
+            {
+              "media_id": "placeholder-scene-2"
+            },
+            {
+              "media_id": "placeholder-scene-3"
+            },
+            {
+              "media_id": "placeholder-scene-4"
+            },
+            {
+              "media_id": "placeholder-scene-5"
+            },
+            {
+              "media_id": "placeholder-scene-6"
+            }
+          ],
+          "columns": 3,
+          "aspect": "square",
+          "section": {
+            "width": "wide"
+          }
+        }
+      }
+    ]
+  }
+}

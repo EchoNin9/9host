@@ -1,0 +1,75 @@
+{
+  "id": "features-four-tinted",
+  "name": "Four services on a tinted band",
+  "category": "features",
+  "tags": [
+    "services",
+    "icons",
+    "grid",
+    "tinted"
+  ],
+  "description": "Four services in a row on a soft tinted background, each linking to more detail.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "Features",
+        "props": {
+          "id": "features-four-tinted-1",
+          "heading": "What we do",
+          "items": [
+            {
+              "icon": "home",
+              "title": "Home visits",
+              "text": "We come to you at a time that suits.",
+              "link": {
+                "kind": "page",
+                "path": "services"
+              },
+              "link_label": "Details"
+            },
+            {
+              "icon": "wrench",
+              "title": "Repairs",
+              "text": "Most small jobs are fixed on the first visit.",
+              "link": {
+                "kind": "page",
+                "path": "services"
+              },
+              "link_label": "Details"
+            },
+            {
+              "icon": "calendar",
+              "title": "Regular care",
+              "text": "A simple plan so nothing gets missed.",
+              "link": {
+                "kind": "page",
+                "path": "services"
+              },
+              "link_label": "Details"
+            },
+            {
+              "icon": "lightbulb",
+              "title": "Advice",
+              "text": "Not sure what you need? Ask us first, free.",
+              "link": {
+                "kind": "page",
+                "path": "contact"
+              },
+              "link_label": "Ask a question"
+            }
+          ],
+          "columns": 4,
+          "section": {
+            "bg": "tint",
+            "width": "wide",
+            "padding": "lg"
+          }
+        }
+      }
+    ]
+  }
+}

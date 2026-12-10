@@ -1,0 +1,41 @@
+{
+  "id": "about-story-photo",
+  "name": "Our story with a photo",
+  "category": "about",
+  "tags": [
+    "story",
+    "history",
+    "image",
+    "text"
+  ],
+  "description": "A photo beside a short story of how the business started.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "ImageText",
+        "props": {
+          "id": "about-story-photo-1",
+          "image": {
+            "media_id": "placeholder-scene-3"
+          },
+          "alt": "",
+          "heading": "How we started",
+          "html": "<p>We started in 2014 with one van and a list of friends who needed a hand. Word got around, and today we are a team of six.</p><p>We still answer the phone ourselves, and we still turn up when we say we will.</p>",
+          "button": {
+            "label": "Meet the team",
+            "link": {
+              "kind": "page",
+              "path": "about"
+            }
+          },
+          "side": "left",
+          "valign": "center"
+        }
+      }
+    ]
+  }
+}
