@@ -1,0 +1,59 @@
+[
+ {
+  "name": "empty",
+  "heading_keys": [],
+  "body_keys": [],
+  "css": ""
+ },
+ {
+  "name": "one heading",
+  "heading_keys": [
+   "playfair-display"
+  ],
+  "body_keys": [],
+  "css": "\n/* Section fonts (ADR-0004 §5.4) */\n.b-section--hf-playfair-display{--section-heading-font:\"Playfair Display\", Georgia, Cambria, \"Times New Roman\", Times, serif}\n.b-section[class*=\"b-section--hf-\"] h1,.b-section[class*=\"b-section--hf-\"] h2,.b-section[class*=\"b-section--hf-\"] h3,.b-section[class*=\"b-section--hf-\"] h4,.b-section[class*=\"b-section--hf-\"] h5,.b-section[class*=\"b-section--hf-\"] h6,.b-section[class*=\"b-section--hf-\"] .site-title,.b-section[class*=\"b-section--hf-\"] .page-title,.b-section[class*=\"b-section--hf-\"] .hero-title,.b-section[class*=\"b-section--hf-\"] .content h1,.b-section[class*=\"b-section--hf-\"] .content h2,.b-section[class*=\"b-section--hf-\"] .content h3,.b-section[class*=\"b-section--hf-\"] .content h4,.b-section[class*=\"b-section--hf-\"] .content h5,.b-section[class*=\"b-section--hf-\"] .content h6,.b-section[class*=\"b-section--hf-\"] .b-hero__heading{font-family:var(--section-heading-font)}\n"
+ },
+ {
+  "name": "one body",
+  "heading_keys": [],
+  "body_keys": [
+   "inter"
+  ],
+  "css": "\n/* Section fonts (ADR-0004 §5.4) */\n.b-section--bf-inter{font-family:\"Inter\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif}\n"
+ },
+ {
+  "name": "several, unsorted and repeated",
+  "heading_keys": [
+   "playfair-display",
+   "bebas-neue",
+   "playfair-display"
+  ],
+  "body_keys": [
+   "lora",
+   "inter",
+   "lora"
+  ],
+  "css": "\n/* Section fonts (ADR-0004 §5.4) */\n.b-section--hf-bebas-neue{--section-heading-font:\"Bebas Neue\", \"Arial Narrow\", Impact, \"Helvetica Neue\", Arial, sans-serif}\n.b-section--hf-playfair-display{--section-heading-font:\"Playfair Display\", Georgia, Cambria, \"Times New Roman\", Times, serif}\n.b-section[class*=\"b-section--hf-\"] h1,.b-section[class*=\"b-section--hf-\"] h2,.b-section[class*=\"b-section--hf-\"] h3,.b-section[class*=\"b-section--hf-\"] h4,.b-section[class*=\"b-section--hf-\"] h5,.b-section[class*=\"b-section--hf-\"] h6,.b-section[class*=\"b-section--hf-\"] .site-title,.b-section[class*=\"b-section--hf-\"] .page-title,.b-section[class*=\"b-section--hf-\"] .hero-title,.b-section[class*=\"b-section--hf-\"] .content h1,.b-section[class*=\"b-section--hf-\"] .content h2,.b-section[class*=\"b-section--hf-\"] .content h3,.b-section[class*=\"b-section--hf-\"] .content h4,.b-section[class*=\"b-section--hf-\"] .content h5,.b-section[class*=\"b-section--hf-\"] .content h6,.b-section[class*=\"b-section--hf-\"] .b-hero__heading{font-family:var(--section-heading-font)}\n.b-section--bf-inter{font-family:\"Inter\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif}\n.b-section--bf-lora{font-family:\"Lora\", Georgia, Cambria, \"Times New Roman\", Times, serif}\n"
+ },
+ {
+  "name": "system stacks",
+  "heading_keys": [
+   "system-serif"
+  ],
+  "body_keys": [
+   "system-mono"
+  ],
+  "css": "\n/* Section fonts (ADR-0004 §5.4) */\n.b-section--hf-system-serif{--section-heading-font:Georgia, Cambria, \"Times New Roman\", Times, serif}\n.b-section[class*=\"b-section--hf-\"] h1,.b-section[class*=\"b-section--hf-\"] h2,.b-section[class*=\"b-section--hf-\"] h3,.b-section[class*=\"b-section--hf-\"] h4,.b-section[class*=\"b-section--hf-\"] h5,.b-section[class*=\"b-section--hf-\"] h6,.b-section[class*=\"b-section--hf-\"] .site-title,.b-section[class*=\"b-section--hf-\"] .page-title,.b-section[class*=\"b-section--hf-\"] .hero-title,.b-section[class*=\"b-section--hf-\"] .content h1,.b-section[class*=\"b-section--hf-\"] .content h2,.b-section[class*=\"b-section--hf-\"] .content h3,.b-section[class*=\"b-section--hf-\"] .content h4,.b-section[class*=\"b-section--hf-\"] .content h5,.b-section[class*=\"b-section--hf-\"] .content h6,.b-section[class*=\"b-section--hf-\"] .b-hero__heading{font-family:var(--section-heading-font)}\n.b-section--bf-system-mono{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, \"Liberation Mono\", monospace}\n"
+ },
+ {
+  "name": "dropped: unknown key, display face as body, non-string",
+  "heading_keys": [
+   "no-such-font"
+  ],
+  "body_keys": [
+   "bebas-neue",
+   7
+  ],
+  "css": ""
+ }
+]

@@ -10,11 +10,15 @@
  * :root --template-primary/bg/text, so they are read from the loaded canvas stylesheet. The pinned
  * version's tokens are not available to the editor, and the canvas does not apply them either.
  */
-import { cleanStyle, derivedColorsCss, effectiveColors } from "./site-style"
+import { fontFaceCss } from "./fonts"
+import type { SectionFonts } from "./section-fonts"
+import { TEMPLATE_PALETTE_CSS, cleanStyle, derivedColorsCss, effectiveColors, sectionFontsCss, siteStyleCss } from "./site-style"
 
 export interface CanvasSiteColors {
   style?: unknown
   branding?: Record<string, unknown> | null
+  /** The site's Python renderer (T-46b `base_renderer`), for the Site style palette rules. */
+  renderer?: string | null
 }
 
 const KEYS = ["primary", "bg", "text"] as const
@@ -40,4 +44,27 @@ export function canvasDerivedColorsCss(site: CanvasSiteColors | null, defaults: 
   // A colour with no valid source comes back null: there is nothing true to emit, so emit nothing.
   if (!KEYS.every((k) => eff[k])) return ""
   return derivedColorsCss(eff)
+}
+
+/**
+ * Everything the canvas adds after the template stylesheet, in style.css order (ADR-0004 §5.4
+ * items 6-9): @font-face for the Site style fonts and every section font in the doc (§2.4), the
+ * derived colours, the Site style rules and the section font rules (T-62).
+ */
+export function canvasSiteCss(
+  site: CanvasSiteColors | null,
+  defaults: Record<string, string>,
+  sections: SectionFonts = { heading: [], body: [] },
+): string {
+  const style = cleanStyle(site?.style)
+  const branding = site?.branding && typeof site.branding === "object" ? site.branding : null
+  const eff = effectiveColors(style, branding, null, defaults)
+  const resolved = KEYS.every((k) => eff[k])
+  const siteFonts = [style?.heading_font, style?.body_font].filter((k): k is string => !!k)
+  const palette = (site?.renderer && TEMPLATE_PALETTE_CSS[site.renderer]) || ""
+  return (
+    fontFaceCss([...siteFonts, ...sections.heading, ...sections.body]) +
+    (resolved ? derivedColorsCss(eff) + siteStyleCss(style, eff, null, palette) : "") +
+    sectionFontsCss(sections.heading, sections.body)
+  )
 }

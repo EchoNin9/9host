@@ -303,11 +303,14 @@ export function FontPicker({
   label,
   value,
   onChange,
+  defaultLabel = "Template default",
 }: {
   role: FontRole
   label: string
   value: string | undefined
   onChange: (key: string | undefined) => void
+  /** Name of the first option, which clears the key ("Site default" on a section, T-62). */
+  defaultLabel?: string
 }) {
   const [open, setOpen] = useState(false)
   const name = useId()
@@ -325,12 +328,12 @@ export function FontPicker({
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={`${label}: ${current ? current.name : "Template default"}`}
+        aria-label={`${label}: ${current ? current.name : defaultLabel}`}
         onClick={() => setOpen((o) => !o)}
         className="flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left shadow-xs outline-none hover:border-foreground/40 focus-visible:ring-2 focus-visible:ring-ring/80 disabled:cursor-not-allowed disabled:opacity-60"
       >
         <span className="truncate text-base" style={face(value)}>
-          {current ? current.name : "Template default"}
+          {current ? current.name : defaultLabel}
         </span>
         <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
       </button>
@@ -341,8 +344,8 @@ export function FontPicker({
           aria-labelledby={`${name}-label`}
           className="max-h-80 overflow-y-auto rounded-md border border-input bg-card p-1.5"
         >
-          <FontOption name={name} value="" checked={!value} label="Template default" onSelect={() => onChange(undefined)}>
-            <span className="text-sm text-muted-foreground">Template default</span>
+          <FontOption name={name} value="" checked={!value} label={defaultLabel} onSelect={() => onChange(undefined)}>
+            <span className="text-sm text-muted-foreground">{defaultLabel}</span>
           </FontOption>
           {CATEGORY_ORDER.map((cat) => {
             const list = fonts.filter((f) => f.category === cat)
