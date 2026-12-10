@@ -533,16 +533,15 @@ _social_fields = obj({"network": text(20), "url": required(text(2048))}, nullabl
 
 def _social_link(value, path):
     """``{network, url}``: network from SOCIAL_NETWORKS; url passes the link validator's external rules
-    (http, https, mailto) and must fit the network: ``mailto:`` for email, ``http(s)://`` otherwise."""
+    and, as in the chrome v2 footer, must be ``mailto:`` for email and ``https://`` for every other network."""
     out = _social_fields(value, path)
     if not out["network"]:
         raise DocValidationError(f"{path}.network", "required")
     if out["network"] not in SOCIAL_NETWORKS:
         raise DocValidationError(f"{path}.network", f"must be one of {', '.join(SOCIAL_NETWORKS)}")
-    schemes = ("mailto:",) if out["network"] == "email" else ("https://", "http://")
-    if not out["url"].lower().startswith(schemes) or not _external_ok(out["url"]):
-        raise DocValidationError(f"{path}.url", "must be a mailto: link" if out["network"] == "email"
-                                 else "must be an http:// or https:// link")
+    scheme = "mailto:" if out["network"] == "email" else "https://"  # the footer rule (site_chrome._social)
+    if not out["url"].lower().startswith(scheme) or not _external_ok(out["url"]):
+        raise DocValidationError(f"{path}.url", f"must be a valid {scheme} URL")
     return out
 
 

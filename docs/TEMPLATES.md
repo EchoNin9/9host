@@ -319,8 +319,9 @@ JavaScript.
 - **Social links** (`SocialLinks`, `Team`): `{network, url}`. `network` is one of `SOCIAL_NETWORKS`
   (`api/templates/social_icons.py`, ADR-0004 §3.3, shared with the chrome v2 footer); anything else
   fails with `must be one of …`. `url` (2048) must pass the `link` validator's external rules and fit
-  the network: `mailto:` for `email`, `http://` or `https://` for every other network. Each network at
-  most once per list. The icon is the Python `SOCIAL_ICONS` SVG constant (Simple Icons, CC0;
+  the network, the same rule as the chrome v2 footer: `mailto:` for `email`, `https://` for every other
+  network (`must be a valid https:// URL` / `must be a valid mailto: URL`). Each network at most once
+  per list. The icon is the Python `SOCIAL_ICONS` SVG constant (Simple Icons, CC0;
   `aria-hidden`), exported to `frontend/src/editor/social-icons.json` for the React mirror. Tenants
   store a key and a URL, never SVG.
 - **Heading levels:** member names (`Team`) and card titles (`CardGrid`) are `<h3>` under the block's
