@@ -292,6 +292,22 @@ def test_item_headings_never_skip_a_level(block, item_tag):
     assert f'<h2 class="{item_tag}">' in without and "<h3" not in without
 
 
+@pytest.mark.parametrize("block", T50_BLOCKS)
+def test_whitespace_heading_counts_as_absent(block):
+    blank = _render(block, {**MINIMAL[block], "heading": "   "})
+    assert blank == _render(block, MINIMAL[block])  # no empty <h2>, item titles stay <h2>
+
+
+def test_blank_rich_text_renders_no_empty_container():
+    for answer in ("<p> </p>", "<p>&nbsp;</p>", "<p><br></p>", "  "):
+        html = _render("FAQ", {"items": [{"question": "Q?", "answer": answer}]})
+        assert "b-faq__answer" not in html, answer
+        text = _render("ImageText", {"image": {"media_id": "m1"}, "html": answer})
+        assert "b-imagetext__text" not in text, answer
+    assert "b-faq__answer" in _render("FAQ", {"items": [{"question": "Q", "answer": '<p><img src="/media/acme/s1/photo.jpg"></p>'}]})
+    assert "b-faq__answer" in _render("FAQ", {"items": [{"question": "Q", "answer": "<p>A</p>"}]})
+
+
 def test_semantic_markup():
     assert '<ul class="b-features__list"><li class="b-features__item">' in _render("Features", MINIMAL["Features"])
     t = _render("Testimonials", FULL["Testimonials"])

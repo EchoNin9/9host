@@ -273,8 +273,11 @@ is skipped, as for every block.
 | `Stats` | `heading` (200), **`items`** 2–6 of {**`value`** (20, free text such as `500+`), **`label`** (100)} | `<dl class="b-stats__list">` of `<div>` → `<dt>` label + `<dd>` value (CSS shows the value first) | `stats` |
 | `ImageText` | **`image`** (media), `alt` (300; falls back to the media caption), `heading` (200), `html` (rich text, 20000), `button` {`label`, `link`}, `side`: `left`, `right`, `valign`: `center`, `top`, `bottom` | `<section class="b-imagetext b-imagetext--{side} b-imagetext--valign-{valign}">` with `b-imagetext__media` and `b-imagetext__body`; an image that does not resolve drops the media column and the text spans the row | `image-text` |
 
-- **Headings in order:** item titles (`Features`, `PricingTable`) are `<h3>` under the block's `<h2>`
-  heading, and `<h2>` when the block has no heading, so a level is never skipped.
+- **Heading levels:** item titles (`Features`, `PricingTable`) are `<h3>` under the block's `<h2>`
+  heading, and `<h2>` when the block has no heading (a heading of only spaces counts as none), so the
+  markup the block itself renders never skips a level. Rich text in `FAQ` answers and `ImageText` can
+  still contain any heading level, as in the RichText block.
+- **Blank rich text:** an answer or text with no visible content (`<p> </p>`) renders no container.
 - **Icons:** a closed enum of 40 keys in `api/templates/feature_icons.py` (Lucide, ISC; licence and
   key list in `docs/ICONS.md`). Tenants store a key, never SVG. `scripts/export_feature_icons.py`
   writes `frontend/src/editor/feature-icons.json` for the React mirror (pytest checks the drift).

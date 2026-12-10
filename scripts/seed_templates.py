@@ -264,9 +264,13 @@ def _add_release(store, slug: str, release: str, blocks, now: str, dry_run: bool
     version = {k: v for k, v in latest.items() if k not in ("version", "slug", "created_at")}
     version["allowed_blocks"] = {**latest["allowed_blocks"], **{b: True for b in blocks}}
     version["created_at"] = now
-    print(f"  {tag}write {slug} V{latest['version'] + 1:04d} (V{latest['version']:04d} + {release} blocks)")
+    # Explicit n from the highest *stored* version, not head + 1: after a partial earlier run the
+    # head can lag behind (e.g. V0002 written, head still at 1), and head + 1 would collide.
+    n = latest["version"] + 1
+    print(f"  {tag}write {slug} V{n:04d} (V{latest['version']:04d} + {release} blocks)")
     if not dry_run:
-        store.put_template_version(slug, version)
+        store.put_template_version(slug, version, n=n)
+        store.update_template_head(slug, {"latest_version": n})
     return True
 
 

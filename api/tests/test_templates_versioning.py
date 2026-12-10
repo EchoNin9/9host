@@ -525,3 +525,25 @@ def test_seed_release_keeps_the_meaning_of_an_empty_allowlist():
         store.put_template_version(t["slug"], v, n=2)
     assert seed_templates.seed(store) == NO_WRITES
     assert all(store.get_template(t["slug"])["latest_version"] == 2 for t in seed_templates.TEMPLATES)
+
+
+def test_seed_release_recovers_from_a_partial_earlier_run(store, capsys):
+    """V0002 written but the run died before moving the head (head still at 1): the release must
+    write V0003 explicitly and move the head, not compute head + 1 = 2 and abort the seed."""
+    for t in seed_templates.TEMPLATES:
+        store.put_template_head(t["slug"], {"name": t["name"], "latest_version": 1, "published_version": 1,
+                                            "base_renderer": t["slug"]})
+        store.put_template_version(t["slug"], seed_templates.v1_version(t, "2026-01-01"), n=1)
+        store.put_template_version(t["slug"], seed_templates.v2_version(t, "2026-01-02"), n=2)
+    planned = seed_templates.seed(store, dry_run=True)
+    assert planned["release_versions_created"] == 5 and planned["token_versions_created"] == 0
+    assert "V0003 (V0002 + T-50 blocks)" in capsys.readouterr().out
+    counts = seed_templates.seed(store, now="2026-12-10")
+    assert counts == {**NO_WRITES, "release_versions_created": 5}
+    for t in seed_templates.TEMPLATES:
+        v2, v3 = store.get_template_version(t["slug"], 2), store.get_template_version(t["slug"], 3)
+        assert v3["allowed_blocks"] == {**v2["allowed_blocks"], **{b: True for b in T50_BLOCKS}}
+        assert v3["tokens"] == v2["tokens"] and v3["created_at"] == "2026-12-10"
+        head = store.get_template(t["slug"])
+        assert (head["latest_version"], head["published_version"]) == (3, 1)
+    assert seed_templates.seed(store) == NO_WRITES

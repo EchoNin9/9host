@@ -362,8 +362,24 @@ def _embed(p, rctx):
 # is new, so no existing site uses it and style.css only grows for sites that add one). Item titles
 # are <h3> under a block <h2>, or <h2> when the block has no heading, so heading levels never skip.
 
-def _sub_h(has_heading: bool) -> str:
-    return "h3" if has_heading else "h2"
+def _sub_h(heading: str) -> str:
+    return "h3" if heading.strip() else "h2"
+
+
+def _heading_html(cls: str, value: str) -> str:
+    """The block heading. Unlike the frozen ``_h`` (existing blocks keep their output), a heading of
+    only whitespace counts as absent, so it never renders an empty <h2> or pushes items to <h3>."""
+    return _h(cls, value) if value.strip() else ""
+
+
+_TAG_RE = re.compile(r"<[^>]*>")
+
+
+def _has_content(html: str) -> bool:
+    """Sanitized rich text with visible text or an image (``<p> </p>`` or ``<p>&nbsp;</p>`` has none)."""
+    if "<img" in html:
+        return True
+    return bool(_TAG_RE.sub("", html).replace("&nbsp;", "").replace("\xa0", "").strip())
 
 
 def _rich(html: str, rctx) -> str:
@@ -381,7 +397,7 @@ _feature_item = obj({"icon": enum("none", *FEATURE_ICON_KEYS), "title": required
 
 
 def _features(p, rctx):
-    h = _sub_h(bool(p["heading"]))
+    h = _sub_h(p["heading"])
     items = []
     for it in p["items"]:
         icon = (f'<span class="b-features__icon">{FEATURE_ICONS[it["icon"]]}</span>'
@@ -391,7 +407,7 @@ def _features(p, rctx):
                      f'{_p("b-features__text", it["text"])}'
                      f'{anchor(it["link"], it["link_label"], rctx, "b-features__link")}</li>')
     return (f'<section class="b-features b-features--cols-{p["columns"]}">'
-            f'{_h("b-features__heading", p["heading"])}{_p("b-features__intro", p["intro"])}'
+            f'{_heading_html("b-features__heading", p["heading"])}{_p("b-features__intro", p["intro"])}'
             f'<ul class="b-features__list">{"".join(items)}</ul></section>')
 
 
@@ -416,7 +432,7 @@ def _testimonials(p, rctx):
                      f'<span class="b-testimonials__name">{escape_html(it["name"])}</span>{role}'
                      f'</figcaption></figure></li>')
     return (f'<section class="b-testimonials b-testimonials--{p["layout"]}">'
-            f'{_h("b-testimonials__heading", p["heading"])}'
+            f'{_heading_html("b-testimonials__heading", p["heading"])}'
             f'<ul class="b-testimonials__list">{"".join(items)}</ul></section>')
 
 
@@ -425,7 +441,7 @@ _plan = obj({"name": required(text(80)), "price": required(text(40)), "period": 
 
 
 def _pricing(p, rctx):
-    h = _sub_h(bool(p["heading"]))
+    h = _sub_h(p["heading"])
     plans = []
     for it in p["plans"]:
         period = (f' <span class="b-pricing__period">{escape_html(it["period"])}</span>' if it["period"] else "")
@@ -438,7 +454,7 @@ def _pricing(p, rctx):
                      f'{period}</p>'
                      + (f'<ul class="b-pricing__features">{feats}</ul>' if feats else "")
                      + f'{anchor(btn.get("link"), btn.get("label"), rctx, "b-button b-pricing__cta")}</li>')
-    return (f'<section class="b-pricing b-pricing--n-{len(p["plans"])}">{_h("b-pricing__heading", p["heading"])}'
+    return (f'<section class="b-pricing b-pricing--n-{len(p["plans"])}">{_heading_html("b-pricing__heading", p["heading"])}'
             f'<ul class="b-pricing__plans">{"".join(plans)}</ul></section>')
 
 
@@ -456,10 +472,11 @@ def _faq(p, rctx):
     # no JavaScript. Each answer is the RichText render path.
     items = "".join(f'<details class="b-faq__item"><summary class="b-faq__question">{escape_html(it["question"])}'
                     '</summary>'
-                    + (f'<div class="b-faq__answer content">{answer}</div>' if (answer := _rich(it["answer"], rctx)) else "")
+                    + (f'<div class="b-faq__answer content">{answer}</div>'
+                       if _has_content(answer := _rich(it["answer"], rctx)) else "")
                     + '</details>'
                     for it in p["items"])
-    return f'<section class="b-faq">{_h("b-faq__heading", p["heading"])}<div class="b-faq__list">{items}</div></section>'
+    return f'<section class="b-faq">{_heading_html("b-faq__heading", p["heading"])}<div class="b-faq__list">{items}</div></section>'
 
 
 _stat = obj({"value": required(text(20)), "label": required(text(100))}, nullable=False)
@@ -469,7 +486,7 @@ def _stats(p, rctx):
     # <dl>: label (dt) and value (dd) pairs; CSS shows the value first.
     items = "".join(f'<div class="b-stats__item"><dt class="b-stats__label">{escape_html(it["label"])}</dt>'
                     f'<dd class="b-stats__value">{escape_html(it["value"])}</dd></div>' for it in p["items"])
-    return (f'<section class="b-stats">{_h("b-stats__heading", p["heading"])}'
+    return (f'<section class="b-stats">{_heading_html("b-stats__heading", p["heading"])}'
             f'<dl class="b-stats__list">{items}</dl></section>')
 
 
@@ -482,8 +499,9 @@ def _image_text(p, rctx):
     img = _img(p["image"], rctx, "b-imagetext__img", p["alt"])
     media_html = f'<div class="b-imagetext__media">{img}</div>' if img else ""
     btn = p["button"] or {}
-    text_html = f'<div class="b-imagetext__text content">{_rich(p["html"], rctx)}</div>' if p["html"] else ""
-    body = (f'{_h("b-imagetext__heading", p["heading"])}{text_html}'
+    text = _rich(p["html"], rctx)
+    text_html = f'<div class="b-imagetext__text content">{text}</div>' if _has_content(text) else ""
+    body = (f'{_heading_html("b-imagetext__heading", p["heading"])}{text_html}'
             f'{anchor(btn.get("link"), btn.get("label"), rctx, "b-button b-imagetext__cta")}')
     return (f'<section class="b-imagetext b-imagetext--{p["side"]} b-imagetext--valign-{p["valign"]}">'
             f'{media_html}<div class="b-imagetext__body">{body}</div></section>')
