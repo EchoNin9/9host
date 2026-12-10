@@ -8,8 +8,6 @@
  * (feature-icons.json, social-icons.json; drift-tested in api/tests), and (b) rich text, which goes
  * through the same sanitizer as the RichText block. Tenants only ever store a key or text.
  */
-// Pure render helpers called as functions (no components here), so Fast Refresh boundaries do not apply.
-/* eslint-disable react-refresh/only-export-components */
 import type { ReactElement, ReactNode } from "react"
 import { mediaSrc, resolveHref, richTextHtml, type BlockEnv, type BlockLink, type MediaRef } from "@/editor/block-env"
 import { checkNewBlock, FEATURE_ICON_SVG, NETWORK_NAMES, SOCIAL_SVG } from "@/editor/new-block-spec"
@@ -71,7 +69,7 @@ function lazyImg(ref: unknown, env: BlockEnv, cls: string, alt: string) {
 /** catalog._has_content on sanitized rich text. */
 function hasContent(html: string) {
   if (html.includes("<img")) return true
-  return !!html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, "").replace(/ /g, "").trim()
+  return !!html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, "").replace(/\u00a0/g, "").trim()
 }
 
 const svg = (markup: string) => ({ dangerouslySetInnerHTML: { __html: markup } })

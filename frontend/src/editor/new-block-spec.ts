@@ -19,11 +19,12 @@ export const SOCIAL_SVG: Record<string, string> = Object.fromEntries(SOCIAL_NETW
 export const NETWORK_NAMES: Record<string, string> = Object.fromEntries(SOCIAL_NETWORKS.map((n) => [n.key, n.name]))
 
 export class Invalid extends Error {
-  constructor(
-    readonly path: string,
-    readonly reason: string
-  ) {
+  readonly path: string
+  readonly reason: string
+  constructor(path: string, reason: string) {
     super(`${path}: ${reason}`)
+    this.path = path
+    this.reason = reason
   }
 }
 

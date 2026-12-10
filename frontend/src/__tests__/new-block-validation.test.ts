@@ -1,3 +1,4 @@
+/// <reference types="node" />
 /**
  * T-52: the editor's new-block content against the backend's own validator. Each doc below goes
  * through api/blocks/catalog.validate_doc (Python, spawned once) and through the React mirror's
@@ -33,7 +34,7 @@ interface PyResult {
   message?: string
 }
 
-const API_DIR = path.resolve(__dirname, "../../../api")
+const API_DIR = path.resolve(import.meta.dirname, "../../../api")
 const PY_SCRIPT = `
 import json, sys
 from blocks.catalog import validate_doc

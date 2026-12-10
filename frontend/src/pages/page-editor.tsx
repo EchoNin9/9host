@@ -45,7 +45,8 @@ import { CanvasCss } from "@/editor/canvas-css"
 import { BlockEnvContext, buildEnv, type BlockDoc, type BlockEnv } from "@/editor/block-env"
 import { EditorDataContext, type EditorData } from "@/editor/editor-data"
 import { HOME_PAGE_PATH, siteLinkTargets } from "@/lib/link-targets"
-import { describeDocPath, makeBlockConfig, PUCK_UI, PUCK_VIEWPORTS, toDoc, toPuckData } from "@/editor/puck-config"
+import { describeDocPath, makeBlockConfig, PUCK_UI, PUCK_VIEWPORTS, toDoc, toPuckData, type EditorMetadata } from "@/editor/puck-config"
+import { allowedList, BlockPicker, V1_BLOCKS } from "@/editor/block-picker"
 
 interface Loaded {
   doc: BlockDoc
@@ -57,6 +58,8 @@ interface Loaded {
   env: BlockEnv
   /** Site style and legacy branding for the canvas derived colours. */
   colors: CanvasSiteColors | null
+  /** Blocks the picker offers: the pinned template version's allowed_blocks (T-52). */
+  allowedBlocks: string[]
 }
 
 interface Actions {
@@ -183,6 +186,7 @@ function useEditorLoad(siteId: string, pagePath: string, enabled: boolean, siteN
             data,
             env,
             colors,
+            allowedBlocks: allowedList(siteDetail?.allowed_blocks) ?? V1_BLOCKS,
           },
         })
     })().catch(() => !cancelled && setState({ error: "Could not load the page" }))
@@ -371,6 +375,7 @@ function Editor({ siteId, pagePath, templateSlug, templateVersion, loaded, backT
 
   const cssHref = templateCssUrl(templateSlug, templateVersion)
   const colors = loaded.colors
+  const allowedBlocks = loaded.allowedBlocks
   // Stable overrides: a new iframe renderer would remount the whole canvas.
   const overrides = useMemo(
     () => ({
@@ -380,9 +385,11 @@ function Editor({ siteId, pagePath, templateSlug, templateVersion, loaded, backT
         </CanvasCss>
       ),
       headerActions: () => <HeaderActions />,
+      drawer: () => <BlockPicker allowed={allowedBlocks} />,
     }),
-    [cssHref, colors]
+    [cssHref, colors, allowedBlocks]
   )
+  const metadata = useMemo<EditorMetadata>(() => ({ media: loaded.data.media }), [loaded.data.media])
   const actions: Actions = {
     backTo,
     status,
@@ -457,6 +464,7 @@ function Editor({ siteId, pagePath, templateSlug, templateVersion, loaded, backT
                   autosaver.change(d)
                 }}
                 overrides={overrides}
+                metadata={metadata}
                 iframe={{ enabled: true }}
                 viewports={PUCK_VIEWPORTS}
                 ui={PUCK_UI}

@@ -9,6 +9,7 @@ import "@puckeditor/core/puck.css"
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import type { BlockDoc } from "@/editor/block-env"
 import { makeBlockConfig, PUCK_UI, PUCK_VIEWPORTS, toDoc, toPuckData } from "@/editor/puck-config"
+import { BlockPicker } from "@/editor/block-picker"
 
 const TokensCssContext = createContext("")
 
@@ -56,12 +57,9 @@ export default function TemplatePresetEditor({
   // Puck owns the data after mount; the parent remounts it (key) per preset/version.
   const [initial] = useState<Data>(() => toPuckData(doc))
   const allowedKey = allowedBlocks.join(",")
-  const config = useMemo(() => {
-    const c = makeBlockConfig()
-    // Only allowed blocks are offered; blocks already in the preset still render.
-    c.categories = { allowed: { title: "Blocks", components: allowedKey ? allowedKey.split(",") : [] }, other: { visible: false } }
-    return c as Config
-  }, [allowedKey])
+  const config = useMemo(() => makeBlockConfig() as Config, [])
+  // Only allowed blocks are offered (the categorised picker); blocks already in the preset still render.
+  const allowed = useMemo(() => (allowedKey ? allowedKey.split(",") : []), [allowedKey])
   const overrides = useMemo(
     () => ({
       iframe: ({ children, document }: { children: ReactNode; document?: Document }) => (
@@ -70,8 +68,9 @@ export default function TemplatePresetEditor({
         </CanvasStyles>
       ),
       headerActions: () => <></>,
+      drawer: () => <BlockPicker allowed={allowed} />,
     }),
-    [cssHref]
+    [cssHref, allowed]
   )
   return (
     <TokensCssContext.Provider value={tokensCss}>

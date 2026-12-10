@@ -519,6 +519,12 @@ export interface Site {
    * absent when the site has no template. Ignored by the API if sent.
    */
   base_renderer?: string | null
+  /**
+   * T-52: `allowed_blocks` of the site's pinned template version (block -> true | tier), read-only,
+   * single-site responses only. The page editor's block picker offers these; when the API does not
+   * send it, the picker falls back to the V1 blocks.
+   */
+  allowed_blocks?: Record<string, true | string> | null
   /** Page editor for this site (ADR-0003 §4); absent = "richtext". */
   editor?: "blocks" | "richtext"
   branding?: SiteBranding
