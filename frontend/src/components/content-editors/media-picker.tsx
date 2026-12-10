@@ -34,13 +34,26 @@ interface MediaPickerProps {
   onOpenChange: (open: boolean) => void
   siteId: string
   onSelect: (url: string) => void
+  /** T-56: also called with the media id, for fields that store `{media_id}` rather than a URL. */
+  onSelectMedia?: (media: { id: string; url: string }) => void
+  /** Dialog title and confirm label; default "Insert Image" / "Insert". */
+  title?: string
+  confirmLabel?: string
 }
 
 interface MediaWithUrl extends ContentMedia {
   displayUrl?: string
 }
 
-export function MediaPicker({ open, onOpenChange, siteId, onSelect }: MediaPickerProps) {
+export function MediaPicker({
+  open,
+  onOpenChange,
+  siteId,
+  onSelect,
+  onSelectMedia,
+  title = "Insert Image",
+  confirmLabel = "Insert",
+}: MediaPickerProps) {
   const { tenantSlug } = useTenant()
   const { api } = useTenantScope()
   const [media, setMedia] = useState<MediaWithUrl[]>([])
@@ -124,6 +137,7 @@ export function MediaPicker({ open, onOpenChange, siteId, onSelect }: MediaPicke
     const item = media.find((m) => m.id === selected)
     if (item?.displayUrl) {
       onSelect(item.displayUrl)
+      onSelectMedia?.({ id: item.id, url: item.displayUrl })
       onOpenChange(false)
     }
   }
@@ -132,7 +146,7 @@ export function MediaPicker({ open, onOpenChange, siteId, onSelect }: MediaPicke
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
         <AlertDialogHeader>
-          <AlertDialogTitle>Insert Image</AlertDialogTitle>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>
             Select an image from your media gallery or upload a new one.
           </AlertDialogDescription>
@@ -159,6 +173,8 @@ export function MediaPicker({ open, onOpenChange, siteId, onSelect }: MediaPicke
                   key={m.id}
                   type="button"
                   onClick={() => setSelected(m.id)}
+                  aria-label={m.caption || "Image"}
+                  aria-pressed={selected === m.id}
                   className={`relative aspect-square overflow-hidden rounded-md border-2 transition-all ${
                     selected === m.id
                       ? "border-primary ring-2 ring-primary/30"
@@ -218,7 +234,7 @@ export function MediaPicker({ open, onOpenChange, siteId, onSelect }: MediaPicke
           <div className="flex gap-2">
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleInsert} disabled={!selected}>
-              Insert
+              {confirmLabel}
             </AlertDialogAction>
           </div>
         </AlertDialogFooter>

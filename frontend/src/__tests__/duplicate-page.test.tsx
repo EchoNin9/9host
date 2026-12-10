@@ -105,6 +105,13 @@ vi.mock("@/lib/api", async (orig) => ({
 
 import { PagesEditor } from "@/components/content-editors/pages-editor"
 
+// The page list's actions menu (Radix) measures itself; jsdom has no ResizeObserver.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver
+
 describe("pages list Duplicate", () => {
   it("creates the draft copy and opens it in the visual editor", async () => {
     vi.stubEnv("VITE_ENABLE_BLOCK_EDITOR", "true")
@@ -121,7 +128,8 @@ describe("pages list Duplicate", () => {
       { initialEntries: ["/acme/sites/s1/edit"] }
     )
     render(<RouterProvider router={router} />)
-    fireEvent.click(await screen.findByRole("button", { name: "Duplicate About" }))
+    fireEvent.keyDown(await screen.findByRole("button", { name: "More actions for About" }), { key: "Enter" })
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Duplicate as draft" }))
     await screen.findByText("Editor for copy")
     expect(router.state.location.pathname).toBe("/acme/sites/s1/pages/about-copy/edit")
     const post = listApi.request.mock.calls.find(([, o]) => o?.method === "POST")
