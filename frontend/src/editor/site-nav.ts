@@ -67,13 +67,16 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 export function cleanLink(raw: unknown): BlockLink {
   const l = isObj(raw) ? raw : {}
   const kind = (typeof l.kind === "string" ? l.kind : "page") as LinkKind
-  if (kind === "page" || kind === "post") return { kind, path: typeof l.path === "string" ? l.path : "" }
-  if (kind === "external") {
-    const out: BlockLink = { kind, url: typeof l.url === "string" ? l.url : "" }
-    if (l.new_tab === true) out.new_tab = true
-    return out
-  }
-  return { kind }
+  const out: BlockLink =
+    kind === "page" || kind === "post"
+      ? { kind, path: typeof l.path === "string" ? l.path : "" }
+      : kind === "external"
+        ? { kind, url: typeof l.url === "string" ? l.url : "" }
+        : { kind }
+  // Python keeps and renders new_tab on every kind (an own-host web link is stored as a page link
+  // with new_tab), so it must survive a load -> save round trip whatever the kind.
+  if (l.new_tab === true) out.new_tab = true
+  return out
 }
 
 function itemFromJson(raw: unknown, child: boolean): MenuItem {

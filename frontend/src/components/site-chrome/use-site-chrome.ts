@@ -9,7 +9,7 @@ import {
   fetchChromePreview,
   fetchContentPages,
   fetchContentPosts,
-  fetchSite,
+  fetchSiteResult,
   fetchTemplates,
   getToken,
   type ChromePreviewResponse,
@@ -26,20 +26,30 @@ export interface SiteSettingsData {
   posts: PostRow[]
 }
 
-/** undefined while loading, null when the site doesn't exist. */
+/**
+ * `data`: undefined while loading, null when the site doesn't exist (404). Any other failure is
+ * `loadError` (with `retry`), so a network or permission problem doesn't read as "Site not found".
+ */
 export function useSiteSettings(siteId: string) {
   const { api } = useTenantScope()
   const [data, setData] = useState<SiteSettingsData | null | undefined>(undefined)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let cancelled = false
     void (async () => {
       const token = await getToken()
-      const [site, pages, posts] = await Promise.all([
-        fetchSite(api, token, siteId).catch(() => null),
+      const [res, pages, posts] = await Promise.all([
+        fetchSiteResult(api, token, siteId).catch(() => null),
         fetchContentPages(api, token, siteId).catch(() => []),
         fetchContentPosts(api, token, siteId).catch(() => []),
       ])
+      if (!res?.ok && res?.status !== 404) {
+        if (!cancelled) setLoadError(res?.error || "Network error")
+        return
+      }
+      const site = res.ok ? res.data.site : null
       // Renderer as on the Site style page (T-46c): base_renderer, else the templates list, else the slug.
       let r = site?.base_renderer || ""
       if (site && !r && site.template_id) {
@@ -48,6 +58,7 @@ export function useSiteSettings(siteId: string) {
         r = templates.find((t) => t.slug === slug)?.base_renderer || slug
       }
       if (cancelled) return
+      setLoadError(null)
       setData(
         site
           ? {
@@ -62,10 +73,14 @@ export function useSiteSettings(siteId: string) {
     return () => {
       cancelled = true
     }
-  }, [api, siteId])
+  }, [api, siteId, attempt])
 
   const setSite = (site: Site) => setData((d) => (d ? { ...d, site } : d))
-  return { data, setSite }
+  const retry = () => {
+    setLoadError(null)
+    setAttempt((n) => n + 1)
+  }
+  return { data, setSite, loadError, retry }
 }
 
 /** The site's own CSS for the preview: canvas stylesheet + its style (or legacy branding). */

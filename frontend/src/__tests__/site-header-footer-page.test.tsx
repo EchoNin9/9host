@@ -12,6 +12,7 @@ import { TenantScopeContext } from "@/context/tenant-scope-context"
 
 const api = vi.hoisted(() => ({
   fetchSite: vi.fn(),
+  fetchSiteResult: vi.fn(),
   fetchTemplates: vi.fn(),
   fetchContentPages: vi.fn(),
   fetchContentPosts: vi.fn(),
@@ -67,6 +68,11 @@ function renderPage() {
 
 beforeEach(() => {
   for (const f of Object.values(api)) f.mockReset()
+  // the pages load through fetchSiteResult; tests set the site with fetchSite
+  api.fetchSiteResult.mockImplementation(async () => {
+    const s = await api.fetchSite()
+    return s ? { ok: true, status: 200, data: { site: s } } : { ok: false, status: 404, error: "Site not found." }
+  })
   api.fetchTemplates.mockResolvedValue([])
   api.fetchContentPages.mockResolvedValue([{ path: "privacy", title: "Privacy" }])
   api.fetchContentPosts.mockResolvedValue([])
@@ -161,6 +167,48 @@ describe("site with overrides", () => {
     save()
     await waitFor(() => expect(api.saveSiteChrome).toHaveBeenCalledTimes(1))
     expect(api.saveSiteChrome.mock.calls[0][3]).toEqual({ header: null })
+  })
+
+  it("a header-only save isn't blocked by footer notes; links Python accepts aren't errors", async () => {
+    // Stored as Python allows: a footer link with no label (it just isn't rendered).
+    api.fetchSite.mockResolvedValue(site({ footer: { links: [{ label: "", link: { kind: "page", path: "privacy", url: "", new_tab: true } }] } }))
+    renderPage()
+    await waitFor(() => expect(radio("Centred").checked).toBe(true))
+    expect(screen.getByText("This link has no label, so it isn't shown.")).toBeTruthy()
+    fireEvent.click(radio("Minimal"))
+    save()
+    await waitFor(() => expect(api.saveSiteChrome).toHaveBeenCalledTimes(1))
+    expect(api.saveSiteChrome.mock.calls[0][3]).toEqual({ header: { layout: "minimal" } })
+  })
+
+  it("an unrelated footer edit keeps new_tab on a stored page link", async () => {
+    api.fetchSite.mockResolvedValue(
+      site({ footer: { text: "Hi", links: [{ label: "Privacy", link: { kind: "page", path: "privacy", url: "", new_tab: true } }] } }),
+    )
+    renderPage()
+    await waitFor(() => expect(radio("Link columns").checked).toBe(true))
+    expect((screen.getByRole("checkbox", { name: "Open link 1 in a new tab" }) as HTMLInputElement).checked).toBe(true)
+    fireEvent.change(screen.getByLabelText("Footer text"), { target: { value: "Hello" } })
+    save()
+    await waitFor(() => expect(api.saveSiteChrome).toHaveBeenCalledTimes(1))
+    expect(api.saveSiteChrome.mock.calls[0][3]).toEqual({
+      footer: { text: "Hello", links: [{ label: "Privacy", link: { kind: "page", path: "privacy", new_tab: true } }] },
+    })
+  })
+
+  it("blocks a save that would take the settings over 32 KB, before the request", async () => {
+    // Stored settings just under the limit (padding stands in for a big style and menu): 10
+    // characters of footer text fit, 400 take style + header + footer + nav over 32 KB.
+    api.fetchSite.mockResolvedValue(site({ style: { primary: "#112233", pad: "x".repeat(32_400) } }))
+    renderPage()
+    await waitFor(() => expect(radio("Centred").checked).toBe(true))
+    fireEvent.change(screen.getByLabelText("Footer text"), { target: { value: "x".repeat(10) } })
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.change(screen.getByLabelText("Footer text"), { target: { value: "x".repeat(400) } })
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/Site settings larger than 32 KB/)).toBeTruthy()
+    save()
+    expect(api.saveSiteChrome).not.toHaveBeenCalled()
   })
 
   it("a server error is shown with its path", async () => {

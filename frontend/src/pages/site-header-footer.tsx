@@ -9,7 +9,7 @@
  */
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
-import { FileQuestion, Plus, RotateCcw, Trash2 } from "lucide-react"
+import { FileQuestion, Plus, RotateCcw, Trash2, TriangleAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -30,6 +30,10 @@ import { NETWORK_NAMES, SOCIAL_SVG } from "@/editor/new-block-spec"
 import {
   CHROME_LIMITS,
   footerErrors,
+  footerWarnings,
+  MAX_SITE_SETTINGS_BYTES,
+  settingsBytes,
+  SETTINGS_TOO_LARGE,
   footerFrom,
   footerPayload,
   headerErrors,
@@ -209,11 +213,13 @@ function LinksEditor({
   disabled,
   onChange,
   noun = "link",
+  warnings = new Map(),
 }: {
   links: FooterLink[]
   max: number
   path: string
   errors: Map<string, string>
+  warnings?: Map<string, string>
   disabled: boolean
   onChange: (links: FooterLink[]) => void
   noun?: string
@@ -225,7 +231,9 @@ function LinksEditor({
         <ul className="space-y-2">
           {links.map((l, i) => {
             const p = `${path}[${i}]`
-            const err = [...errors].filter(([k]) => k === p || k.startsWith(`${p}.`)).map(([, v]) => friendly(v))
+            const mine = ([k]: [string, string]) => k === p || k.startsWith(`${p}.`)
+            const err = [...errors].filter(mine).map(([, v]) => friendly(v))
+            const notes = err.length ? [] : [...warnings].filter(mine).map(([, v]) => `This link ${v}.`)
             return (
               <li key={i} className={cn("grid gap-2 rounded-lg border bg-background p-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]", err.length && "border-destructive/60")}>
                 <Input
@@ -238,7 +246,15 @@ function LinksEditor({
                   onChange={(e) => set(i, { ...l, label: e.target.value })}
                   className="h-9"
                 />
-                <LinkPicker value={l.link} onChange={(link) => set(i, { ...l, link: sparseLink(link) })} />
+                <LinkPicker
+                  value={l.link}
+                  onChange={(link) => {
+                    // The picker only offers "new tab" on web links: keep a page link's stored new_tab.
+                    const next = sparseLink(link)
+                    if (next && l.link?.new_tab && next.kind !== "external" && link?.new_tab === undefined) next.new_tab = true
+                    set(i, { ...l, link: next })
+                  }}
+                />
                 <Button
                   type="button"
                   variant="ghost"
@@ -250,7 +266,21 @@ function LinksEditor({
                 >
                   <Trash2 />
                 </Button>
+                {l.link && l.link.kind !== "external" && (
+                  // The link picker shows "new tab" only for web links; Python honours it on every kind.
+                  <label className="flex items-center gap-1.5 text-xs text-muted-foreground sm:col-span-3">
+                    <input
+                      type="checkbox"
+                      aria-label={`Open ${noun} ${i + 1} in a new tab`}
+                      checked={!!l.link.new_tab}
+                      disabled={disabled}
+                      onChange={(e) => set(i, { ...l, link: { ...l.link!, new_tab: e.target.checked || undefined } })}
+                    />
+                    Open in a new tab
+                  </label>
+                )}
                 {err.length > 0 && <p className="text-xs font-medium text-destructive sm:col-span-3">{err.join(" ")}</p>}
+                {notes.length > 0 && <p className="text-xs text-muted-foreground sm:col-span-3">{notes.join(" ")}</p>}
               </li>
             )
           })}
@@ -422,13 +452,26 @@ export function HeaderFooterPanel({
   const dirty = headerDirty || footerDirty
   const guard = useUnsavedChangesGuard(dirty && !saving)
 
-  const clientErrors = useMemo(() => [...headerErrors(header), ...footerErrors(footer)], [header, footer])
+  const hErrors = useMemo(() => headerErrors(header), [header])
+  const fErrors = useMemo(() => footerErrors(footer), [footer])
+  const clientErrors = [...hErrors, ...fErrors]
   const errors = useMemo(() => {
-    const m = new Map(clientErrors.map((e) => [e.path, e.message]))
+    const m = new Map([...hErrors, ...fErrors].map((e) => [e.path, e.message]))
     if (serverError?.path && !m.has(serverError.path)) m.set(serverError.path, serverError.message)
     return m
-  }, [clientErrors, serverError])
-  const hasLinkWithoutTarget = clientErrors.some((e) => e.message === "choose where it goes")
+  }, [hErrors, fErrors, serverError])
+  // Links Python stores but leaves out of the footer: shown as notes, never blocking.
+  const warnings = useMemo(() => new Map(footerWarnings(footer).map((e) => [e.path, e.message])), [footer])
+  // The §7 combined limit, measured as the API will after this save (style and menu as stored).
+  const tooLarge =
+    settingsBytes({
+      style: site.style,
+      nav: site.nav,
+      header: overridePayload(header) ?? undefined,
+      footer: overridePayload(footerPayload(footer)) ?? undefined,
+    }) > MAX_SITE_SETTINGS_BYTES
+  // Only what is being saved can block the save: a header change never waits on the footer.
+  const blocking = (headerDirty ? hErrors.length : 0) + (footerDirty ? fErrors.length : 0) + (tooLarge ? 1 : 0)
 
   // Template defaults: Python's render with both overrides cleared (nav as saved).
   const INHERIT = { header: null, footer: null }
@@ -457,7 +500,7 @@ export function HeaderFooterPanel({
   }
 
   const save = async () => {
-    if (!dirty || clientErrors.length) return
+    if (!dirty || blocking) return
     const body: { header?: object | null; footer?: object | null } = {}
     if (headerDirty) body.header = overridePayload(header)
     if (footerDirty) body.footer = overridePayload(footerPayload(footer))
@@ -500,13 +543,18 @@ export function HeaderFooterPanel({
               <p aria-live="polite" className="text-sm text-muted-foreground">
                 {saving ? "Saving…" : dirty ? "Unsaved changes" : savedAt ? "Saved. Publish to update the live site." : ""}
               </p>
-              <Button type="button" onClick={() => void save()} disabled={!dirty || saving || clientErrors.length > 0}>
+              <Button type="button" onClick={() => void save()} disabled={!dirty || saving || blocking > 0}>
                 {saving ? "Saving…" : "Save"}
               </Button>
             </div>
           )
         }
       />
+      {tooLarge && (
+        <Notice tone="danger">
+          {`${SETTINGS_TOO_LARGE}: your style, menu, header and footer together are over the limit. Remove some footer links, columns or text to save.`}
+        </Notice>
+      )}
       {serverError && (
         <Notice tone="danger">{`Could not save: ${friendly(serverError.message)}${serverError.path ? ` (${serverError.path})` : ""}`}</Notice>
       )}
@@ -636,17 +684,16 @@ export function HeaderFooterPanel({
                 <h3 className="text-sm font-medium text-foreground">Link columns</h3>
                 <p className="text-xs text-muted-foreground">Up to {CHROME_LIMITS.columns} columns, each with a heading and up to {CHROME_LIMITS.columnLinks} links.</p>
                 <InheritableList present={footer.columns !== undefined} name="link columns" disabled={disabled} onReset={() => setF("columns", undefined)}>
-                  <ColumnsEditor columns={footer.columns ?? []} errors={errors} disabled={disabled} onChange={(c) => setF("columns", c)} />
+                  <ColumnsEditor columns={footer.columns ?? []} errors={errors} warnings={warnings} disabled={disabled} onChange={(c) => setF("columns", c)} />
                 </InheritableList>
               </div>
 
               <div className="space-y-2">
                 <h3 className="text-sm font-medium text-foreground">Footer links</h3>
                 <InheritableList present={footer.links !== undefined} name="footer links" disabled={disabled} onReset={() => setF("links", undefined)}>
-                  <LinksEditor links={footer.links ?? []} max={CHROME_LIMITS.footerLinks} path="footer.links" errors={errors} disabled={disabled} onChange={(l) => setF("links", l)} />
+                  <LinksEditor links={footer.links ?? []} max={CHROME_LIMITS.footerLinks} path="footer.links" errors={errors} warnings={warnings} disabled={disabled} onChange={(l) => setF("links", l)} />
                 </InheritableList>
               </div>
-              {hasLinkWithoutTarget && <FieldError message="Every link needs somewhere to go." />}
             </SettingsSection>
           </EditorDataContext.Provider>
         </fieldset>
@@ -671,11 +718,13 @@ export function HeaderFooterPanel({
 function ColumnsEditor({
   columns,
   errors,
+  warnings,
   disabled,
   onChange,
 }: {
   columns: FooterColumn[]
   errors: Map<string, string>
+  warnings: Map<string, string>
   disabled: boolean
   onChange: (c: FooterColumn[]) => void
 }) {
@@ -712,6 +761,7 @@ function ColumnsEditor({
             max={CHROME_LIMITS.columnLinks}
             path={`footer.columns[${i}].links`}
             errors={errors}
+            warnings={warnings}
             disabled={disabled}
             onChange={(links) => set(i, { ...c, links })}
             noun={`column ${i + 1} link`}
@@ -737,7 +787,7 @@ export function SiteHeaderFooterPage() {
   const { siteId = "" } = useParams<{ siteId: string }>()
   const { api, basePath } = useTenantScope()
   const { canEdit } = useTenantRole()
-  const { data, setSite } = useSiteSettings(siteId)
+  const { data, setSite, loadError, retry } = useSiteSettings(siteId)
   const { cssHref, css } = useSiteCss(data)
 
   const onSave = useCallback(
@@ -751,6 +801,22 @@ export function SiteHeaderFooterPage() {
     [api, siteId, setSite],
   )
 
+  if (loadError)
+    return (
+      <TenantPage>
+        <EmptyState
+          icon={TriangleAlert}
+          title="Couldn't load this site"
+          description={`${loadError}. Check your connection and try again.`}
+          action={
+            <Button variant="outline" onClick={retry}>
+              <RotateCcw />
+              Try again
+            </Button>
+          }
+        />
+      </TenantPage>
+    )
   if (data === undefined)
     return (
       <TenantPage>

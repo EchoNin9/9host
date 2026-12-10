@@ -24,7 +24,15 @@ import {
   toggleHidden,
   type MenuState,
 } from "@/editor/site-nav"
-import { footerErrors, footerPayload, headerErrors, type FooterOverride, type HeaderOverride } from "@/editor/site-chrome"
+import {
+  footerErrors,
+  footerPayload,
+  footerWarnings,
+  headerErrors,
+  settingsBytes,
+  type FooterOverride,
+  type HeaderOverride,
+} from "@/editor/site-chrome"
 import { SOCIAL_NETWORKS } from "@/editor/new-block-spec"
 
 const API_DIR = path.resolve(import.meta.dirname, "../../../api")
@@ -42,6 +50,16 @@ for key, value in json.load(sys.stdin):
     except DocValidationError as e:
         out.append({"ok": False, "path": e.path, "message": e.message})
 print(json.dumps(out))
+`
+
+// The stored values (each validator's output) measured as the PUT measures them.
+const SIZE_SCRIPT = `
+import json, sys
+from site_style import validate_style
+from site_nav import validate_nav
+from site_chrome import settings_size, validate_site_header, validate_site_footer
+V = {"style": validate_style, "header": validate_site_header, "footer": validate_site_footer, "nav": validate_nav}
+print(json.dumps([settings_size({k: V[k](v, k) for k, v in combo.items()}) for combo in json.load(sys.stdin)]))
 `
 
 function python(): string {
@@ -73,6 +91,7 @@ function editedMenus(): MenuState[] {
       { label: "Shop", link: { kind: "external", url: "https://shop.example.com", new_tab: true } },
       { link: page("old"), hidden: true },
       { link: { kind: "blog" } },
+      { link: { kind: "page", path: "work", new_tab: true } },
     ],
   })
   const [about, services, shop, old, blog] = base.items.map((i) => i.id)
@@ -199,17 +218,50 @@ describe("client validation agrees with Python", () => {
     })
   })
 
-  it("footer: Python never accepts what the client rejects for its own rules, and paths match", () => {
+  it("footer: same verdict and first failing path (no rule stricter than Python's)", () => {
     const py = pyValidate(footerCases.map((f) => ["footer", footerPayload(f)]))
     py.forEach((r, i) => {
       const client = footerErrors(footerCases[i])
       const label = JSON.stringify(footerCases[i]).slice(0, 200)
-      if (!r.ok) {
-        expect(client[0], label).toEqual({ path: r.path, message: r.message })
-      } else {
-        // the only stricter client rule: a footer link needs a label (Python drops an unlabelled one)
-        expect(client.every((e) => e.message === "add a label, or the link is not shown"), label).toBe(true)
-      }
+      expect(client.length === 0, label).toBe(r.ok)
+      if (!r.ok) expect(client[0], label).toEqual({ path: r.path, message: r.message })
     })
+  })
+
+  it("footer links with no label or no target are accepted by Python, and only noted by the client", () => {
+    const f: FooterOverride = { links: [{ label: "", link: page("about") }, { label: "Shop", link: null }] }
+    expect(pyValidate([["footer", footerPayload(f)]])[0]).toEqual({ ok: true })
+    expect(footerErrors(f)).toEqual([])
+    expect(footerWarnings(f).map((w) => w.path)).toEqual(["footer.links[0].label", "footer.links[1].link"])
+  })
+})
+
+describe("settingsBytes matches site_chrome.settings_size on what Python stores", () => {
+  it("style + header + footer + nav, with dense links", () => {
+    const menu = editedMenus()[0]
+    const combos = [
+      { nav: navPayload(menu) },
+      { header: { layout: "split", sticky: true }, footer: footerPayload(footerCases[1]) },
+      {
+        style: { primary: "#1d4ed8", heading_font: "inter" },
+        header: { show_logo: false },
+        footer: footerPayload({ ...footerCases[7], ...footerCases[12], links: [{ label: "Privacy", link: { kind: "page", path: "privacy", new_tab: true } }] }),
+        nav: navPayload(menu),
+      },
+      {
+        nav: navPayload(
+          fromNav({
+            items: Array.from({ length: 6 }, (_, g) => ({
+              label: `Grupo ${g} — ünïcode`,
+              children: Array.from({ length: 8 }, (_, i) => ({ label: `Lien ${i}`, link: { kind: "external" as const, url: `https://example.com/${g}/${i}`, new_tab: i % 2 === 0 } })),
+            })),
+          }),
+        ),
+      },
+    ]
+    const r = spawnSync(python(), ["-c", SIZE_SCRIPT], { cwd: API_DIR, input: JSON.stringify(combos), encoding: "utf8" })
+    if (r.status !== 0) throw new Error(r.stderr)
+    const sizes: number[] = JSON.parse(r.stdout)
+    combos.forEach((c, i) => expect(settingsBytes(c), JSON.stringify(c).slice(0, 120)).toBe(sizes[i]))
   })
 })

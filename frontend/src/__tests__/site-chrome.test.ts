@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest"
 import {
   footerFrom,
+  footerPayload,
   headerFrom,
   overridePayload,
   sameOverride,
@@ -52,6 +53,20 @@ describe("sparse overrides", () => {
       layout: "social",
       social: [{ network: "github", url: "https://github.com/a" }],
       links: [{ label: "Privacy", link: { kind: "page", path: "privacy" } }],
+    })
+  })
+
+  it("keeps new_tab on page links through load -> unrelated edit -> payload (footer)", () => {
+    const stored = {
+      text: "Hi",
+      links: [{ label: "About", link: { kind: "page", path: "about", url: "", new_tab: true } }],
+      columns: [{ heading: "Help", links: [{ label: "Blog", link: { kind: "blog", path: "", url: "", new_tab: true } }] }],
+    }
+    const edited = withKey(footerFrom(stored), "text", "Hello")
+    expect(footerPayload(edited)).toEqual({
+      text: "Hello",
+      links: [{ label: "About", link: { kind: "page", path: "about", new_tab: true } }],
+      columns: [{ heading: "Help", links: [{ label: "Blog", link: { kind: "blog", new_tab: true } }] }],
     })
   })
 

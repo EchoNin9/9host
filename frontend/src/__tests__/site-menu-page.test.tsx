@@ -14,6 +14,7 @@ import type { NavPreviewEntry } from "@/editor/site-nav"
 
 const api = vi.hoisted(() => ({
   fetchSite: vi.fn(),
+  fetchSiteResult: vi.fn(),
   fetchTemplates: vi.fn(),
   fetchContentPages: vi.fn(),
   fetchContentPosts: vi.fn(),
@@ -80,6 +81,11 @@ function renderPage() {
 
 beforeEach(() => {
   for (const f of Object.values(api)) f.mockReset()
+  // the pages load through fetchSiteResult; tests set the site with fetchSite
+  api.fetchSiteResult.mockImplementation(async () => {
+    const s = await api.fetchSite()
+    return s ? { ok: true, status: 200, data: { site: s } } : { ok: false, status: 404, error: "Site not found." }
+  })
   api.fetchTemplates.mockResolvedValue([])
   api.fetchContentPages.mockResolvedValue([
     { path: "about", title: "About" },
@@ -115,7 +121,7 @@ describe("site with the automatic menu", () => {
     api.fetchSite.mockResolvedValue(site())
     renderPage()
     const customise = (await screen.findByRole("button", { name: "Customise menu" })) as HTMLButtonElement
-    await waitFor(() => expect(customise.disabled).toBe(false)) // enabled once the automatic menu has loaded
+    await waitFor(() => expect(customise.getAttribute("aria-disabled")).toBeNull()) // ready once the automatic menu has loaded
     fireEvent.click(customise)
     expect(labelInputs()).toHaveLength(3)
     fireEvent.click(screen.getByRole("button", { name: "Save menu" }))
@@ -255,6 +261,22 @@ describe("site with a custom menu", () => {
     expect((screen.getByRole("button", { name: "Add to menu" }) as HTMLButtonElement).disabled).toBe(true)
   })
 
+  it("Customise right after Reset waits for the automatic menu's own preview (no stale copy)", async () => {
+    api.fetchSite.mockResolvedValue(site({ nav }))
+    renderPage()
+    await screen.findByRole("button", { name: "Reorder Shop" })
+    await waitFor(() => expect(api.fetchChromePreview).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole("button", { name: "Reset to automatic" }))
+    const customise = await screen.findByRole("button", { name: "Customise menu" })
+    // the custom menu's preview is still the latest response: Customise is not ready
+    expect(customise.getAttribute("aria-disabled")).toBe("true")
+    fireEvent.click(customise)
+    expect(screen.queryByRole("button", { name: /^Reorder / })).toBeNull()
+    await waitFor(() => expect(customise.getAttribute("aria-disabled")).toBeNull())
+    fireEvent.click(customise)
+    expect(labelInputs().map((i) => i.getAttribute("aria-label"))).toEqual(["Label for About", "Label for Team", "Label for Blog"])
+  })
+
   it("Reset to automatic removes the custom nav (null)", async () => {
     api.fetchSite.mockResolvedValue(site({ nav }))
     renderPage()
@@ -263,6 +285,29 @@ describe("site with a custom menu", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save menu" }))
     await waitFor(() => expect(api.saveSiteChrome).toHaveBeenCalledTimes(1))
     expect(api.saveSiteChrome.mock.calls[0][3]).toEqual({ nav: null })
+  })
+
+  it("an unrelated edit keeps new_tab on a stored page link (live site unchanged)", async () => {
+    api.fetchSite.mockResolvedValue(
+      site({ nav: { auto_add: true, items: [{ link: { kind: "page", path: "about", url: "", new_tab: true } }, ...nav.items.slice(1)] } }),
+    )
+    renderPage()
+    await screen.findByRole("button", { name: "Reorder Shop" })
+    expect((screen.getByRole("checkbox", { name: "Open About in a new tab" }) as HTMLInputElement).checked).toBe(true)
+    fireEvent.change(screen.getByRole("textbox", { name: "Label for Team" }), { target: { value: "People" } })
+    fireEvent.click(screen.getByRole("button", { name: "Save menu" }))
+    await waitFor(() => expect(api.saveSiteChrome).toHaveBeenCalledTimes(1))
+    expect(api.saveSiteChrome.mock.calls[0][3].nav.items[0]).toEqual({ link: { kind: "page", path: "about", new_tab: true } })
+  })
+
+  it("a failed load is not reported as a missing site, and can be retried", async () => {
+    api.fetchSiteResult.mockResolvedValueOnce({ ok: false, status: 0, error: "Network error" })
+    api.fetchSite.mockResolvedValue(site({ nav }))
+    renderPage()
+    expect(await screen.findByText("Couldn't load this site")).toBeTruthy()
+    expect(screen.queryByText("Site not found")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    expect(await screen.findByRole("button", { name: "Reorder Shop" })).toBeTruthy()
   })
 
   it("every drag handle has an accessible name", async () => {

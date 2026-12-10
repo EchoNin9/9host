@@ -69,6 +69,7 @@ import {
   type NavError,
   type NavPreviewEntry,
 } from "@/editor/site-nav"
+import { MAX_SITE_SETTINGS_BYTES, settingsBytes, SETTINGS_TOO_LARGE } from "@/editor/site-chrome"
 import { ChromePreview } from "@/components/site-chrome/chrome-preview"
 import { useChromePreview, useSiteCss, useSiteSettings } from "@/components/site-chrome/use-site-chrome"
 import { LegacyChromeNotice, SettingsSection } from "@/components/site-chrome/settings-ui"
@@ -202,6 +203,19 @@ function MenuRow(p: RowProps) {
   }
 
   const iconBtn = "size-8 text-muted-foreground hover:text-foreground"
+  // Every link kind can open in a new tab (Python stores and renders new_tab on all of them).
+  const newTab = item.link && (
+    <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <input
+        type="checkbox"
+        aria-label={`Open ${handleName} in a new tab`}
+        checked={!!item.link.new_tab}
+        disabled={disabled}
+        onChange={(e) => p.onChange(setLink(state, item.id, { ...item.link!, new_tab: e.target.checked || undefined }), "")}
+      />
+      New tab
+    </label>
+  )
 
   return (
     <li
@@ -274,21 +288,16 @@ function MenuRow(p: RowProps) {
                 onChange={(e) => p.onChange(setLink(state, item.id, { ...item.link!, url: e.target.value }), "")}
                 className="h-8 min-w-0 flex-1 basis-48 font-mono text-xs"
               />
-              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <input
-                  type="checkbox"
-                  checked={!!item.link.new_tab}
-                  disabled={disabled}
-                  onChange={(e) => p.onChange(setLink(state, item.id, { ...item.link!, new_tab: e.target.checked || undefined }), "")}
-                />
-                New tab
-              </label>
+              {newTab}
             </div>
           ) : (
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-              <span className="truncate">{group ? `Dropdown · ${item.children!.length} of ${NAV_LIMITS.children} items` : describeLink(item.link)}</span>
-              {optional && !item.label.trim() && <span className="text-muted-foreground/80">· name follows the page</span>}
-            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <p className="flex min-w-0 flex-wrap items-center gap-x-2">
+                <span className="truncate">{group ? `Dropdown · ${item.children!.length} of ${NAV_LIMITS.children} items` : describeLink(item.link)}</span>
+                {optional && !item.label.trim() && <span className="text-muted-foreground/80">· name follows the page</span>}
+              </p>
+              {!group && newTab}
+            </div>
           )}
           <div className="flex flex-wrap gap-1.5 empty:hidden">
             {item.hidden && (
@@ -538,6 +547,8 @@ export function SiteMenuPanel({
   const dirty = !sameNav(payload, baseline)
   const guard = useUnsavedChangesGuard(dirty && !saving)
   const errors = useMemo(() => (menu ? navErrors(menu) : []), [menu])
+  // The §7 combined limit (style + header + footer + nav), as the API measures it after this save.
+  const tooLarge = settingsBytes({ style: site.style, header: site.header, footer: site.footer, nav: payload ?? undefined }) > MAX_SITE_SETTINGS_BYTES
 
   // Preview: the edited menu (only while it validates), or the automatic one. The hook keys on the
   // serialized body, so a new object with the same content doesn't refetch.
@@ -547,7 +558,9 @@ export function SiteMenuPanel({
   // index-aligned with older items.
   const current = preview.dataKey === JSON.stringify({ nav: payload })
   const byItem = useMemo(() => (menu && current ? listedPreview(menu, entries) : new Map()), [menu, entries, current])
-  const autoEntries = (entries ?? []).filter((e) => e.source === "auto")
+  // Auto entries only from the preview of this exact menu: right after "Reset to automatic" the last
+  // response still belongs to the old custom menu, and copying it would build the wrong menu.
+  const autoEntries = current ? (entries ?? []).filter((e) => e.source === "auto") : []
 
   const titles = useMemo(() => {
     const t: Record<string, string> = {}
@@ -571,7 +584,7 @@ export function SiteMenuPanel({
   }, [])
 
   const save = async () => {
-    if (!dirty || errors.length) return
+    if (!dirty || errors.length || tooLarge) return
     setSaving(true)
     setError(null)
     const r = await onSave({ nav: payload }).catch(() => ({ ok: false, error: "Network error" }) as SaveResult)
@@ -613,7 +626,7 @@ export function SiteMenuPanel({
                   Reset to automatic
                 </Button>
               )}
-              <Button type="button" onClick={() => void save()} disabled={!dirty || saving || errors.length > 0}>
+              <Button type="button" onClick={() => void save()} disabled={!dirty || saving || errors.length > 0 || tooLarge}>
                 {saving ? "Saving…" : "Save menu"}
               </Button>
             </div>
@@ -623,6 +636,11 @@ export function SiteMenuPanel({
       <p className="sr-only" aria-live="assertive" role="status">
         {announce}
       </p>
+      {tooLarge && (
+        <Notice tone="danger">
+          {`${SETTINGS_TOO_LARGE}: your style, menu, header and footer together are over the limit. Shorten labels or remove items to save.`}
+        </Notice>
+      )}
       {error && !serverItem && (
         <Notice tone="danger">
           {error.message}
@@ -636,14 +654,14 @@ export function SiteMenuPanel({
           {!custom ? (
             <SettingsSection title="Automatic menu" description="Every page in order, then Blog, Events and Gallery when your site has them. New pages are added for you.">
               <ul aria-label="Automatic menu items" className="divide-y rounded-lg border">
-                {preview.data === null && preview.loading && <li className="p-3 text-sm text-muted-foreground">Loading your menu…</li>}
+                {!current && <li className="p-3 text-sm text-muted-foreground">Loading your menu…</li>}
                 {autoEntries.map((e, i) => (
                   <li key={`${e.href}-${i}`} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                     <span className="truncate font-medium text-foreground">{e.label}</span>
                     <span className="truncate font-mono text-xs text-muted-foreground">{e.href}</span>
                   </li>
                 ))}
-                {preview.data && autoEntries.length === 0 && (
+                {current && autoEntries.length === 0 && (
                   <li className="p-3 text-sm text-muted-foreground">No pages yet. Add pages and they appear here.</li>
                 )}
               </ul>
@@ -652,10 +670,13 @@ export function SiteMenuPanel({
                   type="button"
                   data-menu-focus="customise"
                   onClick={() => {
+                    if (!current) return
                     const next = fromAutoEntries(autoEntries)
                     change(next, "Menu copied. You can now reorder, rename and group items.", next.items[0]?.id ?? "add")
                   }}
-                  disabled={!preview.data}
+                  // aria-disabled, not disabled: it keeps focus after "Reset to automatic" while loading.
+                  aria-disabled={!current || undefined}
+                  className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                 >
                   <Wand2 />
                   Customise menu
@@ -822,7 +843,7 @@ export function SiteMenuPage() {
   const { siteId = "" } = useParams<{ siteId: string }>()
   const { api, basePath } = useTenantScope()
   const { canEdit } = useTenantRole()
-  const { data, setSite } = useSiteSettings(siteId)
+  const { data, setSite, loadError, retry } = useSiteSettings(siteId)
   const { cssHref, css } = useSiteCss(data)
 
   const onSave = useCallback(
@@ -836,6 +857,22 @@ export function SiteMenuPage() {
     [api, siteId, setSite],
   )
 
+  if (loadError)
+    return (
+      <TenantPage>
+        <EmptyState
+          icon={TriangleAlert}
+          title="Couldn't load this site"
+          description={`${loadError}. Check your connection and try again.`}
+          action={
+            <Button variant="outline" onClick={retry}>
+              <RotateCcw />
+              Try again
+            </Button>
+          }
+        />
+      </TenantPage>
+    )
   if (data === undefined)
     return (
       <TenantPage>

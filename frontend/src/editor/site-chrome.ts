@@ -62,13 +62,15 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 export function sparseLink(raw: unknown): BlockLink | null {
   if (!isObj(raw) || typeof raw.kind !== "string") return null
   const kind = raw.kind as BlockLink["kind"]
-  if (kind === "page" || kind === "post") return { kind, path: typeof raw.path === "string" ? raw.path : "" }
-  if (kind === "external") {
-    const out: BlockLink = { kind, url: typeof raw.url === "string" ? raw.url : "" }
-    if (raw.new_tab === true) out.new_tab = true
-    return out
-  }
-  return { kind }
+  const out: BlockLink =
+    kind === "page" || kind === "post"
+      ? { kind, path: typeof raw.path === "string" ? raw.path : "" }
+      : kind === "external"
+        ? { kind, url: typeof raw.url === "string" ? raw.url : "" }
+        : { kind }
+  // Kept on every kind, as Python stores and renders it (see site-nav cleanLink).
+  if (raw.new_tab === true) out.new_tab = true
+  return out
 }
 
 const linksFrom = (v: unknown): FooterLink[] =>
@@ -178,12 +180,16 @@ export function headerErrors(h: HeaderOverride): ChromeError[] {
   return h.show_logo === false && h.show_title === false ? [{ path: "header.show_title", message: "logo or title must be shown" }] : []
 }
 
-function linkErrors(l: FooterLink, path: string, out: ChromeError[]) {
+/** Footer link notes that Python accepts but that leave the link out of the rendered footer. */
+export const NOT_SHOWN_NO_LABEL = "has no label, so it isn't shown"
+export const NOT_SHOWN_NO_TARGET = "has nowhere to go, so it isn't shown"
+
+function linkErrors(l: FooterLink, path: string, out: ChromeError[], warn: ChromeError[]) {
   if (pyLen(l.label) > CHROME_LIMITS.linkLabel) out.push({ path: `${path}.label`, message: `longer than ${CHROME_LIMITS.linkLabel} characters` })
-  // Python accepts a blank label but then leaves the link out of the footer: ask for one.
-  else if (!l.label.trim()) out.push({ path: `${path}.label`, message: "add a label, or the link is not shown" })
+  // Python stores a blank label or no link and drops that link when it renders: a note, not an error.
+  else if (!l.label.trim()) warn.push({ path: `${path}.label`, message: NOT_SHOWN_NO_LABEL })
   const link = l.link
-  if (!link) out.push({ path: `${path}.link`, message: "choose where it goes" })
+  if (!link) warn.push({ path: `${path}.link`, message: NOT_SHOWN_NO_TARGET })
   else if ((link.kind === "page" || link.kind === "post") && !PATH_RE.test(link.path ?? ""))
     out.push({ path: `${path}.link.path`, message: "invalid path" })
   else if (link.kind === "external" && !externalOk(link.url ?? ""))
@@ -196,13 +202,24 @@ export function socialUrlError(network: string, url: string): string | null {
   return url.toLowerCase().startsWith(scheme) && externalOk(url) ? null : `must be a valid ${scheme} URL`
 }
 
+/** What validate_site_footer rejects (same paths and messages). */
 export function footerErrors(f: FooterOverride): ChromeError[] {
+  return checkFooter(f).errors
+}
+
+/** Links Python accepts but leaves out of the footer (no label, or nowhere to go). */
+export function footerWarnings(f: FooterOverride): ChromeError[] {
+  return checkFooter(f).warnings
+}
+
+function checkFooter(f: FooterOverride): { errors: ChromeError[]; warnings: ChromeError[] } {
   const out: ChromeError[] = []
+  const warn: ChromeError[] = []
   if (f.text !== undefined && pyLen(f.text) > CHROME_LIMITS.footerText)
     out.push({ path: "footer.text", message: `longer than ${CHROME_LIMITS.footerText} characters` })
   if (f.links) {
     if (f.links.length > CHROME_LIMITS.footerLinks) out.push({ path: "footer.links", message: `more than ${CHROME_LIMITS.footerLinks} items` })
-    f.links.forEach((l, i) => linkErrors(l, `footer.links[${i}]`, out))
+    f.links.forEach((l, i) => linkErrors(l, `footer.links[${i}]`, out, warn))
   }
   if (f.columns) {
     if (f.columns.length > CHROME_LIMITS.columns) out.push({ path: "footer.columns", message: `more than ${CHROME_LIMITS.columns} items` })
@@ -211,7 +228,7 @@ export function footerErrors(f: FooterOverride): ChromeError[] {
       if (pyLen(c.heading) > CHROME_LIMITS.columnHeading)
         out.push({ path: `${p}.heading`, message: `longer than ${CHROME_LIMITS.columnHeading} characters` })
       if (c.links.length > CHROME_LIMITS.columnLinks) out.push({ path: `${p}.links`, message: `more than ${CHROME_LIMITS.columnLinks} items` })
-      c.links.forEach((l, j) => linkErrors(l, `${p}.links[${j}]`, out))
+      c.links.forEach((l, j) => linkErrors(l, `${p}.links[${j}]`, out, warn))
     })
   }
   if (f.social) {
@@ -226,7 +243,7 @@ export function footerErrors(f: FooterOverride): ChromeError[] {
       if (e) out.push({ path: `${p}.url`, message: e })
     })
   }
-  return out
+  return { errors: out, warnings: warn }
 }
 
 /** The footer as sent: links normalised to the sparse link shape (null links never reach here). */
@@ -237,4 +254,30 @@ export function footerPayload(f: FooterOverride): FooterOverride {
   if (f.columns) out.columns = f.columns.map((c) => ({ heading: c.heading, links: links(c.links) }))
   if (f.social) out.social = f.social.map((s) => ({ network: s.network, url: s.url }))
   return out
+}
+
+// --- combined size (site_chrome.settings_size, ADR-0004 §7) ---------------------------------------
+
+export const MAX_SITE_SETTINGS_BYTES = 32 * 1024
+export const SETTINGS_TOO_LARGE = "Site settings larger than 32 KB"
+
+const LINK_KEYS = new Set(["kind", "path", "url", "new_tab"])
+/** Links as Python stores them (core.link fills every field), so the size matches what is stored. */
+function denseLinks(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(denseLinks)
+  if (!isObj(v)) return v
+  if (typeof v.kind === "string" && Object.keys(v).every((k) => LINK_KEYS.has(k)))
+    return { kind: v.kind, path: v.path ?? "", url: v.url ?? "", new_tab: !!v.new_tab }
+  return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, denseLinks(x)]))
+}
+
+/**
+ * UTF-8 size of the site's style + header + footer + nav as the API measures it after a save
+ * (`settings_size`: compact JSON of the set ones). The PUT is refused above 32 KB, so the pages
+ * check first and say which settings to trim.
+ */
+export function settingsBytes(settings: { style?: unknown; header?: unknown; footer?: unknown; nav?: unknown }): number {
+  const set: Record<string, unknown> = {}
+  for (const k of ["style", "header", "footer", "nav"] as const) if (settings[k] !== undefined && settings[k] !== null) set[k] = denseLinks(settings[k])
+  return new TextEncoder().encode(JSON.stringify(set)).length
 }

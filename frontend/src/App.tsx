@@ -292,6 +292,8 @@ function AppRoutes() {
           <Route path=":slug" element={<AdministerTenantPage />} />
           <Route path=":slug/:tab" element={<AdministerTenantPage />} />
           <Route path=":slug/sites/:siteId/edit" element={<AdministerTenantPage />} />
+          {/* Style, Template, Menu, Header and footer for a superadmin (AdministerTenantPage SITE_PAGES) */}
+          <Route path=":slug/sites/:siteId/:sitePage" element={<AdministerTenantPage />} />
         </Route>
         <Route path="users" element={<AdminUsersPage />} />
         <Route path="templates" element={<AdminTemplatesPage />} />

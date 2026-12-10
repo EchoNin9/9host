@@ -559,6 +559,11 @@ export async function fetchSite(api: TenantApi, accessToken: string | null, site
   return (await call<SiteResponse>(api, `/api/tenant/sites/${enc(siteId)}`, accessToken))?.site ?? null
 }
 
+/** One site as an ApiResult, so callers can tell "not found" (404) from any other failure. */
+export function fetchSiteResult(api: TenantApi, accessToken: string | null, siteId: string): Promise<ApiResult<SiteResponse>> {
+  return api.request<SiteResponse>(`/api/tenant/sites/${enc(siteId)}`, { token: accessToken })
+}
+
 export async function createSite(
   api: TenantApi,
   accessToken: string | null,

@@ -61,6 +61,26 @@ describe("fromNav / navPayload", () => {
     expect(s.autoAdd).toBe(true)
   })
 
+  it("keeps new_tab on page and post links through load -> unrelated edit -> payload", () => {
+    // Python stores new_tab on every kind (an own-host web link becomes {kind: page, new_tab: true})
+    // and renders target=_blank for it: dropping it on an unrelated save would change the live site.
+    const s = fromNav({
+      items: [
+        { link: { kind: "page", path: "about", url: "", new_tab: true } },
+        { label: "Hello", link: { kind: "post", path: "hello", url: "", new_tab: true } },
+        { label: "G", children: [{ link: { kind: "blog", path: "", url: "", new_tab: true } }] },
+        { link: { kind: "page", path: "team", url: "", new_tab: false } },
+      ],
+    })
+    const edited = rename(s, s.items[3].id, "Our team")
+    expect(navPayload(edited).items).toEqual([
+      { link: { kind: "page", path: "about", new_tab: true } },
+      { label: "Hello", link: { kind: "post", path: "hello", new_tab: true } },
+      { label: "G", children: [{ link: { kind: "blog", new_tab: true } }] },
+      { label: "Our team", link: { kind: "page", path: "team" } },
+    ])
+  })
+
   it("keeps an empty group (Python accepts it; it just renders nothing)", () => {
     const s = fromNav({ auto_add: false, items: [{ label: "More", children: [] }] })
     expect(navPayload(s)).toEqual({ auto_add: false, items: [{ label: "More", children: [] }] })
