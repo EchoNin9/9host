@@ -106,7 +106,7 @@ POST /api/tenant/sites accepts optional `template_id`. If provided:
 5. used **CSS modules**, sorted by key
 6. `font_face_css` (`T-42`)
 7. `derived_colors_css` (`T-41`; emitted once, whenever `sections`, `chrome`, `cta-variants`, `features`,
-   `pricing` or `stats` is used or site style sets a colour or `button: outline|soft`. Effective colours: site style, else legacy branding
+   `pricing`, `stats`, `team`, `button-group`, `card-grid` or `banner` is used or site style sets a colour or `button: outline|soft`. Effective colours: site style, else legacy branding
    with any alpha dropped, then the pinned version's tokens, then the renderer's `DEFAULT_COLORS`)
 8. `site_style_css` (`T-41`; any editor, "" without `site.style`)
 
@@ -167,7 +167,7 @@ the template's `V0002`. It uses V0001's presets, its 12 v1 blocks and its legacy
 so updating a site to it changes only the token CSS. The seed writes V0002 only while the head is at
 V0001. It sets `latest_version` to 2 and never changes `published_version`: publishing V0002 and
 updating sites to it are superadmin actions. The T-50 block release then appends `V0003` on top of
-it (see "New blocks A").
+it (see "New blocks A"), and the T-51 release `V0004` on top of that (see "New blocks B").
 
 | Template | Colours (`primary`, `secondary`, `accent`, `bg`, `text`) | Fonts (heading / body) | `radius` | `spacing` |
 |---|---|---|---|---|
@@ -295,5 +295,53 @@ is skipped, as for every block.
   chrome) and adds the six blocks as `true`. It is not published: a superadmin publishes it. A template
   where any version already allows one of the six, or whose latest allowlist is empty, gets nothing.
 - Golden parity fixtures: `api/tests/fixtures/blocks/{features,testimonials,pricing,faq,stats,image_text}*.json`
+  → `.html`, one per block and meaningful variant. `T-52` mirrors them in React; until then the React
+  parity test lists them as skipped.
+
+## New blocks B (T-51)
+
+Six more blocks, under the same rules as "New blocks A": new types (`SCHEMA_VERSION` stays 1), one CSS
+module per block appended only for sites that use it, the common `section` prop, every text escaped,
+links through the `link` validator (http, https, mailto) resolving against the snapshot, media only
+from snapshot media, `"required"` / `"needs at least N items"` / `"more than N items"` / `"unknown
+prop"` errors, and invalid stored props skipped at compile. No block takes rich text, and none emits
+JavaScript.
+
+| Block | Props (limits; **required**; enum default first) | Markup | Module |
+|---|---|---|---|
+| `Team` | `heading` (200), **`members`** 1–24 of {`photo` (media), **`name`** (100), `role` (150), `bio` (500), `links` ≤ 4 social links} | `<section class="b-team">`, members in `<ul class="b-team__list">`; photo `alt=""` (the name follows); member links in `<ul class="b-team__social">` with `aria-label="{Network}: {name}"` | `team` |
+| `LogoRow` | `heading` (200), **`logos`** 2–16 of {**`image`** (media), **`alt`** (200), `link`}, `greyscale` (boolean) | `<section class="b-logos">` (+ `b-logos--greyscale`), logos in `<ul class="b-logos__list">`; a resolving link wraps the `<img>` (its alt is the link name); a logo whose media does not resolve is dropped, and with none left the block renders nothing | `logo-row` |
+| `SocialLinks` | **`links`** 1–10 social links, `style`: `icons`, `icons_labels` | `<div class="b-social b-social--{style}"><ul class="b-social__list">`; `icons`: `aria-label="{Network}"` on the link; `icons_labels`: a visible `<span class="b-social__label">` instead | `social-links` |
+| `ButtonGroup` | **`buttons`** 1–4 of {**`label`** (100), **`link`**, `style`: `primary`, `secondary`, `outline`}, `align`: `default`, `left`, `center`, `right` | `<div class="b-buttons">` (+ `b-buttons--{align}` unless default, which follows the section's `align`) of `<a class="b-button b-buttons__button">` (+ `b-buttons__button--{style}` unless primary); a button whose link does not resolve is dropped | `button-group` |
+| `CardGrid` | `heading` (200), **`cards`** 1–12 of {`image` (media), `alt` (300; falls back to the media caption), **`title`** (150), `text` (1000), `link`, `link_label` (60)}, `columns` 2–4 (default 3) | `<section class="b-cards b-cards--cols-N">`, cards in `<ul class="b-cards__list">`; with a `link_label` the link is a `b-cards__link` under the text, without one the title itself links (`b-cards__title-link`) | `card-grid` |
+| `Banner` | **`text`** (300), `button` {`label`, `link`}, `tone`: `info`, `brand`, `accent` | `<div class="b-banner b-banner--{tone}"><p class="b-banner__text">` + optional `<a class="b-button b-banner__button">`. Static: no dismiss button | `banner` |
+
+- **Social links** (`SocialLinks`, `Team`): `{network, url}`. `network` is one of `SOCIAL_NETWORKS`
+  (`api/templates/social_icons.py`, ADR-0004 §3.3, shared with the chrome v2 footer); anything else
+  fails with `must be one of …`. `url` (2048) must pass the `link` validator's external rules and fit
+  the network: `mailto:` for `email`, `http://` or `https://` for every other network. Each network at
+  most once per list. The icon is the Python `SOCIAL_ICONS` SVG constant (Simple Icons, CC0;
+  `aria-hidden`), exported to `frontend/src/editor/social-icons.json` for the React mirror. Tenants
+  store a key and a URL, never SVG.
+- **Heading levels:** member names (`Team`) and card titles (`CardGrid`) are `<h3>` under the block's
+  `<h2>` heading and `<h2>` without one; a heading of only spaces counts as none. The logo row heading is
+  a small muted `<h2>`.
+- **Images:** every `<img>` has `alt`. Logos require alt text (a logo names an organisation); team
+  photos are decorative; card images use `alt`, then the media caption, else `alt=""`. All three
+  load lazily.
+- **Colours:** `team` (role, link hover), `button-group` (secondary: `--brand-tint` / `--brand-primary-ink`;
+  outline: `--brand-primary-ink`), `card-grid` (link) and `banner` (`brand`: primary with
+  `--brand-on-primary`; `accent`: `--brand-tint`) read the derived colours, so those modules trigger
+  `derived_colors_css`. `accent` (ADR-0004 §1.1) is the 4px rule of the `accent` banner only; text
+  contrast never depends on it. `primary` buttons are the site's own `.b-button`, so site style
+  `button` applies; `secondary` and `outline` use two-class selectors so they keep their look under it.
+  Inside a `brand` or overlay section these blocks drop their tints and inherit the on-colour.
+- **Responsive:** `CardGrid` goes to two columns below 1024px and one below 768px; `Team` fills 14rem
+  columns (one below 480px); logos shrink below 768px; button groups and banners stack below 480px.
+- **Templates:** `scripts/seed_templates.py` appends one more version per platform template (normally
+  `V0004`, after the T-50 `V0003`) that copies the latest version unchanged and adds these six blocks
+  to `allowed_blocks` as `true`, with the same rules as T-50: not published, never re-added, an empty
+  allowlist is left alone, existing versions are never edited.
+- Golden parity fixtures: `api/tests/fixtures/blocks/{team,logo_row,social_links,button_group,card_grid,banner}*.json`
   → `.html`, one per block and meaningful variant. `T-52` mirrors them in React; until then the React
   parity test lists them as skipped.

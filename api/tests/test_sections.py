@@ -17,6 +17,7 @@ from templates.base_layout import blocks_css
 from templates.css_modules import CSS_MODULES
 from templates.site_style import derived_colors_css, effective_colors
 from tests.test_new_blocks import MINIMAL
+from tests.test_new_blocks_b import MINIMAL as MINIMAL_B
 from tests.test_site_compiler import html_files, make_snapshot, parse
 
 CTX = RenderContext.build(tenant_slug="acme", site_id="s1",
@@ -83,7 +84,7 @@ def test_every_block_accepts_section():
         props = {"count": 2} if name == "Columns" else {}
         if name == "Embed":
             props = {"provider": "vimeo", "embed_id": "123"}
-        props = MINIMAL.get(name, props)  # T-50 blocks have required props
+        props = {**MINIMAL, **MINIMAL_B}.get(name, props)  # T-50 / T-51 blocks have required props
         doc = validate_doc(_doc({"type": name, "props": {**props, "section": {"bg": "tint"}}}))
         assert doc["content"][0]["props"]["section"] == {"bg": "tint"}, name
 

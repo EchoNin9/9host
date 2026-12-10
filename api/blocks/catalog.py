@@ -15,10 +15,11 @@ from urllib.parse import quote
 from html_sanitizer import sanitize_html
 from templates.base_layout import escape_html, legacy_content_html, media_url, rewrite_body_media_urls
 from templates.feature_icons import FEATURE_ICON_KEYS, FEATURE_ICONS
+from templates.social_icons import NETWORK_NAMES, SOCIAL_ICONS, SOCIAL_NETWORKS
 
 from .core import (
-    DocValidationError, RenderContext, Validator, anchor, boolean, bounded_richtext, enum, flag, integer, link,
-    list_of, media, media_src, obj, required, rewrite_internal_hrefs, richtext, text,
+    DocValidationError, RenderContext, Validator, _external_ok, anchor, boolean, bounded_richtext, enum, flag,
+    integer, link, list_of, media, media_src, obj, required, resolve_href, rewrite_internal_hrefs, richtext, text,
 )
 
 SCHEMA_VERSION = 1
@@ -507,6 +508,156 @@ def _image_text(p, rctx):
             f'{media_html}<div class="b-imagetext__body">{body}</div></section>')
 
 
+# --- T-51: new blocks B ------------------------------------------------------------------------
+# Same rules as T-50: every text prop escaped, links only through link / anchor / resolve_href,
+# media only through media_src, one CSS module per block. Social networks are the closed
+# SOCIAL_NETWORKS enum; their SVG icons ship in Python (templates/social_icons.py, shared with the
+# chrome v2 footer) and tenants only ever store a network key and a URL.
+
+def _lazy_img(ref, rctx, cls: str, alt: str) -> str:
+    src, _ = media_src(ref, rctx)
+    return f'<img class="{cls}" src="{escape_html(src)}" alt="{escape_html(alt)}" loading="lazy">' if src else ""
+
+
+def _link_wrap(link, rctx, cls: str, inner: str) -> str:
+    """``inner`` inside an <a> when ``link`` resolves against the snapshot, else ``inner`` alone."""
+    href = resolve_href(link, rctx)
+    if not href:
+        return inner
+    extra = ' target="_blank" rel="noopener noreferrer"' if link.get("new_tab") else ""
+    return f'<a class="{cls}" href="{escape_html(href)}"{extra}>{inner}</a>'
+
+
+_social_fields = obj({"network": text(20), "url": required(text(2048))}, nullable=False)
+
+
+def _social_link(value, path):
+    """``{network, url}``: network from SOCIAL_NETWORKS; url passes the link validator's external rules
+    (http, https, mailto) and must fit the network: ``mailto:`` for email, ``http(s)://`` otherwise."""
+    out = _social_fields(value, path)
+    if not out["network"]:
+        raise DocValidationError(f"{path}.network", "required")
+    if out["network"] not in SOCIAL_NETWORKS:
+        raise DocValidationError(f"{path}.network", f"must be one of {', '.join(SOCIAL_NETWORKS)}")
+    schemes = ("mailto:",) if out["network"] == "email" else ("https://", "http://")
+    if not out["url"].lower().startswith(schemes) or not _external_ok(out["url"]):
+        raise DocValidationError(f"{path}.url", "must be a mailto: link" if out["network"] == "email"
+                                 else "must be an http:// or https:// link")
+    return out
+
+
+def _social_list(max_items: int, min_items: int = 0) -> Validator:
+    """A list of social links, each network at most once (as the chrome v2 footer)."""
+    inner = list_of(_social_link, max_items, min_items)
+
+    def v(value, path):
+        out, seen = inner(value, path), set()
+        for i, it in enumerate(out):
+            if it["network"] in seen:
+                raise DocValidationError(f"{path}[{i}].network", "each network at most once")
+            seen.add(it["network"])
+        return out
+    return v
+
+
+_member = obj({"photo": media, "name": required(text(100)), "role": text(150), "bio": text(500),
+               "links": _social_list(4)}, nullable=False)
+
+
+def _team(p, rctx):
+    h = _sub_h(p["heading"])
+    members = []
+    for m in p["members"]:
+        # Decorative photo (alt=""): the member's name is the next element.
+        photo = _lazy_img(m["photo"], rctx, "b-team__photo", "")
+        links = "".join(
+            f'<li><a class="b-team__social-link" href="{escape_html(it["url"])}" '
+            f'aria-label="{escape_html(NETWORK_NAMES[it["network"]] + ": " + m["name"])}">'
+            f'{SOCIAL_ICONS[it["network"]]}</a></li>'
+            for it in m["links"])
+        members.append(f'<li class="b-team__member">{photo}'
+                       f'<{h} class="b-team__name">{escape_html(m["name"])}</{h}>'
+                       f'{_p("b-team__role", m["role"])}{_p("b-team__bio", m["bio"])}'
+                       + (f'<ul class="b-team__social">{links}</ul>' if links else "") + "</li>")
+    return (f'<section class="b-team">{_heading_html("b-team__heading", p["heading"])}'
+            f'<ul class="b-team__list">{"".join(members)}</ul></section>')
+
+
+_logo = obj({"image": required(media), "alt": required(text(200)), "link": link}, nullable=False)
+
+
+def _logo_row(p, rctx):
+    # A logo is content (the organisation's name), so its alt text is required; a linked logo's alt
+    # is the link's accessible name. Logos whose media does not resolve are dropped.
+    items = "".join(f'<li class="b-logos__item">{_link_wrap(it["link"], rctx, "b-logos__link", img)}</li>'
+                    for it in p["logos"] if (img := _lazy_img(it["image"], rctx, "b-logos__img", it["alt"])))
+    if not items:
+        return ""
+    mod = " b-logos--greyscale" if p["greyscale"] else ""
+    return (f'<section class="b-logos{mod}">{_heading_html("b-logos__heading", p["heading"])}'
+            f'<ul class="b-logos__list">{items}</ul></section>')
+
+
+def _social_links(p, rctx):
+    labels = p["style"] == "icons_labels"
+    items = []
+    for it in p["links"]:
+        name = escape_html(NETWORK_NAMES[it["network"]])
+        if labels:
+            inner, aria = f'{SOCIAL_ICONS[it["network"]]}<span class="b-social__label">{name}</span>', ""
+        else:
+            inner, aria = SOCIAL_ICONS[it["network"]], f' aria-label="{name}"'
+        items.append(f'<li><a class="b-social__link" href="{escape_html(it["url"])}"{aria}>{inner}</a></li>')
+    return f'<div class="b-social b-social--{p["style"]}"><ul class="b-social__list">{"".join(items)}</ul></div>'
+
+
+BUTTON_STYLES = ("primary", "secondary", "outline")
+_group_button = obj({"label": required(text(100)), "link": required(link), "style": enum(*BUTTON_STYLES)},
+                    nullable=False)
+
+
+def _button_group(p, rctx):
+    # primary is the site's own .b-button (site style buttons apply); secondary and outline are
+    # modifiers from the button-group module. Buttons whose link does not resolve are dropped.
+    btns = "".join(anchor(b["link"], b["label"], rctx, "b-button b-buttons__button"
+                          + (f" b-buttons__button--{b['style']}" if b["style"] != "primary" else ""))
+                   for b in p["buttons"])
+    if not btns:
+        return ""
+    mod = f" b-buttons--{p['align']}" if p["align"] != "default" else ""
+    return f'<div class="b-buttons{mod}">{btns}</div>'
+
+
+_card = obj({"image": media, "alt": text(300), "title": required(text(150)), "text": text(1000), "link": link,
+             "link_label": text(60)}, nullable=False)
+
+
+def _card_grid(p, rctx):
+    h = _sub_h(p["heading"])
+    cards = []
+    for c in p["cards"]:
+        caption = (media_src(c["image"], rctx)[1] or {}).get("caption", "")
+        img = _lazy_img(c["image"], rctx, "b-cards__img", c["alt"] or caption)  # alt falls back as ImageText
+        title, link_html = escape_html(c["title"]), ""
+        if c["link_label"].strip():
+            link_html = anchor(c["link"], c["link_label"], rctx, "b-cards__link")
+        else:  # no label: the title itself is the link
+            title = _link_wrap(c["link"], rctx, "b-cards__title-link", title)
+        cards.append(f'<li class="b-cards__card">{img}<div class="b-cards__body">'
+                     f'<{h} class="b-cards__title">{title}</{h}>{_p("b-cards__text", c["text"])}{link_html}'
+                     f'</div></li>')
+    return (f'<section class="b-cards b-cards--cols-{p["columns"]}">'
+            f'{_heading_html("b-cards__heading", p["heading"])}<ul class="b-cards__list">{"".join(cards)}</ul>'
+            f'</section>')
+
+
+def _banner(p, rctx):
+    # Static: no dismiss button and no JavaScript.
+    btn = p["button"] or {}
+    return (f'<div class="b-banner b-banner--{p["tone"]}"><p class="b-banner__text">{escape_html(p["text"])}</p>'
+            f'{anchor(btn.get("link"), btn.get("label"), rctx, "b-button b-banner__button")}</div>')
+
+
 BLOCKS: dict[str, BlockSpec] = {
     # Existing enums keep their order (first = default); T-53 values and props are appended (§6).
     "Hero": BlockSpec({"heading": text(200), "subheading": text(500), "image": media, "cta": _cta,
@@ -552,11 +703,25 @@ BLOCKS: dict[str, BlockSpec] = {
                             "html": bounded_richtext(20000), "button": _cta, "side": enum("left", "right"),
                             "valign": enum("center", "top", "bottom")},
                            _image_text, post=_image_text_post, css=lambda p: ("image-text",)),
+    # T-51 (new blocks B). Each declares its own CSS module (templates/css_modules.py).
+    "Team": BlockSpec({"heading": text(200), "members": list_of(_member, 24, 1)}, _team, css=lambda p: ("team",)),
+    "LogoRow": BlockSpec({"heading": text(200), "logos": list_of(_logo, 16, 2), "greyscale": boolean}, _logo_row,
+                         css=lambda p: ("logo-row",)),
+    "SocialLinks": BlockSpec({"links": _social_list(10, 1), "style": enum("icons", "icons_labels")}, _social_links,
+                             css=lambda p: ("social-links",)),
+    "ButtonGroup": BlockSpec({"buttons": list_of(_group_button, 4, 1),
+                              "align": enum("default", "left", "center", "right")},
+                             _button_group, css=lambda p: ("button-group",)),
+    "CardGrid": BlockSpec({"heading": text(200), "cards": list_of(_card, 12, 1), "columns": integer(2, 4, 3)},
+                          _card_grid, css=lambda p: ("card-grid",)),
+    "Banner": BlockSpec({"text": required(text(300)), "button": _cta, "tone": enum("info", "brand", "accent")},
+                        _banner, css=lambda p: ("banner",)),
 }
 
 # Blocks this build adds (ADR-0004 §6: new types, schema stays 1). scripts/seed_templates.py adds
 # them to every platform template's allowed_blocks in a new version; V0001 keeps V1_BLOCKS.
 T50_BLOCKS = ("Features", "Testimonials", "PricingTable", "FAQ", "Stats", "ImageText")
+T51_BLOCKS = ("Team", "LogoRow", "SocialLinks", "ButtonGroup", "CardGrid", "Banner")
 V1_BLOCKS = ("Hero", "RichText", "Image", "Gallery", "Columns", "CallToAction", "Divider", "Spacer",
              "PostList", "EventList", "LinkList", "Embed")
 

@@ -49,9 +49,12 @@ function normalize(html: string): string {
 const allCases = Object.keys(jsonFiles)
   .sort()
   .map((path) => [path.split("/").pop()!.replace(/\.json$/, ""), path] as const)
-// T-50 new-block goldens (Python) are mirrored by T-52 (React blocks), which removes this filter.
-// Until then they are listed as skipped, not silently dropped.
-const isPendingT52 = (name: string) => /^(features|testimonials|pricing|faq|stats|image_text)[_.]/.test(name)
+// T-50 and T-51 new-block goldens (Python) are mirrored by T-52 (React blocks), which removes this
+// filter. Until then they are listed as skipped, not silently dropped.
+const isPendingT52 = (name: string) =>
+  /^(features|testimonials|pricing|faq|stats|image_text|team|logo_row|social_links|button_group|card_grid|banner)[_.]/.test(
+    name,
+  )
 const cases = allCases.filter(([name]) => !isPendingT52(name))
 const pendingT52 = allCases.filter(([name]) => isPendingT52(name))
 
@@ -77,5 +80,5 @@ describe("block goldens: React render matches Python render_doc", () => {
     expect(normalize(expected)).not.toBe("")
     expect(normalize(container.innerHTML)).toBe(normalize(expected))
   })
-  it.skip.each(pendingT52)("%s (pending T-52 React mirrors of the T-50 blocks)", () => {})
+  it.skip.each(pendingT52)("%s (pending T-52 React mirrors of the T-50 and T-51 blocks)", () => {})
 })

@@ -297,7 +297,7 @@ def test_schema2_token_validation():
 def test_seed_writes_v0002_tokens_and_is_idempotent(dynamodb_table):
     store = DynamoDBTenantStore(dynamodb_table)
     assert seed_templates.seed(store) == {"heads_created": 5, "heads_updated": 0, "versions_created": 5,
-                                          "token_versions_created": 5, "release_versions_created": 5}
+                                          "token_versions_created": 5, "release_versions_created": 10}
     for slug in SLUGS:
         v1, v2 = store.get_template_version(slug, 1), store.get_template_version(slug, 2)
         assert v1["tokens"] == {} and "tokens_schema" not in v1
@@ -305,8 +305,8 @@ def test_seed_writes_v0002_tokens_and_is_idempotent(dynamodb_table):
         assert v2["header"] == v1["header"] == seed_templates.V0001_HEADER  # legacy chrome: tokens only
         assert v2["footer"] == v1["footer"] and v2["page_presets"] == v1["page_presets"]
         head = store.get_template(slug)
-        # V0003 is the T-50 block release on top of V0002; nothing is auto-published.
-        assert (head["latest_version"], head["published_version"]) == (3, 1)
+        # V0003 and V0004 are the T-50 and T-51 block releases on top of V0002; nothing is auto-published.
+        assert (head["latest_version"], head["published_version"]) == (4, 1)
     before = sorted(json.dumps(i, default=str, sort_keys=True) for i in dynamodb_table.scan()["Items"])
     assert seed_templates.seed(store) == {"heads_created": 0, "heads_updated": 0, "versions_created": 0,
                                           "token_versions_created": 0, "release_versions_created": 0}
