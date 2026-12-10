@@ -10,8 +10,10 @@ import {
   History,
   Image,
   LayoutTemplate,
+  Menu as MenuIcon,
   MoreHorizontal,
   Newspaper,
+  PanelTop,
   Palette,
   Upload,
 } from "lucide-react"
@@ -327,25 +329,59 @@ function SiteContentEditor() {
           </FeatureGate>
         </TabsContent>
         <TabsContent value="branding" className="mt-0 min-w-0 flex-1">
-          <FeatureGate feature="branding" fallback={<ModuleLocked feature="branding" />}>
+          <div className="grid gap-4 xl:grid-cols-2">
+            <FeatureGate feature="branding" fallback={<ModuleLocked feature="branding" />}>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Site style</CardTitle>
+                  <CardDescription>
+                    Logo, colours, fonts, corners, spacing and buttons, with ready-made palettes and font pairings and a live
+                    preview of your site.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Button asChild>
+                    <Link to={`${base}/sites/${site.id}/style`}>
+                      <Palette className="size-4" />
+                      Open site style
+                    </Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            </FeatureGate>
             <Card>
               <CardHeader>
-                <CardTitle>Site style</CardTitle>
+                <CardTitle>Menu</CardTitle>
                 <CardDescription>
-                  Logo, colours, fonts, corners, spacing and buttons, with ready-made palettes and font pairings and a live
-                  preview of your site.
+                  Reorder, rename and hide menu items, group them into dropdowns, and add links to other websites.
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <Button asChild>
-                  <Link to={`${base}/sites/${site.id}/style`}>
-                    <Palette className="size-4" />
-                    Open site style
+                <Button asChild variant="outline">
+                  <Link to={`${base}/sites/${site.id}/menu`}>
+                    <MenuIcon className="size-4" />
+                    Edit menu
                   </Link>
                 </Button>
               </CardContent>
             </Card>
-          </FeatureGate>
+            <Card>
+              <CardHeader>
+                <CardTitle>Header and footer</CardTitle>
+                <CardDescription>
+                  Header layout and sticky header, footer layout, link columns and social links, previewed on desktop and phone.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button asChild variant="outline">
+                  <Link to={`${base}/sites/${site.id}/header-footer`}>
+                    <PanelTop className="size-4" />
+                    Edit header and footer
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
         <TabsContent value="templates" className="mt-0 min-w-0 flex-1">
           <Card>

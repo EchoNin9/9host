@@ -7,6 +7,7 @@ import {
   sameOverride,
   templateChromeFromHtml,
   withKey,
+  type HeaderOverride,
 } from "@/editor/site-chrome"
 
 describe("template defaults from the chrome-preview markup", () => {
@@ -16,12 +17,24 @@ describe("template defaults from the chrome-preview markup", () => {
         '<header class="site-header site-header--split site-header--sticky">\n…',
         '<footer class="site-footer site-footer--columns">',
       ),
-    ).toEqual({ header: { layout: "split", sticky: true }, footer: { layout: "columns" } })
-    expect(templateChromeFromHtml('<header class="site-header site-header--minimal">', "")).toEqual({
-      header: { layout: "minimal", sticky: false },
-      footer: { layout: "simple" },
+    ).toEqual({
+      header: { layout: "split", sticky: true, show_logo: true, show_title: false },
+      footer: { layout: "columns", show_copyright: false },
     })
-    expect(templateChromeFromHtml("", "")).toEqual({ header: { layout: "classic", sticky: false }, footer: { layout: "simple" } })
+    expect(
+      templateChromeFromHtml(
+        '<header class="site-header site-header--minimal">\n    <a class="site-brand" href="/"><span class="site-title">Acme</span></a>',
+        '<footer class="site-footer site-footer--simple">\n    <p class="site-footer__copy">&copy; Acme</p>',
+        true,
+      ),
+    ).toEqual({
+      header: { layout: "minimal", sticky: false, show_logo: false, show_title: true },
+      footer: { layout: "simple", show_copyright: true },
+    })
+    expect(templateChromeFromHtml("", "")).toEqual({
+      header: { layout: "classic", sticky: false, show_logo: true, show_title: true },
+      footer: { layout: "simple", show_copyright: true },
+    })
   })
 })
 
@@ -43,7 +56,7 @@ describe("sparse overrides", () => {
   })
 
   it("setting a key to undefined clears it (inherits again); an empty override is sent as null", () => {
-    const h = withKey(withKey({}, "layout", "split" as const), "sticky", true)
+    const h = withKey(withKey<HeaderOverride, "layout">({}, "layout", "split"), "sticky", true)
     expect(h).toEqual({ layout: "split", sticky: true })
     expect(overridePayload(withKey(withKey(h, "layout", undefined), "sticky", undefined))).toBeNull()
     expect(overridePayload(h)).toEqual(h)

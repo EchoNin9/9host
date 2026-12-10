@@ -7,6 +7,7 @@ import {
   addItem,
   canIndent,
   canOutdent,
+  dropAt,
   fromNav,
   fromAutoEntries,
   indent,
@@ -98,6 +99,17 @@ describe("reorder", () => {
   })
 })
 
+describe("drop positions", () => {
+  it("dropAt uses the list as it is before the move", () => {
+    const s = fromNav({ items: [{ link: page("a") }, { link: page("b") }, { link: page("c") }] })
+    const [a, b, c] = ids(s)
+    expect(ids(dropAt(s, a, null, 2))).toEqual([b, a, c])
+    expect(ids(dropAt(s, a, null, 3))).toEqual([b, c, a])
+    expect(ids(dropAt(s, c, null, 0))).toEqual([c, a, b])
+    expect(ids(dropAt(s, b, null, 1))).toEqual([a, b, c])
+  })
+})
+
 describe("rename / hide / remove / add", () => {
   it("renames: a blank label on a page link goes back to the page title (no label sent)", () => {
     const s = state()
@@ -181,7 +193,7 @@ describe("nesting (one dropdown level)", () => {
     // an item with children is a group: it can never be dropped under another item
     const deep = moveTo(s, s.items[1].id, s.items[2].id, 0)
     expect(deep).toBe(s)
-    for (const item of navPayload(s).items) for (const c of item.children ?? []) expect(c).not.toHaveProperty("children")
+    for (const item of navPayload(s).items) for (const c of "children" in item ? item.children : []) expect(c).not.toHaveProperty("children")
   })
 
   it("refuses to nest a ninth child or un-nest a thirteenth top-level item", () => {

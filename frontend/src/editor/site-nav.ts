@@ -213,6 +213,14 @@ export function moveTo(state: MenuState, id: string, parentId: string | null, in
   })
 }
 
+/** Drop handler: `id` goes before position `before` of the target list as it is now (pre-move). */
+export function dropAt(state: MenuState, id: string, parentId: string | null, before: number): MenuState {
+  const from = locate(state, id)
+  if (!from) return state
+  const sameList = (from.parent?.id ?? null) === parentId
+  return moveTo(state, id, parentId, sameList && from.index < before ? before - 1 : before)
+}
+
 export function rename(state: MenuState, id: string, label: string): MenuState {
   return edit(state, (items) => {
     const loc = find(items, id)

@@ -133,24 +133,34 @@ function canonical(v: unknown): string {
 // --- template defaults from the preview markup -----------------------------------------------------
 
 export interface TemplateChrome {
-  header: { layout: HeaderLayout; sticky: boolean }
-  footer: { layout: FooterLayout }
+  header: { layout: HeaderLayout; sticky: boolean; show_logo: boolean; show_title: boolean }
+  footer: { layout: FooterLayout; show_copyright: boolean }
 }
 
 /**
  * The inherited layout and sticky setting, read from Python's own classes in a chrome-preview
  * rendered with `header: null, footer: null` (`site-header--{layout}`, `site-header--sticky`,
  * `site-footer--{layout}`). The site API doesn't expose the template version's values yet.
- * A `split` template with fewer than two menu items renders (and so reads) as `centered`.
+ * A `split` template with fewer than two menu items renders (and so reads) as `centered`. The logo
+ * and title switches read from what is rendered: with no logo uploaded, `show_logo` reads as on and
+ * the title always shows (render_header never leaves an empty home link).
  */
-export function templateChromeFromHtml(headerHtml: string, footerHtml: string): TemplateChrome {
+export function templateChromeFromHtml(headerHtml: string, footerHtml: string, hasLogo = false): TemplateChrome {
   const h = /class="site-header site-header--([a-z]+)( site-header--sticky)?"/.exec(headerHtml)
   const f = /class="site-footer site-footer--([a-z]+)"/.exec(footerHtml)
   const hl = h?.[1] as HeaderLayout | undefined
   const fl = f?.[1] as FooterLayout | undefined
   return {
-    header: { layout: hl && HEADER_LAYOUTS.includes(hl) ? hl : "classic", sticky: !!h?.[2] },
-    footer: { layout: fl && FOOTER_LAYOUTS.includes(fl) ? fl : "simple" },
+    header: {
+      layout: hl && HEADER_LAYOUTS.includes(hl) ? hl : "classic",
+      sticky: !!h?.[2],
+      show_logo: !hasLogo || headerHtml.includes('class="site-logo"'),
+      show_title: !headerHtml || headerHtml.includes('class="site-title"'),
+    },
+    footer: {
+      layout: fl && FOOTER_LAYOUTS.includes(fl) ? fl : "simple",
+      show_copyright: !footerHtml || footerHtml.includes('class="site-footer__copy"'),
+    },
   }
 }
 
