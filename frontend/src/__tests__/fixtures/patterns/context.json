@@ -1,0 +1,145 @@
+{
+ "base_path": "",
+ "media_base": "/media/",
+ "tenant_slug": "acme",
+ "site_id": "s1",
+ "media": [
+  {
+   "id": "placeholder-scene-1",
+   "s3_key": "acme/s1/placeholder-scene-1.jpg",
+   "caption": ""
+  },
+  {
+   "id": "placeholder-scene-2",
+   "s3_key": "acme/s1/placeholder-scene-2.jpg",
+   "caption": ""
+  },
+  {
+   "id": "placeholder-scene-3",
+   "s3_key": "acme/s1/placeholder-scene-3.jpg",
+   "caption": ""
+  },
+  {
+   "id": "placeholder-scene-4",
+   "s3_key": "acme/s1/placeholder-scene-4.jpg",
+   "caption": ""
+  },
+  {
+   "id": "placeholder-scene-5",
+   "s3_key": "acme/s1/placeholder-scene-5.jpg",
+   "caption": ""
+  },
+  {
+   "id": "placeholder-scene-6",
+   "s3_key": "acme/s1/placeholder-scene-6.jpg",
+   "caption": ""
+  },
+  {
+   "id": "placeholder-person-1",
+   "s3_key": "acme/s1/placeholder-person-1.jpg",
+   "caption": ""
+  },
+  {
+   "id": "placeholder-person-2",
+   "s3_key": "acme/s1/placeholder-person-2.jpg",
+   "caption": ""
+  },
+  {
+   "id": "placeholder-person-3",
+   "s3_key": "acme/s1/placeholder-person-3.jpg",
+   "caption": ""
+  },
+  {
+   "id": "placeholder-person-4",
+   "s3_key": "acme/s1/placeholder-person-4.jpg",
+   "caption": ""
+  },
+  {
+   "id": "placeholder-logo-1",
+   "s3_key": "acme/s1/placeholder-logo-1.png",
+   "caption": ""
+  },
+  {
+   "id": "placeholder-logo-2",
+   "s3_key": "acme/s1/placeholder-logo-2.png",
+   "caption": ""
+  },
+  {
+   "id": "placeholder-logo-3",
+   "s3_key": "acme/s1/placeholder-logo-3.png",
+   "caption": ""
+  },
+  {
+   "id": "placeholder-logo-4",
+   "s3_key": "acme/s1/placeholder-logo-4.png",
+   "caption": ""
+  },
+  {
+   "id": "placeholder-logo-5",
+   "s3_key": "acme/s1/placeholder-logo-5.png",
+   "caption": ""
+  }
+ ],
+ "pages": [
+  {
+   "path": "about",
+   "title": "About"
+  },
+  {
+   "path": "services",
+   "title": "Services"
+  },
+  {
+   "path": "pricing",
+   "title": "Pricing"
+  },
+  {
+   "path": "contact",
+   "title": "Contact"
+  },
+  {
+   "path": "work",
+   "title": "Work"
+  }
+ ],
+ "posts": [
+  {
+   "slug": "spring-opening-hours",
+   "title": "Our spring opening hours",
+   "excerpt": "Longer evenings from April, and Saturday mornings are back.",
+   "published_at": "2026-03-28T09:00:00Z",
+   "featured_image_s3_key": "acme/s1/placeholder-scene-3.jpg"
+  },
+  {
+   "slug": "five-questions-to-ask",
+   "title": "Five questions to ask before you book",
+   "excerpt": "A short checklist so you know exactly what you are paying for.",
+   "published_at": "2026-03-12T09:00:00Z",
+   "featured_image_s3_key": "acme/s1/placeholder-scene-2.jpg"
+  },
+  {
+   "slug": "meet-the-new-team",
+   "title": "Meet the newest member of the team",
+   "excerpt": "Sam joins us after ten years in the trade.",
+   "published_at": "2026-02-20T09:00:00Z",
+   "featured_image_s3_key": "acme/s1/placeholder-scene-4.jpg"
+  }
+ ],
+ "events": [
+  {
+   "title": "Open studio afternoon",
+   "event_date": "2026-05-09",
+   "venue": "The studio"
+  },
+  {
+   "title": "Beginners' workshop",
+   "event_date": "2026-05-23",
+   "venue": "Community hall"
+  },
+  {
+   "title": "Summer market stall",
+   "event_date": "2026-06-13",
+   "venue": "Market square"
+  }
+ ]
+}

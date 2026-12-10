@@ -1,0 +1,33 @@
+{
+  "id": "blog-news-list",
+  "name": "News list",
+  "category": "blog",
+  "tags": [
+    "blog",
+    "news",
+    "posts",
+    "list",
+    "simple"
+  ],
+  "description": "A simple list of recent posts with dates and summaries.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "PostList",
+        "props": {
+          "id": "blog-news-list-1",
+          "heading": "News",
+          "count": 5,
+          "show_date": true,
+          "section": {
+            "width": "narrow"
+          }
+        }
+      }
+    ]
+  }
+}

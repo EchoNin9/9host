@@ -1,0 +1,64 @@
+{
+  "id": "faq-with-contact",
+  "name": "Questions, then a way to ask",
+  "category": "faq",
+  "tags": [
+    "questions",
+    "answers",
+    "contact",
+    "help"
+  ],
+  "description": "Three questions followed by a simple prompt to get in touch.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "FAQ",
+        "props": {
+          "id": "faq-with-contact-1",
+          "heading": "Good to know",
+          "items": [
+            {
+              "question": "Do I need to be home?",
+              "answer": "<p>Only for the first visit. After that, many customers leave us a key.</p>"
+            },
+            {
+              "question": "Do you bring your own equipment?",
+              "answer": "<p>Yes, everything we need, and we take it all away at the end of the day.</p>"
+            },
+            {
+              "question": "Can I change my booking?",
+              "answer": "<p>Of course. Give us a day’s notice and we will find another time.</p>"
+            }
+          ],
+          "section": {
+            "width": "narrow"
+          }
+        }
+      },
+      {
+        "type": "CallToAction",
+        "props": {
+          "id": "faq-with-contact-2",
+          "heading": "Still have a question?",
+          "text": "Send us a message and we will reply within one working day.",
+          "button": {
+            "label": "Email us",
+            "link": {
+              "kind": "external",
+              "url": "mailto:hello@example.com"
+            }
+          },
+          "layout": "boxed",
+          "tone": "plain",
+          "section": {
+            "width": "narrow"
+          }
+        }
+      }
+    ]
+  }
+}

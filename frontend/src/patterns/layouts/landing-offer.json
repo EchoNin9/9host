@@ -1,0 +1,22 @@
+{
+  "id": "landing-offer",
+  "name": "Landing page",
+  "category": "landing",
+  "tags": [
+    "landing",
+    "offer",
+    "campaign",
+    "sign up"
+  ],
+  "description": "One focused page for an offer or campaign: headline, benefits, proof, pricing and one action.",
+  "title": "Spring offer",
+  "meta_description": "Book before the end of the month and your first visit is free.",
+  "sections": [
+    "hero-brand-centred",
+    "features-three-icons",
+    "testimonials-single-brand",
+    "pricing-three-plans",
+    "faq-simple",
+    "cta-brand-split"
+  ]
+}

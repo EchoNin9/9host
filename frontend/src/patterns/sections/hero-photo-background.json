@@ -1,0 +1,44 @@
+{
+  "id": "hero-photo-background",
+  "name": "Headline over a photo",
+  "category": "hero",
+  "tags": [
+    "header",
+    "intro",
+    "image",
+    "background",
+    "full width"
+  ],
+  "description": "A full-width photo with a dark overlay and a centred headline.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "Hero",
+        "props": {
+          "id": "hero-photo-background-1",
+          "heading": "Made with care, built to last",
+          "subheading": "Hand-finished work for homes and small businesses across the area.",
+          "cta": {
+            "label": "Start a project",
+            "link": {
+              "kind": "page",
+              "path": "contact"
+            }
+          },
+          "section": {
+            "bg": "image",
+            "bg_image": {
+              "media_id": "placeholder-scene-6"
+            },
+            "width": "full",
+            "padding": "xl"
+          }
+        }
+      }
+    ]
+  }
+}

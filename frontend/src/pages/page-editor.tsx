@@ -10,6 +10,8 @@
  * button writes the status too and shares the same save path. Every PUT sends the
  * `updated_at` this editor last saw, so a save from another tab or user is a conflict the
  * owner resolves ("Reload theirs" / "Overwrite with mine"), never a silent overwrite.
+ * Patterns (T-54): the drawer opens with "Add a section" (and "Start from a layout" on an empty
+ * page), previewed in the site's own style; a new page with nothing on it offers layouts at once.
  */
 import { createUsePuck, Puck, type Data } from "@puckeditor/core"
 import "@puckeditor/core/puck.css"
@@ -43,11 +45,14 @@ import { SaveStatus } from "@/editor/save-status"
 import type { CanvasSiteColors } from "@/editor/canvas-colors"
 import { CanvasCss } from "@/editor/canvas-css"
 import { docSectionFonts, type SectionFonts } from "@/editor/section-fonts"
-import { BlockEnvContext, buildEnv, type BlockDoc, type BlockEnv } from "@/editor/block-env"
+import { BlockEnvContext, buildEnv, type BlockDoc, type BlockEnv, type MediaRow } from "@/editor/block-env"
 import { EditorDataContext, type EditorData } from "@/editor/editor-data"
 import { HOME_PAGE_PATH, siteLinkTargets } from "@/lib/link-targets"
 import { describeDocPath, makeBlockConfig, PUCK_UI, PUCK_VIEWPORTS, toDoc, toPuckData, type EditorMetadata } from "@/editor/puck-config"
 import { allowedList, BlockPicker, V1_BLOCKS } from "@/editor/block-picker"
+import { PatternContext, PatternLauncher, type PatternSetup } from "@/editor/pattern-insert"
+import { previewCss } from "@/editor/style-form"
+import { uploadPlaceholder } from "@/patterns/placeholder-media"
 
 interface Loaded {
   doc: BlockDoc
@@ -61,6 +66,10 @@ interface Loaded {
   colors: CanvasSiteColors | null
   /** Blocks the picker offers: the pinned template version's allowed_blocks (T-52). */
   allowedBlocks: string[]
+  /** Site style CSS for pattern previews (T-54), placed after the template stylesheet. */
+  styleCss: string
+  /** A page with no blocks that was never saved from the block editor: offer layouts on open. */
+  offerLayout: boolean
 }
 
 interface Actions {
@@ -183,6 +192,11 @@ function useEditorLoad(siteId: string, pagePath: string, enabled: boolean, siteN
       const linkTargets = siteLinkTargets(pages, { blog: posts.length > 0, events: events.length > 0, gallery: media.length > 0 })
       const data: EditorData = { siteId, pages, posts, media: mediaRows, linkTargets }
       const env = buildEnv({ basePath: "", mediaBase: null, tenantSlug, siteId, media: mediaRows, pages, posts, events, editing: true })
+      // Same renderer resolution as the Site style panel (T-46b): base_renderer, else the template slug.
+      const renderer = siteDetail?.base_renderer || siteDetail?.template_id || "business-generic"
+      const styleCss = siteDetail?.style
+        ? previewCss(siteDetail.style as Record<string, string>, null, renderer)
+        : previewCss(null, (siteDetail?.branding as Record<string, unknown> | undefined) ?? null, renderer)
       if (!cancelled)
         setState({
           loaded: {
@@ -194,6 +208,8 @@ function useEditorLoad(siteId: string, pagePath: string, enabled: boolean, siteN
             env,
             colors,
             allowedBlocks: allowedList(siteDetail?.allowed_blocks) ?? V1_BLOCKS,
+            styleCss,
+            offerLayout: doc.content.length === 0 && !page?.doc,
           },
         })
     })().catch(() => !cancelled && setState({ error: "Could not load the page" }))
@@ -246,6 +262,18 @@ function Editor({ siteId, pagePath, templateSlug, templateVersion, loaded, backT
 }) {
   const { api } = useTenantScope()
   const config = useMemo(() => makeBlockConfig(), [])
+  // Sample images a pattern insert added to the site's media (T-54): shown on the canvas and in pickers.
+  const [addedMedia, setAddedMedia] = useState<MediaRow[]>([])
+  const env = useMemo<BlockEnv>(() => {
+    if (!addedMedia.length) return loaded.env
+    const media = new Map(loaded.env.media)
+    for (const m of addedMedia) media.set(m.id, m)
+    return { ...loaded.env, media }
+  }, [loaded.env, addedMedia])
+  const editorData = useMemo<EditorData>(
+    () => (addedMedia.length ? { ...loaded.data, media: [...loaded.data.media, ...addedMedia] } : loaded.data),
+    [loaded.data, addedMedia]
+  )
   const initial = useMemo(() => toPuckData(loaded.doc), [loaded.doc])
   const dataRef = useRef<Data>(initial)
   // Refs, not state: the autosaver's save callback is created once and must see the latest.
@@ -404,11 +432,28 @@ function Editor({ siteId, pagePath, templateSlug, templateVersion, loaded, backT
         </PuckCanvasCss>
       ),
       headerActions: () => <HeaderActions />,
-      drawer: () => <BlockPicker allowed={allowedBlocks} />,
+      drawer: () => (
+        <>
+          <PatternLauncher />
+          <BlockPicker allowed={allowedBlocks} />
+        </>
+      ),
     }),
     [cssHref, colors, allowedBlocks]
   )
-  const metadata = useMemo<EditorMetadata>(() => ({ media: loaded.data.media }), [loaded.data.media])
+  const metadata = useMemo<EditorMetadata>(() => ({ media: editorData.media }), [editorData.media])
+  const patternSetup = useMemo<PatternSetup>(
+    () => ({
+      allowed: allowedBlocks,
+      env,
+      style: { cssHref, css: loaded.styleCss },
+      media: editorData.media as { id: string; s3_key?: string }[],
+      upload: uploadPlaceholder(api, siteId),
+      onMediaAdded: (rows) => setAddedMedia((m) => [...m, ...rows]),
+      offerLayoutOnOpen: loaded.offerLayout,
+    }),
+    [allowedBlocks, env, cssHref, loaded.styleCss, editorData.media, api, siteId, loaded.offerLayout]
+  )
   const actions: Actions = {
     backTo,
     status,
@@ -428,8 +473,9 @@ function Editor({ siteId, pagePath, templateSlug, templateVersion, loaded, backT
 
   return (
     <ActionsContext.Provider value={actions}>
-      <EditorDataContext.Provider value={loaded.data}>
-        <BlockEnvContext.Provider value={loaded.env}>
+      <PatternContext.Provider value={patternSetup}>
+      <EditorDataContext.Provider value={editorData}>
+        <BlockEnvContext.Provider value={env}>
           <div className="flex h-svh flex-col">
             {message && (
               <Notice
@@ -495,6 +541,7 @@ function Editor({ siteId, pagePath, templateSlug, templateVersion, loaded, backT
           </div>
         </BlockEnvContext.Provider>
       </EditorDataContext.Provider>
+      </PatternContext.Provider>
     </ActionsContext.Provider>
   )
 }

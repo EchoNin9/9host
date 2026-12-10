@@ -1,0 +1,88 @@
+{
+  "id": "pricing-two-plans-faq",
+  "name": "Two plans with questions",
+  "category": "pricing",
+  "tags": [
+    "prices",
+    "plans",
+    "faq",
+    "questions"
+  ],
+  "description": "Two plans and a few common questions about payment.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "PricingTable",
+        "props": {
+          "id": "pricing-two-plans-faq-1",
+          "heading": "Pricing",
+          "plans": [
+            {
+              "name": "Pay as you go",
+              "price": "$60",
+              "period": "per hour",
+              "features": [
+                "No commitment",
+                "Book any time",
+                "Invoice after each visit"
+              ],
+              "button": {
+                "label": "Book a visit",
+                "link": {
+                  "kind": "page",
+                  "path": "contact"
+                }
+              }
+            },
+            {
+              "name": "Monthly",
+              "price": "$200",
+              "period": "per month",
+              "features": [
+                "Four hours a month",
+                "Priority booking",
+                "Unused hours roll over once"
+              ],
+              "button": {
+                "label": "Start monthly",
+                "link": {
+                  "kind": "page",
+                  "path": "contact"
+                }
+              },
+              "highlighted": true
+            }
+          ]
+        }
+      },
+      {
+        "type": "FAQ",
+        "props": {
+          "id": "pricing-two-plans-faq-2",
+          "heading": "Questions about pricing",
+          "items": [
+            {
+              "question": "Do you charge for quotes?",
+              "answer": "<p>No. Quotes and first visits are free.</p>"
+            },
+            {
+              "question": "How do I pay?",
+              "answer": "<p>By card or bank transfer. We send an invoice when the work is finished.</p>"
+            },
+            {
+              "question": "Can I cancel the monthly plan?",
+              "answer": "<p>Yes, at any time. Just let us know before your next month starts.</p>"
+            }
+          ],
+          "section": {
+            "width": "narrow"
+          }
+        }
+      }
+    ]
+  }
+}

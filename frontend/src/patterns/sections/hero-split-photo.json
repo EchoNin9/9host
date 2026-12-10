@@ -1,0 +1,50 @@
+{
+  "id": "hero-split-photo",
+  "name": "Headline beside a photo",
+  "category": "hero",
+  "tags": [
+    "header",
+    "intro",
+    "image",
+    "split"
+  ],
+  "description": "Headline and button on one side, a photo on the other. Stacks on phones.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "Hero",
+        "props": {
+          "id": "hero-split-photo-1",
+          "heading": "Friendly, reliable help when you need it",
+          "subheading": "Booked online in a minute, done by people who care about the details.",
+          "image": {
+            "media_id": "placeholder-scene-1"
+          },
+          "cta": {
+            "label": "Book a visit",
+            "link": {
+              "kind": "page",
+              "path": "contact"
+            }
+          },
+          "cta2": {
+            "label": "How it works",
+            "link": {
+              "kind": "page",
+              "path": "about"
+            }
+          },
+          "align": "left",
+          "layout": "split-right",
+          "section": {
+            "width": "wide"
+          }
+        }
+      }
+    ]
+  }
+}

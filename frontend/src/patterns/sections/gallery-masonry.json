@@ -1,0 +1,51 @@
+{
+  "id": "gallery-masonry",
+  "name": "Photo wall",
+  "category": "gallery",
+  "tags": [
+    "portfolio",
+    "work",
+    "photos",
+    "masonry"
+  ],
+  "description": "Photos at their natural shape, arranged like a wall.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "Gallery",
+        "props": {
+          "id": "gallery-masonry-1",
+          "items": [
+            {
+              "media_id": "placeholder-scene-2"
+            },
+            {
+              "media_id": "placeholder-person-1"
+            },
+            {
+              "media_id": "placeholder-scene-4"
+            },
+            {
+              "media_id": "placeholder-scene-6"
+            },
+            {
+              "media_id": "placeholder-person-3"
+            },
+            {
+              "media_id": "placeholder-scene-1"
+            }
+          ],
+          "columns": 3,
+          "layout": "masonry",
+          "section": {
+            "width": "wide"
+          }
+        }
+      }
+    ]
+  }
+}

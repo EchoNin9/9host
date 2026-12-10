@@ -1,0 +1,51 @@
+{
+  "id": "about-mission-values",
+  "name": "Mission and values",
+  "category": "about",
+  "tags": [
+    "mission",
+    "values",
+    "columns",
+    "text"
+  ],
+  "description": "Two columns: what you do and why, then what customers can expect.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "Columns",
+        "props": {
+          "id": "about-mission-values-1",
+          "count": 2,
+          "col_0": [
+            {
+              "type": "RichText",
+              "props": {
+                "id": "about-mission-values-1-01",
+                "html": "<h2>What we are here for</h2><p>To make good, honest work easy to find. We keep our prices clear, our promises small, and our standards high.</p>"
+              }
+            }
+          ],
+          "col_1": [
+            {
+              "type": "RichText",
+              "props": {
+                "id": "about-mission-values-1-11",
+                "html": "<h3>What you can expect</h3><ul><li>A reply within one working day</li><li>A written quote before any work starts</li><li>The same people from start to finish</li><li>A follow-up call when the job is done</li></ul>"
+              }
+            }
+          ],
+          "section": {
+            "bg": "tint",
+            "width": "wide",
+            "padding": "lg"
+          },
+          "col_2": []
+        }
+      }
+    ]
+  }
+}
