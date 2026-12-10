@@ -189,7 +189,9 @@ function MenuRow(p: RowProps) {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
     const y = (e.clientY - r.top) / (r.height || 1)
     const draggedIsGroup = !!locate(state, p.dragging)?.item.children
-    setOver(group && !draggedIsGroup && y > 0.5 ? "into" : y < 0.5 ? "before" : "after")
+    // On a dropdown row the middle third drops into it; the top and bottom thirds go before / after.
+    const into = group && !draggedIsGroup && y > 1 / 3 && y < 2 / 3
+    setOver(into ? "into" : y < 0.5 ? "before" : "after")
   }
   const drop = (e: DragEvent) => {
     e.preventDefault()
@@ -221,26 +223,29 @@ function MenuRow(p: RowProps) {
           p.dragging === item.id && "opacity-50",
         )}
       >
-        <button
-          type="button"
+        {/* A span, not a <button>: Firefox won't start a drag from a button. */}
+        <span
+          role="button"
+          tabIndex={disabled ? -1 : 0}
           draggable={!disabled}
-          disabled={disabled}
+          aria-disabled={disabled || undefined}
           aria-label={`Reorder ${handleName}`}
           aria-describedby="menu-handle-help"
           onKeyDown={onHandleKey}
           onDragStart={(e) => {
             e.dataTransfer.effectAllowed = "move"
-            e.dataTransfer.setData("text/plain", item.id)
+            // A private type: dropping on a text field outside the list inserts nothing.
+            e.dataTransfer.setData("application/x-9host-menu-item", item.id)
             const row = (e.currentTarget as HTMLElement).closest("li")
             if (row) e.dataTransfer.setDragImage(row, 16, 16)
             p.onDragStart(item.id)
           }}
           onDragEnd={p.onDragEnd}
           data-menu-handle={item.id}
-          className="mt-1 flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring active:cursor-grabbing disabled:cursor-not-allowed"
+          className="mt-1 flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring active:cursor-grabbing aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
         >
           <GripVertical className="size-4" />
-        </button>
+        </span>
 
         <div className="min-w-0 flex-1 basis-48 space-y-1.5">
           <div className="flex items-center gap-2">
@@ -366,7 +371,13 @@ function MenuRow(p: RowProps) {
             size="icon"
             className={cn(iconBtn, "hover:text-destructive", broken && "text-destructive")}
             disabled={disabled}
-            onClick={() => p.onChange(remove(state, item.id), `${name} removed${group ? " with its dropdown items" : ""}.`)}
+            onClick={() =>
+              p.onChange(
+                remove(state, item.id),
+                `${name} removed${group ? " with its dropdown items" : ""}.`,
+                loc.list[loc.index + 1]?.id ?? loc.list[loc.index - 1]?.id ?? loc.parent?.id ?? "add",
+              )
+            }
             aria-label={`Remove ${handleName}`}
             title={group ? "Remove, with its dropdown items" : "Remove from the menu"}
           >
@@ -418,7 +429,16 @@ function AddItemForm({
       <div className="grid gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
         <div className="grid gap-1.5">
           <Label htmlFor="menu-add-kind">Add</Label>
-          <NativeSelect id="menu-add-kind" value={kind} disabled={disabled} onChange={(e) => setKind(e.target.value as AddKind)}>
+          <NativeSelect
+            id="menu-add-kind"
+            data-menu-focus="add"
+            value={kind}
+            disabled={disabled}
+            onChange={(e) => {
+              setKind(e.target.value as AddKind)
+              setPath("")
+            }}
+          >
             <option value="page">A page</option>
             <option value="home">Home page</option>
             <option value="blog">Blog</option>
@@ -523,7 +543,10 @@ export function SiteMenuPanel({
   // serialized body, so a new object with the same content doesn't refetch.
   const preview = useChromePreview(site.id, errors.length ? null : { nav: payload })
   const entries = preview.data?.nav ?? null
-  const byItem = useMemo(() => (menu ? listedPreview(menu, entries) : new Map()), [menu, entries])
+  // Broken / title badges come only from a preview of exactly this menu: an older one is
+  // index-aligned with older items.
+  const current = preview.dataKey === JSON.stringify({ nav: payload })
+  const byItem = useMemo(() => (menu && current ? listedPreview(menu, entries) : new Map()), [menu, entries, current])
   const autoEntries = (entries ?? []).filter((e) => e.source === "auto")
 
   const titles = useMemo(() => {
@@ -540,8 +563,11 @@ export function SiteMenuPanel({
     setSavedAt(null)
     setError(null)
     if (message) setAnnounce(message)
+    // Keep keyboard focus: the moved / neighbouring item's handle, else a named control.
     if (focusId)
-      requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(`[data-menu-handle="${focusId}"]`)?.focus())
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>(`[data-menu-handle="${focusId}"], [data-menu-focus="${focusId}"]`)?.focus(),
+      )
   }, [])
 
   const save = async () => {
@@ -581,7 +607,7 @@ export function SiteMenuPanel({
                   type="button"
                   variant="outline"
                   disabled={disabled}
-                  onClick={() => change(null, "Menu reset to automatic. Save to apply.")}
+                  onClick={() => change(null, "Menu reset to automatic. Save to apply.", "customise")}
                 >
                   <RotateCcw />
                   Reset to automatic
@@ -622,7 +648,15 @@ export function SiteMenuPanel({
                 )}
               </ul>
               {canEdit && (
-                <Button type="button" onClick={() => change(fromAutoEntries(autoEntries), "Menu copied. You can now reorder, rename and group items.")} disabled={!preview.data}>
+                <Button
+                  type="button"
+                  data-menu-focus="customise"
+                  onClick={() => {
+                    const next = fromAutoEntries(autoEntries)
+                    change(next, "Menu copied. You can now reorder, rename and group items.", next.items[0]?.id ?? "add")
+                  }}
+                  disabled={!preview.data}
+                >
                   <Wand2 />
                   Customise menu
                 </Button>

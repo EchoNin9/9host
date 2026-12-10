@@ -36,6 +36,7 @@ import {
   headerFrom,
   overridePayload,
   sameOverride,
+  sparseLink,
   SOCIAL_KEYS,
   templateChromeFromHtml,
   withKey,
@@ -224,7 +225,7 @@ function LinksEditor({
         <ul className="space-y-2">
           {links.map((l, i) => {
             const p = `${path}[${i}]`
-            const err = [...errors].filter(([k]) => k.startsWith(p)).map(([, v]) => friendly(v))
+            const err = [...errors].filter(([k]) => k === p || k.startsWith(`${p}.`)).map(([, v]) => friendly(v))
             return (
               <li key={i} className={cn("grid gap-2 rounded-lg border bg-background p-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]", err.length && "border-destructive/60")}>
                 <Input
@@ -237,7 +238,7 @@ function LinksEditor({
                   onChange={(e) => set(i, { ...l, label: e.target.value })}
                   className="h-9"
                 />
-                <LinkPicker value={l.link} onChange={(link) => set(i, { ...l, link })} />
+                <LinkPicker value={l.link} onChange={(link) => set(i, { ...l, link: sparseLink(link) })} />
                 <Button
                   type="button"
                   variant="ghost"

@@ -93,11 +93,12 @@ export interface PreviewError {
 export function useChromePreview(siteId: string, body: SiteChromeBody | null, delay = 300) {
   const { api } = useTenantScope()
   const key = body === null ? null : JSON.stringify(body)
-  const [state, setState] = useState<{ data: ChromePreviewResponse | null; error: PreviewError | null; key: string | null }>({
-    data: null,
-    error: null,
-    key: null,
-  })
+  const [state, setState] = useState<{
+    data: ChromePreviewResponse | null
+    error: PreviewError | null
+    key: string | null
+    dataKey: string | null
+  }>({ data: null, error: null, key: null, dataKey: null })
   const seq = useRef(0)
 
   useEffect(() => {
@@ -107,9 +108,10 @@ export function useChromePreview(siteId: string, body: SiteChromeBody | null, de
       const token = await getToken()
       const r = await fetchChromePreview(api, token, siteId, JSON.parse(key)).catch(() => null)
       if (n !== seq.current) return
-      if (r?.ok) setState({ data: r.data, error: null, key })
+      if (r?.ok) setState({ data: r.data, error: null, key, dataKey: key })
       else
         setState((s) => ({
+          ...s,
           data: s.data,
           error: { message: r?.error ?? "Preview unavailable", path: (r && !r.ok && r.path) || "" },
           key,
@@ -118,5 +120,5 @@ export function useChromePreview(siteId: string, body: SiteChromeBody | null, de
     return () => clearTimeout(t)
   }, [api, siteId, key, delay])
 
-  return { data: state.data, error: state.error, loading: key !== null && key !== state.key }
+  return { data: state.data, error: state.error, loading: key !== null && key !== state.key, dataKey: state.dataKey }
 }

@@ -59,7 +59,7 @@ export const FOOTER_DEFAULTS = { layout: "simple", show_copyright: true } as con
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
 
-function sparseLink(raw: unknown): BlockLink | null {
+export function sparseLink(raw: unknown): BlockLink | null {
   if (!isObj(raw) || typeof raw.kind !== "string") return null
   const kind = raw.kind as BlockLink["kind"]
   if (kind === "page" || kind === "post") return { kind, path: typeof raw.path === "string" ? raw.path : "" }

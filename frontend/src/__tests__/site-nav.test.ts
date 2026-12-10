@@ -150,7 +150,7 @@ describe("nesting (one dropdown level)", () => {
     const s = fromNav({ items: [{ link: page("about") }, { link: page("team") }] })
     const out = indent(s, s.items[1].id, { "page:about": "About" })
     expect(navPayload(out).items).toEqual([
-      { label: "About", children: [{ label: "About", link: page("about") }, { link: page("team") }] },
+      { label: "About", children: [{ link: page("about") }, { link: page("team") }] },
     ])
   })
 
@@ -203,6 +203,25 @@ describe("nesting (one dropdown level)", () => {
     const tops = Array.from({ length: NAV_LIMITS.items - 1 }, (_, i) => ({ link: page(`t${i}`) }))
     const full = fromNav({ items: [{ label: "G", children: [{ link: page("c") }] }, ...tops] })
     expect(canOutdent(full, full.items[0].children![0].id)).toBe(false)
+  })
+})
+
+describe("nesting never builds an unsaveable menu", () => {
+  it("cuts a long page title to the 60-character label limit", () => {
+    const s = fromNav({ items: [{ link: page("about") }, { link: page("team") }] })
+    const out = indent(s, s.items[1].id, { "page:about": "A".repeat(80) })
+    expect(navPayload(out).items[0]).toMatchObject({ label: "A".repeat(60) })
+    expect(navErrors(out)).toEqual([])
+  })
+
+  it("refuses to nest under a link at 60 items in total", () => {
+    const groups = Array.from({ length: 6 }, (_, g) => ({
+      label: `G${g}`,
+      children: Array.from({ length: 8 }, (_, i) => ({ link: page(`g${g}c${i}`) })),
+    }))
+    const links = Array.from({ length: 6 }, (_, i) => ({ link: page(`l${i}`) }))
+    const s = fromNav({ items: [...groups, ...links] }) // 54 + 6 = 60
+    expect(canIndent(s, s.items[7].id)).toBe(false)
   })
 })
 

@@ -172,7 +172,7 @@ describe("site with a custom menu", () => {
       {
         label: "About",
         children: [
-          { label: "About", link: { kind: "page", path: "about" } },
+          { link: { kind: "page", path: "about" } },
           { label: "Shop", link: { kind: "external", url: "https://shop.example.com" } },
         ],
       },
@@ -240,7 +240,19 @@ describe("site with a custom menu", () => {
     expect(await screen.findByText(/Page deleted/)).toBeTruthy()
     const row = screen.getByText(/Page deleted/).closest("li")!
     fireEvent.click(within(row).getByRole("button", { name: /^Remove / }))
-    await waitFor(() => expect(screen.queryByText(/Page deleted/)).toBeNull())
+    // the badge doesn't move to the item that took its place, and focus goes to that item's handle
+    expect(screen.queryByText(/Page deleted/)).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(handle("About")))
+  })
+
+  it("the add form forgets the page when the type changes (no post with a page's path)", async () => {
+    api.fetchSite.mockResolvedValue(site({ nav }))
+    renderPage()
+    await screen.findByRole("button", { name: "Reorder Shop" })
+    fireEvent.change(screen.getByLabelText("Page"), { target: { value: "contact" } })
+    fireEvent.change(screen.getByLabelText("Add"), { target: { value: "post" } })
+    fireEvent.change(screen.getByLabelText("Label"), { target: { value: "News" } })
+    expect((screen.getByRole("button", { name: "Add to menu" }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it("Reset to automatic removes the custom nav (null)", async () => {

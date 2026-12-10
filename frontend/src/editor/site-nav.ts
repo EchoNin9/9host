@@ -279,7 +279,9 @@ export function canIndent(state: MenuState, id: string): boolean {
   const loc = locate(state, id)
   if (!loc || loc.parent || loc.item.children || loc.index === 0) return false
   const prev = state.items[loc.index - 1]
-  return !prev.children || prev.children.length < NAV_LIMITS.children
+  // Nesting under a link adds one item (its link moves into a first child): keep the 60 total.
+  if (!prev.children) return totalItems(state) < NAV_LIMITS.total
+  return prev.children.length < NAV_LIMITS.children
 }
 
 export function canOutdent(state: MenuState, id: string): boolean {
@@ -302,14 +304,16 @@ export function indent(state: MenuState, id: string, titles: Record<string, stri
       prev.children.push(loc.item)
       return
     }
-    const label =
-      collapseLabel(prev.label) || titles[refKey(prev.link)] || AUTO_LABELS[prev.link!.kind] || prev.link?.path || "Menu"
+    // The dropdown needs a label: the parent's own, else its page title (cut to the 60-character
+    // limit). The first child keeps the parent's label as it was, so a blank one still follows the page.
+    const derived = titles[refKey(prev.link)] || AUTO_LABELS[prev.link!.kind] || prev.link?.path || "Menu"
+    const label = collapseLabel(prev.label) || [...collapseLabel(derived)].slice(0, NAV_LIMITS.label).join("").trim() || "Menu"
     items[loc.index - 1] = {
       id: prev.id,
       label,
       link: null,
       hidden: prev.hidden,
-      children: [{ id: newId(), label, link: prev.link, hidden: false }, loc.item],
+      children: [{ id: newId(), label: prev.label, link: prev.link, hidden: false }, loc.item],
     }
   })
 }
