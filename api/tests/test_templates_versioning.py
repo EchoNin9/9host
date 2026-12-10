@@ -12,6 +12,7 @@ import sys
 import pytest
 
 from blocks import DocValidationError
+from blocks.catalog import T50_BLOCKS, V1_BLOCKS
 from publish_handler import _compile_inputs
 from site_compiler import compile_site
 from template_schema import validate_allowed_blocks, validate_page_presets, validate_tokens, validate_version
@@ -131,6 +132,10 @@ class CountingStore(InMemoryTenantStore):
         super()._set_attrs_if_exists(pk, sk, attrs)
 
 
+NO_WRITES = {"heads_created": 0, "heads_updated": 0, "versions_created": 0, "token_versions_created": 0,
+             "release_versions_created": 0}
+
+
 def test_seed_migrates_legacy_heads_once():
     store = CountingStore()
     for t in seed_templates.TEMPLATES:  # prod today: legacy heads, possibly superadmin-edited
@@ -138,17 +143,20 @@ def test_seed_migrates_legacy_heads_once():
                     "name": "Edited", "tier_required": t["tier_required"], "components": t["components"]})
     store.writes.clear()
 
-    assert seed_templates.seed(store, dry_run=True) == {"heads_created": 0, "heads_updated": 5, "versions_created": 5,
-                                                         "token_versions_created": 5}
+    planned = {"heads_created": 0, "heads_updated": 5, "versions_created": 5, "token_versions_created": 5,
+               "release_versions_created": 5}
+    assert seed_templates.seed(store, dry_run=True) == planned
     assert store.writes == []
 
     counts = seed_templates.seed(store)
-    assert counts == {"heads_created": 0, "heads_updated": 5, "versions_created": 5, "token_versions_created": 5}
-    assert len(store.writes) == 20  # + V0002 and its head latest_version (T-47)
+    assert counts == planned
+    # per template: head SET, V0001, V0002 (T-47 tokens) + latest_version SET, V0003 (T-50 blocks) + latest_version SET
+    assert len(store.writes) == 30
     assert all(pk == "TENANT#_platform" and sk.startswith("TEMPLATE#") for pk, sk in store.items)
     head = store.get_template("personal-tech")
     assert head["name"] == "Edited"  # never overwritten
-    assert (head["base_renderer"], head["latest_version"], head["published_version"]) == ("personal-tech", 2, 1)
+    # V0002 (T-47 tokens) and V0003 (T-50 blocks) are appended but not published: a superadmin publishes them.
+    assert (head["base_renderer"], head["latest_version"], head["published_version"]) == ("personal-tech", 3, 1)
     v1 = store.get_template_version("personal-tech", 1)
     presets = {p: json.loads(d) for p, d in v1["page_presets"].items()}
     assert sorted(presets) == ["_home", "about", "contact", "projects"]  # "blog" is compiler-generated
@@ -156,19 +164,17 @@ def test_seed_migrates_legacy_heads_once():
     validate_page_presets(presets)
 
     store.writes.clear()
-    assert seed_templates.seed(store) == {"heads_created": 0, "heads_updated": 0, "versions_created": 0,
-                                          "token_versions_created": 0}
+    assert seed_templates.seed(store) == NO_WRITES
     assert store.writes == []
 
 
 def test_seed_creates_missing_templates_and_is_idempotent_on_dynamodb(dynamodb_table):
     store = DynamoDBTenantStore(dynamodb_table)
     assert seed_templates.seed(store) == {"heads_created": 5, "heads_updated": 0, "versions_created": 5,
-                                          "token_versions_created": 5}
+                                          "token_versions_created": 5, "release_versions_created": 5}
     before = sorted(json.dumps(i, default=str, sort_keys=True) for i in dynamodb_table.scan()["Items"])
-    assert len(before) == 15
-    assert seed_templates.seed(store) == {"heads_created": 0, "heads_updated": 0, "versions_created": 0,
-                                          "token_versions_created": 0}
+    assert len(before) == 20  # 5 heads, 5 x V0001, 5 x V0002 (tokens), 5 x V0003 (T-50 blocks)
+    assert seed_templates.seed(store) == NO_WRITES
     assert sorted(json.dumps(i, default=str, sort_keys=True) for i in dynamodb_table.scan()["Items"]) == before
 
 
@@ -444,3 +450,100 @@ def test_site_base_renderer_matches_publish_resolution():
         assert type(_renderer_for(template)) is type(get_renderer(renderer_slug(template)))
     assert renderer_slug({"slug": "unknown"}) == DEFAULT_TEMPLATE
     assert renderer_slug({"slug": "x", "base_renderer": " Musician-Band "}) == "musician-band"
+
+# ---------------------------------------------------------------------------
+# Seed: T-50 block release (lead decision on JIN-83: allowed_blocks is an explicit allowlist)
+# ---------------------------------------------------------------------------
+
+def test_seed_v0001_and_v0002_allow_the_v1_blocks_and_v0003_adds_the_t50_blocks():
+    store = InMemoryTenantStore()
+    seed_templates.seed(store, now="2026-12-09T00:00:00+00:00")
+    for t in seed_templates.TEMPLATES:
+        v1, v2, v3 = (store.get_template_version(t["slug"], n) for n in (1, 2, 3))
+        # V0001 is what stage and prod already store; V0002 (T-47) is what the develop seed wrote
+        # before this change, so a fresh environment matches both.
+        assert list(v1["allowed_blocks"]) == list(V1_BLOCKS)
+        assert list(v2["allowed_blocks"]) == list(V1_BLOCKS) and v2["tokens_schema"] == 2
+        assert v3["allowed_blocks"] == {**{b: True for b in V1_BLOCKS}, **{b: True for b in T50_BLOCKS}}
+        # Everything else is the V0002 row unchanged: tokens, tokens_schema and legacy chrome (ADR-0004 §0, §3.2).
+        same = {k: v for k, v in v2.items() if k not in ("allowed_blocks", "version")}
+        assert {k: v for k, v in v3.items() if k not in ("allowed_blocks", "version")} == same
+        assert v3["tokens"] == v2["tokens"] and v3["tokens"] and "layout" not in v3["header"]
+        head = store.get_template(t["slug"])
+        assert (head["latest_version"], head["published_version"]) == (3, 1)
+
+
+def test_seed_release_copies_the_latest_superadmin_version_verbatim():
+    store = InMemoryTenantStore()
+    seed_templates.seed(store)
+    slug = "musician-band"
+    # A superadmin version after the seed already lists the blocks: nothing more is written.
+    assert seed_templates.seed(store) == NO_WRITES
+    # Prod-like: V0001 exists, then a superadmin V0002 with tokens and a dense header, no T-50 blocks.
+    store2 = InMemoryTenantStore()
+    for t in seed_templates.TEMPLATES:
+        store2.put_template_head(t["slug"], {"name": t["name"], "latest_version": 1, "published_version": 1,
+                                             "base_renderer": t["slug"]})
+        store2.put_template_version(t["slug"], seed_templates.v1_version(t, "2026-01-01"), n=1)
+    custom = validate_version({"tokens": {"primary": "#ff0000"}, "allowed_blocks": ["Hero", "RichText"],
+                               "header": {"layout": "centered"}})
+    custom["page_presets"] = {}
+    custom["created_at"] = "2026-06-01"
+    assert store2.put_template_version(slug, custom) == 2
+    store2.update_template_head(slug, {"published_version": 2})
+    counts = seed_templates.seed(store2, now="2026-12-09")
+    assert counts["release_versions_created"] == 5 and counts["versions_created"] == 0
+    v3 = store2.get_template_version(slug, 3)
+    assert v3["allowed_blocks"] == {"Hero": True, "RichText": True, **{b: True for b in T50_BLOCKS}}
+    assert v3["tokens"] == {"primary": "#ff0000"} and v3["header"] == custom["header"]
+    assert v3["created_at"] == "2026-12-09"
+    assert store2.get_template_version(slug, 2)["allowed_blocks"] == {"Hero": True, "RichText": True}  # untouched
+    head = store2.get_template(slug)
+    assert (head["latest_version"], head["published_version"]) == (3, 2)
+
+
+def test_seed_release_never_re_adds_blocks_a_superadmin_removed():
+    store = InMemoryTenantStore()
+    seed_templates.seed(store)
+    slug = "personal-tech"
+    v3 = store.get_template_version(slug, 3)
+    trimmed = {k: v for k, v in v3.items() if k != "version"}
+    trimmed["allowed_blocks"] = {b: True for b in V1_BLOCKS}  # superadmin dropped every T-50 block
+    assert store.put_template_version(slug, trimmed) == 4
+    assert seed_templates.seed(store) == NO_WRITES
+    assert store.get_template(slug)["latest_version"] == 4
+
+
+def test_seed_release_keeps_the_meaning_of_an_empty_allowlist():
+    store = InMemoryTenantStore()
+    for t in seed_templates.TEMPLATES:
+        store.put_template_head(t["slug"], {"name": t["name"], "latest_version": 2, "published_version": 1,
+                                            "base_renderer": t["slug"]})
+        store.put_template_version(t["slug"], seed_templates.v1_version(t, "2026-01-01"), n=1)
+        v = seed_templates.v2_version(t, "2026-01-02")
+        v["allowed_blocks"] = {}  # a superadmin's latest version with an empty allowlist
+        store.put_template_version(t["slug"], v, n=2)
+    assert seed_templates.seed(store) == NO_WRITES
+    assert all(store.get_template(t["slug"])["latest_version"] == 2 for t in seed_templates.TEMPLATES)
+
+
+def test_seed_release_recovers_from_a_partial_earlier_run(store, capsys):
+    """V0002 written but the run died before moving the head (head still at 1): the release must
+    write V0003 explicitly and move the head, not compute head + 1 = 2 and abort the seed."""
+    for t in seed_templates.TEMPLATES:
+        store.put_template_head(t["slug"], {"name": t["name"], "latest_version": 1, "published_version": 1,
+                                            "base_renderer": t["slug"]})
+        store.put_template_version(t["slug"], seed_templates.v1_version(t, "2026-01-01"), n=1)
+        store.put_template_version(t["slug"], seed_templates.v2_version(t, "2026-01-02"), n=2)
+    planned = seed_templates.seed(store, dry_run=True)
+    assert planned["release_versions_created"] == 5 and planned["token_versions_created"] == 0
+    assert "V0003 (V0002 + T-50 blocks)" in capsys.readouterr().out
+    counts = seed_templates.seed(store, now="2026-12-10")
+    assert counts == {**NO_WRITES, "release_versions_created": 5}
+    for t in seed_templates.TEMPLATES:
+        v2, v3 = store.get_template_version(t["slug"], 2), store.get_template_version(t["slug"], 3)
+        assert v3["allowed_blocks"] == {**v2["allowed_blocks"], **{b: True for b in T50_BLOCKS}}
+        assert v3["tokens"] == v2["tokens"] and v3["created_at"] == "2026-12-10"
+        head = store.get_template(t["slug"])
+        assert (head["latest_version"], head["published_version"]) == (3, 1)
+    assert seed_templates.seed(store) == NO_WRITES

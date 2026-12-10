@@ -12,7 +12,7 @@ import pathlib
 
 import pytest
 
-from blocks.catalog import BLOCKS, SLOTS
+from blocks.catalog import SLOTS, V1_BLOCKS
 from templates import TEMPLATE_RENDERERS
 from tenant_store import DynamoDBTenantStore
 
@@ -98,7 +98,7 @@ def test_blocks_fixture_uses_every_v1_block_and_home(slug):
     assert snap.site["editor"] == "blocks"
     assert any(p["path"] == "_home" for p in snap.pages)
     used = {t for p in snap.pages if p.get("doc") for t in _block_types(json.loads(p["doc"])["content"])}
-    assert used == set(BLOCKS)
+    assert used == set(V1_BLOCKS)  # the frozen v1 corpus; T-50+ blocks have their own goldens
 
 
 def test_check_cli_passes():

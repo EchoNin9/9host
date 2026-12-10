@@ -239,15 +239,38 @@ def obj(fields: dict[str, Validator], nullable: bool = True) -> Validator:
     return v
 
 
-def list_of(item: Validator, max_items: int) -> Validator:
+def list_of(item: Validator, max_items: int, min_items: int = 0) -> Validator:
     def v(value, path):
         if value is None:
-            return []
+            value = []
         if not isinstance(value, list):
             _fail(path, "must be a list")
         if len(value) > max_items:
             _fail(path, f"more than {max_items} items")
+        if len(value) < min_items:
+            _fail(path, f"needs at least {min_items} item{'s' if min_items > 1 else ''}")
         return [item(x, f"{path}[{i}]") for i, x in enumerate(value)]
+    return v
+
+
+def required(inner: Validator) -> Validator:
+    """``inner``, but a missing value fails with ``required``: None, a blank string or a None result
+    (an empty ``media`` / ``obj``). Used by the T-50 blocks, whose content is meaningless without it."""
+    def v(value, path):
+        out = inner(value, path)
+        if out is None or (isinstance(out, str) and not out.strip()):
+            _fail(path, "required")
+        return out
+    return v
+
+
+def bounded_richtext(max_len: int) -> Validator:
+    """``richtext`` with a length cap (the caller's ``post`` sanitizes, as for RichText)."""
+    def v(value, path):
+        out = richtext(value, path)
+        if len(out) > max_len:
+            _fail(path, f"longer than {max_len} characters")
+        return out
     return v
 
 

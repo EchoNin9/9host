@@ -289,6 +289,159 @@ LIST_VARIANTS_CSS = """
 }
 """
 
+# T-50 new blocks A. One module per block, always declared when the block renders. Colours come
+# from the site/template variables only. Features icons, Stats values and the highlighted Pricing
+# plan read the derived colours (--brand-tint / --brand-primary-ink), so those three modules are in
+# site_compiler.DERIVED_COLOR_MODULES. Inside a brand or overlay section the text switches to the
+# on-colour (sections module), so these blocks drop their own tints there and inherit the colour.
+# accent (ADR-0004 §1.1) is used for the testimonial quote mark only.
+_ON_COLOUR = ".b-section--bg-brand, .b-section--overlay-dark, .b-section--overlay-light"
+
+FEATURES_CSS = f"""
+/* Features (T-50) */
+.b-features {{ margin-bottom: 1.5rem; }}
+.b-features__heading {{ font-size: 1.75rem; font-weight: 700; margin: 0 0 0.5rem; }}
+.b-features__intro {{ color: var(--template-muted, #6b7280); margin: 0 0 1.5rem; max-width: 42rem; }}
+.b-features__list {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem 2rem;
+  list-style: none; margin: 0; padding: 0; }}
+.b-features--cols-2 .b-features__list {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+.b-features--cols-4 .b-features__list {{ grid-template-columns: repeat(4, minmax(0, 1fr)); }}
+.b-features__item {{ display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }}
+.b-features__icon {{ display: inline-flex; align-items: center; justify-content: center; width: 3rem; height: 3rem;
+  border-radius: var(--brand-radius, 12px); background: var(--brand-tint); color: var(--brand-primary-ink); }}
+.b-features__icon svg {{ width: 1.5rem; height: 1.5rem; }}
+.b-features__title {{ font-size: 1.15rem; font-weight: 600; margin: 0.25rem 0 0; }}
+.b-features__text {{ margin: 0; color: var(--template-muted, #6b7280); }}
+.b-features__link {{ color: var(--brand-primary-ink); font-weight: 600; }}
+.b-section--align-center .b-features__item {{ align-items: center; }}
+.b-section--align-center .b-features__intro {{ margin-inline: auto; }}
+:is({_ON_COLOUR}) .b-features__icon {{ background: transparent; color: inherit; box-shadow: inset 0 0 0 2px currentColor; }}
+:is({_ON_COLOUR}) .b-features__link {{ color: inherit; }}
+@media (max-width: 1024px) {{
+  .b-features--cols-4 .b-features__list {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+}}
+@media (max-width: 768px) {{
+  .b-features__list, .b-features--cols-2 .b-features__list, .b-features--cols-4 .b-features__list {{
+    grid-template-columns: 1fr; }}
+}}
+"""
+
+TESTIMONIALS_CSS = f"""
+/* Testimonials (T-50) */
+.b-testimonials {{ margin-bottom: 1.5rem; }}
+.b-testimonials__heading {{ font-size: 1.75rem; font-weight: 700; margin: 0 0 1.25rem; }}
+.b-testimonials__list {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.5rem;
+  list-style: none; margin: 0; padding: 0; }}
+.b-testimonials__figure {{ display: flex; flex-direction: column; justify-content: space-between; gap: 1rem;
+  height: 100%; margin: 0; padding: 1.5rem; border: 1px solid var(--template-border, rgba(127,127,127,0.25));
+  border-radius: var(--brand-radius, 8px); }}
+.b-testimonials__quote {{ margin: 0; padding: 0; border: 0; font-style: normal; }}
+.b-testimonials__quote::before {{ content: "\\201C"; display: block; height: 2rem; font-size: 3rem; line-height: 1;
+  font-family: Georgia, serif;
+  color: var(--brand-accent, var(--template-accent, var(--brand-primary, var(--template-primary, #2563eb)))); }}
+.b-testimonials__quote p {{ margin: 0; white-space: pre-line; }}
+.b-testimonials__cite {{ display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 0.75rem;
+  font-style: normal; }}
+.b-testimonials__avatar {{ grid-row: span 2; width: 3rem; height: 3rem; border-radius: 50%; object-fit: cover; }}
+.b-testimonials__name {{ grid-column: 2; font-weight: 600; }}
+.b-testimonials__role {{ grid-column: 2; font-size: 0.875rem; color: var(--template-muted, #6b7280); }}
+.b-testimonials--single .b-testimonials__list {{ grid-template-columns: 1fr; max-width: 48rem; margin-inline: auto; }}
+.b-testimonials--single .b-testimonials__figure {{ border: 0; padding: 1rem 0; text-align: center; align-items: center; }}
+.b-testimonials--single .b-testimonials__quote {{ font-size: 1.5rem; line-height: 1.45; }}
+.b-testimonials--single .b-testimonials__quote::before {{ height: 2.5rem; font-size: 4rem; }}
+.b-testimonials--single .b-testimonials__cite {{ text-align: left; }}
+:is({_ON_COLOUR}) .b-testimonials__figure {{ border-color: currentColor; }}
+:is({_ON_COLOUR}) .b-testimonials__quote::before {{ color: inherit; }}
+@media (max-width: 768px) {{
+  .b-testimonials--single .b-testimonials__quote {{ font-size: 1.2rem; }}
+}}
+"""
+
+PRICING_CSS = f"""
+/* Pricing table (T-50) */
+.b-pricing {{ margin-bottom: 1.5rem; }}
+.b-pricing__heading {{ font-size: 1.75rem; font-weight: 700; margin: 0 0 1.25rem; }}
+.b-pricing__plans {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; align-items: stretch;
+  list-style: none; margin: 0; padding: 0; }}
+.b-pricing--n-1 .b-pricing__plans {{ grid-template-columns: minmax(0, 24rem); justify-content: center; }}
+.b-pricing--n-2 .b-pricing__plans {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+.b-pricing--n-4 .b-pricing__plans {{ grid-template-columns: repeat(4, minmax(0, 1fr)); }}
+.b-pricing__plan {{ display: flex; flex-direction: column; gap: 0.75rem; padding: 1.75rem 1.5rem;
+  border: 1px solid var(--template-border, rgba(127,127,127,0.25)); border-radius: var(--brand-radius, 8px); }}
+.b-pricing__plan--highlighted {{ border: 2px solid var(--brand-primary, var(--template-primary, #2563eb));
+  background: var(--brand-tint); }}
+.b-pricing__name {{ font-size: 1.15rem; font-weight: 600; margin: 0; }}
+.b-pricing__price {{ margin: 0; }}
+.b-pricing__amount {{ font-size: 2.25rem; font-weight: 700; line-height: 1.1; }}
+.b-pricing__period {{ color: var(--template-muted, #6b7280); }}
+.b-pricing__features {{ flex: 1; list-style: none; margin: 0; padding: 0; }}
+.b-pricing__features li {{ padding: 0.35rem 0; border-bottom: 1px solid var(--template-border, rgba(127,127,127,0.2)); }}
+.b-pricing__features li:last-child {{ border-bottom: 0; }}
+.b-pricing__cta {{ align-self: stretch; text-align: center; margin-top: 0.5rem; }}
+:is({_ON_COLOUR}) .b-pricing__plan {{ border-color: currentColor; }}
+:is({_ON_COLOUR}) .b-pricing__plan--highlighted {{ background: transparent; border-width: 3px; }}
+:is({_ON_COLOUR}) .b-pricing__features li {{ border-color: currentColor; }}
+@media (max-width: 1024px) {{
+  .b-pricing__plans, .b-pricing--n-4 .b-pricing__plans {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+}}
+@media (max-width: 768px) {{
+  .b-pricing__plans, .b-pricing--n-2 .b-pricing__plans, .b-pricing--n-4 .b-pricing__plans {{
+    grid-template-columns: 1fr; }}
+}}
+"""
+
+FAQ_CSS = """
+/* FAQ (T-50): native details/summary, no JavaScript */
+.b-faq { margin-bottom: 1.5rem; }
+.b-faq__heading { font-size: 1.75rem; font-weight: 700; margin: 0 0 1rem; }
+.b-faq__list { border-top: 1px solid var(--template-border, rgba(127,127,127,0.25)); }
+.b-faq__item { border-bottom: 1px solid var(--template-border, rgba(127,127,127,0.25)); }
+.b-faq__question { display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  padding: 1rem 0; font-weight: 600; cursor: pointer; list-style: none; }
+.b-faq__question::-webkit-details-marker { display: none; }
+.b-faq__question::marker { content: ""; }
+.b-faq__question::after { content: "+"; flex: none; font-size: 1.25rem; line-height: 1; }
+.b-faq__item[open] > .b-faq__question::after { content: "\\2212"; }
+.b-faq__question:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.b-faq__answer { padding: 0 0 1rem; }
+.b-faq__answer > :first-child { margin-top: 0; }
+.b-faq__answer > :last-child { margin-bottom: 0; }
+"""
+
+STATS_CSS = f"""
+/* Stats (T-50) */
+.b-stats {{ margin-bottom: 1.5rem; }}
+.b-stats__heading {{ font-size: 1.75rem; font-weight: 700; margin: 0 0 1.25rem; }}
+.b-stats__list {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1.5rem; margin: 0; }}
+.b-stats__item {{ display: flex; flex-direction: column-reverse; gap: 0.25rem; }}
+.b-stats__value {{ margin: 0; font-size: 2.5rem; font-weight: 700; line-height: 1.1; color: var(--brand-primary-ink); }}
+.b-stats__label {{ color: var(--template-muted, #6b7280); }}
+.b-section--align-center .b-stats__item {{ align-items: center; }}
+:is({_ON_COLOUR}) .b-stats__value {{ color: inherit; }}
+@media (max-width: 768px) {{
+  .b-stats__list {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+  .b-stats__value {{ font-size: 2rem; }}
+}}
+"""
+
+IMAGE_TEXT_CSS = """
+/* Image + text split (T-50) */
+.b-imagetext { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; align-items: center;
+  margin-bottom: 1.5rem; }
+.b-imagetext--valign-top { align-items: start; }
+.b-imagetext--valign-bottom { align-items: end; }
+.b-imagetext--right .b-imagetext__media { order: 2; }
+.b-imagetext__body:only-child { grid-column: 1 / -1; }
+.b-imagetext__img { display: block; width: 100%; height: auto; border-radius: var(--brand-radius, 8px); }
+.b-imagetext__heading { font-size: 1.75rem; font-weight: 700; margin: 0 0 0.75rem; }
+.b-imagetext__text { margin-bottom: 1.25rem; }
+.b-imagetext__text > :last-child { margin-bottom: 0; }
+@media (max-width: 768px) {
+  .b-imagetext { grid-template-columns: 1fr; gap: 1.25rem; }
+  .b-imagetext--right .b-imagetext__media { order: 0; }
+}
+"""
+
 CSS_MODULES: dict[str, str] = {
     "chrome": CHROME_CSS,  # T-43: chrome v2 header/footer, added when the site renders chrome v2
     "cta-variants": CTA_VARIANTS_CSS,  # T-53
@@ -296,4 +449,11 @@ CSS_MODULES: dict[str, str] = {
     "hero-variants": HERO_VARIANTS_CSS,  # T-53
     "list-variants": LIST_VARIANTS_CSS,  # T-53: PostList and EventList
     "sections": SECTIONS_CSS,
+    # T-50 new blocks A, one module per block type
+    "faq": FAQ_CSS,
+    "features": FEATURES_CSS,
+    "image-text": IMAGE_TEXT_CSS,
+    "pricing": PRICING_CSS,
+    "stats": STATS_CSS,
+    "testimonials": TESTIMONIALS_CSS,
 }

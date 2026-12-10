@@ -146,7 +146,7 @@ def _page_doc(page: dict) -> dict | None:
 
 # CSS modules whose rules read the derived colours (--brand-tint, --brand-on-primary,
 # --brand-primary-ink); derived_colors_css is emitted whenever one is used (ADR-0004 §1.2).
-DERIVED_COLOR_MODULES = frozenset({"sections", "chrome", "cta-variants"})
+DERIVED_COLOR_MODULES = frozenset({"sections", "chrome", "cta-variants", "features", "pricing", "stats"})
 
 
 def _derived_colors(snapshot: SiteSnapshot, renderer, tokens, css_features: set) -> str:

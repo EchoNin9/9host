@@ -105,8 +105,8 @@ POST /api/tenant/sites accepts optional `template_id`. If provided:
 4. schema-2 token CSS (`T-47`, `templates/tokens_v2.schema2_token_css`; see "Design tokens" below)
 5. used **CSS modules**, sorted by key
 6. `font_face_css` (`T-42`)
-7. `derived_colors_css` (`T-41`; emitted once, whenever `sections`, `chrome` or `cta-variants` is used or site style
-   sets a colour or `button: outline|soft`. Effective colours: site style, else legacy branding
+7. `derived_colors_css` (`T-41`; emitted once, whenever `sections`, `chrome`, `cta-variants`, `features`,
+   `pricing` or `stats` is used or site style sets a colour or `button: outline|soft`. Effective colours: site style, else legacy branding
    with any alpha dropped, then the pinned version's tokens, then the renderer's `DEFAULT_COLORS`)
 8. `site_style_css` (`T-41`; any editor, "" without `site.style`)
 
@@ -163,10 +163,11 @@ template's literal as the last fallback:
 Print rules that a re-expressed rule would override are re-asserted after it.
 
 **Seeded values.** Each renderer's `DEFAULT_TOKENS` is seeded by `scripts/seed_templates.py` as
-the template's `V0002`. It uses V0001's presets and its legacy header and footer, so updating a
-site to it changes only the token CSS. The seed writes V0002 only while the head is at V0001. It
-sets `latest_version` to 2 and never changes `published_version`: publishing V0002 and updating
-sites to it are superadmin actions.
+the template's `V0002`. It uses V0001's presets, its 12 v1 blocks and its legacy header and footer,
+so updating a site to it changes only the token CSS. The seed writes V0002 only while the head is at
+V0001. It sets `latest_version` to 2 and never changes `published_version`: publishing V0002 and
+updating sites to it are superadmin actions. The T-50 block release then appends `V0003` on top of
+it (see "New blocks A").
 
 | Template | Colours (`primary`, `secondary`, `accent`, `bg`, `text`) | Fonts (heading / body) | `radius` | `spacing` |
 |---|---|---|---|---|
@@ -250,3 +251,49 @@ enums keep their order; new values are appended (ADR-0004 §6). `SCHEMA_VERSION`
 - Golden parity fixtures: `api/tests/fixtures/blocks/variant_*.json` → `.html`, one per non-default
   value, plus `variant_defaults_explicit` (every new prop set to its default, same HTML as without
   them). T-53 Part 2 mirrors them in React; until then the React parity test lists them as skipped.
+
+## New blocks A (T-50)
+
+Six content blocks for small-business sites. New block types, so `SCHEMA_VERSION` stays 1 (ADR-0004 §6)
+and no existing site changes: each block always declares its own CSS module, which is appended to
+`style.css` only for sites that use the block. Every block takes the common `section` prop. All text
+is escaped; rich text goes through `sanitize_html` on save and on render (the RichText path); links
+use the `link` validator (http, https, mailto only) and resolve against the snapshot; media resolves
+only against snapshot media. A **required** prop fails with `"required"` when missing or blank; a
+list below its minimum fails with `"needs at least N items"`, above its maximum with `"more than N
+items"`; unknown props fail with `"unknown prop"`. At compile, a block whose stored props are invalid
+is skipped, as for every block.
+
+| Block | Props (limits; **required**; enum default first) | Markup | Module |
+|---|---|---|---|
+| `Features` | `heading` (200), `intro` (1000), **`items`** 2–12 of {`icon`: `none` or an icon key (below), **`title`** (100), `text` (500), `link` + `link_label` (60)}, `columns` 2–4 (default 3) | `<section class="b-features b-features--cols-N">`, items in `<ul class="b-features__list">`; icon is an inline SVG in `<span class="b-features__icon">`; the link renders only with a label and a resolving target | `features` |
+| `Testimonials` | `heading` (200), **`items`** 1–12 of {**`quote`** (1000), **`name`** (100), `role` (150), `avatar` (media)}, `layout`: `grid`, `single` | `<li>` → `<figure>` with `<blockquote class="b-testimonials__quote"><p>` and `<figcaption>` (avatar `alt=""`, name, role) | `testimonials` |
+| `PricingTable` | `heading` (200), **`plans`** 1–4 of {**`name`** (80), **`price`** (40, free text such as `$19` or `Ask us`), `period` (40), `features` ≤ 20 × 150, `button` {`label`, `link`}, `highlighted`} | `<section class="b-pricing b-pricing--n-{plans}">`, plans in `<ul>`; highlighted adds `b-pricing__plan--highlighted`; blank feature lines are dropped | `pricing` |
+| `FAQ` | `heading` (200), **`items`** 1–30 of {**`question`** (300), `answer` (rich text, 5000)} | `<details class="b-faq__item"><summary class="b-faq__question">` + `<div class="b-faq__answer content">` (omitted when empty). No JavaScript; `<summary>` is natively focusable and toggles with Enter/Space | `faq` |
+| `Stats` | `heading` (200), **`items`** 2–6 of {**`value`** (20, free text such as `500+`), **`label`** (100)} | `<dl class="b-stats__list">` of `<div>` → `<dt>` label + `<dd>` value (CSS shows the value first) | `stats` |
+| `ImageText` | **`image`** (media), `alt` (300; falls back to the media caption), `heading` (200), `html` (rich text, 20000), `button` {`label`, `link`}, `side`: `left`, `right`, `valign`: `center`, `top`, `bottom` | `<section class="b-imagetext b-imagetext--{side} b-imagetext--valign-{valign}">` with `b-imagetext__media` and `b-imagetext__body`; an image that does not resolve drops the media column and the text spans the row | `image-text` |
+
+- **Heading levels:** item titles (`Features`, `PricingTable`) are `<h3>` under the block's `<h2>`
+  heading, and `<h2>` when the block has no heading (a heading of only spaces counts as none), so the
+  markup the block itself renders never skips a level. Rich text in `FAQ` answers and `ImageText` can
+  still contain any heading level, as in the RichText block.
+- **Blank rich text:** an answer or text with no visible content (`<p> </p>`) renders no container.
+- **Icons:** a closed enum of 40 keys in `api/templates/feature_icons.py` (Lucide, ISC; licence and
+  key list in `docs/ICONS.md`). Tenants store a key, never SVG. `scripts/export_feature_icons.py`
+  writes `frontend/src/editor/feature-icons.json` for the React mirror (pytest checks the drift).
+  `T-51` reuses the module and its pattern.
+- **Colours:** the `features` icon chip (`--brand-tint` / `--brand-primary-ink`), the highlighted
+  pricing plan (`--brand-tint`) and stat values (`--brand-primary-ink`) read the derived colours, so
+  those modules trigger `derived_colors_css`. `accent` (ADR-0004 §1.1) colours the testimonial quote
+  mark only (falling back to the primary colour). Inside a `brand` or overlay section these blocks drop
+  their tints and inherit the section's on-colour.
+- **Responsive:** grids collapse to one column below 768px (`Stats` to two); 4-column `Features` and
+  4-plan `PricingTable` go to two columns below 1024px; `ImageText` stacks with the image first.
+- **Templates:** `allowed_blocks` is an explicit allowlist per template version. `scripts/seed_templates.py`
+  keeps `V0001` and the T-47 tokens `V0002` at the 12 v1 blocks, then appends one new version per
+  platform template (normally `V0003`) that copies the latest version unchanged (tokens, presets,
+  chrome) and adds the six blocks as `true`. It is not published: a superadmin publishes it. A template
+  where any version already allows one of the six, or whose latest allowlist is empty, gets nothing.
+- Golden parity fixtures: `api/tests/fixtures/blocks/{features,testimonials,pricing,faq,stats,image_text}*.json`
+  → `.html`, one per block and meaningful variant. `T-52` mirrors them in React; until then the React
+  parity test lists them as skipped.

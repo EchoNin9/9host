@@ -14,10 +14,11 @@ from urllib.parse import quote
 
 from html_sanitizer import sanitize_html
 from templates.base_layout import escape_html, legacy_content_html, media_url, rewrite_body_media_urls
+from templates.feature_icons import FEATURE_ICON_KEYS, FEATURE_ICONS
 
 from .core import (
-    DocValidationError, RenderContext, Validator, anchor, boolean, enum, flag, integer, link, list_of,
-    media, media_src, obj, rewrite_internal_hrefs, richtext, text,
+    DocValidationError, RenderContext, Validator, anchor, boolean, bounded_richtext, enum, flag, integer, link,
+    list_of, media, media_src, obj, required, rewrite_internal_hrefs, richtext, text,
 )
 
 SCHEMA_VERSION = 1
@@ -354,6 +355,158 @@ def _embed(p, rctx):
             f'</iframe></div>')
 
 
+# --- T-50: new blocks A ------------------------------------------------------------------------
+# Content blocks for small-business sites. Same rules as above: every text prop escaped, rich text
+# only through sanitize_html, links only through link/anchor, media only through media_src, icons
+# from the closed FEATURE_ICON_KEYS enum. Each block always declares its own CSS module (the block
+# is new, so no existing site uses it and style.css only grows for sites that add one). Item titles
+# are <h3> under a block <h2>, or <h2> when the block has no heading, so heading levels never skip.
+
+def _sub_h(heading: str) -> str:
+    return "h3" if heading.strip() else "h2"
+
+
+def _heading_html(cls: str, value: str) -> str:
+    """The block heading. Unlike the frozen ``_h`` (existing blocks keep their output), a heading of
+    only whitespace counts as absent, so it never renders an empty <h2> or pushes items to <h3>."""
+    return _h(cls, value) if value.strip() else ""
+
+
+_TAG_RE = re.compile(r"<[^>]*>")
+
+
+def _has_content(html: str) -> bool:
+    """Sanitized rich text with visible text or an image (``<p> </p>`` or ``<p>&nbsp;</p>`` has none)."""
+    if "<img" in html:
+        return True
+    return bool(_TAG_RE.sub("", html).replace("&nbsp;", "").replace("\xa0", "").strip())
+
+
+def _rich(html: str, rctx) -> str:
+    """Rich text inside a T-50 block: exactly the RichText block's render path."""
+    body = rewrite_body_media_urls(html, rctx.tenant_slug, rctx.site_id, rctx.media_base)
+    return rewrite_internal_hrefs(sanitize_html(body), rctx.base_path)
+
+
+def _p(cls: str, value: str) -> str:
+    return f'<p class="{cls}">{escape_html(value)}</p>' if value else ""
+
+
+_feature_item = obj({"icon": enum("none", *FEATURE_ICON_KEYS), "title": required(text(100)), "text": text(500),
+                     "link": link, "link_label": text(60)}, nullable=False)
+
+
+def _features(p, rctx):
+    h = _sub_h(p["heading"])
+    items = []
+    for it in p["items"]:
+        icon = (f'<span class="b-features__icon">{FEATURE_ICONS[it["icon"]]}</span>'
+                if it["icon"] != "none" else "")
+        items.append(f'<li class="b-features__item">{icon}'
+                     f'<{h} class="b-features__title">{escape_html(it["title"])}</{h}>'
+                     f'{_p("b-features__text", it["text"])}'
+                     f'{anchor(it["link"], it["link_label"], rctx, "b-features__link")}</li>')
+    return (f'<section class="b-features b-features--cols-{p["columns"]}">'
+            f'{_heading_html("b-features__heading", p["heading"])}{_p("b-features__intro", p["intro"])}'
+            f'<ul class="b-features__list">{"".join(items)}</ul></section>')
+
+
+_testimonial = obj({"quote": required(text(1000)), "name": required(text(100)), "role": text(150),
+                    "avatar": media}, nullable=False)
+
+
+def _avatar(ref, rctx) -> str:
+    # Decorative (alt=""): the person's name is right next to it.
+    src, _ = media_src(ref, rctx)
+    return f'<img class="b-testimonials__avatar" src="{escape_html(src)}" alt="" loading="lazy">' if src else ""
+
+
+def _testimonials(p, rctx):
+    items = []
+    for it in p["items"]:
+        avatar = _avatar(it["avatar"], rctx)
+        role = (f'<span class="b-testimonials__role">{escape_html(it["role"])}</span>' if it["role"] else "")
+        items.append(f'<li class="b-testimonials__item"><figure class="b-testimonials__figure">'
+                     f'<blockquote class="b-testimonials__quote"><p>{escape_html(it["quote"])}</p></blockquote>'
+                     f'<figcaption class="b-testimonials__cite">{avatar}'
+                     f'<span class="b-testimonials__name">{escape_html(it["name"])}</span>{role}'
+                     f'</figcaption></figure></li>')
+    return (f'<section class="b-testimonials b-testimonials--{p["layout"]}">'
+            f'{_heading_html("b-testimonials__heading", p["heading"])}'
+            f'<ul class="b-testimonials__list">{"".join(items)}</ul></section>')
+
+
+_plan = obj({"name": required(text(80)), "price": required(text(40)), "period": text(40),
+             "features": list_of(text(150), 20), "button": _cta, "highlighted": boolean}, nullable=False)
+
+
+def _pricing(p, rctx):
+    h = _sub_h(p["heading"])
+    plans = []
+    for it in p["plans"]:
+        period = (f' <span class="b-pricing__period">{escape_html(it["period"])}</span>' if it["period"] else "")
+        feats = "".join(f"<li>{escape_html(f)}</li>" for f in it["features"] if f.strip())
+        btn = it["button"] or {}
+        mod = " b-pricing__plan--highlighted" if it["highlighted"] else ""
+        plans.append(f'<li class="b-pricing__plan{mod}">'
+                     f'<{h} class="b-pricing__name">{escape_html(it["name"])}</{h}>'
+                     f'<p class="b-pricing__price"><span class="b-pricing__amount">{escape_html(it["price"])}</span>'
+                     f'{period}</p>'
+                     + (f'<ul class="b-pricing__features">{feats}</ul>' if feats else "")
+                     + f'{anchor(btn.get("link"), btn.get("label"), rctx, "b-button b-pricing__cta")}</li>')
+    return (f'<section class="b-pricing b-pricing--n-{len(p["plans"])}">{_heading_html("b-pricing__heading", p["heading"])}'
+            f'<ul class="b-pricing__plans">{"".join(plans)}</ul></section>')
+
+
+_faq_item = obj({"question": required(text(300)), "answer": bounded_richtext(5000)}, nullable=False)
+
+
+def _faq_post(p, path):
+    for it in p["items"]:  # sanitized on save (as RichText) and again on render
+        it["answer"] = sanitize_html(it["answer"])
+    return p
+
+
+def _faq(p, rctx):
+    # <details>/<summary>: native disclosure, keyboard operable (Tab to the summary, Enter/Space),
+    # no JavaScript. Each answer is the RichText render path.
+    items = "".join(f'<details class="b-faq__item"><summary class="b-faq__question">{escape_html(it["question"])}'
+                    '</summary>'
+                    + (f'<div class="b-faq__answer content">{answer}</div>'
+                       if _has_content(answer := _rich(it["answer"], rctx)) else "")
+                    + '</details>'
+                    for it in p["items"])
+    return f'<section class="b-faq">{_heading_html("b-faq__heading", p["heading"])}<div class="b-faq__list">{items}</div></section>'
+
+
+_stat = obj({"value": required(text(20)), "label": required(text(100))}, nullable=False)
+
+
+def _stats(p, rctx):
+    # <dl>: label (dt) and value (dd) pairs; CSS shows the value first.
+    items = "".join(f'<div class="b-stats__item"><dt class="b-stats__label">{escape_html(it["label"])}</dt>'
+                    f'<dd class="b-stats__value">{escape_html(it["value"])}</dd></div>' for it in p["items"])
+    return (f'<section class="b-stats">{_heading_html("b-stats__heading", p["heading"])}'
+            f'<dl class="b-stats__list">{items}</dl></section>')
+
+
+def _image_text_post(p, path):
+    p["html"] = sanitize_html(p["html"])
+    return p
+
+
+def _image_text(p, rctx):
+    img = _img(p["image"], rctx, "b-imagetext__img", p["alt"])
+    media_html = f'<div class="b-imagetext__media">{img}</div>' if img else ""
+    btn = p["button"] or {}
+    text = _rich(p["html"], rctx)
+    text_html = f'<div class="b-imagetext__text content">{text}</div>' if _has_content(text) else ""
+    body = (f'{_heading_html("b-imagetext__heading", p["heading"])}{text_html}'
+            f'{anchor(btn.get("link"), btn.get("label"), rctx, "b-button b-imagetext__cta")}')
+    return (f'<section class="b-imagetext b-imagetext--{p["side"]} b-imagetext--valign-{p["valign"]}">'
+            f'{media_html}<div class="b-imagetext__body">{body}</div></section>')
+
+
 BLOCKS: dict[str, BlockSpec] = {
     # Existing enums keep their order (first = default); T-53 values and props are appended (§6).
     "Hero": BlockSpec({"heading": text(200), "subheading": text(500), "image": media, "cta": _cta,
@@ -385,7 +538,27 @@ BLOCKS: dict[str, BlockSpec] = {
                            "items": list_of(obj({"label": text(100), "link": link}, nullable=False), 50)}, _link_list),
     "Embed": BlockSpec({"provider": enum(*_EMBED_PATTERNS), "embed_id": text(200), "title": text(200)},
                        _embed, post=_embed_post),
+    # T-50 (new blocks A). Each declares its own CSS module (templates/css_modules.py).
+    "Features": BlockSpec({"heading": text(200), "intro": text(1000), "items": list_of(_feature_item, 12, 2),
+                           "columns": integer(2, 4, 3)}, _features, css=lambda p: ("features",)),
+    "Testimonials": BlockSpec({"heading": text(200), "items": list_of(_testimonial, 12, 1),
+                               "layout": enum("grid", "single")}, _testimonials, css=lambda p: ("testimonials",)),
+    "PricingTable": BlockSpec({"heading": text(200), "plans": list_of(_plan, 4, 1)}, _pricing,
+                              css=lambda p: ("pricing",)),
+    "FAQ": BlockSpec({"heading": text(200), "items": list_of(_faq_item, 30, 1)}, _faq, post=_faq_post,
+                     css=lambda p: ("faq",)),
+    "Stats": BlockSpec({"heading": text(200), "items": list_of(_stat, 6, 2)}, _stats, css=lambda p: ("stats",)),
+    "ImageText": BlockSpec({"image": required(media), "alt": text(300), "heading": text(200),
+                            "html": bounded_richtext(20000), "button": _cta, "side": enum("left", "right"),
+                            "valign": enum("center", "top", "bottom")},
+                           _image_text, post=_image_text_post, css=lambda p: ("image-text",)),
 }
+
+# Blocks this build adds (ADR-0004 §6: new types, schema stays 1). scripts/seed_templates.py adds
+# them to every platform template's allowed_blocks in a new version; V0001 keeps V1_BLOCKS.
+T50_BLOCKS = ("Features", "Testimonials", "PricingTable", "FAQ", "Stats", "ImageText")
+V1_BLOCKS = ("Hero", "RichText", "Image", "Gallery", "Columns", "CallToAction", "Divider", "Spacer",
+             "PostList", "EventList", "LinkList", "Embed")
 
 
 # --- documents -------------------------------------------------------------------------------
