@@ -51,7 +51,7 @@ from templates import get_renderer
 from templates.base_layout import escape_html, media_url, nav_links
 from templates.chrome import render_footer, render_header
 from templates.site_style import (
-    clean_style, derived_colors_css, effective_colors, site_style_block, wants_derived_colors,
+    clean_style, derived_colors_css, effective_colors, section_fonts_css, site_style_block, wants_derived_colors,
 )
 from templates.tokens_v2 import item3_tokens, schema2_token_css
 
@@ -176,8 +176,8 @@ def _derived_colors(snapshot: SiteSnapshot, renderer, tokens, css_features: set)
 
 
 def _version_css_link(pages_html: dict[str, str], css: str) -> dict[str, str]:
-    """Sites with any of §5.4 slots 4 and 6-8 (schema-2 token CSS, catalogue fonts, derived colours,
-    site style) link
+    """Sites with any of §5.4 slots 4 and 6-9 (schema-2 token CSS, catalogue fonts, derived colours,
+    site style, section fonts) link
     ``style.css?v=<12-hex>`` (sha256 of the stylesheet). style.css keeps its path while its content
     changes when the owner picks fonts or colours, so returning visitors must fetch a new URL.
     Sites using none of them keep the plain link (golden corpus).
@@ -254,6 +254,9 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
 
     pages_html: dict[str, str] = {}
     css_features: set[str] = set()  # CSS modules used anywhere on the site (ADR-0004 §5.4)
+    # (role, key) of every section.heading_font / body_font rendered on the site (T-62): loaded as
+    # fonts (§2.4) and styled by section_fonts_css (§5.4 slot 9). Draft compiles walk draft docs.
+    section_fonts: set[tuple[str, str]] = set()
 
     meta_image = media_url(branding.get("logo_s3_key", ""), media_base) if branding.get("logo_s3_key") else ""
     pointer_home = home is not None and home.get("stored_path", home["path"]) != HOME_PAGE_PATH
@@ -263,7 +266,8 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
     if home is not None:
         # The _home doc (only when it parses, as before), or the page home_page names (T-56), which
         # renders like that page does: its doc on blocks sites, else its rich-text body.
-        main_html = render_doc(home_doc or legacy_doc(home.get("body", "")), rctx, css_features=css_features)
+        main_html = render_doc(home_doc or legacy_doc(home.get("body", "")), rctx, css_features=css_features,
+                               section_fonts=section_fonts)
         pages_html["index.html"] = renderer.render_home(
             site_name, main_html, branding, media_base, nav, base_path=base_path,
             meta_description=_meta_description(home_doc) or site_name, meta_image=meta_image,
@@ -279,7 +283,8 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
         pages_html[f"{p['path']}/index.html"] = renderer.render_page(
             p["path"], p.get("title", ""), p.get("body", ""), site_name, branding, media_base, nav,
             tenant, site_id, base_path=base_path, meta_description=_meta_description(doc),
-            main_html=render_doc(doc or legacy_doc(p.get("body", "")), rctx, css_features=css_features),
+            main_html=render_doc(doc or legacy_doc(p.get("body", "")), rctx, css_features=css_features,
+                                 section_fonts=section_fonts),
             chrome=at(f"{base_path}/{p['path']}/"), seo=resolve_seo(p.get("seo"), rctx, base_url, f"/{p['path']}/"),
             # The home page is also served at its own path: that copy names / as canonical (T-56).
             canonical=f"{base_url}/" if home is not None and p["path"] == home["path"] else "",
@@ -304,13 +309,16 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
     pages_html["404.html"] = renderer.render_404(site_name, branding, media_base, nav, base_path=base_path,
                                                  chrome=at())
 
-    # Fonts (ADR-0004 §2.4): only catalogue web fonts the site uses get @font-face. Legacy
-    # free-text branding.font_family and pre-schema-2 font tokens are never loaded.
+    # Fonts (ADR-0004 §2.4): only catalogue web fonts the site uses get @font-face: site style /
+    # schema-2 tokens, plus section fonts (T-62) from the docs just rendered. Legacy free-text
+    # branding.font_family and pre-schema-2 font tokens are never loaded; system stacks add nothing.
     template = snapshot.template or {}
     font_keys = used_font_keys(
-        site.get("style"), tokens, template.get("tokens_schema") if use_blocks else None,
+        site.get("style"), tokens, template.get("tokens_schema") if use_blocks else None, section_fonts,
     )
     font_faces = font_face_css(font_keys, site_font_base(tenant))
+    section_css = section_fonts_css([k for role, k in section_fonts if role == "heading"],
+                                    [k for role, k in section_fonts if role == "body"])
 
     text_files: dict[str, str] = {}
     if chrome:
@@ -325,10 +333,11 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
     css = renderer.render_site_css(
         blocks=use_blocks, tokens=tokens3, token_css=token_css, css_features=css_features,
         font_faces=font_faces, derived_colors_css=derived, site_style_css=style_css,
+        section_fonts_css=section_css,
     )
     if live:
         text_files["style.css"] = css
-        if token_css or font_faces or derived or style_css:  # §5.4 slots 4, 6-8 change style.css in place
+        if token_css or font_faces or derived or style_css or section_css:  # §5.4 slots 4, 6-9
             pages_html = _version_css_link(pages_html, css)
         text_files.update(pages_html)
         # noindex pages (T-56) are left out of the sitemap; so is / when the home page is noindex.

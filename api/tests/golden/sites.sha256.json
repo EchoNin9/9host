@@ -1059,6 +1059,35 @@
    "style.css": "ef150299706de5bb6e9d479e87ebb6e2deb239c3140bd34875decf868666d47d"
   }
  },
+ "sections--business-generic-section-fonts": {
+  "draft": {
+   "404.html": "239da7ef6226d822dbe2fa34c4c540e0b9dac53855892b788bd7189bc7b0fc54",
+   "about/index.html": "9bebb7fb103ab90908d041361418140c30da653a033cb8090b89970bc728a987",
+   "blog/index.html": "ca506c8762f812792b93fd7500397a2e1fe73e2e9c9cb8de09d26f9938caf98f",
+   "contact/index.html": "089c5a103400c56e60100aec658641d11018d978b6277bf2567b164db45c877c",
+   "events/index.html": "2665c331845cff355d79bfd438cdd7ed77622ba620c9f731c76ad187aefe19f2",
+   "gallery/index.html": "ba2707cb83a1b52f221087f62c30e0385ed7a3be931a75eb3c830a49a37dbfb7",
+   "index.html": "9fa1151df86d906a6c268834a98943c5036fc01758f5968084da949320408a27",
+   "no-doc/index.html": "5a1c8bcaf597cb6eb117dee1e4efd7d12550894adeb582566f7145f788d97b70",
+   "posts/hello/index.html": "f6e68bc7b7381dfccd490d81f7c8b18d5716ae1a369c1024a98f11585cd192c9",
+   "posts/older/index.html": "1e53a8a42cca06c7aceb86af799d27b831680064ffb87be83cc7f310d5518999"
+  },
+  "live": {
+   "404.html": "6f32af056e35cb442429c39505ed857599481b5f1f317e4feccde8f9ca24a0de",
+   "about/index.html": "35c722c088fadeb4de4ae9da9a0e1bac0dfec37260bef319b095c73bc3ecf9d7",
+   "blog/index.html": "dda778dd3c3269b397f96bc80bdf6ae1f172388af4c9963978d8d9f8f029a5a8",
+   "contact/index.html": "5db01cd8a8d225a32814f63d918178712bf1ea131cca89de4f5d421ded7d6cf4",
+   "events/index.html": "ad6505aa890dab874e5f3201644b694a2e5d948649091c9820bf9aedd0e5e781",
+   "gallery/index.html": "faaea27e278c8a533557754461444625648fad6a2d2ffc8c51ef30eea8601fd5",
+   "index.html": "55f1f74dee622e4499464e6ba9cfd0c425b49664c312a0550ef3fbad158dc8b3",
+   "no-doc/index.html": "3ad947bb7118450f7aacbe63453cafeafb0fc2482cf0e68b3a88c7441f029d57",
+   "posts/hello/index.html": "b5497aea5eb18ee8ea4fdeb414c4458358948bc86aeeb6fa4c81015b71b3f5fd",
+   "posts/older/index.html": "2aa864b54febdb4e332e47fb41919b4ec3eb665904df921a76cb7099a2a5d9dc",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "642618f70a5d5fc5b5f952b8a313e51a81cc6789c5b16e93458ab60177f3e3a1"
+  }
+ },
  "sections--musician-band-tokens-no-branding": {
   "draft": {
    "404.html": "5cda326d7275607be6ea3d466fca49aea52251706f96cb18ee8963d187e935e5",

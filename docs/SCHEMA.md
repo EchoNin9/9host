@@ -299,7 +299,8 @@ at `/{public_path}/`, `page` links with that path resolve to it, and no other pa
 path. The row key stays `_home`.
 
 **Block doc `section` prop (ADR-0004 §5, T-44).** Every block, nested ones included, accepts one
-optional common prop, `section`. Closed enums only (first value is the default):
+optional common prop, `section`. Closed enums (first value is the default), a media reference and
+two font-catalogue keys:
 
 | Field | Values | Rule |
 |---|---|---|
@@ -309,9 +310,14 @@ optional common prop, `section`. Closed enums only (first value is the default):
 | `width` | `default`, `narrow`, `wide`, `full` | Must be `default` inside `Columns` (`section.width: must be default inside Columns`); coerced to `default` at render. |
 | `padding` | `default`, `sm`, `md`, `lg`, `xl` | |
 | `align` | `default`, `left`, `center`, `right` | |
+| `heading_font` | font-catalogue key with the `heading` role (`api/fonts/catalog.py`) | T-62. Optional; absent or `null` = the site's heading font (Site style, then template). Errors: `unknown font`, `must be a font key`. System stacks (`system-sans`, …) are allowed and load no files. |
+| `body_font` | font-catalogue key with the `body` role | T-62. Same rules; a display face fails with `<Name> is a heading-only font`. |
 
 Stored form is normalized by `validate_doc`: dependent fields are dropped first, then defaults; if
-nothing is left (or `section: null`) the key is removed. Docs without `section` are unchanged
+nothing is left (or `section: null`) the key is removed. A section that sets only a font is kept. The
+fonts render as `b-section--hf-{key}` / `b-section--bf-{key}` classes on the wrapper (never inline
+`style`); the published site and the draft preview load the chosen fonts (`@font-face` in `style.css`).
+Inside nested sections the innermost heading font wins. Docs without `section` are unchanged
 (`SCHEMA_VERSION` stays `1`). Unknown keys fail with `unknown prop`; errors use the usual
 `content[i].props.section.<field>` path.
 

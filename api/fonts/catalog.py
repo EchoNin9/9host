@@ -8,7 +8,8 @@ Pure module (no I/O at import, no boto3, clock or env reads). It defines:
   different family. ``system-*`` stacks have no files.
 - ``font_face_css(keys, font_base)``: ``@font-face`` rules for exactly the web fonts in ``keys``.
 - ``font_files(keys)``: the woff2 file names those rules reference, in the same order.
-- ``used_font_keys(style, tokens, tokens_schema)``: the catalogue web fonts a site actually uses.
+- ``used_font_keys(style, tokens, tokens_schema, section_fonts)``: the catalogue web fonts a site
+  actually uses (site style, schema-2 tokens and per-section fonts).
 - ``validate_font_key(value, role, path)``: the validator site style (T-41) and schema-2 tokens
   (T-47) use.
 
@@ -175,17 +176,21 @@ def font_family_css(key: str) -> str | None:
     return f'"{font.family}", {font.stack}' if font.family else font.stack
 
 
-def used_font_keys(style, tokens=None, tokens_schema=None) -> tuple[str, ...]:
-    """Catalogue web fonts a site uses (§2.4): the effective ``heading_font`` and ``body_font``.
+def used_font_keys(style, tokens=None, tokens_schema=None, section_fonts=()) -> tuple[str, ...]:
+    """Catalogue web fonts a site uses (§2.4): the effective ``heading_font`` and ``body_font``,
+    plus the fonts its rendered sections set.
 
     Per role, the site ``style`` value wins; otherwise a ``tokens_schema: 2`` template token
     (pre-schema-2 font tokens are free text and are never loaded, §1.5). Pass ``tokens`` only for
-    blocks sites. System stacks, free text, unknown keys and wrong roles add nothing."""
+    blocks sites. ``section_fonts`` is the ``(role, key)`` set ``render_doc(..., section_fonts=)``
+    collected from the docs being compiled (published docs live, draft docs draft; T-62). System
+    stacks, free text, unknown keys and wrong roles add nothing."""
     style = style if isinstance(style, dict) else {}
     tokens = tokens if isinstance(tokens, dict) and tokens_schema == 2 else {}
+    candidates = [(role, style.get(f"{role}_font") or tokens.get(f"{role}_font")) for role in ROLES]
+    candidates += [pair for pair in section_fonts if isinstance(pair, tuple) and len(pair) == 2]
     used = set()
-    for role in ROLES:
-        value = style.get(f"{role}_font") or tokens.get(f"{role}_font")
+    for role, value in candidates:
         font = FONTS.get(value) if isinstance(value, str) else None
         if font is not None and font.styles and role in font.roles:
             used.add(value)

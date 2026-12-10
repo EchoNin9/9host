@@ -547,7 +547,8 @@ class TemplateRenderer(ABC):
 
     def render_site_css(self, blocks: bool = False, tokens: dict | None = None, *,
                         token_css: str = "", css_features=(), font_faces: str = "",
-                        derived_colors_css: str = "", site_style_css: str = "") -> str:
+                        derived_colors_css: str = "", site_style_css: str = "",
+                        section_fonts_css: str = "") -> str:
         """The site's style.css, in the fixed ADR-0004 §5.4 order. This is its single
         concatenation point:
 
@@ -555,15 +556,16 @@ class TemplateRenderer(ABC):
         4. ``token_css``: schema-2 token CSS (``templates.tokens_v2.schema2_token_css``, T-47)
         5. used CSS modules, sorted by key  6. ``font_faces``
         (``fonts.catalog.font_face_css`` for the catalogue fonts the site uses, §2.4)
-        7. ``derived_colors_css``  8. ``site_style_css`` (T-41, any editor).
+        7. ``derived_colors_css``  8. ``site_style_css`` (T-41, any editor)
+        9. ``section_fonts_css``: per-section heading/body fonts (``templates.site_style``, T-62).
 
-        Items 4-8 are "" when unused, so a site using none of them is byte-identical.
+        Items 4-9 are "" when unused, so a site using none of them is byte-identical.
         """
         css = self.render_css()
         if blocks:
             css += blocks_css() + template_tokens_css(tokens) + token_css
         css += "".join(self.module_css(key) for key in sorted(css_features))
-        return css + font_faces + derived_colors_css + site_style_css
+        return css + font_faces + derived_colors_css + site_style_css + section_fonts_css
 
     def module_css(self, key: str) -> str:
         """A shared CSS module (``templates.css_modules.CSS_MODULES``); renderers may override one."""

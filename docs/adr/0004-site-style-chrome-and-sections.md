@@ -1,6 +1,7 @@
 # ADR-0004: Site Style, Fonts, Header/Footer, Navigation and Section Props
 
 - **Status:** Accepted (Capper, 2026-12-08), revision 3. Kotter's backend review (JIN-60, 17 points) and Pixel's frontend/design review (JIN-61, 23 points) are folded in. See "Review resolution" and "Lead decisions" at the end.
+- **Amended:** 2026-12-10 (`T-62`, per-section heading/body fonts): §2.4, §5.1, §5.2, §5.4 and §6. See "Lead decisions (Capper, 2026-12-10)".
 - **Date:** 2026-12-08
 - **Deciders:** Capper (lead), with Kotter (backend) and Pixel (frontend/design). The owner approved the build plan on JIN-36 (revision 2).
 - **Tickets:** `T-40` (this ADR). It is the contract for `T-41`–`T-58`. Where a ticket and this ADR differ, this ADR wins.
@@ -279,6 +280,7 @@ Pairings and palettes (`T-46`) are frontend data in `frontend/src/editor/style-p
 `font_face_css(keys, font_base) -> str` is pure (in `api/fonts/catalog.py`) and has a TypeScript mirror (`fontFaceCss`):
 
 - `keys` is the set of **catalogue web-font keys the site actually uses**: the effective `heading_font` and `body_font` after precedence, including schema-2 catalogue-key tokens (§1.5). System stacks and free text add nothing. An empty set returns `""`.
+- **Section fonts (`T-62`):** the same set, and therefore `CompiledSiteBundle.font_files`, also includes every web-font key set on a rendered `section.heading_font` / `section.body_font` (§5.1) in the docs being compiled. Live compiles published docs and draft compiles draft docs, so `ensure_fonts` copies exactly what each bundle references. The keys are collected by the render walk itself: `render_doc(doc, rctx, *, css_features=None, section_fonts=None)` takes a second keyword-only out-parameter, a set of `(role, key)` pairs, filled when a block is actually wrapped (any depth). `compile_site` passes one set per site to `used_font_keys(style, tokens, tokens_schema, section_fonts)`, and the same set feeds `section_fonts_css` (§5.4 slot 9).
 - It emits one rule per file, sorted by key, then subset, weight and style:
 
   ```css
@@ -482,12 +484,15 @@ Every block, current and new, accepts one optional common prop, `section`, handl
 | `width` | `default`, `narrow`, `wide`, `full` | `default`: today's main column. `narrow`: content at most 42rem. `wide`: breaks out to at most 72rem. `full`: full-bleed background, content stays at the main-column width. **Must be `default` for blocks inside `Columns`**: `section.width: must be default inside Columns`. |
 | `padding` | `default`, `sm`, `md`, `lg`, `xl` | Vertical padding of 2, 4, 6 or 8 × `var(--brand-space, 1rem)`. `default` adds none, except with a background (§5.2). |
 | `align` | `default`, `left`, `center`, `right` | `text-align` of the section content. A block's own `align` (Hero) still applies inside. |
+| `heading_font` | Font-catalogue key whose roles include `heading` (`T-62`) | Absent or `null` = the site default (Site style, then template). Validated with `fonts.catalog.validate_font_key(value, "heading", f"{path}.heading_font")`. System stacks are allowed and emit no `@font-face`. |
+| `body_font` | Catalogue key whose roles include `body` (`T-62`) | Same, role `body`: a display face fails with `<Name> is a heading-only font`. |
 
 **Plumbing in `catalog.py`:**
 
 - **Validation:** `BlockSpec.validate` accepts `section` in addition to `spec.fields`, so the unknown-prop check allows it. It runs `validate_section`.
 - **Columns width rule:** this check needs nesting depth. It runs in `validate_doc`'s `blocks()` walk, where depth is known, not in `BlockSpec.validate`. At render, `width` is coerced to `default` when depth > 1, rather than failing.
 - **Normalized form:** dependent fields are reset first: `bg_image` and `overlay` are dropped when `bg != image`. Then every default field is dropped. If nothing is left, **the `section` key is removed**. `section: null` is accepted on input and normalizes to absent. Stored docs therefore have exactly one form of "no section": no key.
+- **Section fonts (`T-62`):** like `bg_image`, `heading_font` and `body_font` are not in `SECTION_FIELDS` (they have no enum default), so normalization keeps them when set and drops `null`. A section with only a font set is a valid, present section. They are allowed at any depth, including inside `Columns`.
 
 #### 5.2 Rendering and class names
 
@@ -508,6 +513,7 @@ Every block, current and new, accepts one optional common prop, `section`, handl
   - `b-section--bg-{tint|brand|image}` for a non-default `bg`.
   - `b-section--overlay-{dark|light|none}`, **always** when `bg = image`, including the default `dark`.
   - `b-section--w-{narrow|wide|full}`, `b-section--pad-{sm|md|lg|xl}` and `b-section--align-{left|center|right}`, for non-default values only.
+  - `b-section--hf-{key}` when `heading_font` is set, then `b-section--bf-{key}` when `body_font` is set (`T-62`). Catalogue keys match `^[a-z0-9-]{2,40}$`, so they are safe in class names. Still no inline `style`.
 
   Children are `b-section__bg` (image only) and `b-section__inner` (always).
 - **No inline `style`, ever.** The background image is a decorative `<img>` (`alt=""`) laid out with `object-fit: cover`, and the overlay is a `::before` on the wrapper. The image URL comes from `media_src`, as for every other image.
@@ -546,8 +552,17 @@ New shared CSS lives in `api/templates/css_modules.py` as `CSS_MODULES: dict[str
   6. `font_face_css`
   7. `derived_colors_css`
   8. `site_style_css`
+  9. `section_fonts_css(heading_keys, body_keys)` (`T-62`, `api/templates/site_style.py`)
 
-  Items 4–8 are each `""` when unused, so a site using none of them is byte-identical. `render_site_css` is the single concatenation point. Site style comes last, so its heading, button and radius rule sets win over template and module defaults.
+  Items 4–9 are each `""` when unused, so a site using none of them is byte-identical.
+- **Slot 9, section fonts (`T-62`).** Pure. It returns `""` when no rendered section sets a font, so no existing golden hash changes. It uses a custom property, so nested sections resolve to the nearest ancestor (inner wins) whatever the rule order:
+  - For each used heading key, sorted: `.b-section--hf-{k}{--section-heading-font:<font_family_css(k)>}`.
+  - Once, if any heading key is used: every `HEADING_SELECTORS` entry (§1.2) scoped as `.b-section[class*="b-section--hf-"] <sel>`, set to `{font-family:var(--section-heading-font)}`. It is an explicit selector list, not `:is()`. The lowest specificity is (0,2,1), which beats Site style's heading rule, template `.content h2` rules and the frozen `h1–h4` token rule.
+  - For each used body key, sorted: `.b-section--bf-{k}{font-family:<font_family_css(k)>}`. Body text inherits it. Headings keep whatever heading font applies (section, then site). If none is set anywhere they inherit it, as with a site-level `body_font`.
+  - Keys that are not catalogue keys with the right role are dropped (render-time re-check, as `clean_value`).
+  - A section with only fonts set is still wrapped, so it adds the `sections` module like any other wrapped block (§5.4 "Declaring modules").
+  - Its TypeScript mirror is checked against `api/tests/fixtures/section_fonts_css.json` (`{name, heading_keys, body_keys, css}` cases).
+  - A site with section fonts links the content-versioned `style.css?v=` like slots 4 and 6–8. `render_site_css` is the single concatenation point. Site style comes last, so its heading, button and radius rule sets win over template and module defaults.
 - **Canvas:** `GET /api/templates/{slug}/css` returns items 1–3 plus **all** modules. Byte-identity is not promised for that endpoint. The editor adds the TypeScript `fontFaceCss`, `derivedColorsCss` and `siteStyleCss` mirrors for live preview (`T-46`, `T-47`).
 
 ### 6. Doc `schema` versioning and back-compat
@@ -557,6 +572,7 @@ New shared CSS lives in `api/templates/css_modules.py` as `CSS_MODULES: dict[str
   - New block types (`T-50`, `T-51`).
   - New enum values appended after the existing default (`T-53` variants).
   - New optional props with defaults equal to today's behaviour.
+  - New optional keys on `section` (`heading_font`, `body_font`, `T-62`).
 
   A v1 doc written before this build is a valid doc after it, with no migration. Bump the version only for a breaking change (renamed or removed prop, or changed meaning). A bump would need its own ADR and a loader that upgrades old docs.
 - **Rules for every ticket that touches blocks:**
@@ -718,3 +734,14 @@ Revision 2 raised four scope calls for the lead. Decided as follows:
 4. **Block links to a missing gallery** (`LinkList` / `CallToAction` on a site whose tier has no gallery) stay as they are in this build. Fixing them changes existing sites' output, so it falls outside the byte-identity rule and the approved scope. It is recorded as a backlog follow-up for the owner's decision and raised in the Wave 1 report on JIN-37. Nav (§4) is not affected, because it uses `RenderContext.gallery`.
 
 Route correction in revision 3: the site API lives under `/api/tenant/sites/{id}` (`api/handler.py`), so `chrome-preview` is `/api/tenant/sites/{id}/chrome-preview`.
+
+## Lead decisions (Capper, 2026-12-10)
+
+Origin: the owner's request on JIN-53 ("I can't change the font on hero section"). The owner chose a font option on **every** section, not a Hero-only prop. Decided as follows (`T-62a` backend, `T-62b` frontend):
+
+1. **Two optional keys on the common `section` prop:** `heading_font` and `body_font`, font-catalogue keys with the matching role (§5.1). They override Site style for that section only. `null` and absent mean "site default".
+2. **Classes, not inline style:** `b-section--hf-{key}` and `b-section--bf-{key}`, appended after the align class (§5.2).
+3. **CSS is a new slot 9, `section_fonts_css`, after `site_style_css`** (§5.4). The heading face is carried by the `--section-heading-font` custom property, so the innermost section wins independent of rule order. The scoped heading selector list has a specificity of at least (0,2,1).
+4. **Font loading** covers section fonts from the docs being compiled: published docs for live, draft docs for draft (§2.4).
+5. **`SCHEMA_VERSION` stays `1`** (§6): the keys are additive and optional. After a rollback, older code's `validate_section` rejects the unknown key, so a block whose `section` sets a font renders unwrapped (all its section settings are lost until the code returns, the existing §5.2 rule), never hidden. Older code also rejects such a doc on save.
+6. **Byte identity:** every existing golden hash is unchanged. New behaviour is covered by the `section_heading_font`, `section_body_font` and `section_fonts_both` block goldens and the `sections--business-generic-section-fonts` golden site.
