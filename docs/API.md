@@ -155,12 +155,16 @@ a value replaces the stored one, an omitted key leaves it alone, and `null` remo
   `more than 500 items`, `must be a string`, `unknown page` or `listed twice`, for example
   `{"error": "unknown page", "path": "page_order[1]"}`.
 - `home_page`: the stored path of the page served at `/`. No page is renamed: the page also stays at
-  `/{path}/`, and `home` links (`/`) reach it. `"_home"` clears the pointer, because `_home` is home by
+  `/{path}/`, and that copy carries `<link rel="canonical" href="https://{slug}.{domain}/">`. `home` links
+  (`/`) reach it. `"_home"` clears the pointer, because `_home` is home by
   default on blocks sites. Errors: `400` with `path: "home_page"` and `unknown page` or `must be a string`.
   Live output uses the pointer only once that page is published. Until then `/` stays as it was, and draft
   preview already shows the new home.
-- **Demoted `_home`:** on a blocks site, the first time another page becomes home (or `_home` is created
-  while another page is home), the `_home` page gets a `public_path` derived from its title. The slug is
+- **Demoted `_home`:** on a blocks site, the first time another page is home, the `_home` page gets a
+  `public_path` derived from its title. That happens on whichever write gets there first: a `PUT` setting
+  `home_page`, a `PUT` switching the site to `editor: "blocks"` with a stored `home_page`, a page `POST`
+  creating `_home`, or a template apply seeding a `_home` preset. Seeding also skips any preset whose path
+  equals a demoted `_home`'s `public_path`. The slug is
   unique against the site's other page paths (`-2`, `-3`… on a clash), avoids reserved paths, and is never
   recomputed. The page is then served at `/{public_path}/`, `page` links with that path resolve to it, and
   `POST .../pages` refuses that path with `409`. Its stored key stays `_home`, so `page_order` and

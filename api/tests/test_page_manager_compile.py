@@ -104,7 +104,9 @@ def test_home_pointer_on_a_richtext_site_renders_the_body():
     out = compile_site(snap(rows, "richtext", home_page="about"))
     index = html(out, "index.html")
     assert "rich about" in index and 'class="hero"' not in index
-    assert html(out, "about/index.html") == html(base, "about/index.html")
+    # unchanged at its own path apart from the canonical link to /
+    assert html(out, "about/index.html") == html(base, "about/index.html").replace(
+        '  <link rel="stylesheet"', '  <link rel="canonical" href="https://acme.echo9.net/">\n  <link rel="stylesheet"', 1)
 
 
 def test_home_links_resolve_to_the_new_home():
@@ -241,3 +243,35 @@ def test_draft_and_live_agree(settings):
         body_live = lv.split("<body>", 1)[1]
         body_draft = dr.split("<body>", 1)[1].replace(_DRAFT_TOKEN_SCRIPT, "").replace('href="/preview/', 'href="/')
         assert body_draft == body_live, p
+
+
+# --- canonical link on the home page's own URL (review round 1) --------------------------------
+
+CANONICAL = '<link rel="canonical" href="https://acme.echo9.net/">'
+
+
+@pytest.mark.parametrize("mode", ["live", "draft"])
+def test_home_page_at_its_own_path_links_canonical_to_root(mode):
+    out = compile_site(snap(PAGES, home_page="about"), mode)
+    about = head(html(out, "about/index.html"))
+    assert CANONICAL in about
+    if mode == "live":
+        assert about.index(CANONICAL) < about.index('<link rel="stylesheet"')
+    assert "canonical" not in html(out, "index.html")
+    assert "canonical" not in html(out, "contact/index.html")
+    # with seo too
+    rows = [page("_home"), {**page("about"), "seo": {"title": "About us"}}]
+    h = head(html(compile_site(snap(rows, home_page="about"), mode), "about/index.html"))
+    assert CANONICAL in h and "<title>About us</title>" in h
+
+
+def test_re_promoted_home_at_its_public_path_links_canonical_to_root():
+    rows = [page("_home", public_path="welcome"), page("about")]
+    out = compile_site(snap(rows))
+    assert CANONICAL in head(html(out, "welcome/index.html"))
+    assert "canonical" not in html(out, "index.html") + html(out, "about/index.html")
+
+
+def test_no_canonical_without_a_home_at_its_own_path():
+    for s in (snap(PAGES), snap(PAGES, "richtext"), snap(PAGES, home_page="gone")):
+        assert all(b"canonical" not in body for body in compile_site(s).files.values())

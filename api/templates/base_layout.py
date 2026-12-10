@@ -326,13 +326,17 @@ class TemplateRenderer(ABC):
         meta_description: str = "",
         meta_image: str = "",
         seo: dict | None = None,
+        canonical: str = "",
     ) -> str:
         """Generate <head> with meta, title, stylesheet link, branding overrides (Task 1.128 SEO).
 
         ``seo`` (T-56, ``page_manager.resolve_seo``) switches to the per-page SEO head; None keeps
-        today's head byte for byte."""
+        today's head byte for byte. ``canonical`` (T-56, an absolute URL) adds
+        ``<link rel="canonical">`` before the stylesheet link; "" adds nothing."""
         styles = branding_styles(branding)
         css_link = f'  <link rel="stylesheet" href="{base_path.rstrip("/")}/style.css">'
+        if canonical:
+            css_link = f'  <link rel="canonical" href="{escape_html(canonical)}">\n{css_link}'
         if seo is not None:
             return self._seo_head(seo, title, site_name, meta_description) + f"{css_link}\n{styles}"
         page_title = f"{escape_html(title or site_name)} — {escape_html(site_name)}"
@@ -432,9 +436,10 @@ class TemplateRenderer(ABC):
 
     def _chrome(self, title, site_name, branding, media_base, nav, base_path, main,
                 meta_description="", meta_image="", hero=False, chrome: Chrome | None = None,
-                seo: dict | None = None) -> str:
+                seo: dict | None = None, canonical: str = "") -> str:
         head = self.html_head(title, site_name, branding, media_base, base_path,
-                              meta_description=meta_description, meta_image=meta_image, seo=seo)
+                              meta_description=meta_description, meta_image=meta_image, seo=seo,
+                              canonical=canonical)
         if chrome is not None:  # chrome v2; None keeps the legacy markup byte-identical
             parts = [self.html_header_v2(chrome, site_name, branding, media_base, base_path)]
             if hero:
@@ -499,14 +504,15 @@ class TemplateRenderer(ABC):
         main_html: str | None = None,
         chrome: Chrome | None = None,
         seo: dict | None = None,
+        canonical: str = "",
     ) -> str:
         """Render a single page. main_html (from blocks.render_doc) replaces the legacy
-        rich-text body (sanitized) under the page title. ``seo``: see html_head."""
+        rich-text body (sanitized) under the page title. ``seo``, ``canonical``: see html_head."""
         if main_html is None:
             main_html = legacy_content_html(body, tenant_slug, site_id, media_base)
         main = f'    <h2 class="page-title">{escape_html(title or path)}</h2>\n    {main_html}'
         return self._chrome(title or path, site_name, branding, media_base, nav, base_path, main,
-                            meta_description, meta_image, chrome=chrome, seo=seo)
+                            meta_description, meta_image, chrome=chrome, seo=seo, canonical=canonical)
 
     def render_home(
         self,

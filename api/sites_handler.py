@@ -276,12 +276,18 @@ def _create_site(store, tenant_slug: str, body: dict) -> dict:
     return respond(201, {"site": _site_detail(store, tenant_slug, site, template)})
 
 
-def _seed_preset_pages(store, tenant_slug: str, site_id: str, template_id: str, n: int | None) -> list[str]:
+def _seed_preset_pages(store, tenant_slug: str, site_id: str, template_id: str, n: int | None,
+                       site: dict | None = None) -> list[str]:
     """Create DRAFT pages from the template version's page_presets for paths the site doesn't
-    have yet. Tenant pages are never overwritten. Returns the seeded paths."""
+    have yet. Tenant pages are never overwritten. Returns the seeded paths.
+
+    T-56: a preset at a demoted ``_home``'s ``public_path`` is skipped (that path is taken, as for a
+    page POST). A ``_home`` seeded while another page is home (``site.home_page``) is created demoted,
+    with a ``public_path`` unique against every page, the presets seeded here included."""
     version = store.get_template_version(template_id, n) if n else None
     presets = presets_from_store((version or {}).get("page_presets"))
-    existing = {p.get("path") for p in store.list_content(tenant_slug, site_id, "PAGE")}
+    existing = public_page_paths(store.list_content(tenant_slug, site_id, "PAGE"))
+    demote = bool((site or {}).get("home_page")) and (site or {}).get("editor") == "blocks"
     rctx = RenderContext.build(tenant_slug=tenant_slug, site_id=site_id)
     now = datetime.now(timezone.utc).isoformat()
     seeded = []
@@ -289,12 +295,15 @@ def _seed_preset_pages(store, tenant_slug: str, site_id: str, template_id: str, 
         if path in existing:
             continue
         title = ((doc.get("root") or {}).get("props") or {}).get("title") or path.replace("-", " ").title()
-        store.put_content(tenant_slug, site_id, "PAGE", {
+        page = {
             "path": path, "title": title, "status": "DRAFT", "published_at": None,
             "doc": json.dumps(doc, separators=(",", ":"), ensure_ascii=False, sort_keys=True),
             "body": render_doc(doc, rctx),  # dual-write (ADR-0003 §4)
             "created_at": now, "updated_at": now,
-        })
+        }
+        if path == HOME_PAGE_PATH and demote:
+            page["public_path"] = public_slug(title, (existing | set(presets)) - {HOME_PAGE_PATH})
+        store.put_content(tenant_slug, site_id, "PAGE", page)
         seeded.append(path)
     return seeded
 
@@ -383,7 +392,13 @@ def _update_site(store, tenant_slug: str, site_id: str, body: dict) -> dict:
     if settings_size(site) > MAX_SITE_SETTINGS_BYTES:
         return respond(400, {"error": "Site settings larger than 32 KB", "path": ""})
 
-    demoted_home = _demoted_home(page_rows, site)
+    demoted_home = None
+    if site.get("home_page") and site.get("editor") == "blocks":
+        # Any request that leaves another page home on a blocks site (a pointer change, or an editor
+        # switch with a stored pointer) demotes a _home that has no public path yet.
+        if page_rows is None:
+            page_rows = {p.get("path"): p for p in store.list_content(tenant_slug, site_id, "PAGE")}
+        demoted_home = _demoted_home(page_rows, site)
     if demoted_home is not None:
         # Before the site row: if this write fails nothing changed; if the site write then fails, the
         # _home page is only also reachable at its new slug while it is still home.
@@ -392,7 +407,7 @@ def _update_site(store, tenant_slug: str, site_id: str, body: dict) -> dict:
     site = store.put_site(tenant_slug, site)
     seeded = []
     if applied and site.get("editor") == "blocks":
-        seeded = _seed_preset_pages(store, tenant_slug, site_id, site["template_id"], site.get("template_version"))
+        seeded = _seed_preset_pages(store, tenant_slug, site_id, site["template_id"], site.get("template_version"), site)
     new_slug = site.get("slug", "")
     if old_slug and old_slug != new_slug:
         delete_site_cname(old_slug)

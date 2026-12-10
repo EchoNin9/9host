@@ -224,3 +224,52 @@ def test_own_host_links_to_a_demoted_home_save_as_page_links(api, site):
     code, body = put_site(api, site, {"nav": {"items": [{"label": "Old home", "link": own}]}})
     assert code == 200, body
     assert body["site"]["nav"]["items"][0]["link"] == {"kind": "page", "path": "welcome", "url": "", "new_tab": False}
+
+
+# --- review round 1 (Capper): every path that makes another page home demotes _home ------------
+
+def _apply_template(api, site_id, presets):
+    from tests.test_templates_versioning import make_template
+
+    make_template(api, presets=presets)
+    code, body = put_site(api, site_id, {"template_id": "studio"})
+    assert code == 200, body
+    return body
+
+
+def test_template_seeded_home_is_demoted_when_another_page_is_home(api, site):
+    put_site(api, site, {"home_page": "about"})
+    presets = {"_home": _doc(title="Welcome"), "welcome": _doc(title="Hello")}
+    body = _apply_template(api, site, presets)
+    assert sorted(body["seeded_pages"]) == ["_home", "welcome"]
+    # unique against every page, the presets seeded in the same request included
+    assert stored_page(api, site, "_home")["public_path"] == "welcome-2"
+
+
+def test_template_preset_never_takes_a_demoted_home_slug(api, site):
+    add_page(api, site, "_home", doc=_doc(title="Home"))
+    put_site(api, site, {"home_page": "about"})
+    assert stored_page(api, site, "_home")["public_path"] == "home"
+    body = _apply_template(api, site, {"home": _doc(title="Preset home"), "extra": _doc(title="Extra")})
+    assert body["seeded_pages"] == ["extra"]
+    assert stored_page(api, site, "home") is None
+    assert stored_page(api, site, "_home")["public_path"] == "home"
+
+
+def test_template_seeding_without_a_pointer_leaves_home_alone(api, site):
+    body = _apply_template(api, site, {"_home": _doc(title="Welcome")})
+    assert body["seeded_pages"] == ["_home"]
+    assert "public_path" not in stored_page(api, site, "_home")
+
+
+def test_switching_to_blocks_with_a_pointer_demotes_home(api, site):
+    put_site(api, site, {"editor": "richtext"})
+    add_page(api, site, "_home", doc=_doc(title="Welcome"))
+    put_site(api, site, {"home_page": "about"})
+    assert "public_path" not in stored_page(api, site, "_home")  # richtext: _home is an ordinary page
+    code, _ = put_site(api, site, {"editor": "blocks"})
+    assert code == 200
+    assert stored_page(api, site, "_home")["public_path"] == "welcome"
+    # later unrelated saves keep it
+    put_site(api, site, {"name": "Renamed"})
+    assert stored_page(api, site, "_home")["public_path"] == "welcome"

@@ -127,7 +127,7 @@ Gallery). Present switches the site to chrome v2.
   live) are skipped. Absent or empty means today's order, byte for byte. Auto-nav, `auto_add`, the index
   page list and the sitemap follow it.
 - `home_page`: the stored path of the page compiled as `index.html` (its doc on blocks sites, otherwise its
-  body). It is also still compiled at `/{path}/`. Absent, or naming a page that isn't in the snapshot,
+  body). It is also still compiled at `/{path}/`, with `<link rel="canonical">` to `/`. Absent, or naming a page that isn't in the snapshot,
   means `/` is what it was before: the `_home` doc on blocks sites, otherwise the index. It never names
   `_home`.
 - Page deletes remove the page from both.
@@ -291,7 +291,9 @@ when true. Empty values are never stored, and an empty `seo` removes the attribu
 page's `<head>` (see `docs/API.md`). A page without it keeps today's head.
 
 **`public_path` (T-56).** Only on a blocks site's `_home` page. It is set once, from the page's title, the
-first time another page becomes `home_page`, and never recomputed (a title change keeps it). It is unique
+first time another page is `home_page` (site `PUT` of `home_page` or of `editor: "blocks"`, page `POST` of
+`_home`, or a template apply seeding `_home`), and never recomputed (a title change keeps it). A re-promoted
+`_home` keeps it, is compiled at `/{public_path}/` too, and that copy links `rel="canonical"` to `/`. It is unique
 against the site's other page paths and is not a reserved path. While it is set, the page is also compiled
 at `/{public_path}/`, `page` links with that path resolve to it, and no other page can be created at that
 path. The row key stays `_home`.

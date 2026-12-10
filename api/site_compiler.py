@@ -29,7 +29,8 @@ every page compiles as a one-block legacy RichText doc, byte-identical to the pr
 
 Page manager (T-56, page_manager.py): site ``page_order`` orders the pages (auto-nav, ``auto_add``, the
 index list, the sitemap); site ``home_page`` names the page rendered as index.html (it stays at its own
-path too); a demoted ``_home`` is served at its ``public_path``. Page ``seo`` switches that page's
+path too, with ``<link rel="canonical">`` to ``/`` there); a demoted ``_home`` is served at its
+``public_path``. Page ``seo`` switches that page's
 ``<head>`` to the SEO head, with absolute URLs on the canonical origin ``https://{slug}.{base_domain}``
 (the sitemap's). Sites and pages without them compile exactly as before.
 """
@@ -280,6 +281,8 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
             tenant, site_id, base_path=base_path, meta_description=_meta_description(doc),
             main_html=render_doc(doc or legacy_doc(p.get("body", "")), rctx, css_features=css_features),
             chrome=at(f"{base_path}/{p['path']}/"), seo=resolve_seo(p.get("seo"), rctx, base_url, f"/{p['path']}/"),
+            # The home page is also served at its own path: that copy names / as canonical (T-56).
+            canonical=f"{base_url}/" if home is not None and p["path"] == home["path"] else "",
         )
     if posts:
         pages_html["blog/index.html"] = renderer.render_blog_index(
