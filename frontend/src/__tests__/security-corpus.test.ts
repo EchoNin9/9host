@@ -1,0 +1,174 @@
+/**
+ * T-59 security corpus, client side: the editor canvas and the admin previews never turn tenant input
+ * into script. Pairs with api/tests/test_security_corpus.py (the published-site side).
+ *
+ * - sanitizeHtml (the DOM port of api/html_sanitizer) strips every script vector in the corpus.
+ * - The srcdoc preview documents escape tenant text and can't be broken out of their <style>.
+ * - Every raw-HTML sink (dangerouslySetInnerHTML) is pinned to a reviewed list, and every srcDoc
+ *   iframe is sandboxed without allow-scripts, so a new sink fails here until someone reviews it.
+ */
+import fs from "node:fs"
+import path from "node:path"
+import { describe, expect, it } from "vitest"
+import { isDangerousUrl, sanitizeHtml } from "../editor/block-env"
+import { previewDocument } from "../components/site-style/preview-document"
+import { chromePreviewDocument } from "../components/site-chrome/chrome-preview-document"
+
+const PAYLOADS = [
+  "<script>alert(1)</script>",
+  '"><img src=x onerror=alert(1)>',
+  "'><svg onload=alert(1)>",
+  '" onmouseover="alert(1)" x="',
+  "</style><script>alert(1)</script>",
+  ";}body{display:none}",
+  "url(javascript:alert(1))",
+  "@import url(//evil.example/x.css);",
+  '<a href="javascript:alert(1)">x</a>',
+  '<a href=" JaVa&#x09;ScRiPt:alert(1)">x</a>',
+  '<a href="vbscript:msgbox(1)">x</a>',
+  '<a href="data:text/html,<script>alert(1)</script>">x</a>',
+  '<iframe src="https://evil.example"></iframe>',
+  '<object data="x"></object><embed src="x">',
+  '<p style="background:url(//evil.example/x)">x</p>',
+  '<p class="evil" id="evil">x</p>',
+  "<math><mtext><table><mglyph><style><img src=x onerror=alert(1)>",
+  "<svg><foreignObject><img src=x onerror=alert(1)></foreignObject></svg>",
+  "<noscript><p title=\"</noscript><img src=x onerror=alert(1)>\">",
+  "<form action=\"javascript:alert(1)\"><button>x</button></form>",
+  "<base href=\"https://evil.example/\">",
+  "<meta http-equiv=\"refresh\" content=\"0;url=https://evil.example\">",
+  "a\u0000b‮evil",
+]
+
+function problems(doc: Document | DocumentFragment | Element): string[] {
+  const out: string[] = []
+  const root = "querySelectorAll" in doc ? doc : (doc as Document)
+  root.querySelectorAll("script, iframe, object, embed, base, form, meta[http-equiv], svg, math").forEach((el) =>
+    out.push(`<${el.tagName.toLowerCase()}>`))
+  root.querySelectorAll("*").forEach((el) => {
+    for (const attr of Array.from(el.attributes)) {
+      if (attr.name.startsWith("on")) out.push(`${el.tagName} ${attr.name}`)
+      if (["href", "src", "action", "formaction", "xlink:href"].includes(attr.name) && isDangerousUrl(attr.value))
+        out.push(`${el.tagName} ${attr.name}=${attr.value}`)
+    }
+  })
+  return out
+}
+
+describe("sanitizeHtml (editor rich text) strips every script vector", () => {
+  it.each(PAYLOADS)("%s", (payload) => {
+    const tpl = document.createElement("template")
+    tpl.innerHTML = sanitizeHtml(payload)
+    expect(problems(tpl.content)).toEqual([])
+    tpl.content.querySelectorAll("*").forEach((el) => {
+      expect(el.hasAttribute("style")).toBe(false)
+      expect(el.hasAttribute("class")).toBe(false)
+      expect(el.hasAttribute("id")).toBe(false)
+    })
+  })
+})
+
+describe("isDangerousUrl matches the Python sanitizer on obfuscated schemes", () => {
+  it.each([
+    "javascript:alert(1)", "JAVASCRIPT:alert(1)", " javascript:alert(1)", "java\tscript:alert(1)",
+    "&#106;avascript:alert(1)", "jav&#x09;ascript:alert(1)", "%6Aavascript:alert(1)",
+    "vbscript:msgbox(1)", "data:text/html,<script>alert(1)</script>",
+  ])("%j is dangerous", (url) => {
+    expect(isDangerousUrl(url)).toBe(true)
+  })
+  it.each(["https://example.com/", "/about/", "mailto:a@b.c", "#top"])("%j is fine", (url) => {
+    expect(isDangerousUrl(url)).toBe(false)
+  })
+})
+
+const parse = (html: string) => new DOMParser().parseFromString(html, "text/html")
+
+describe("srcdoc preview documents escape tenant text", () => {
+  it.each(PAYLOADS)("site name %s", (siteName) => {
+    const doc = parse(previewDocument({ cssHref: "/api/templates/x/css", siteName, logoUrl: siteName, css: "" }))
+    expect(problems(doc)).toEqual([])
+    // The HTML parser drops NUL from text; everything else round-trips as text.
+    expect(doc.querySelector(".site-title")?.textContent).toBe(siteName.replace(/\u0000/g, ""))
+  })
+
+  it.each(["</style><script>alert(1)</script>", "</STYLE ><img src=x onerror=alert(1)>"])("css %s can't leave <style>", (css) => {
+    for (const html of [
+      previewDocument({ cssHref: "/x.css", siteName: "S", logoUrl: null, css }),
+      chromePreviewDocument({ cssHref: "/x.css", css, headerHtml: "<header></header>", footerHtml: "<footer></footer>" }),
+    ]) {
+      const doc = parse(html)
+      expect(problems(doc)).toEqual([])
+      expect(doc.querySelectorAll("style").length).toBe(1)
+    }
+  })
+
+  it("the stylesheet href is attribute-escaped", () => {
+    const doc = parse(previewDocument({ cssHref: '/x.css"><script>alert(1)</script>', siteName: "S", logoUrl: null, css: "" }))
+    expect(problems(doc)).toEqual([])
+  })
+})
+
+// --- raw-HTML sinks: pinned, reviewed list ---------------------------------------------------------
+
+const SRC = path.resolve(__dirname, "..")
+
+function sourceFiles(dir: string): string[] {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = path.join(dir, e.name)
+    if (e.isDirectory()) return e.name === "__tests__" ? [] : sourceFiles(p)
+    return /\.(ts|tsx)$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [p] : []
+  })
+}
+
+/** Reviewed in T-59. Each sink's input is sanitizeHtml output or a constant SVG looked up by enum. */
+const REVIEWED_SINKS: Record<string, number> = {
+  "editor/blocks.tsx": 1, // RichText: richTextHtml -> sanitizeHtml
+  "editor/new-blocks.tsx": 3, // svg() helper (constant icon/social SVG + escapeHtml label); FAQ answer and ImageText html via richTextHtml
+  "editor/new-block-fields.tsx": 1, // icon picker: constant SVG
+  "pages/site-header-footer.tsx": 1, // SOCIAL_SVG[network]: constant
+}
+
+describe("raw-HTML sinks in the admin SPA", () => {
+  const files = sourceFiles(SRC)
+
+  it("dangerouslySetInnerHTML only where reviewed", () => {
+    const found: Record<string, number> = {}
+    for (const f of files) {
+      const n = (fs.readFileSync(f, "utf8").match(/dangerouslySetInnerHTML/g) || []).length
+      if (n) found[path.relative(SRC, f).split(path.sep).join("/")] = n
+    }
+    expect(found).toEqual(REVIEWED_SINKS)
+  })
+
+  it("no innerHTML / outerHTML / insertAdjacentHTML / document.write outside the sanitizer", () => {
+    const hits: string[] = []
+    for (const f of files) {
+      const rel = path.relative(SRC, f).split(path.sep).join("/")
+      fs.readFileSync(f, "utf8").split("\n").forEach((line, i) => {
+        if (/\.(innerHTML|outerHTML)\s*=(?!=)|insertAdjacentHTML|document\.write/.test(line)) hits.push(`${rel}:${i + 1}`)
+      })
+    }
+    // block-env.ts: a <textarea> to decode entities, and the inert <template> sanitizeHtml parses into.
+    // chrome-preview.tsx: swaps the server-rendered header/footer inside the sandboxed (no-scripts) iframe.
+    expect(hits.map((h) => h.replace(/:\d+$/, ""))).toEqual([
+      "components/site-chrome/chrome-preview.tsx", "editor/block-env.ts", "editor/block-env.ts",
+    ])
+  })
+
+  it("every srcDoc iframe is sandboxed without allow-scripts", () => {
+    const bad: string[] = []
+    let count = 0
+    for (const f of files) {
+      const src = fs.readFileSync(f, "utf8")
+      for (const m of src.matchAll(/<iframe\b[^>]*>/gs)) {
+        if (!/srcDoc=/.test(m[0])) continue
+        count++
+        const sandbox = m[0].match(/sandbox="([^"]*)"/)
+        if (!sandbox || /allow-scripts|allow-top-navigation|allow-popups|allow-forms/.test(sandbox[1]))
+          bad.push(`${path.relative(SRC, f)}: ${m[0].replace(/\s+/g, " ").slice(0, 120)}`)
+      }
+    }
+    expect(count).toBeGreaterThan(0)
+    expect(bad).toEqual([])
+  })
+})
