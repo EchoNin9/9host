@@ -248,7 +248,8 @@ def test_each_network_at_most_once():
     assert _validate("Team", {"members": [{"name": "A", "links": [IG]}, {"name": "B", "links": [IG]}]})
 
 
-@pytest.mark.parametrize("url", BAD_URLS)
+# Social URLs follow the chrome v2 footer rule (site_chrome._social): https:// only, mailto: for email.
+@pytest.mark.parametrize("url", BAD_URLS + ["http://github.com/a", "HTTP://github.com/a", "ftp://github.com/a"])
 @pytest.mark.parametrize("block,path", [("SocialLinks", ("links", 0)), ("Team", ("members", 0, "links", 0))])
 def test_bad_social_url_schemes_rejected(block, path, url):
     props = copy.deepcopy(FULL[block])
@@ -258,11 +259,13 @@ def test_bad_social_url_schemes_rejected(block, path, url):
 
 def test_social_url_must_fit_the_network():
     assert _validate("SocialLinks", {"links": [{"network": "email", "url": "mailto:a@example.com"}]})
-    assert _validate("SocialLinks", {"links": [{"network": "github", "url": "http://github.com/a"}]})
+    assert _validate("SocialLinks", {"links": [{"network": "github", "url": "HTTPS://github.com/a"}]})
     e = _err("SocialLinks", {"links": [{"network": "email", "url": "https://example.com/contact"}]})
-    assert (e.path, e.message) == ("content[0].props.links[0].url", "must be a mailto: link")
+    assert (e.path, e.message) == ("content[0].props.links[0].url", "must be a valid mailto: URL")
     e = _err("SocialLinks", {"links": [{"network": "instagram", "url": "mailto:a@example.com"}]})
-    assert e.message == "must be an http:// or https:// link"
+    assert e.message == "must be a valid https:// URL"
+    e = _err("Team", {"members": [{"name": "N", "links": [{"network": "github", "url": "http://github.com/a"}]}]})
+    assert (e.path, e.message) == ("content[0].props.members[0].links[0].url", "must be a valid https:// URL")
 
 
 def test_social_icons_are_the_python_shipped_svgs():
