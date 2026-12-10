@@ -1,5 +1,6 @@
 /**
- * React mirrors of the 12 Python blocks (api/blocks/catalog.py). Same markup and BEM
+ * React mirrors of the Python blocks (api/blocks/catalog.py); the 12 T-50 / T-51 blocks live in
+ * editor/new-blocks.tsx. Same markup and BEM
  * classes, so the template CSS served by GET /api/templates/{slug}/css styles the
  * editor canvas the way it styles the published page. A block that Python would
  * render as "" returns null here.
@@ -20,6 +21,8 @@ import {
 } from "@/editor/block-env"
 import { normalizeSection, sectionClasses } from "@/editor/section"
 import { variantProps } from "@/editor/variants"
+import { NEW_BLOCK_EMPTY, isNewBlock } from "@/editor/new-block-spec"
+import { renderNewBlock } from "@/editor/new-blocks"
 
 type P = Record<string, unknown>
 type Cta = { label?: string; link?: BlockLink | null } | null | undefined
@@ -37,6 +40,8 @@ export const BLOCK_DEFAULTS: Record<string, P> = {
   EventList: { heading: "", count: 5 },
   LinkList: { heading: "", items: [] },
   Embed: { provider: "youtube", embed_id: "", title: "" },
+  // T-50 / T-51 (T-52): every prop key with Python's default; sample content is in puck-config.
+  ...NEW_BLOCK_EMPTY,
 }
 
 const DATE_RE = /^(\d{4}-\d{2}-\d{2})/
@@ -125,6 +130,7 @@ export function renderBlock(
   slot: (name: (typeof SLOTS)[number]) => ReactNode
 ): ReactElement | null {
   if (!(type in BLOCK_DEFAULTS)) return null
+  if (isNewBlock(type)) return renderNewBlock(type, raw, env)
   const v = variantProps(type, raw)
   if (!v) return null // Python's validate rejects the block, so render_doc skips it
   const p = { ...withDefaults(type, raw), ...v }

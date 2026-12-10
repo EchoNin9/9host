@@ -46,23 +46,23 @@ function normalize(html: string): string {
 
 // One case per fixture, so a failing section_* golden names the prop value it covers (ADR-0004 §5).
 // variant_* goldens (T-53) cover one block variant each, so a failure names the prop value too.
+const NEW_BLOCK_FIXTURES = [
+  "features", "testimonials", "pricing", "faq", "stats", "image_text",
+  "team", "logo_row", "social_links", "button_group", "card_grid", "banner",
+]
 const allCases = Object.keys(jsonFiles)
   .sort()
   .map((path) => [path.split("/").pop()!.replace(/\.json$/, ""), path] as const)
-// T-50 and T-51 new-block goldens (Python) are mirrored by T-52 (React blocks), which removes this
-// filter. Until then they are listed as skipped, not silently dropped.
-const isPendingT52 = (name: string) =>
-  /^(features|testimonials|pricing|faq|stats|image_text|team|logo_row|social_links|button_group|card_grid|banner)[_.]/.test(
-    name,
-  )
-const cases = allCases.filter(([name]) => !isPendingT52(name))
-const pendingT52 = allCases.filter(([name]) => isPendingT52(name))
+const cases = allCases
 
 describe("block goldens: React render matches Python render_doc", () => {
   it("finds every fixture pair (12 blocks + section_* and variant_* props, each live/draft, + legacy + unknown)", () => {
     expect(cases.length).toBeGreaterThanOrEqual(30)
     expect(cases.filter(([name]) => name.startsWith("section_")).length).toBeGreaterThanOrEqual(48)
     expect(cases.filter(([name]) => name.startsWith("variant_")).length).toBeGreaterThanOrEqual(60)
+    // T-50 / T-51 new blocks (T-52): every block has at least its live and draft golden.
+    for (const prefix of NEW_BLOCK_FIXTURES)
+      expect(cases.filter(([name]) => name.startsWith(prefix)).length, prefix).toBeGreaterThanOrEqual(2)
     for (const [, path] of cases) expect(htmlFiles[path.replace(/\.json$/, ".html")]).toBeTypeOf("string")
   })
 
@@ -80,5 +80,4 @@ describe("block goldens: React render matches Python render_doc", () => {
     expect(normalize(expected)).not.toBe("")
     expect(normalize(container.innerHTML)).toBe(normalize(expected))
   })
-  it.skip.each(pendingT52)("%s (pending T-52 React mirrors of the T-50 and T-51 blocks)", () => {})
 })

@@ -28,14 +28,32 @@ vi.mock("@/hooks/use-admin-tenants", () => ({
 vi.mock("@/hooks/use-tenants", () => ({
   useTenants: () => ({ tenants: [], loading: false, refetch: vi.fn() }),
 }))
-// Puck is not exercised in jsdom: the stub shows the preset blocks and the offered components.
-vi.mock("@puckeditor/core", () => ({
-  Puck: ({ data, config }: { data: { content: { type: string }[] }; config: { categories: { allowed: { components: string[] } } } }) => (
-    <div data-testid="puck">
-      {data.content.map((b) => b.type).join(",")}|{config.categories.allowed.components.join(",")}
-    </div>
-  ),
-}))
+// Puck is not exercised in jsdom: the stub shows the preset blocks and our block picker (the drawer override).
+vi.mock("@puckeditor/core", () => {
+  let config: unknown = null
+  const Drawer = ({ children }: { children: React.ReactNode }) => <>{children}</>
+  Drawer.Item = ({ children, name }: { children?: (p: { name: string; children: null }) => React.ReactNode; name: string }) => (
+    <>{children ? children({ name, children: null }) : name}</>
+  )
+  return {
+    Drawer,
+    usePuck: () => ({ config, appState: { ui: {}, data: { content: [] } }, dispatch: () => {}, resolveDataBySelector: () => {} }),
+    Puck: ({ data, config: c, overrides }: { data: { content: { type: string }[] }; config: unknown; overrides: { drawer: React.FC } }) => {
+      config = c
+      const Picker = overrides.drawer
+      return (
+        <div data-testid="puck">
+          <span data-testid="puck-blocks">{data.content.map((b) => b.type).join(",")}</span>
+          <Picker />
+        </div>
+      )
+    },
+  }
+})
+const offered = () =>
+  within(screen.getByTestId("block-picker"))
+    .getAllByRole("button", { name: /^Add / })
+    .map((b) => b.getAttribute("aria-label"))
 
 import App from "@/App"
 import { presetPathError, templateTokensCss, toColorInput, tokenError, tokenErrors } from "@/lib/template-tokens"
@@ -275,9 +293,11 @@ describe("template editor", () => {
   it("edits presets with the shared Puck config limited to allowed blocks (flag on)", async () => {
     vi.stubEnv("VITE_ENABLE_BLOCK_EDITOR", "true")
     renderAt("/admin/templates/bold/edit")
-    expect((await screen.findByTestId("puck")).textContent).toBe("Hero|Hero,RichText")
+    expect((await screen.findByTestId("puck-blocks")).textContent).toBe("Hero")
+    expect(offered()).toEqual(["Add Hero block", "Add Text block"])
     fireEvent.click(screen.getByRole("tab", { name: "About" }))
-    expect((await screen.findByTestId("puck")).textContent).toBe("|Hero,RichText")
+    expect((await screen.findByTestId("puck-blocks")).textContent).toBe("")
+    expect(offered()).toEqual(["Add Hero block", "Add Text block"])
   })
 
   it("hides the preset editor when the block editor flag is off", async () => {
