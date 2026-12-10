@@ -2,8 +2,9 @@
 
 ## Feature icons (T-50)
 
-`api/templates/feature_icons.py` ships a closed set of 40 inline SVG icons for the `Features` block (and
-the T-51 blocks that reuse it). Tenants choose a key; they never supply SVG. The SVG markup is a Python
+`api/templates/feature_icons.py` ships a closed set of 40 inline SVG icons for the `Features` block.
+(The T-51 `SocialLinks` and `Team` blocks use the social-network icons in `api/templates/social_icons.py`,
+ADR-0004 §3.3.) Tenants choose a key; they never supply SVG. The SVG markup is a Python
 constant rendered by the compiler, with `aria-hidden="true" focusable="false"` (the item title carries
 the meaning) and `stroke="currentColor"`, so the icon takes the text colour.
 

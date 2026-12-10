@@ -442,6 +442,142 @@ IMAGE_TEXT_CSS = """
 }
 """
 
+# T-51 new blocks B. Same rules as T-50: one module per block, always declared when the block renders,
+# colours from the site/template variables only, on-colour sections inherit. Button group secondary
+# and outline buttons, card and team links and the banner tones read the derived colours, so those
+# modules are in site_compiler.DERIVED_COLOR_MODULES. accent (ADR-0004 §1.1) is the banner's accent
+# tone rule only. Button group modifiers use two classes, (0,2,0), so they beat the site style
+# .b-button rule sets (one class, emitted last) but keep the site's button radius.
+TEAM_CSS = f"""
+/* Team (T-51) */
+.b-team {{ margin-bottom: 1.5rem; }}
+.b-team__heading {{ font-size: 1.75rem; font-weight: 700; margin: 0 0 1.25rem; }}
+.b-team__list {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 2rem 1.5rem;
+  list-style: none; margin: 0; padding: 0; }}
+.b-team__member {{ display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; }}
+.b-team__photo {{ display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover;
+  border-radius: var(--brand-radius, 8px); margin-bottom: 0.5rem; }}
+.b-team__name {{ font-size: 1.15rem; font-weight: 600; margin: 0; }}
+.b-team__role {{ margin: 0; font-size: 0.9rem; font-weight: 600; color: var(--brand-primary-ink); }}
+.b-team__bio {{ margin: 0; color: var(--template-muted, #6b7280); }}
+.b-team__social {{ display: flex; flex-wrap: wrap; gap: 0.25rem; list-style: none; margin: 0.25rem 0 0; padding: 0; }}
+.b-team__social-link {{ display: inline-flex; padding: 0.35rem; color: inherit; border-radius: 6px; }}
+.b-team__social-link:hover {{ color: var(--brand-primary-ink); }}
+.b-team__social-link svg {{ width: 1.25rem; height: 1.25rem; }}
+.b-section--align-center .b-team__member {{ align-items: center; }}
+.b-section--align-center .b-team__social {{ justify-content: center; }}
+:is({_ON_COLOUR}) .b-team__role, :is({_ON_COLOUR}) .b-team__social-link:hover {{ color: inherit; }}
+@media (max-width: 480px) {{
+  .b-team__list {{ grid-template-columns: 1fr; }}
+}}
+"""
+
+LOGO_ROW_CSS = """
+/* Logo row (T-51) */
+.b-logos { margin-bottom: 1.5rem; }
+.b-logos__heading { font-size: 1.25rem; font-weight: 600; margin: 0 0 1rem; color: var(--template-muted, #6b7280); }
+.b-logos__list { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1.5rem 2.5rem;
+  list-style: none; margin: 0; padding: 0; }
+.b-logos__item { display: flex; align-items: center; }
+.b-logos__link { display: inline-flex; border-radius: 4px; }
+.b-logos__img { display: block; width: auto; max-width: 10rem; max-height: 3.5rem; height: auto; object-fit: contain; }
+.b-logos--greyscale .b-logos__img { filter: grayscale(1); opacity: 0.75; transition: filter 0.2s, opacity 0.2s; }
+.b-logos--greyscale .b-logos__link:hover .b-logos__img,
+.b-logos--greyscale .b-logos__link:focus-visible .b-logos__img { filter: none; opacity: 1; }
+.b-section--align-left .b-logos__list { justify-content: flex-start; }
+.b-section--align-right .b-logos__list { justify-content: flex-end; }
+@media (max-width: 768px) {
+  .b-logos__list { gap: 1rem 1.5rem; }
+  .b-logos__img { max-width: 7rem; max-height: 2.5rem; }
+}
+"""
+
+SOCIAL_LINKS_CSS = """
+/* Social links (T-51) */
+.b-social { margin-bottom: 1.5rem; }
+.b-social__list { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; list-style: none;
+  margin: 0; padding: 0; }
+.b-social__link { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.4rem; color: inherit;
+  text-decoration: none; border-radius: 6px; }
+.b-social__link svg { flex: none; width: 1.5rem; height: 1.5rem; }
+.b-social__link:hover { opacity: 0.8; }
+.b-social--icons_labels .b-social__list { gap: 0.5rem 1.25rem; }
+.b-social__label { font-weight: 600; }
+.b-section--align-center .b-social__list { justify-content: center; }
+.b-section--align-right .b-social__list { justify-content: flex-end; }
+"""
+
+BUTTON_GROUP_CSS = f"""
+/* Button group (T-51) */
+.b-buttons {{ display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem; }}
+.b-buttons--left {{ justify-content: flex-start; }}
+.b-buttons--center, .b-section--align-center .b-buttons:not(.b-buttons--left, .b-buttons--right) {{
+  justify-content: center; }}
+.b-buttons--right, .b-section--align-right .b-buttons:not(.b-buttons--left, .b-buttons--center) {{
+  justify-content: flex-end; }}
+.b-buttons .b-buttons__button--secondary {{ background: var(--brand-tint); color: var(--brand-primary-ink);
+  border: 0; padding: 0.65rem 1.4rem; }}
+.b-buttons .b-buttons__button--outline {{ background: transparent; color: var(--brand-primary-ink);
+  border: 0; padding: 0.65rem 1.4rem; box-shadow: inset 0 0 0 2px currentColor; }}
+:is({_ON_COLOUR}) .b-buttons .b-buttons__button--secondary {{
+  background: color-mix(in srgb, currentColor 18%, transparent); color: inherit; }}
+:is({_ON_COLOUR}) .b-buttons .b-buttons__button--outline {{ background: transparent; color: inherit; }}
+@media (max-width: 480px) {{
+  .b-buttons {{ flex-direction: column; align-items: stretch; }}
+  .b-buttons .b-buttons__button {{ text-align: center; }}
+}}
+"""
+
+CARD_GRID_CSS = f"""
+/* Card grid (T-51) */
+.b-cards {{ margin-bottom: 1.5rem; }}
+.b-cards__heading {{ font-size: 1.75rem; font-weight: 700; margin: 0 0 1.25rem; }}
+.b-cards__list {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; list-style: none;
+  margin: 0; padding: 0; }}
+.b-cards--cols-2 .b-cards__list {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+.b-cards--cols-4 .b-cards__list {{ grid-template-columns: repeat(4, minmax(0, 1fr)); }}
+.b-cards__card {{ display: flex; flex-direction: column; overflow: hidden; text-align: left;
+  border: 1px solid var(--template-border, rgba(127,127,127,0.25)); border-radius: var(--brand-radius, 8px);
+  background: var(--template-surface, transparent); }}
+.b-cards__img {{ display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; }}
+.b-cards__body {{ display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 0.5rem;
+  padding: 1.25rem; }}
+.b-cards__title {{ font-size: 1.15rem; font-weight: 600; margin: 0; }}
+.b-cards__title-link {{ color: inherit; text-decoration: none; }}
+.b-cards__title-link:hover {{ text-decoration: underline; }}
+.b-cards__text {{ margin: 0; color: var(--template-muted, #6b7280); }}
+.b-cards__link {{ margin-top: auto; padding-top: 0.25rem; font-weight: 600; color: var(--brand-primary-ink); }}
+:is({_ON_COLOUR}) .b-cards__card {{ border-color: currentColor; background: transparent; }}
+:is({_ON_COLOUR}) .b-cards__link {{ color: inherit; }}
+@media (max-width: 1024px) {{
+  .b-cards__list, .b-cards--cols-4 .b-cards__list {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+}}
+@media (max-width: 768px) {{
+  .b-cards__list, .b-cards--cols-2 .b-cards__list, .b-cards--cols-4 .b-cards__list {{ grid-template-columns: 1fr; }}
+}}
+"""
+
+# Banner tones: info is a neutral box (text keeps the page colours), brand is the primary colour with
+# its on-colour (>= 4.5:1, ADR-0004 §1.2), accent is the tint with a 4px accent rule (text contrast
+# never depends on the accent colour).
+BANNER_CSS = f"""
+/* Banner (T-51): static, no dismiss, no JavaScript */
+.b-banner {{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem;
+  margin-bottom: 1.5rem; padding: 1rem 1.25rem; border-radius: var(--brand-radius, 8px); }}
+.b-banner__text {{ flex: 1 1 16rem; margin: 0; font-weight: 600; }}
+.b-banner__button {{ flex: none; }}
+.b-banner--info {{ background: rgba(127, 127, 127, 0.1); border: 1px solid var(--template-border, rgba(127,127,127,0.3)); }}
+.b-banner--brand {{ background: var(--brand-primary, var(--template-primary, #2563eb)); color: var(--brand-on-primary); }}
+.b-banner--brand .b-button {{ background: var(--brand-on-primary); color: var(--brand-primary, var(--template-primary, #2563eb)); }}
+.b-banner--accent {{ background: var(--brand-tint);
+  border-left: 4px solid var(--brand-accent, var(--brand-primary, var(--template-primary, #2563eb))); }}
+.b-section--align-center .b-banner {{ justify-content: center; text-align: center; }}
+:is({_ON_COLOUR}) .b-banner {{ background: transparent; color: inherit; border: 2px solid currentColor; }}
+@media (max-width: 480px) {{
+  .b-banner {{ flex-direction: column; align-items: stretch; text-align: center; }}
+}}
+"""
+
 CSS_MODULES: dict[str, str] = {
     "chrome": CHROME_CSS,  # T-43: chrome v2 header/footer, added when the site renders chrome v2
     "cta-variants": CTA_VARIANTS_CSS,  # T-53
@@ -456,4 +592,11 @@ CSS_MODULES: dict[str, str] = {
     "pricing": PRICING_CSS,
     "stats": STATS_CSS,
     "testimonials": TESTIMONIALS_CSS,
+    # T-51 new blocks B, one module per block type
+    "banner": BANNER_CSS,
+    "button-group": BUTTON_GROUP_CSS,
+    "card-grid": CARD_GRID_CSS,
+    "logo-row": LOGO_ROW_CSS,
+    "social-links": SOCIAL_LINKS_CSS,
+    "team": TEAM_CSS,
 }

@@ -19,10 +19,10 @@ For each template below, in the TENANT#_platform partition only:
     latest_version then becomes 2. published_version is never touched: publishing V0002, and
     updating sites to it, stay a superadmin decision in the admin UI. Sites pinned to V0001 are
     unaffected.
-  - block releases (BLOCK_RELEASES, T-50 onwards), after V0002: when no version of the template
-    allows any block of a release yet, append one new version (V{latest+1}) that copies the latest
-    version's stored data unchanged (tokens, tokens_schema, presets, chrome) and adds the release's
-    blocks as `true` to allowed_blocks. Nothing else is re-validated or reinterpreted (a legacy
+  - block releases (BLOCK_RELEASES: T-50, then T-51), after V0002, one version per release in
+    order: when no version of the template allows any block of a release yet, append one new
+    version (V{latest+1}) that copies the latest version's stored data unchanged (tokens,
+    tokens_schema, presets, chrome) and adds the release's blocks as `true` to allowed_blocks. Nothing else is re-validated or reinterpreted (a legacy
     header/footer stays legacy, ADR-0004 §0), existing versions are never edited, and the new
     version is not published: a superadmin publishes it. A template whose latest allowed_blocks is
     empty or missing is skipped (its meaning is kept).
@@ -41,12 +41,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
 
 from datetime import datetime, timezone  # noqa: E402
 
-from blocks.catalog import T50_BLOCKS, V1_BLOCKS  # noqa: E402
+from blocks.catalog import T50_BLOCKS, T51_BLOCKS, V1_BLOCKS  # noqa: E402
 from template_schema import GENERATED_PATHS, presets_to_store, validate_version  # noqa: E402
 from templates import TEMPLATE_RENDERERS  # noqa: E402
 
 # (release name, blocks it adds to every platform template's allowed_blocks), oldest first.
-BLOCK_RELEASES = (("T-50", T50_BLOCKS),)
+BLOCK_RELEASES = (("T-50", T50_BLOCKS), ("T-51", T51_BLOCKS))
 
 TEMPLATES = [
     {
@@ -227,9 +227,13 @@ def seed(store, dry_run: bool = False, now: str | None = None) -> dict:
         planned_v2 = counts["token_versions_created"]
         _seed_v2(store, t, head, now, dry_run, tag, counts)
         planned_latest = 2 if counts["token_versions_created"] > planned_v2 else 1
+        planned = []  # dry run: release versions planned for this template but not written
         for release, blocks in BLOCK_RELEASES:
-            if _add_release(store, slug, release, blocks, now, dry_run, tag, planned_latest):
+            version = _add_release(store, slug, release, blocks, now, dry_run, tag, planned_latest, planned)
+            if version is not None:
                 counts["release_versions_created"] += 1
+                if dry_run:
+                    planned.append(version)
     return counts
 
 
@@ -249,18 +253,20 @@ def _seed_v2(store, t: dict, head: dict | None, now: str, dry_run: bool, tag: st
 
 
 def _add_release(store, slug: str, release: str, blocks, now: str, dry_run: bool, tag: str,
-                 planned_latest: int = 1) -> bool:
-    """Append V{latest+1} = the latest version's stored data + `blocks` allowed (see module doc)."""
-    versions = store.list_template_versions(slug)
+                 planned_latest: int = 1, planned: list | None = None) -> dict | None:
+    """Append V{latest+1} = the latest version's stored data + `blocks` allowed (see module doc).
+    Returns the new version (with its number), or None when nothing is written. ``planned`` holds the
+    versions an earlier release planned on this dry run, so a later release stacks on top of them."""
+    versions = store.list_template_versions(slug) + list(planned or [])
     if any(b in (v.get("allowed_blocks") or {}) for v in versions for b in blocks):
-        return False  # already released (or a superadmin added them): never re-added
+        return None  # already released (or a superadmin added them): never re-added
     latest = max(versions, key=lambda v: v["version"], default=None)
     if dry_run and (latest is None or latest["version"] < planned_latest):
         # V0001 / V0002 are planned above but not written on a dry run
         latest = {"version": planned_latest, "allowed_blocks": {b: True for b in V1_BLOCKS}}
     if not latest or not latest.get("allowed_blocks"):
         print(f"  {tag}skip {release} blocks for {slug}: latest allowed_blocks is empty")
-        return False
+        return None
     version = {k: v for k, v in latest.items() if k not in ("version", "slug", "created_at")}
     version["allowed_blocks"] = {**latest["allowed_blocks"], **{b: True for b in blocks}}
     version["created_at"] = now
@@ -271,7 +277,7 @@ def _add_release(store, slug: str, release: str, blocks, now: str, dry_run: bool
     if not dry_run:
         store.put_template_version(slug, version, n=n)
         store.update_template_head(slug, {"latest_version": n})
-    return True
+    return {**version, "version": n}
 
 
 def main(argv=None) -> int:
