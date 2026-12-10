@@ -92,6 +92,11 @@ API Gateway HTTP API — routes require `Authorization: Bearer <token>` (Cognito
 
 **GET /api/tenant/sites/{id}** — Get site. Response: `{"site": {...}}`. Single-site responses (GET and PUT) include the raw `style` when it is set. The list endpoint does not.
 
+Single-site responses (GET, POST, PUT, `template-update`) also carry two read-only fields resolved from the site's template. Both are left out of list responses. A client that sends either one on POST or PUT is ignored, and neither is stored on the site.
+
+- **`base_renderer` (T-46b)**: the Python renderer the site compiles with (`musician-band`, …), resolved as publish does: the tenant fork row first, then the platform template, deprecated, data-only and above-tier templates included. Left out when the site has no template.
+- **`allowed_blocks` (T-52b)**: the block types the page editor offers, `{"<BlockType>": true | "<TIER>"}`, copied from the template version the site is pinned to (`template_version`; an unpinned legacy site reads `V0001`). The head is resolved like `base_renderer`, and the version row is the platform version. The allowlist is explicit, the same as in the admin template API: a version with an empty or missing `allowed_blocks` gives `{}` (no blocks), never the whole catalog. `null` when the site has no template, its template head is missing, or the pinned version does not exist. The editor then falls back to the 12 v1 blocks. Tier values are passed through and not enforced here, and page-doc saves do not check this list yet.
+
 **PUT /api/tenant/sites/{id}** — Update site. Body: `{"name", "slug", "status", "template_id", "editor", "branding", "style"}` (all optional).
 
 - **`style` (T-41, ADR-0004 §1)**
