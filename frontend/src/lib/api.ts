@@ -8,6 +8,7 @@
 
 import type { BlockDoc, BlockLink } from "@/editor/block-env"
 import type { NavPreviewEntry } from "@/editor/site-nav"
+import type { PageSeo } from "@/lib/page-manager"
 import {
   apiClient,
   readSiteToken,
@@ -536,6 +537,9 @@ export interface Site {
   header?: Record<string, unknown> | null
   footer?: Record<string, unknown> | null
   nav?: Record<string, unknown> | null
+  /** T-56 page manager, single-site responses, only when set: stored page paths in order, and the home page. */
+  page_order?: string[] | null
+  home_page?: string | null
   published_at?: string | null
   published_version?: number | null
   created_at: string
@@ -1009,6 +1013,10 @@ export interface ContentPage {
   /** Block document (ADR-0003 §1); only on single-page GET/POST/PUT responses. */
   doc?: BlockDoc
   status: string
+  /** T-56 per-page SEO, only when set. */
+  seo?: PageSeo
+  /** T-56: a demoted `_home`'s URL path, only when set. */
+  public_path?: string
   published_at?: string | null
   created_at: string
   updated_at: string
@@ -1077,6 +1085,17 @@ export const isSaveConflict = (r: { ok: boolean; status: number; code?: string }
 /** Switch a site between the block and rich-text page editors. */
 export const setSiteEditor = (api: TenantApi, siteId: string, editor: "blocks" | "richtext") =>
   api.request<SiteResponse>(`/api/tenant/sites/${enc(siteId)}`, { method: "PATCH", body: { editor } })
+
+/** T-56: PUT the page order and/or home page (site PUT; an omitted key is left alone, null removes it). */
+export const saveSitePages = (
+  api: TenantApi,
+  siteId: string,
+  body: { page_order?: string[] | null; home_page?: string | null }
+) => api.request<SiteResponse>(`/api/tenant/sites/${enc(siteId)}`, { method: "PUT", body })
+
+/** T-56: PUT a page's `seo` only (an object replaces it, null removes it). 400s carry `path`. */
+export const savePageSeo = (api: TenantApi, siteId: string, pagePath: string, seo: PageSeo | null) =>
+  api.request<{ page: ContentPage }>(contentPath(siteId, `pages/${enc(pagePath)}`), { method: "PUT", body: { seo } })
 
 export const deleteContentPage = (api: TenantApi, accessToken: string | null, siteId: string, pagePath: string) =>
   succeeded(api, contentPath(siteId, `pages/${enc(pagePath)}`), accessToken, { method: "DELETE" })
