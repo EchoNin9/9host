@@ -10,7 +10,7 @@
  */
 import type { ReactElement, ReactNode } from "react"
 import { mediaSrc, resolveHref, richTextHtml, type BlockEnv, type BlockLink, type MediaRef } from "@/editor/block-env"
-import { checkNewBlock, FEATURE_ICON_SVG, NETWORK_NAMES, SOCIAL_SVG } from "@/editor/new-block-spec"
+import { checkNewBlock, FEATURE_ICON_SVG, NETWORK_NAMES, pyStrip, SOCIAL_SVG } from "@/editor/new-block-spec"
 
 type P = Record<string, unknown>
 type Cta = { label: string; link: BlockLink | null } | null
@@ -20,11 +20,11 @@ const s = (v: unknown) => (typeof v === "string" ? v : "")
 
 /** Block <h2> (catalog._heading_html): whitespace only counts as absent. */
 function blockHeading(cls: string, value: unknown) {
-  return s(value).trim() ? <h2 className={cls}>{s(value)}</h2> : null
+  return pyStrip(s(value)) ? <h2 className={cls}>{s(value)}</h2> : null
 }
 
 /** Item titles are <h3> under a block heading, else <h2> (catalog._sub_h). */
-const subH = (heading: unknown) => (s(heading).trim() ? "h3" : "h2")
+const subH = (heading: unknown) => (pyStrip(s(heading)) ? "h3" : "h2")
 
 function para(cls: string, value: unknown) {
   return s(value) ? <p className={cls}>{s(value)}</p> : null
@@ -69,7 +69,7 @@ function lazyImg(ref: unknown, env: BlockEnv, cls: string, alt: string) {
 /** catalog._has_content on sanitized rich text. */
 function hasContent(html: string) {
   if (html.includes("<img")) return true
-  return !!html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, "").replace(/\u00a0/g, "").trim()
+  return !!pyStrip(html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, "").replace(/\u00a0/g, ""))
 }
 
 const svg = (markup: string) => ({ dangerouslySetInnerHTML: { __html: markup } })
@@ -133,7 +133,7 @@ export function renderNewBlock(type: string, raw: P, env: BlockEnv): ReactElemen
           {blockHeading("b-pricing__heading", p.heading)}
           <ul className="b-pricing__plans">
             {plans.map((it, i) => {
-              const feats = it.features.filter((f) => f.trim())
+              const feats = it.features.filter((f) => pyStrip(f))
               return (
                 <li key={i} className={`b-pricing__plan${it.highlighted ? " b-pricing__plan--highlighted" : ""}`}>
                   <H className="b-pricing__name">{it.name}</H>
@@ -309,7 +309,7 @@ export function renderNewBlock(type: string, raw: P, env: BlockEnv): ReactElemen
           <ul className="b-cards__list">
             {cards.map((c, i) => {
               const caption = mediaSrc(c.image, env)[1]?.caption ?? ""
-              const labelled = !!c.link_label.trim()
+              const labelled = !!pyStrip(c.link_label)
               return (
                 <li key={i} className="b-cards__card">
                   {lazyImg(c.image, env, "b-cards__img", c.alt || caption)}

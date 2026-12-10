@@ -39,6 +39,15 @@ const pyLen = (s: string) => [...s].length
 // eslint-disable-next-line no-control-regex
 const CTRL_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g
 const isMapping = (v: unknown): v is P => typeof v === "object" && v !== null && !Array.isArray(v)
+/** Own keys only, as Python's `k in dict`: `constructor`, `toString`, `__proto__` are not fields. */
+const has = (o: object, k: string) => Object.hasOwn(o, k)
+/**
+ * Python's str.strip(): the characters str.isspace() accepts. JS trim() differs on U+FEFF (JS strips
+ * it, Python does not) and on U+001C-U+001F and U+0085 (Python strips them, JS does not).
+ */
+const PY_SPACE = "\\t\\n\\x0b\\x0c\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000"
+const PY_STRIP_RE = new RegExp(`^[${PY_SPACE}]+|[${PY_SPACE}]+$`, "g")
+export const pyStrip = (s: string) => s.replace(PY_STRIP_RE, "")
 
 const text =
   (max: number): V =>
@@ -85,7 +94,7 @@ const obj =
   (v, path) => {
     if (none(v) && nullable) return null
     if (!isMapping(v)) return fail(path, "must be an object")
-    for (const k of Object.keys(v)) if (!(k in fields)) fail(`${path}.${k}`, "unknown prop")
+    for (const k of Object.keys(v)) if (!has(fields, k)) fail(`${path}.${k}`, "unknown prop")
     return Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, f(v[k], `${path}.${k}`)]))
   }
 
@@ -103,7 +112,7 @@ const required =
   (inner: V): V =>
   (v, path) => {
     const out = inner(v, path)
-    if (out === null || (typeof out === "string" && !out.trim())) fail(path, "required")
+    if (out === null || (typeof out === "string" && !pyStrip(out))) fail(path, "required")
     return out
   }
 
@@ -133,10 +142,9 @@ const socialLink: V = (v, path) => {
   const out = socialFields(v, path) as { network: string; url: string }
   if (!out.network) fail(`${path}.network`, "required")
   if (!socialKeys.includes(out.network)) fail(`${path}.network`, `must be one of ${socialKeys.join(", ")}`)
-  const email = out.network === "email"
-  const schemes = email ? ["mailto:"] : ["https://", "http://"]
-  if (!schemes.some((s) => out.url.toLowerCase().startsWith(s)) || !externalOk(out.url))
-    fail(`${path}.url`, email ? "must be a mailto: link" : "must be an http:// or https:// link")
+  // The footer rule (catalog._social_link, site_chrome._social): mailto: for email, https:// otherwise.
+  const scheme = out.network === "email" ? "mailto:" : "https://"
+  if (!out.url.toLowerCase().startsWith(scheme) || !externalOk(out.url)) fail(`${path}.url`, `must be a valid ${scheme} URL`)
   return out
 }
 
@@ -237,7 +245,7 @@ export const NEW_BLOCK_FIELDS: Record<string, Record<string, V>> = {
 }
 
 export const NEW_BLOCKS = Object.keys(NEW_BLOCK_FIELDS)
-export const isNewBlock = (type: string) => type in NEW_BLOCK_FIELDS
+export const isNewBlock = (type: string) => has(NEW_BLOCK_FIELDS, type)
 
 export type Checked = { ok: true; props: P } | { ok: false; path: string; reason: string }
 
@@ -276,7 +284,11 @@ export const NEW_BLOCK_EMPTY: Record<string, P> = {
   Banner: { text: "", button: null, tone: "info" },
 }
 
-/** New list items (Puck's "Add item"): valid on their own, so adding one never breaks the block. */
+/**
+ * New list items (Puck's "Add item"): valid on their own, so adding one never breaks the block, with
+ * one exception. A logo needs an image, which is per site: `newLogo` fills it from the site's media
+ * library, and only with no images at all does a new logo start invalid (its image field says so).
+ */
 export const NEW_ITEM: Record<string, P> = {
   feature: { icon: "check", title: "New feature", text: "", link: null, link_label: "" },
   testimonial: { quote: "Add what your customer said.", name: "Customer name", role: "", avatar: null },
@@ -388,13 +400,20 @@ export const NEW_BLOCK_SAMPLES: Record<string, P> = {
  * The sample props with images from the site's media library (first images first). Logos get their
  * caption as alt text, or a prompt to replace it, since alt text is required.
  */
+/** A new LogoRow item: the first site image not already in the row (else the first), with its caption as alt. */
+export function newLogo(media: { id: string; caption?: string }[], logos: unknown = []): P {
+  const used = new Set((Array.isArray(logos) ? logos : []).map((l) => (l as { image?: MediaRef | null })?.image?.media_id))
+  const m = media.find((x) => !used.has(x.id)) ?? media[0]
+  return m ? { image: { media_id: m.id }, alt: pyStrip(m.caption ?? "") || "Partner name", link: null } : structuredClone(NEW_ITEM.logo)
+}
+
 export function withSiteMedia(type: string, props: P, media: { id: string; caption?: string }[]): P {
   if (!media.length) return props
   if (type === "ImageText" && !props.image) return { ...props, image: { media_id: media[0].id } }
   if (type === "LogoRow" && !(props.logos as unknown[])?.length) {
     const picks = media.slice(0, Math.max(LIST_LIMITS.LogoRow.logos[0], Math.min(media.length, 4)))
     if (picks.length < LIST_LIMITS.LogoRow.logos[0]) return props
-    return { ...props, logos: picks.map((m) => ({ image: { media_id: m.id }, alt: m.caption?.trim() || "Partner name", link: null })) }
+    return { ...props, logos: picks.map((m) => ({ image: { media_id: m.id }, alt: pyStrip(m.caption ?? "") || "Partner name", link: null })) }
   }
   return props
 }

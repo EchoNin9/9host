@@ -21,7 +21,7 @@ import {
   SocialLinksEditor,
   Toggle,
 } from "@/editor/new-block-fields"
-import { LIST_LIMITS, NESTED_LIMITS, NEW_BLOCK_SAMPLES, NEW_ITEM, withSiteMedia } from "@/editor/new-block-spec"
+import { LIST_LIMITS, NESTED_LIMITS, NEW_BLOCK_SAMPLES, NEW_ITEM, newLogo, withSiteMedia } from "@/editor/new-block-spec"
 
 type P = Record<string, unknown>
 
@@ -202,7 +202,14 @@ const NEW_BLOCK_FIELDS: Record<string, Record<string, Field>> = {
       "logos",
       "Logos",
       {
-        image: mediaField(req("Logo image")),
+        image: custom(req("Logo image"), ({ value, onChange }) => (
+          <div className="grid gap-1">
+            <MediaPicker value={value} onChange={onChange} />
+            {!value && (
+              <p className="text-xs text-destructive">Choose an image. A logo without one hides the whole row and the page can’t save.</p>
+            )}
+          </div>
+        )),
         alt: custom("", ({ value, onChange, id }) => (
           <RequiredText
             id={id}
@@ -372,9 +379,13 @@ export function resolveBlockFields(
   type: string,
   props: P,
   fields: Record<string, Field>,
-  inColumns: boolean
+  inColumns: boolean,
+  metadata: EditorMetadata = {}
 ): Record<string, Field> {
   const out: Record<string, Field> = { ...fields }
+  // A new logo takes the next unused image from the site's media library (alt text is its caption).
+  if (type === "LogoRow" && out.logos)
+    out.logos = { ...out.logos, defaultItemProps: () => newLogo(metadata.media ?? [], props.logos) } as Field
   if (type === "Gallery" && props.layout === "masonry") out.aspect = MASONRY_NOTE
   if ((type === "PostList" || type === "EventList") && props.display !== "cards") delete out.per_row
   if (inColumns) out.section = sectionFields.inColumns
@@ -447,8 +458,17 @@ export function makeBlockConfig(): Config {
     components[type] = {
       label: blockLabel(type),
       fields: { ...FIELDS[type], section: sectionFields.page },
-      resolveFields: (data: { props?: P }, { parent }: { parent: { type?: string } | null }) =>
-        resolveBlockFields(type, data.props ?? {}, { ...FIELDS[type], section: sectionFields.page }, parent?.type === "Columns"),
+      resolveFields: (
+        data: { props?: P },
+        { parent, metadata }: { parent: { type?: string } | null; metadata?: EditorMetadata }
+      ) =>
+        resolveBlockFields(
+          type,
+          data.props ?? {},
+          { ...FIELDS[type], section: sectionFields.page },
+          parent?.type === "Columns",
+          metadata
+        ),
       defaultProps: defaults,
       render: (props: P) => <BlockCanvas type={type} props={props} />,
       // ImageText and LogoRow need images: a new one starts with the site's first images, if any.

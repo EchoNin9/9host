@@ -4,7 +4,8 @@
  * through api/blocks/catalog.validate_doc (Python, spawned once) and through the React mirror's
  * checkNewBlock, and the two must agree on accept / reject and on the failing path. Covers:
  *  - the sample content a freshly inserted block starts with (must be accepted),
- *  - every list's min / max (the limits the list editors enforce) and each new-item default,
+ *  - every list's min / max (the limits the list editors enforce) and each new-item default (a new
+ *    logo is the one exception: it takes its image from site media via newLogo, see below),
  *  - edge cases the canvas must skip exactly as render_doc does.
  */
 import { spawnSync } from "node:child_process"
@@ -18,6 +19,7 @@ import {
   NEW_BLOCK_SAMPLES,
   NEW_BLOCKS,
   NEW_ITEM,
+  newLogo,
   SOCIAL_NETWORKS,
   withSiteMedia,
 } from "@/editor/new-block-spec"
@@ -92,7 +94,7 @@ function item(type: string, prop: string, i: number): unknown {
     case "Team.members":
       return NEW_ITEM.member
     case "LogoRow.logos":
-      return { ...NEW_ITEM.logo, image: { media_id: "m1" }, alt: "Logo" }
+      return newLogo(SITE_MEDIA, [])
     case "SocialLinks.links": {
       const n = SOCIAL_NETWORKS[i].key
       return { network: n, url: n === "email" ? "mailto:a@example.com" : `https://example.com/${n}` }
@@ -126,7 +128,23 @@ const nestedCases: Case[] = [
   { name: "member links over max", type: "Team", props: { members: [member(NESTED_LIMITS.memberLinks + 1)] } },
 ]
 
+/** JSON with an own `__proto__` key (an object literal would set the prototype instead). */
+const ownKey = (base: P, key: string): P => ({ ...base, ...JSON.parse(`{${JSON.stringify(key)}: "x"}`) })
+
 const edgeCases: Case[] = [
+  { name: "feature with key constructor", type: "Features", props: { items: [NEW_ITEM.feature, ownKey(NEW_ITEM.feature, "constructor")] } },
+  { name: "feature with key toString", type: "Features", props: { items: [NEW_ITEM.feature, ownKey(NEW_ITEM.feature, "toString")] } },
+  { name: "feature with key __proto__", type: "Features", props: { items: [NEW_ITEM.feature, ownKey(NEW_ITEM.feature, "__proto__")] } },
+  { name: "banner text U+FEFF only (Python keeps it)", type: "Banner", props: { text: "\ufeff" } },
+  { name: "banner text U+0085 only (Python strips it)", type: "Banner", props: { text: "\x85" } },
+  { name: "stat label U+001F and spaces (Python strips it)", type: "Stats", props: { items: [NEW_ITEM.stat, { value: "1", label: " \x1f " }] } },
+  { name: "new logo item, unpatched (no site media)", type: "LogoRow", props: { logos: [newLogo(SITE_MEDIA, []), NEW_ITEM.logo] } },
+  { name: "new logo item from site media", type: "LogoRow", props: { logos: [newLogo(SITE_MEDIA, []), newLogo(SITE_MEDIA, [newLogo(SITE_MEDIA, [])])] } },
+  { name: "social https upper case", type: "SocialLinks", props: { links: [{ network: "github", url: "HTTPS://github.com/x" }] } },
+  { name: "social mailto upper case", type: "SocialLinks", props: { links: [{ network: "email", url: "MAILTO:a@b.co" }] } },
+  { name: "social email http", type: "SocialLinks", props: { links: [{ network: "email", url: "http://example.com" }] } },
+  { name: "social empty url", type: "SocialLinks", props: { links: [{ network: "github", url: "" }] } },
+  { name: "member with empty profile url", type: "Team", props: { members: [{ ...NEW_ITEM.member, links: [{ network: "x", url: "" }] }] } },
   { name: "feature with blank title", type: "Features", props: { items: [NEW_ITEM.feature, { ...NEW_ITEM.feature, title: "  " }] } },
   { name: "feature with unknown icon", type: "Features", props: { items: [NEW_ITEM.feature, { ...NEW_ITEM.feature, icon: "skull" }] } },
   { name: "feature with unknown key", type: "Features", props: { items: [NEW_ITEM.feature, { ...NEW_ITEM.feature, colour: "red" }] } },
@@ -182,6 +200,24 @@ describe("new blocks: the canvas accepts and rejects exactly what Python does", 
     const py = result.get(c)!
     const ts = checkNewBlock(c.type, c.props)
     expect(ts.ok).toBe(py.ok)
-    if (!ts.ok) expect(ts.path).toBe(pyPath(py))
+    if (!ts.ok) expect({ path: ts.path, reason: ts.reason }).toEqual({ path: pyPath(py), reason: py.message })
+  })
+})
+
+describe("new blocks: deliberate exceptions and expectations", () => {
+  const caseNamed = (name: string) => [...nestedCases, ...edgeCases].find((c) => c.name === name)!
+  it("a new logo item without site media is invalid (its image field says so); from site media it is valid", () => {
+    expect(result.get(caseNamed("new logo item, unpatched (no site media)"))).toMatchObject({ ok: false, path: "content[0].props.logos[1].image", message: "required" })
+    expect(newLogo([], [])).toEqual(NEW_ITEM.logo)
+    expect(result.get(caseNamed("new logo item from site media"))!.ok).toBe(true)
+  })
+  it("newLogo takes the next unused image, with its caption (or a prompt) as alt text", () => {
+    expect(newLogo(SITE_MEDIA, [])).toEqual({ image: { media_id: "m1" }, alt: "Northwind Traders", link: null })
+    expect(newLogo(SITE_MEDIA, [{ image: { media_id: "m1" } }])).toEqual({ image: { media_id: "m2" }, alt: "Partner name", link: null })
+    expect(newLogo([{ id: "m9", caption: "\x85" }], [])).toMatchObject({ alt: "Partner name" })
+  })
+  it("http social URLs are rejected by both, with Python's message", () => {
+    expect(result.get(caseNamed("social http url"))).toMatchObject({ ok: false, message: "must be a valid https:// URL" })
+    expect(result.get(caseNamed("social email not mailto"))).toMatchObject({ ok: false, message: "must be a valid mailto: URL" })
   })
 })

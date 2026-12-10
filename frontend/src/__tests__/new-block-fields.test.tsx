@@ -5,7 +5,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { IconPicker, LinesField, NEW_PICKERS, RequiredText, SocialLinksEditor, socialUrlError } from "@/editor/new-block-fields"
-import { LIST_LIMITS, NEW_BLOCK_FIELDS, NEW_BLOCK_SAMPLES, NEW_BLOCKS, checkNewBlock, withSiteMedia } from "@/editor/new-block-spec"
+import { LIST_LIMITS, NEW_BLOCK_FIELDS, NEW_BLOCK_SAMPLES, NEW_BLOCKS, checkNewBlock, isNewBlock, withSiteMedia } from "@/editor/new-block-spec"
 import { makeBlockConfig, toDoc, toPuckData } from "@/editor/puck-config"
 import { buildEnv, type BlockDoc } from "@/editor/block-env"
 import { renderBlock } from "@/editor/blocks"
@@ -100,7 +100,11 @@ describe("SocialLinksEditor", () => {
     expect(socialUrlError("email", "https://example.com")).toMatch(/mailto:/)
     render(<SocialLinksEditor value={[{ network: "x", url: "http://x.com/a" }]} onChange={() => {}} min={1} max={10} />)
     expect(screen.getByRole("textbox", { name: "X address" }).getAttribute("aria-invalid")).toBe("true")
-    expect(screen.getByText(/full https:\/\/ address/)).toBeTruthy()
+    expect(screen.getByText(/Must be a valid https:\/\/ URL/)).toBeTruthy()
+    // A bare scheme passes the backend but would publish href="https://": the editor flags it.
+    expect(socialUrlError("instagram", "https://")).toMatch(/https:\/\//)
+    expect(socialUrlError("email", "mailto:")).toMatch(/mailto:/)
+    expect(socialUrlError("instagram", "HTTPS://instagram.com/a")).toBeNull()
   })
 
   it("cannot go below min or above max", () => {
@@ -117,7 +121,7 @@ describe("SocialLinksEditor", () => {
     const onChange = vi.fn()
     render(<SocialLinksEditor value={two} onChange={onChange} min={0} max={4} />)
     fireEvent.click(screen.getByRole("button", { name: /Add profile/ }))
-    expect(onChange).toHaveBeenLastCalledWith([...two, { network: "facebook", url: "https://" }])
+    expect(onChange).toHaveBeenLastCalledWith([...two, { network: "facebook", url: "" }])
     fireEvent.click(screen.getByRole("button", { name: "Move Email up" }))
     expect(onChange).toHaveBeenLastCalledWith([two[1], two[0]])
     const first = screen.getByRole("radiogroup", { name: "Network for link 1" })
@@ -125,11 +129,28 @@ describe("SocialLinksEditor", () => {
     expect((within(first).getByRole("radio", { name: "GitHub" }) as HTMLInputElement).disabled).toBe(false)
   })
 
-  it("switching to email swaps the address scheme", () => {
+  it("switching to or from email empties the address; https networks keep it", () => {
     const onChange = vi.fn()
-    render(<SocialLinksEditor value={two.slice(0, 1)} onChange={onChange} min={0} max={4} />)
+    const { rerender } = render(<SocialLinksEditor value={two.slice(0, 1)} onChange={onChange} min={0} max={4} />)
+    const group = () => within(screen.getByRole("radiogroup", { name: "Network for link 1" }))
+    fireEvent.click(group().getByRole("radio", { name: "Email" }))
+    expect(onChange).toHaveBeenLastCalledWith([{ network: "email", url: "" }])
+    fireEvent.click(group().getByRole("radio", { name: "GitHub" }))
+    expect(onChange).toHaveBeenLastCalledWith([{ network: "github", url: "https://instagram.com/a" }])
+    rerender(<SocialLinksEditor value={[two[1]]} onChange={onChange} min={0} max={4} />)
+    fireEvent.click(group().getByRole("radio", { name: "GitHub" }))
+    expect(onChange).toHaveBeenLastCalledWith([{ network: "github", url: "" }])
+  })
+
+  it("a new or switched profile fails validation until its address is filled in (never a bare scheme)", () => {
+    const onChange = vi.fn()
+    render(<SocialLinksEditor value={two} onChange={onChange} min={0} max={4} />)
+    fireEvent.click(screen.getByRole("button", { name: /Add profile/ }))
+    const added = onChange.mock.lastCall![0]
+    expect(checkNewBlock("SocialLinks", { links: added })).toMatchObject({ ok: false, path: "links[2].url", reason: "required" })
+    expect(checkNewBlock("Team", { members: [{ name: "A", links: added }] })).toMatchObject({ ok: false, reason: "required" })
     fireEvent.click(within(screen.getByRole("radiogroup", { name: "Network for link 1" })).getByRole("radio", { name: "Email" }))
-    expect(onChange).toHaveBeenLastCalledWith([{ network: "email", url: "mailto:" }])
+    expect(onChange).not.toHaveBeenLastCalledWith(expect.arrayContaining([expect.objectContaining({ url: "mailto:" })]))
   })
 })
 
@@ -166,10 +187,73 @@ describe("IconPicker", () => {
 })
 
 describe("LinesField (plan features)", () => {
-  it("keeps at most `max` lines of at most `maxLength` characters", () => {
+  const box = () => screen.getByRole("textbox", { name: "What’s included" }) as HTMLTextAreaElement
+
+  it("saves edits within the limits, one item per line", () => {
     const onChange = vi.fn()
     render(<LinesField label="What’s included" value={[]} onChange={onChange} max={3} maxLength={5} />)
-    fireEvent.change(screen.getByRole("textbox", { name: "What’s included" }), { target: { value: "a\nbbbbbbbb\nc\nd" } })
-    expect(onChange).toHaveBeenLastCalledWith(["a", "bbbbb", "c"])
+    fireEvent.change(box(), { target: { value: "a\nbb\nc" } })
+    expect(onChange).toHaveBeenLastCalledWith(["a", "bb", "c"])
+  })
+
+  it("never drops a line: an edit over `max` lines is kept on screen with an error and not saved", () => {
+    const onChange = vi.fn()
+    render(<LinesField label="What’s included" value={["a", "b", "c"]} onChange={onChange} max={3} maxLength={5} />)
+    // Enter in the middle of a full list (or a paste) makes a fourth line.
+    fireEvent.change(box(), { target: { value: "a\n\nb\nc" } })
+    expect(onChange).not.toHaveBeenCalled()
+    expect(box().value).toBe("a\n\nb\nc")
+    expect(box().getAttribute("aria-invalid")).toBe("true")
+    expect(screen.getByText(/Too many lines: 4 of 3/)).toBeTruthy()
+    fireEvent.change(box(), { target: { value: "a\nb\nc" } })
+    expect(onChange).toHaveBeenLastCalledWith(["a", "b", "c"])
+    expect(box().getAttribute("aria-invalid")).toBe("false")
+  })
+
+  it("never cuts a line short: an over-long line shows an error and is not saved", () => {
+    const onChange = vi.fn()
+    render(<LinesField label="What’s included" value={[]} onChange={onChange} max={3} maxLength={5} />)
+    fireEvent.change(box(), { target: { value: "a\nbbbbbbbb" } })
+    expect(onChange).not.toHaveBeenCalled()
+    expect(box().value).toBe("a\nbbbbbbbb")
+    expect(screen.getByText(/Line 2 is longer than 5 characters/)).toBeTruthy()
+  })
+})
+
+describe("LogoRow: Add item", () => {
+  type ArrayF = { defaultItemProps: (i: number) => Record<string, unknown> }
+  const logoField = (metadata: { media?: { id: string; caption?: string }[] }, logos: unknown[]) => {
+    const cfg = makeBlockConfig().components.LogoRow as unknown as {
+      resolveFields: (d: unknown, p: unknown) => Record<string, unknown>
+    }
+    return cfg.resolveFields({ props: { logos } }, { parent: null, metadata }).logos as ArrayF
+  }
+  const media = [
+    { id: "m1", caption: "Northwind" },
+    { id: "m2", caption: "Contoso" },
+    { id: "m3", caption: "" },
+  ]
+
+  it("a new logo takes the next unused site image, so the row stays valid", () => {
+    const logos = withSiteMedia("LogoRow", { ...NEW_BLOCK_SAMPLES.LogoRow }, media.slice(0, 2)).logos as unknown[]
+    const added = logoField({ media }, logos).defaultItemProps(logos.length)
+    expect(added).toEqual({ image: { media_id: "m3" }, alt: "Partner name", link: null })
+    expect(checkNewBlock("LogoRow", { logos: [...logos, added] }).ok).toBe(true)
+  })
+
+  it("with no site media the new logo is invalid and its image field says what is missing", () => {
+    const added = logoField({}, []).defaultItemProps(0)
+    expect(checkNewBlock("LogoRow", { logos: [added, added] })).toMatchObject({ ok: false, path: "logos[0].image", reason: "required" })
+    const image = (makeBlockConfig().components.LogoRow.fields!.logos as unknown as { arrayFields: Record<string, { render: (p: unknown) => React.ReactElement }> })
+      .arrayFields.image
+    render(image.render({ value: null, onChange: () => {}, id: "img", field: {}, name: "image" }))
+    expect(screen.getByText(/Choose an image/)).toBeTruthy()
+  })
+})
+
+describe("isNewBlock", () => {
+  it("only own block names count (constructor, toString, __proto__ do not)", () => {
+    expect(isNewBlock("Banner")).toBe(true)
+    for (const k of ["constructor", "toString", "__proto__", "hasOwnProperty"]) expect(isNewBlock(k)).toBe(false)
   })
 })

@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { externalOk } from "@/editor/block-env"
 import { ChoiceGroup, type Choice } from "@/editor/choice-group"
-import { FEATURE_ICONS, SOCIAL_NETWORKS } from "@/editor/new-block-spec"
+import { FEATURE_ICONS, pyStrip, SOCIAL_NETWORKS } from "@/editor/new-block-spec"
 
 // --- thumbnail parts (decorative; the radio's aria-label carries the name) -----------------------
 
@@ -332,7 +332,11 @@ export function RequiredText({
   )
 }
 
-/** A list of short lines (pricing plan features) edited as one textarea, one item per line. */
+/**
+ * A list of short lines (pricing plan features) edited as one textarea, one item per line. An edit
+ * that goes over the limits is kept on screen with an error and not saved until it fits, so a paste
+ * or an extra Enter never silently drops a line or cuts one short.
+ */
 export function LinesField({
   value,
   onChange,
@@ -347,7 +351,17 @@ export function LinesField({
   label: string
 }) {
   const id = useId()
-  const lines = value ?? []
+  const saved = value ?? []
+  const [draft, setDraft] = useState<string | null>(null)
+  const textValue = draft ?? saved.join("\n")
+  const lines = textValue === "" ? [] : textValue.split("\n")
+  const long = lines.findIndex((l) => [...l].length > maxLength)
+  const error =
+    lines.length > max
+      ? `Too many lines: ${lines.length} of ${max}. Remove ${lines.length - max} to save.`
+      : long >= 0
+        ? `Line ${long + 1} is longer than ${maxLength} characters. Shorten it to save.`
+        : null
   return (
     <div className="grid gap-1">
       <label htmlFor={id} className="text-xs font-medium">
@@ -357,13 +371,20 @@ export function LinesField({
         id={id}
         rows={Math.min(Math.max(lines.length, 3), 8)}
         aria-describedby={`${id}-hint`}
-        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-        value={lines.join("\n")}
-        // Lines past the limit, and characters past each line's limit, are dropped as you type.
-        onChange={(e) => onChange(e.target.value.split("\n").slice(0, max).map((l) => [...l].slice(0, maxLength).join("")))}
+        aria-invalid={!!error}
+        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm aria-invalid:border-destructive"
+        value={textValue}
+        onChange={(e) => {
+          const v = e.target.value
+          const next = v === "" ? [] : v.split("\n")
+          const fits = next.length <= max && next.every((l) => [...l].length <= maxLength)
+          // Over the limits: keep the text on screen with an error, save nothing until it fits.
+          setDraft(fits ? null : v)
+          if (fits) onChange(next)
+        }}
       />
-      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-        One per line, up to {max} ({lines.length}/{max}).
+      <p id={`${id}-hint`} className={`text-xs ${error ? "text-destructive" : "text-muted-foreground"}`}>
+        {error ?? `One per line, up to ${max} (${lines.length}/${max}).`}
       </p>
     </div>
   )
@@ -373,16 +394,22 @@ export function LinesField({
 
 type Social = { network: string; url: string }
 
-/** The editor's rule (lead decision): https:// only, mailto: for email. Stricter than render. */
-export function socialUrlError(network: string, url: string): string | null {
-  if (!url.trim()) return "Add the address."
-  if (network === "email")
-    return /^mailto:\S+@\S+/i.test(url) && externalOk(url) ? null : "Use mailto: and the address, e.g. mailto:hello@example.com"
-  return /^https:\/\/[^/\s]+/i.test(url) && externalOk(url) ? null : "Use the full https:// address of your profile."
-}
-
 const placeholderFor = (network: string) =>
   network === "email" ? "mailto:hello@example.com" : `https://${network === "x" ? "x.com" : `${network}.com`}/yourname`
+
+const schemeFor = (network: string) => (network === "email" ? "mailto:" : "https://")
+
+/**
+ * The backend's rule (catalog._social_link, the footer rule): https:// only, mailto: for email, with
+ * its message. The editor also asks for something after the scheme, so a bare "https://" is flagged.
+ */
+export function socialUrlError(network: string, url: string): string | null {
+  if (!pyStrip(url)) return "Add the address."
+  const scheme = schemeFor(network)
+  const filled = network === "email" ? /^mailto:\S+@\S+/i : /^https:\/\/[^/\s]+/i
+  if (url.toLowerCase().startsWith(scheme) && externalOk(url) && filled.test(url)) return null
+  return `Must be a valid ${scheme} URL, e.g. ${placeholderFor(network)}`
+}
 
 /** Social profile list: a network glyph picker and an address per row; add, remove, reorder. */
 export function SocialLinksEditor({
@@ -408,9 +435,9 @@ export function SocialLinksEditor({
   }
   const pickNetwork = (i: number, network: string) => {
     const l = links[i]
-    // Switching to or from email swaps the scheme the address needs.
-    const url = network === "email" ? (l.url.startsWith("mailto:") ? l.url : "mailto:") : l.url.startsWith("mailto:") ? "https://" : l.url
-    set(i, { network, url })
+    // Switching to or from email changes the scheme the address needs: start that address empty
+    // (never a bare "https://" or "mailto:", which validates and would publish as a broken link).
+    set(i, { network, url: schemeFor(network) === schemeFor(l.network) ? l.url : "" })
   }
   return (
     <div className="grid gap-2">
@@ -465,7 +492,8 @@ export function SocialLinksEditor({
       <button
         type="button"
         disabled={links.length >= max || !free.length}
-        onClick={() => onChange([...links, { network: free[0].key, url: free[0].key === "email" ? "mailto:" : "https://" }])}
+        // A new profile starts with no address, so it fails `required` until the address is filled in.
+        onClick={() => onChange([...links, { network: free[0].key, url: "" }])}
         className="inline-flex items-center justify-center gap-1 rounded-md border border-dashed border-input px-2 py-1.5 text-xs font-medium hover:border-foreground/40 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <Plus className="size-3.5" /> Add profile
