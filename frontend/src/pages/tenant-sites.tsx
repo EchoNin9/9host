@@ -25,13 +25,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Link, useNavigate, useSearchParams } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import { useTenant } from "@/hooks/use-tenant"
 import { useTenantScope } from "@/context/tenant-scope-context"
 import { useTenantRole } from "@/hooks/use-tenant-role"
 import { useSites } from "@/hooks/use-sites"
 import { getToken, validateSlug, type Site } from "@/lib/api"
 import { TenantPage, TenantPageHeader } from "@/components/tenant-page"
+import { NewSiteFlow } from "@/pages/new-site-flow"
 
 const SLUG_DEBOUNCE_MS = 400
 const VALID_SLUG_RE = /^[a-z0-9-]*$/
@@ -215,24 +216,20 @@ function TenantSites() {
   const { tenantSlug, tenantBasePath } = useTenant()
   const base = tenantBasePath || `/${tenantSlug}`
   const { canEdit } = useTenantRole()
-  const { sites, loading, error, create, update, remove } = useSites()
+  const { sites, loading, error, update, remove } = useSites()
   const [searchParams, setSearchParams] = useSearchParams()
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editingSite, setEditingSite] = useState<Site | null>(null)
-  const navigate = useNavigate()
   const [deleteTarget, setDeleteTarget] = useState<Site | null>(null)
 
-  // ?new=1 (from the Overview "New site" button) opens the create sheet directly.
+  // ?new=1 ("New site" here and on the Overview) opens the guided new-site flow (T-57).
   const wantsNew = searchParams.get("new") === "1" && canEdit
-  const isSheetOpen = sheetOpen || wantsNew
+  const isSheetOpen = sheetOpen && !!editingSite
   const clearNew = () => {
     if (searchParams.has("new")) setSearchParams({}, { replace: true })
   }
 
-  const handleCreate = () => {
-    setEditingSite(null)
-    setSheetOpen(true)
-  }
+  const handleCreate = () => setSearchParams({ new: "1" })
 
   const handleEdit = (site: Site) => {
     setEditingSite(site)
@@ -244,21 +241,14 @@ function TenantSites() {
     slug?: string
     status?: string
     template_id?: string | null
-  }) => {
-    if (editingSite) {
-      return update(editingSite.id, body)
-    }
-    const created = await create(body)
-    // New sites continue to the full-page template gallery.
-    if (created) navigate(`${base}/sites/${created.id}/template?new=1`)
-    return created
-  }
+  }) => (editingSite ? update(editingSite.id, body) : null)
 
   const handleSheetClose = () => {
     setSheetOpen(false)
     setEditingSite(null)
-    clearNew()
   }
+
+  if (wantsNew) return <NewSiteFlow onCancel={clearNew} />
 
   return (
     <TenantPage>
@@ -279,21 +269,14 @@ function TenantSites() {
         open={isSheetOpen}
         onOpenChange={(open) => {
           setSheetOpen(open)
-          if (!open) {
-            setEditingSite(null)
-            clearNew()
-          }
+          if (!open) setEditingSite(null)
         }}
       >
         <SheetContent>
           <SheetHeader>
-            <SheetTitle>{editingSite ? "Site settings" : "New site"}</SheetTitle>
+            <SheetTitle>Site settings</SheetTitle>
             <SheetDescription>
-              {editingSite ? (
-                <span className="font-mono">{editingSite.slug || editingSite.id}</span>
-              ) : (
-                "Name it, pick an address and a template. You can change these later."
-              )}
+              <span className="font-mono">{editingSite?.slug || editingSite?.id}</span>
             </SheetDescription>
           </SheetHeader>
           <SiteForm
