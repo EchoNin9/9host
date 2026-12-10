@@ -1,0 +1,88 @@
+{
+  "id": "team-intro-bios",
+  "name": "Team with short bios",
+  "category": "team",
+  "tags": [
+    "people",
+    "staff",
+    "bios",
+    "about"
+  ],
+  "description": "A short introduction and three people with bios and contact links.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "RichText",
+        "props": {
+          "id": "team-intro-bios-1",
+          "html": "<h2>The people you will meet</h2><p>We are a small team, so you will get to know us. Here is who does what.</p>",
+          "section": {
+            "width": "narrow",
+            "align": "center"
+          }
+        }
+      },
+      {
+        "type": "Team",
+        "props": {
+          "id": "team-intro-bios-2",
+          "members": [
+            {
+              "photo": {
+                "media_id": "placeholder-person-3"
+              },
+              "name": "Ana Morales",
+              "role": "Lead designer",
+              "bio": "Ana has worked on more than 300 projects and still sketches every first idea by hand.",
+              "links": [
+                {
+                  "network": "linkedin",
+                  "url": "https://www.linkedin.com/"
+                },
+                {
+                  "network": "email",
+                  "url": "mailto:hello@example.com"
+                }
+              ]
+            },
+            {
+              "photo": {
+                "media_id": "placeholder-person-2"
+              },
+              "name": "Tom Becker",
+              "role": "Operations",
+              "bio": "Tom keeps the diary, the vans and the team running on time.",
+              "links": [
+                {
+                  "network": "email",
+                  "url": "mailto:hello@example.com"
+                }
+              ]
+            },
+            {
+              "photo": {
+                "media_id": "placeholder-person-4"
+              },
+              "name": "Daniel Okafor",
+              "role": "Customer care",
+              "bio": "Daniel is the friendly voice on the phone and the person who checks in after every job.",
+              "links": [
+                {
+                  "network": "email",
+                  "url": "mailto:hello@example.com"
+                }
+              ]
+            }
+          ],
+          "section": {
+            "width": "wide"
+          }
+        }
+      }
+    ]
+  }
+}

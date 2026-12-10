@@ -1,0 +1,73 @@
+{
+  "id": "stats-and-logos",
+  "name": "Numbers with logos",
+  "category": "stats",
+  "tags": [
+    "numbers",
+    "logos",
+    "proof",
+    "clients"
+  ],
+  "description": "Three key numbers, then a row of client logos.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "Stats",
+        "props": {
+          "id": "stats-and-logos-1",
+          "items": [
+            {
+              "value": "300+",
+              "label": "Projects finished"
+            },
+            {
+              "value": "98%",
+              "label": "Would recommend us"
+            },
+            {
+              "value": "15",
+              "label": "Awards and mentions"
+            }
+          ]
+        }
+      },
+      {
+        "type": "LogoRow",
+        "props": {
+          "id": "stats-and-logos-2",
+          "greyscale": true,
+          "logos": [
+            {
+              "image": {
+                "media_id": "placeholder-logo-1"
+              },
+              "alt": "Client logo 1"
+            },
+            {
+              "image": {
+                "media_id": "placeholder-logo-2"
+              },
+              "alt": "Client logo 2"
+            },
+            {
+              "image": {
+                "media_id": "placeholder-logo-3"
+              },
+              "alt": "Client logo 3"
+            },
+            {
+              "image": {
+                "media_id": "placeholder-logo-4"
+              },
+              "alt": "Client logo 4"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

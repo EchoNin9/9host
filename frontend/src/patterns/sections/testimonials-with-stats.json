@@ -1,0 +1,67 @@
+{
+  "id": "testimonials-with-stats",
+  "name": "Numbers and quotes",
+  "category": "testimonials",
+  "tags": [
+    "reviews",
+    "stats",
+    "proof",
+    "tinted"
+  ],
+  "description": "A row of key numbers followed by two reviews, on a tinted band.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "Stats",
+        "props": {
+          "id": "testimonials-with-stats-1",
+          "items": [
+            {
+              "value": "12",
+              "label": "Years in business"
+            },
+            {
+              "value": "1,400+",
+              "label": "Jobs completed"
+            },
+            {
+              "value": "4.9",
+              "label": "Average review score"
+            }
+          ],
+          "section": {
+            "width": "wide",
+            "align": "center"
+          }
+        }
+      },
+      {
+        "type": "Testimonials",
+        "props": {
+          "id": "testimonials-with-stats-2",
+          "layout": "grid",
+          "items": [
+            {
+              "quote": "Honest advice. They talked me out of the expensive option because I did not need it.",
+              "name": "Helen Park",
+              "role": "Homeowner"
+            },
+            {
+              "quote": "Reliable, tidy and friendly. Exactly what you want.",
+              "name": "Marcus Lee",
+              "role": "Office manager"
+            }
+          ],
+          "section": {
+            "bg": "tint",
+            "width": "wide"
+          }
+        }
+      }
+    ]
+  }
+}

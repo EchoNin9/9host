@@ -1,0 +1,61 @@
+{
+  "id": "features-alternating",
+  "name": "Two services, side by side",
+  "category": "features",
+  "tags": [
+    "services",
+    "image",
+    "text",
+    "alternating",
+    "detail"
+  ],
+  "description": "Two photo-and-text rows that alternate sides. Room for more detail on each service.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "ImageText",
+        "props": {
+          "id": "features-alternating-1",
+          "image": {
+            "media_id": "placeholder-scene-2"
+          },
+          "alt": "",
+          "heading": "For homes",
+          "html": "<p>From a single room to the whole house, we plan the work around your week so life can carry on.</p><ul><li>Free first visit and written quote</li><li>Dust sheets down, tidy up every day</li></ul>",
+          "button": {
+            "label": "Home services",
+            "link": {
+              "kind": "page",
+              "path": "services"
+            }
+          },
+          "side": "left"
+        }
+      },
+      {
+        "type": "ImageText",
+        "props": {
+          "id": "features-alternating-2",
+          "image": {
+            "media_id": "placeholder-scene-4"
+          },
+          "alt": "",
+          "heading": "For businesses",
+          "html": "<p>Early starts, weekends or after closing: we work when it causes you the least disruption.</p><ul><li>One point of contact</li><li>Clear invoices with no surprises</li></ul>",
+          "button": {
+            "label": "Business services",
+            "link": {
+              "kind": "page",
+              "path": "services"
+            }
+          },
+          "side": "right"
+        }
+      }
+    ]
+  }
+}

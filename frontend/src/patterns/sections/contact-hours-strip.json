@@ -1,0 +1,48 @@
+{
+  "id": "contact-hours-strip",
+  "name": "Opening hours strip",
+  "category": "contact",
+  "tags": [
+    "hours",
+    "location",
+    "phone",
+    "tinted"
+  ],
+  "description": "Opening times, address and phone in three short columns on a tinted band.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "Features",
+        "props": {
+          "id": "contact-hours-strip-1",
+          "items": [
+            {
+              "icon": "clock",
+              "title": "Opening hours",
+              "text": "Monday to Friday, 9am to 5pm. Saturday, 10am to 2pm."
+            },
+            {
+              "icon": "location",
+              "title": "Find us",
+              "text": "12 Market Street, Springfield. Parking at the back."
+            },
+            {
+              "icon": "phone",
+              "title": "Call us",
+              "text": "(555) 010-2030. If we are busy, leave a message and we will call back."
+            }
+          ],
+          "columns": 3,
+          "section": {
+            "bg": "tint",
+            "width": "full"
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "services-detail",
+  "name": "Services",
+  "category": "services",
+  "tags": [
+    "services",
+    "detail",
+    "faq"
+  ],
+  "description": "An overview of each service, how it works and common questions.",
+  "title": "Services",
+  "meta_description": "Everything we offer, what it costs and how long it takes.",
+  "sections": [
+    "hero-left-minimal",
+    "features-photo-cards",
+    "features-alternating",
+    "faq-simple",
+    "cta-boxed-accent"
+  ]
+}

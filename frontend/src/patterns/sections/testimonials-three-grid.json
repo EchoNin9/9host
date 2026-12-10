@@ -1,0 +1,54 @@
+{
+  "id": "testimonials-three-grid",
+  "name": "Three customer quotes",
+  "category": "testimonials",
+  "tags": [
+    "reviews",
+    "quotes",
+    "customers",
+    "grid"
+  ],
+  "description": "Three short reviews with names and photos.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "Testimonials",
+        "props": {
+          "id": "testimonials-three-grid-1",
+          "heading": "What our customers say",
+          "layout": "grid",
+          "items": [
+            {
+              "quote": "They turned up when they said they would and left the place spotless.",
+              "name": "Priya Shah",
+              "role": "Homeowner",
+              "avatar": {
+                "media_id": "placeholder-person-1"
+              }
+            },
+            {
+              "quote": "Clear pricing, no surprises, and lovely to deal with. We have already booked them again.",
+              "name": "Tom Becker",
+              "role": "Café owner",
+              "avatar": {
+                "media_id": "placeholder-person-2"
+              }
+            },
+            {
+              "quote": "Quick to reply, easy to talk to, and the work was better than we hoped.",
+              "name": "Ana Morales",
+              "role": "Shop manager",
+              "avatar": {
+                "media_id": "placeholder-person-3"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

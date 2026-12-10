@@ -1,0 +1,20 @@
+{
+  "id": "home-classic",
+  "name": "Classic home",
+  "category": "home",
+  "tags": [
+    "home",
+    "business",
+    "services"
+  ],
+  "description": "Headline, services, reviews and a call to action. A safe start for most businesses.",
+  "title": "Home",
+  "meta_description": "Friendly, reliable local services. Free quotes and honest advice.",
+  "sections": [
+    "hero-split-photo",
+    "features-three-icons",
+    "about-story-photo",
+    "testimonials-three-grid",
+    "cta-brand-split"
+  ]
+}

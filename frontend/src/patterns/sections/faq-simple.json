@@ -1,0 +1,52 @@
+{
+  "id": "faq-simple",
+  "name": "Common questions",
+  "category": "faq",
+  "tags": [
+    "questions",
+    "answers",
+    "help",
+    "accordion"
+  ],
+  "description": "Five questions that open to show the answer.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "FAQ",
+        "props": {
+          "id": "faq-simple-1",
+          "heading": "Frequently asked questions",
+          "items": [
+            {
+              "question": "Which areas do you cover?",
+              "answer": "<p>We work across the town and the surrounding villages, up to about 20 miles away.</p>"
+            },
+            {
+              "question": "How soon can you start?",
+              "answer": "<p>Usually within two weeks. Small jobs can often be fitted in sooner.</p>"
+            },
+            {
+              "question": "Do you give written quotes?",
+              "answer": "<p>Yes. Every quote is in writing, and the price does not change unless the job does.</p>"
+            },
+            {
+              "question": "Are you insured?",
+              "answer": "<p>Yes, fully. We are happy to send a copy of our certificate.</p>"
+            },
+            {
+              "question": "What if something goes wrong?",
+              "answer": "<p>Call us. If it is our work, we come back and put it right at no cost.</p>"
+            }
+          ],
+          "section": {
+            "width": "narrow"
+          }
+        }
+      }
+    ]
+  }
+}

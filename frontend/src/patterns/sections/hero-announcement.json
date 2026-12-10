@@ -1,0 +1,51 @@
+{
+  "id": "hero-announcement",
+  "name": "Headline with an announcement",
+  "category": "hero",
+  "tags": [
+    "header",
+    "intro",
+    "news",
+    "banner",
+    "announcement"
+  ],
+  "description": "A slim announcement strip above a centred headline.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "Banner",
+        "props": {
+          "id": "hero-announcement-1",
+          "text": "Now taking bookings for spring. Weekend slots fill up quickly.",
+          "button": {
+            "label": "Book now",
+            "link": {
+              "kind": "page",
+              "path": "contact"
+            }
+          },
+          "tone": "brand"
+        }
+      },
+      {
+        "type": "Hero",
+        "props": {
+          "id": "hero-announcement-2",
+          "heading": "Your neighbourhood studio",
+          "subheading": "Classes, workshops and one-to-one sessions for every level.",
+          "cta": {
+            "label": "See the timetable",
+            "link": {
+              "kind": "page",
+              "path": "services"
+            }
+          }
+        }
+      }
+    ]
+  }
+}
