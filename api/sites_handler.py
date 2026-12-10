@@ -10,6 +10,9 @@ Site ``header`` / ``footer`` (ADR-0004 §3.1) are sparse overrides of the pinned
 a PUT with an object replaces the stored object, ``null`` removes it (the site inherits again).
 Site ``nav`` (ADR-0004 §4) is the menu: a PUT with an object replaces it, ``null`` removes it (back to
 the auto-nav).
+Site ``page_order`` / ``home_page`` (T-56, page_manager): a PUT with a list / page path replaces it,
+``null`` removes it. Making another page home on a blocks site gives its ``_home`` page a
+``public_path`` (once), in the same request.
 
 Site metadata goes exclusively through TenantStore (Bug #3: list_sites never reads content
 rows). Host-mapping hygiene: a slug change or delete removes the old {slug}.{domain} KVS key;
@@ -28,6 +31,8 @@ from cloudns_helpers import add_site_cname, delete_site_cname
 from custom_domain_handler import remove_domain
 from blocks import DocValidationError, RenderContext, normalize_own_links, render_doc
 from content_handler import _own_hosts
+from page_manager import public_page_paths, public_slug, validate_home_page, validate_page_order
+from reserved_slugs import HOME_PAGE_PATH
 from publish_handler import (
     MANAGE_ROLES as PUBLISH_ROLES, _base_domain, _build_snapshot, _compile_inputs, _resolve_features, load_site,
 )
@@ -84,6 +89,10 @@ def _site_to_response(site: dict, head: dict | None = None, detail: bool = False
         for key in ("style", *CHROME_FIELDS):
             if isinstance(site.get(key), dict):
                 out[key] = site[key]
+        if isinstance(site.get("page_order"), list):
+            out["page_order"] = site["page_order"]
+        if site.get("home_page"):
+            out["home_page"] = site["home_page"]
     return out
 
 
@@ -126,7 +135,7 @@ def _validated_chrome(store, tenant_slug: str, site_id: str, key: str, value) ->
     menu links to the site's own host become internal links, as for page docs (ADR-0004 §3.1, §4)."""
     out = _CHROME_VALIDATORS[key](value, key)
     if (key == "footer" and (out.get("links") or out.get("columns"))) or (key == "nav" and out["items"]):
-        page_paths = {p.get("path") for p in store.list_content(tenant_slug, site_id, "PAGE")}
+        page_paths = public_page_paths(store.list_content(tenant_slug, site_id, "PAGE"))
         out = normalize_own_links(out, _own_hosts(store, tenant_slug, site_id), page_paths)
     return out
 
@@ -149,6 +158,43 @@ def _apply_chrome(store, tenant_slug: str, site_id: str, site: dict, body: dict,
     if check_size and settings_size(site) > MAX_SITE_SETTINGS_BYTES:
         return respond(400, {"error": "Site settings larger than 32 KB", "path": ""})
     return None
+
+
+def _apply_pages(store, tenant_slug: str, site_id: str, site: dict, body: dict):
+    """Apply ``page_order`` / ``home_page`` from a PUT body to ``site`` in place (T-56).
+
+    Returns ``(error response, None)`` or ``(None, page rows by path)`` (``None`` rows when the body sets
+    neither). Nothing is written here."""
+    if "page_order" not in body and "home_page" not in body:
+        return None, None
+    rows = {p.get("path"): p for p in store.list_content(tenant_slug, site_id, "PAGE")}
+    try:
+        if "page_order" in body:
+            order = None if body["page_order"] is None else validate_page_order(body["page_order"], rows)
+            if order is None:
+                site.pop("page_order", None)
+            else:
+                site["page_order"] = order
+        if "home_page" in body:
+            home = validate_home_page(body["home_page"], rows)
+            if home is None:
+                site.pop("home_page", None)
+            else:
+                site["home_page"] = home
+    except DocValidationError as e:
+        return respond(400, {"error": e.message, "path": e.path}), None
+    return None, rows
+
+
+def _demoted_home(rows: dict | None, site: dict) -> dict | None:
+    """The ``_home`` page row to write with a new ``public_path`` (lead decision, T-56), or None: when
+    another page is now home on a blocks site and ``_home`` has no public path yet. The slug comes from
+    its title, unique against the other page paths, and is never recomputed afterwards."""
+    stored_home = (rows or {}).get(HOME_PAGE_PATH)
+    if not (stored_home and site.get("home_page") and site.get("editor") == "blocks") or stored_home.get("public_path"):
+        return None
+    slug = public_slug(stored_home.get("title") or "", set(rows) - {HOME_PAGE_PATH})
+    return {**stored_home, "public_path": slug, "updated_at": datetime.now(timezone.utc).isoformat()}
 
 
 def _slug_taken(store, slug: str, site_id: str | None = None) -> bool:
@@ -269,6 +315,9 @@ def _update_site(store, tenant_slug: str, site_id: str, body: dict) -> dict:
     err = _apply_chrome(store, tenant_slug, site_id, site, body, check_size=False)  # size: after style
     if err:
         return err
+    err, page_rows = _apply_pages(store, tenant_slug, site_id, site, body)
+    if err:
+        return err
 
     if body.get("name") is not None:
         site["name"] = str(body["name"]).strip()
@@ -334,6 +383,11 @@ def _update_site(store, tenant_slug: str, site_id: str, body: dict) -> dict:
     if settings_size(site) > MAX_SITE_SETTINGS_BYTES:
         return respond(400, {"error": "Site settings larger than 32 KB", "path": ""})
 
+    demoted_home = _demoted_home(page_rows, site)
+    if demoted_home is not None:
+        # Before the site row: if this write fails nothing changed; if the site write then fails, the
+        # _home page is only also reachable at its new slug while it is still home.
+        store.put_content(tenant_slug, site_id, "PAGE", demoted_home)
     site["updated_at"] = datetime.now(timezone.utc).isoformat()
     site = store.put_site(tenant_slug, site)
     seeded = []

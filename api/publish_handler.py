@@ -46,7 +46,9 @@ def _collect_content(table, tenant_slug: str, site_id: str, published_only: bool
     status = "PUBLISHED" if published_only else None
     pages = [
         {"path": i.get("path", ""), "title": i.get("title", ""), "body": i.get("body", ""),
-         **({"doc": i["doc"]} if i.get("doc") else {})}  # block doc (ADR-0003); used when site.editor == "blocks"
+         **({"doc": i["doc"]} if i.get("doc") else {}),  # block doc (ADR-0003); used when site.editor == "blocks"
+         # T-56 (page_manager): per-page SEO, and a demoted _home's public path. Only when set.
+         **{k: i[k] for k in ("seo", "public_path") if i.get(k)}}
         for i in store.list_content(tenant_slug, site_id, "PAGE", status)
     ]
     posts = [

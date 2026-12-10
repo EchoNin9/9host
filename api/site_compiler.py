@@ -26,6 +26,12 @@ off the legacy branding colours/font. A site without ``style`` compiles exactly 
 Block docs (ADR-0003): only when site.editor == "blocks" are page `doc`s rendered through
 blocks.render_doc (and a reserved `_home` doc becomes index.html). Otherwise `doc` is ignored and
 every page compiles as a one-block legacy RichText doc, byte-identical to the pre-blocks output.
+
+Page manager (T-56, page_manager.py): site ``page_order`` orders the pages (auto-nav, ``auto_add``, the
+index list, the sitemap); site ``home_page`` names the page rendered as index.html (it stays at its own
+path too); a demoted ``_home`` is served at its ``public_path``. Page ``seo`` switches that page's
+``<head>`` to the SEO head, with absolute URLs on the canonical origin ``https://{slug}.{base_domain}``
+(the sitemap's). Sites and pages without them compile exactly as before.
 """
 
 from __future__ import annotations
@@ -37,6 +43,8 @@ from typing import Literal
 from blocks import DocValidationError, RenderContext, legacy_doc, load_doc, render_doc
 from fonts.catalog import font_face_css, font_files, site_font_base, used_font_keys
 from site_chrome import build_chrome, uses_chrome_v2
+from page_manager import arrange_pages, is_noindex, resolve_seo
+from reserved_slugs import HOME_PAGE_PATH
 from site_nav import menu_entries, stored_nav
 from templates import get_renderer
 from templates.base_layout import escape_html, media_url, nav_links
@@ -117,8 +125,8 @@ def _renderer_for(template: dict):
     return renderer
 
 
-def _sitemap(base_url: str, pages: list, posts: list, has_events: bool, has_media: bool) -> str:
-    urls = [base_url + "/"]
+def _sitemap(base_url: str, pages: list, posts: list, has_events: bool, has_media: bool, home: bool = True) -> str:
+    urls = [base_url + "/"] if home else []
     urls += [f"{base_url}/{p['path']}/" for p in pages]
     if posts:
         urls.append(f"{base_url}/blog/")
@@ -215,11 +223,6 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
     media_base = snapshot.media_base
     tenant, site_id = snapshot.tenant_slug, snapshot.site_id
 
-    pages = []
-    for p in snapshot.pages:
-        path = (p.get("path") or "").strip().strip("/")
-        if path:
-            pages.append({**p, "path": path})
     posts = [{**p, "slug": (p.get("slug") or "").strip()} for p in snapshot.posts if (p.get("slug") or "").strip()]
     events = list(snapshot.events)
     media = list(snapshot.media)
@@ -229,10 +232,11 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
     # Template tokens (pinned version, resolved by the caller) apply to block-editor sites only:
     # legacy sites stay byte-identical.
     tokens = (snapshot.template or {}).get("tokens") if use_blocks else None
-    home = None
-    if use_blocks:
-        home = next((p for p in pages if p["path"] == "_home"), None)
-        pages = [p for p in pages if p["path"] != "_home"]
+    # T-56: page order, the home pointer and a demoted _home's public path. Without them: snapshot
+    # order, and on blocks sites the _home doc is / and not a page (byte-identical).
+    home, pages = arrange_pages(snapshot.pages, site, use_blocks)
+    site_slug = (site.get("slug") or "").strip() or "site"
+    base_url = f"https://{site_slug}.{snapshot.base_domain}"  # canonical origin (sitemap, SEO URLs)
     rctx = RenderContext.build(
         base_path=base_path, media_base=media_base, tenant_slug=tenant, site_id=site_id,
         media=media, pages=pages, posts=posts, events=events, tokens=tokens, gallery=has_gallery,
@@ -251,12 +255,18 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
     css_features: set[str] = set()  # CSS modules used anywhere on the site (ADR-0004 §5.4)
 
     meta_image = media_url(branding.get("logo_s3_key", ""), media_base) if branding.get("logo_s3_key") else ""
-    home_doc = _page_doc(home) if home else None
-    if home_doc:
+    pointer_home = home is not None and home.get("stored_path", home["path"]) != HOME_PAGE_PATH
+    home_doc = _page_doc(home) if home and (use_blocks or not pointer_home) else None
+    if not (home_doc or pointer_home):
+        home = None  # / is the index (an unparseable _home doc falls back, as before)
+    if home is not None:
+        # The _home doc (only when it parses, as before), or the page home_page names (T-56), which
+        # renders like that page does: its doc on blocks sites, else its rich-text body.
+        main_html = render_doc(home_doc or legacy_doc(home.get("body", "")), rctx, css_features=css_features)
         pages_html["index.html"] = renderer.render_home(
-            site_name, render_doc(home_doc, rctx, css_features=css_features), branding, media_base, nav, base_path=base_path,
+            site_name, main_html, branding, media_base, nav, base_path=base_path,
             meta_description=_meta_description(home_doc) or site_name, meta_image=meta_image,
-            chrome=at(f"{base_path}/"),
+            chrome=at(f"{base_path}/"), seo=resolve_seo(home.get("seo"), rctx, base_url, "/", meta_image),
         )
     else:
         pages_html["index.html"] = renderer.render_index(
@@ -269,7 +279,7 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
             p["path"], p.get("title", ""), p.get("body", ""), site_name, branding, media_base, nav,
             tenant, site_id, base_path=base_path, meta_description=_meta_description(doc),
             main_html=render_doc(doc or legacy_doc(p.get("body", "")), rctx, css_features=css_features),
-            chrome=at(f"{base_path}/{p['path']}/"),
+            chrome=at(f"{base_path}/{p['path']}/"), seo=resolve_seo(p.get("seo"), rctx, base_url, f"/{p['path']}/"),
         )
     if posts:
         pages_html["blog/index.html"] = renderer.render_blog_index(
@@ -318,9 +328,9 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
         if token_css or font_faces or derived or style_css:  # §5.4 slots 4, 6-8 change style.css in place
             pages_html = _version_css_link(pages_html, css)
         text_files.update(pages_html)
-        site_slug = (site.get("slug") or "").strip() or "site"
-        base_url = f"https://{site_slug}.{snapshot.base_domain}"
-        text_files["sitemap.xml"] = _sitemap(base_url, pages, posts, bool(events), has_gallery)
+        # noindex pages (T-56) are left out of the sitemap; so is / when the home page is noindex.
+        text_files["sitemap.xml"] = _sitemap(base_url, [p for p in pages if not is_noindex(p)], posts,
+                                             bool(events), has_gallery, home=not is_noindex(home))
         text_files["robots.txt"] = f"User-agent: *\nAllow: /\nSitemap: {base_url}/sitemap.xml\n"
     else:
         # /preview/style.css can't load without a token, so inline it; append token script.
@@ -359,8 +369,7 @@ def chrome_preview(snapshot: SiteSnapshot) -> dict:
     site_name = site.get("name") or "Site"
     branding = site.get("branding") if isinstance(site.get("branding"), dict) else {}
     use_blocks = site.get("editor") == "blocks"
-    pages = [{**p, "path": path} for p in snapshot.pages
-             if (path := (p.get("path") or "").strip().strip("/")) and not (use_blocks and path == "_home")]
+    _, pages = arrange_pages(snapshot.pages, site, use_blocks)  # T-56: the menu follows page order
     posts = [{**p, "slug": (p.get("slug") or "").strip()} for p in snapshot.posts if (p.get("slug") or "").strip()]
     rctx = RenderContext.build(
         base_path=LIVE_BASE_PATH, media_base=snapshot.media_base, tenant_slug=snapshot.tenant_slug,

@@ -143,6 +143,31 @@ key leaves it alone, and `null` removes it (back to the auto-nav). Admin/manager
 - External links to the site's own host are stored as internal links, as for the footer.
 - A menu link to a page that is later deleted is not an error: it is skipped when the site renders.
 
+`PUT` also accepts `page_order` and `home_page`, the page manager (T-56). Admin/manager only. For each one,
+a value replaces the stored one, an omitted key leaves it alone, and `null` removes it. Both are returned by
+`GET /api/tenant/sites/{id}` when set. The list endpoint does not return them. Shape: `docs/SCHEMA.md`
+(`page_order`, `home_page`).
+
+- `page_order`: a list of stored page paths (`_home` included), each at most once, at most 500. Listed pages
+  come first in that order, and the others follow in path order, so new pages appear last. The order drives
+  the automatic menu (`nav_links()` and chrome v2), `auto_add`, the index page list and the sitemap. It
+  doesn't change a custom `nav`'s listed items. Errors: `400 {"error", "path"}` with `must be a list`,
+  `more than 500 items`, `must be a string`, `unknown page` or `listed twice`, for example
+  `{"error": "unknown page", "path": "page_order[1]"}`.
+- `home_page`: the stored path of the page served at `/`. No page is renamed: the page also stays at
+  `/{path}/`, and `home` links (`/`) reach it. `"_home"` clears the pointer, because `_home` is home by
+  default on blocks sites. Errors: `400` with `path: "home_page"` and `unknown page` or `must be a string`.
+  Live output uses the pointer only once that page is published. Until then `/` stays as it was, and draft
+  preview already shows the new home.
+- **Demoted `_home`:** on a blocks site, the first time another page becomes home (or `_home` is created
+  while another page is home), the `_home` page gets a `public_path` derived from its title. The slug is
+  unique against the site's other page paths (`-2`, `-3`… on a clash), avoids reserved paths, and is never
+  recomputed. The page is then served at `/{public_path}/`, `page` links with that path resolve to it, and
+  `POST .../pages` refuses that path with `409`. Its stored key stays `_home`, so `page_order` and
+  `home_page` refer to it as `_home`.
+- No page `path` ever changes, so `nav` and `footer` links need no rewrite (ADR-0004 §4).
+- Deleting a page removes it from `page_order` and clears `home_page` if it was the home page.
+
 **POST /api/tenant/sites/{id}/chrome-preview** — Render unsaved header/footer settings for the editor
 canvas. Body: `{"header"?, "footer"?, "nav"?}`. Validation, limits and roles are the same as `PUT`. A key
 left out uses the saved value, and `null` means inherit (for `nav`: the auto-nav). Response:
@@ -160,7 +185,23 @@ This endpoint is not byte-identical to published `style.css`.
 
 **DELETE /api/tenant/sites/{id}** — Delete site. 204 No Content.
 
-**PUT /api/tenant/sites/{id}/pages/{path}** — Update a page. Body: `{"title", "body", "status", "doc", "if_updated_at"}` (all optional). Response: `{"page": {...}}` with a new `updated_at`.
+**PUT /api/tenant/sites/{id}/pages/{path}** — Update a page. Body: `{"title", "body", "status", "doc", "seo", "if_updated_at"}` (all optional). Response: `{"page": {...}}` with a new `updated_at`.
+
+- **`seo` (T-56)**, also accepted by `POST .../pages`: `{"title"?, "description"?, "image"?: {"media_id"}, "noindex"?}`.
+  An object replaces the stored `seo`. `null`, or an object with nothing set, removes it. An omitted key
+  leaves it alone. Title and description are single-line: spaces are collapsed and control characters are
+  rejected. Limits: title 70 characters, description 200 characters. `image` must be one of the site's
+  media ids, never a URL. `noindex: false` and empty strings are not stored. Errors:
+  `400 {"error", "path"}`, for example `{"error": "longer than 70 characters", "path": "seo.title"}`,
+  `{"error": "unknown media", "path": "seo.image.media_id"}`, `{"error": "unknown field", "path": "seo.keywords"}`.
+  Nothing is written on a 400.
+- Page responses (`GET`, list, `POST`, `PUT`) include `seo` and a demoted `_home`'s `public_path` only when
+  they are set.
+- Published output: a page with `seo` gets `<title>` (the SEO title, else `Title — Site`), `meta description`,
+  `robots noindex`, Open Graph (`og:type`, `og:site_name`, `og:url`, `og:title`, `og:description`, `og:image`)
+  and Twitter card tags. Every value is escaped. URLs are absolute on `https://{site slug}.{domain}`, the
+  sitemap's origin, in draft and live alike. `noindex` pages are left out of `sitemap.xml`. A page without
+  `seo` keeps exactly the head it had before.
 
 - **`if_updated_at` (T-55b)** is the page's `updated_at` as the client last saw it. It makes the save conditional, so two editors (or two tabs autosaving) can't silently overwrite each other.
   - Absent, `null` or `""`: no check. The save is last-write-wins, as before.

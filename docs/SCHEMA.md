@@ -81,6 +81,8 @@ template_id: string    # (optional) Task 1.32. Template slug used to create site
 header: map            # (optional) T-43 sparse override: layout|sticky|show_logo|show_title (only keys set)
 footer: map            # (optional) T-43 sparse override: layout|text|links|columns|social|show_copyright
 nav: map               # (optional) T-48 site menu {auto_add, items[]} (ADR-0004 §4) — see below
+page_order: list       # (optional) T-56 stored page paths, in page-manager order — see below
+home_page: string      # (optional) T-56 stored path of the page served at / — see below
 branding: map          # (optional) logo_s3_key; legacy primary_color / font_family (see style)
 style: map             # (optional) T-41 site style (ADR-0004 §1.1), strings only — see below
 created_at: string
@@ -117,6 +119,18 @@ Gallery). Present switches the site to chrome v2.
 - `auto_add` (default `true`): after the listed items, every auto-nav entry no item or child references.
 - At render, a link that doesn't resolve (deleted page, no posts, no gallery page for the tier) is skipped, and so
   is a group with no child left. A stored `nav` that no longer validates renders the auto-nav.
+
+**`page_order` / `home_page` (T-56, `api/page_manager.py`).** Optional, stored on the `SITE_META#` row and its
+`SITE#` mirror, and written by the site `PUT`. They are not part of the 32 KB site settings.
+- `page_order`: a list of stored page paths, at most 500, no duplicates. Pages it lists come first in that
+  order. Pages it doesn't list follow in sort-key order, and paths with no page (deleted, or a draft on
+  live) are skipped. Absent or empty means today's order, byte for byte. Auto-nav, `auto_add`, the index
+  page list and the sitemap follow it.
+- `home_page`: the stored path of the page compiled as `index.html` (its doc on blocks sites, otherwise its
+  body). It is also still compiled at `/{path}/`. Absent, or naming a page that isn't in the snapshot,
+  means `/` is what it was before: the `_home` doc on blocks sites, otherwise the index. It never names
+  `_home`.
+- Page deletes remove the page from both.
 
 **`style` (T-41, ADR-0004 §1.1).** Optional map of strings, stored on the `SITE_META#` row and its `SITE#`
 mirror. Every key is optional and absent means "inherit". `style: {}` means the site's style is managed
@@ -263,11 +277,24 @@ path: string           # URL path, e.g. "home", "about"
 title: string
 body: string           # HTML or markdown
 doc: string            # (optional) block doc JSON, schema 1 (ADR-0003; blocks sites only)
+seo: map               # (optional) T-56 {title?, description?, image?: {media_id}, noindex?} — see below
+public_path: string    # (optional) T-56, `_home` only: its public slug once another page is home
 status: string         # DRAFT | PUBLISHED
 published_at: string   # (optional) ISO8601 when published
 created_at: string
 updated_at: string
 ```
+
+**Page `seo` (T-56).** Optional. `title` is at most 70 characters and `description` at most 200, both
+single-line strings. `image` is `{media_id}` naming one of the site's `MEDIA` rows. `noindex` is stored only
+when true. Empty values are never stored, and an empty `seo` removes the attribute. It is rendered into that
+page's `<head>` (see `docs/API.md`). A page without it keeps today's head.
+
+**`public_path` (T-56).** Only on a blocks site's `_home` page. It is set once, from the page's title, the
+first time another page becomes `home_page`, and never recomputed (a title change keeps it). It is unique
+against the site's other page paths and is not a reserved path. While it is set, the page is also compiled
+at `/{public_path}/`, `page` links with that path resolve to it, and no other page can be created at that
+path. The row key stays `_home`.
 
 **Block doc `section` prop (ADR-0004 §5, T-44).** Every block, nested ones included, accepts one
 optional common prop, `section`. Closed enums only (first value is the default):

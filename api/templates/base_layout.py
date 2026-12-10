@@ -325,10 +325,16 @@ class TemplateRenderer(ABC):
         base_path: str = "",
         meta_description: str = "",
         meta_image: str = "",
+        seo: dict | None = None,
     ) -> str:
-        """Generate <head> with meta, title, stylesheet link, branding overrides (Task 1.128 SEO)."""
+        """Generate <head> with meta, title, stylesheet link, branding overrides (Task 1.128 SEO).
+
+        ``seo`` (T-56, ``page_manager.resolve_seo``) switches to the per-page SEO head; None keeps
+        today's head byte for byte."""
         styles = branding_styles(branding)
         css_link = f'  <link rel="stylesheet" href="{base_path.rstrip("/")}/style.css">'
+        if seo is not None:
+            return self._seo_head(seo, title, site_name, meta_description) + f"{css_link}\n{styles}"
         page_title = f"{escape_html(title or site_name)} — {escape_html(site_name)}"
         meta_parts = []
         if meta_description:
@@ -342,6 +348,39 @@ class TemplateRenderer(ABC):
   <title>{page_title}</title>
 {meta_block}{css_link}
 {styles}"""
+
+    @staticmethod
+    def _seo_head(seo: dict, title: str, site_name: str, meta_description: str) -> str:
+        """Per-page SEO head (T-56) up to the stylesheet link: the page's SEO title (else today's
+        "Title — Site"), description (else today's meta description), robots ``noindex``, Open Graph
+        and Twitter card tags. ``seo`` holds absolute ``url``/``image`` URLs. Every value is escaped
+        as an attribute or text; nothing tenant-authored reaches the head unescaped."""
+        page_title = escape_html(seo.get("title") or "") or f"{escape_html(title or site_name)} — {escape_html(site_name)}"
+        description = escape_html(seo.get("description") or meta_description[:160])
+        url, image = escape_html(seo.get("url") or ""), escape_html(seo.get("image") or "")
+        lines = ['  <meta charset="UTF-8">',
+                 '  <meta name="viewport" content="width=device-width, initial-scale=1">',
+                 f"  <title>{page_title}</title>"]
+        if description:
+            lines.append(f'  <meta name="description" content="{description}">')
+        if seo.get("noindex"):
+            lines.append('  <meta name="robots" content="noindex">')
+        lines += ['  <meta property="og:type" content="website">',
+                  f'  <meta property="og:site_name" content="{escape_html(site_name)}">']
+        if url:
+            lines.append(f'  <meta property="og:url" content="{url}">')
+        lines.append(f'  <meta property="og:title" content="{page_title}">')
+        if description:
+            lines.append(f'  <meta property="og:description" content="{description}">')
+        if image:
+            lines.append(f'  <meta property="og:image" content="{image}">')
+        lines += [f'  <meta name="twitter:card" content="{"summary_large_image" if image else "summary"}">',
+                  f'  <meta name="twitter:title" content="{page_title}">']
+        if description:
+            lines.append(f'  <meta name="twitter:description" content="{description}">')
+        if image:
+            lines.append(f'  <meta name="twitter:image" content="{image}">')
+        return "\n".join(lines) + "\n"
 
     def html_header(
         self,
@@ -392,9 +431,10 @@ class TemplateRenderer(ABC):
         return f"  {render_footer(chrome, site_name, self.footer_year)}\n</div>"
 
     def _chrome(self, title, site_name, branding, media_base, nav, base_path, main,
-                meta_description="", meta_image="", hero=False, chrome: Chrome | None = None) -> str:
+                meta_description="", meta_image="", hero=False, chrome: Chrome | None = None,
+                seo: dict | None = None) -> str:
         head = self.html_head(title, site_name, branding, media_base, base_path,
-                              meta_description=meta_description, meta_image=meta_image)
+                              meta_description=meta_description, meta_image=meta_image, seo=seo)
         if chrome is not None:  # chrome v2; None keeps the legacy markup byte-identical
             parts = [self.html_header_v2(chrome, site_name, branding, media_base, base_path)]
             if hero:
@@ -458,14 +498,15 @@ class TemplateRenderer(ABC):
         meta_image: str = "",
         main_html: str | None = None,
         chrome: Chrome | None = None,
+        seo: dict | None = None,
     ) -> str:
         """Render a single page. main_html (from blocks.render_doc) replaces the legacy
-        rich-text body (sanitized) under the page title."""
+        rich-text body (sanitized) under the page title. ``seo``: see html_head."""
         if main_html is None:
             main_html = legacy_content_html(body, tenant_slug, site_id, media_base)
         main = f'    <h2 class="page-title">{escape_html(title or path)}</h2>\n    {main_html}'
         return self._chrome(title or path, site_name, branding, media_base, nav, base_path, main,
-                            meta_description, meta_image, chrome=chrome)
+                            meta_description, meta_image, chrome=chrome, seo=seo)
 
     def render_home(
         self,
@@ -478,10 +519,12 @@ class TemplateRenderer(ABC):
         meta_description: str = "",
         meta_image: str = "",
         chrome: Chrome | None = None,
+        seo: dict | None = None,
     ) -> str:
-        """Render index.html from the reserved `_home` block doc (replaces render_index's hero + nav list)."""
+        """Render index.html from the home page: the reserved `_home` block doc or the page the site's
+        ``home_page`` names (T-56); replaces render_index's hero + nav list. ``seo``: see html_head."""
         return self._chrome(site_name, site_name, branding, media_base, nav, base_path, f"    {main_html}",
-                            meta_description, meta_image, chrome=chrome)
+                            meta_description, meta_image, chrome=chrome, seo=seo)
 
     def palette_css(self) -> str:
         """Rule sets re-pointing colour literals in the frozen render_css() to --template-* variables

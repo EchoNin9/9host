@@ -1,0 +1,187 @@
+{
+  "description": "T-56: blocks site with a stored page order, a home pointer (contact is served at / and stays at /contact/), and a demoted _home served at its public_path 'welcome', reached by a site.nav page link, a footer page link and a block doc link; a home link resolves to /.",
+  "snapshot": {
+    "tenant_slug": "acme",
+    "site_id": "s1",
+    "posts": [
+      {
+        "slug": "hello",
+        "title": "Hello",
+        "body": "<p>Hi</p>"
+      }
+    ],
+    "events": [],
+    "generated_at": "2026-01-01T00:00:00+00:00",
+    "media_base": "/media/",
+    "base_domain": "echo9.net",
+    "gallery": true,
+    "site": {
+      "id": "s1",
+      "name": "Acme",
+      "slug": "acme",
+      "editor": "blocks",
+      "status": "published",
+      "page_order": [
+        "team",
+        "_home",
+        "contact",
+        "about"
+      ],
+      "home_page": "contact",
+      "nav": {
+        "auto_add": true,
+        "items": [
+          {
+            "link": {
+              "kind": "page",
+              "path": "welcome",
+              "url": "",
+              "new_tab": false
+            },
+            "label": "Old home"
+          }
+        ]
+      },
+      "footer": {
+        "links": [
+          {
+            "label": "Welcome",
+            "link": {
+              "kind": "page",
+              "path": "welcome",
+              "url": "",
+              "new_tab": false
+            }
+          }
+        ]
+      }
+    },
+    "template": {
+      "slug": "business-generic",
+      "name": "Business Generic",
+      "base_renderer": "business-generic",
+      "latest_version": 1,
+      "status": "published",
+      "tokens": {}
+    },
+    "pages": [
+      {
+        "path": "_home",
+        "title": "Welcome",
+        "body": "<p>Welcome home</p>",
+        "public_path": "welcome",
+        "doc": {
+          "schema": 1,
+          "root": {
+            "props": {
+              "title": "Welcome"
+            }
+          },
+          "content": [
+            {
+              "type": "RichText",
+              "props": {
+                "id": "b1",
+                "html": "<p>Welcome home</p>"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "path": "about",
+        "title": "About",
+        "body": "<p>About us</p>",
+        "doc": {
+          "schema": 1,
+          "root": {
+            "props": {
+              "title": "About"
+            }
+          },
+          "content": [
+            {
+              "type": "RichText",
+              "props": {
+                "id": "b1",
+                "html": "<p>About us</p>"
+              }
+            },
+            {
+              "type": "LinkList",
+              "props": {
+                "id": "l1",
+                "heading": "Links",
+                "items": [
+                  {
+                    "label": "Start",
+                    "link": {
+                      "kind": "home",
+                      "path": "",
+                      "url": "",
+                      "new_tab": false
+                    }
+                  },
+                  {
+                    "label": "Was home",
+                    "link": {
+                      "kind": "page",
+                      "path": "welcome",
+                      "url": "",
+                      "new_tab": false
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "path": "contact",
+        "title": "Contact",
+        "body": "<p>Call us</p>",
+        "doc": {
+          "schema": 1,
+          "root": {
+            "props": {
+              "title": "Contact"
+            }
+          },
+          "content": [
+            {
+              "type": "RichText",
+              "props": {
+                "id": "b1",
+                "html": "<p>Call us</p>"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "path": "team",
+        "title": "Team",
+        "body": "<p>The team</p>",
+        "doc": {
+          "schema": 1,
+          "root": {
+            "props": {
+              "title": "Team"
+            }
+          },
+          "content": [
+            {
+              "type": "RichText",
+              "props": {
+                "id": "b1",
+                "html": "<p>The team</p>"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "media": []
+  }
+}
