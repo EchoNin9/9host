@@ -146,7 +146,7 @@ const THUMBS: Record<string, ReactNode> = {
   Testimonials: row(2, () => card(<><span className="text-[9px] leading-none font-bold">“</span>{ln("w-full")}{ln("w-2/3")}</>)),
   Stats: row(3, () => (
     <span className="flex flex-col items-center gap-0.5">
-      <span className="text-[9px] leading-none font-bold">98%</span>
+      <span className="text-[9px] leading-none font-bold">9</span>
       {ln("w-4/5")}
     </span>
   )),
@@ -233,7 +233,7 @@ function Tile({ type }: { type: string }) {
       >
         {THUMBS[type] ?? null}
       </span>
-      <span className="truncate pr-5 text-xs leading-tight font-medium text-foreground">{blockLabel(type)}</span>
+      <span className="text-xs leading-tight font-medium text-balance break-words text-foreground">{blockLabel(type)}</span>
     </span>
   )
 }
@@ -304,7 +304,7 @@ export function BlockPicker({ allowed }: { allowed: string[] | null }) {
                     aria-label={`Add ${blockLabel(type)} block`}
                     title={`Add ${blockLabel(type)}`}
                     onClick={() => add(type)}
-                    className="absolute right-0.5 bottom-0 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+                    className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
                   >
                     <Plus aria-hidden="true" className="size-3.5" />
                   </button>

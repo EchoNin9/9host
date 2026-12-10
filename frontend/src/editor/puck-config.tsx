@@ -35,7 +35,16 @@ const select = (label: string, options: [string | number, string][]): Field => (
 const custom = (label: string, render: (p: { value: never; onChange: (v: unknown) => void; id: string }) => React.ReactElement): Field => ({
   type: "custom",
   label,
-  render: ({ value, onChange, id }) => render({ value: value as never, onChange, id }),
+  // Puck draws no label for custom fields: show it above the control (pickers draw their own legend).
+  render: ({ value, onChange, id }) =>
+    label ? (
+      <div className="grid gap-1.5">
+        <p className="text-xs font-medium text-foreground">{label}</p>
+        {render({ value: value as never, onChange, id })}
+      </div>
+    ) : (
+      render({ value: value as never, onChange, id })
+    ),
 })
 
 const mediaField = (label: string) => custom(label, ({ value, onChange }) => <MediaPicker value={value} onChange={onChange} />)
