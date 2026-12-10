@@ -299,6 +299,30 @@ export function siteStyleCss(
   return css
 }
 
+// --- section fonts CSS (api/templates/site_style.py section_fonts_css, ADR-0004 §5.4 slot 9) -------
+
+const SECTION_HEADING_SELECTORS = HEADING_SELECTORS.split(",")
+  .map((sel) => `.b-section[class*="b-section--hf-"] ${sel}`)
+  .join(",")
+
+/**
+ * Per-section heading/body font rules (T-62), "" when no section sets a font. Custom properties
+ * make a nested inner section win over its ancestor regardless of rule order. Unknown keys and
+ * keys without the role are skipped (they never validate, so they never reach a class).
+ */
+export function sectionFontsCss(headingKeys: Iterable<string>, bodyKeys: Iterable<string>): string {
+  const keys = (it: Iterable<string>, role: "heading" | "body") =>
+    [...new Set(it)].filter((k) => fontFor(k, role)).sort()
+  const heading = keys(headingKeys, "heading")
+  const body = keys(bodyKeys, "body")
+  if (!heading.length && !body.length) return ""
+  let css = "\n/* Section fonts (ADR-0004 §5.4) */\n"
+  for (const k of heading) css += `.b-section--hf-${k}{--section-heading-font:${fontFamilyCss(fontFor(k, "heading")!)}}\n`
+  if (heading.length) css += SECTION_HEADING_SELECTORS + "{font-family:var(--section-heading-font)}\n"
+  for (const k of body) css += `.b-section--bf-${k}{font-family:${fontFamilyCss(fontFor(k, "body")!)}}\n`
+  return css
+}
+
 /**
  * Per-template data for the Style-panel preview: each renderer's DEFAULT_COLORS and palette_css()
  * (ADR-0004 §1.2). Checked against api/tests/fixtures/site_style_templates.json, which pytest checks

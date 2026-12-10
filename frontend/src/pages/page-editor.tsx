@@ -13,7 +13,7 @@
  * Patterns (T-54): the drawer opens with "Add a section" (and "Start from a layout" on an empty
  * page), previewed in the site's own style; a new page with nothing on it offers layouts at once.
  */
-import { Puck, type Data } from "@puckeditor/core"
+import { createUsePuck, Puck, type Data } from "@puckeditor/core"
 import "@puckeditor/core/puck.css"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
@@ -44,6 +44,7 @@ import { createAutosaver, type Autosaver, type SaveOutcome, type SaveState } fro
 import { SaveStatus } from "@/editor/save-status"
 import type { CanvasSiteColors } from "@/editor/canvas-colors"
 import { CanvasCss } from "@/editor/canvas-css"
+import { docSectionFonts, type SectionFonts } from "@/editor/section-fonts"
 import { BlockEnvContext, buildEnv, type BlockDoc, type BlockEnv, type MediaRow } from "@/editor/block-env"
 import { EditorDataContext, type EditorData } from "@/editor/editor-data"
 import { HOME_PAGE_PATH, siteLinkTargets } from "@/lib/link-targets"
@@ -61,7 +62,7 @@ interface Loaded {
   updatedAt: string | null
   data: EditorData
   env: BlockEnv
-  /** Site style and legacy branding for the canvas derived colours. */
+  /** Site style, legacy branding and renderer for the canvas CSS (derived colours, Site style, fonts). */
   colors: CanvasSiteColors | null
   /** Blocks the picker offers: the pinned template version's allowed_blocks (T-52). */
   allowedBlocks: string[]
@@ -165,7 +166,13 @@ function useEditorLoad(siteId: string, pagePath: string, enabled: boolean, siteN
         fetchContentMedia(api, token, siteId),
         fetchSite(api, token, siteId).catch(() => null),
       ])
-      const colors = siteDetail ? { style: siteDetail.style, branding: siteDetail.branding as Record<string, unknown> | undefined } : null
+      const colors = siteDetail
+        ? {
+            style: siteDetail.style,
+            branding: siteDetail.branding as Record<string, unknown> | undefined,
+            renderer: siteDetail.base_renderer,
+          }
+        : null
       if (!pageRes.ok && pageRes.status !== 404) {
         if (!cancelled) setState({ error: pageRes.error })
         return
@@ -211,6 +218,18 @@ function useEditorLoad(siteId: string, pagePath: string, enabled: boolean, siteN
     }
   }, [api, tenantSlug, siteId, pagePath, enabled, siteName, generation])
   return { ...state, generation, reload }
+}
+
+// Created on first use (inside <Puck>), not at import time.
+let usePuckStore: ReturnType<typeof createUsePuck> | null = null
+
+/** The canvas CSS, with the section fonts of the doc being edited (T-62): updates as the owner picks. */
+function PuckCanvasCss(props: { doc?: Document; href: string; colors: CanvasSiteColors | null; children: ReactNode }) {
+  usePuckStore ??= createUsePuck()
+  // A string, so the canvas re-renders only when the set of section fonts changes.
+  const key = usePuckStore((s) => JSON.stringify(docSectionFonts(s.appState.data.content)))
+  const sections = useMemo(() => JSON.parse(key) as SectionFonts, [key])
+  return <CanvasCss {...props} sections={sections} />
 }
 
 const sameDoc = (a: Data, b: Data) => JSON.stringify(toDoc(a)) === JSON.stringify(toDoc(b))
@@ -408,9 +427,9 @@ function Editor({ siteId, pagePath, templateSlug, templateVersion, loaded, backT
   const overrides = useMemo(
     () => ({
       iframe: ({ children, document }: { children: ReactNode; document?: Document }) => (
-        <CanvasCss doc={document} href={cssHref} colors={colors}>
+        <PuckCanvasCss doc={document} href={cssHref} colors={colors}>
           {children}
-        </CanvasCss>
+        </PuckCanvasCss>
       ),
       headerActions: () => <HeaderActions />,
       drawer: () => (

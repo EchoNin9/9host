@@ -4,6 +4,7 @@
  * plus a `{media_id}` reference; tenants never author classes or styles.
  */
 import type { MediaRef } from "@/editor/block-env"
+import { getFont, type FontRole } from "@/editor/fonts"
 
 export const SECTION_FIELDS = {
   bg: ["none", "tint", "brand", "image"],
@@ -15,9 +16,19 @@ export const SECTION_FIELDS = {
 
 type Enums = typeof SECTION_FIELDS
 export type SectionEnumKey = keyof Enums
-export type Section = { -readonly [K in SectionEnumKey]?: Enums[K][number] } & { bg_image?: MediaRef }
+export type Section = { -readonly [K in SectionEnumKey]?: Enums[K][number] } & {
+  bg_image?: MediaRef
+  /** Font-catalogue key with role `heading` (T-62); absent = the site's heading font. */
+  heading_font?: string
+  /** Font-catalogue key with role `body` (T-62); absent = the site's body font. */
+  body_font?: string
+}
 
-const KEYS = new Set<string>([...Object.keys(SECTION_FIELDS), "bg_image"])
+/** Section font keys and the catalogue role each must have (fonts.catalog.validate_font_key). */
+export const SECTION_FONT_KEYS = { heading_font: "heading", body_font: "body" } as const satisfies Record<string, FontRole>
+export type SectionFontKey = keyof typeof SECTION_FONT_KEYS
+
+const KEYS = new Set<string>([...Object.keys(SECTION_FIELDS), "bg_image", ...Object.keys(SECTION_FONT_KEYS)])
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v)
 
 /** `{media_id}` -> normalized ref, null for none, undefined when invalid (mirrors core.media). */
@@ -54,14 +65,21 @@ export function normalizeSection(value: unknown): Section | null | undefined {
   } else {
     delete out.overlay
   }
-  // Same key order as Python's normalized dict (bg, bg_image, overlay, width, padding, align).
+  for (const [key, role] of Object.entries(SECTION_FONT_KEYS)) {
+    const v = value[key]
+    if (v === null || v === undefined) continue
+    if (typeof v !== "string" || !getFont(v)?.roles.includes(role)) return undefined
+    out[key] = v
+  }
+  // Same key order as Python's normalized dict (the _section_obj field order).
   const ordered: Record<string, unknown> = {}
-  for (const k of ["bg", "bg_image", "overlay", "width", "padding", "align"]) if (k in out) ordered[k] = out[k]
+  for (const k of ["bg", "bg_image", "overlay", "width", "padding", "align", "heading_font", "body_font"])
+    if (k in out) ordered[k] = out[k]
   return Object.keys(ordered).length ? (ordered as Section) : null
 }
 
 /**
- * Modifier classes for a normalized section, in §5.2 order. `imageResolved` is false when the
+ * Modifier classes for a normalized section, in §5.2 order (fonts last, T-62). `imageResolved` is false when the
  * background image is not in the site's media (renders as `bg = none`); `width` is ignored
  * inside Columns (depth > 1).
  */
@@ -76,6 +94,9 @@ export function sectionClasses(section: Section, depth: number, imageResolved: b
     const v = section[key] ?? "default"
     if (v !== "default") classes.push(`b-section--${prefix}-${v}`)
   }
+  // Section fonts (T-62): after the align class, heading then body. Keys are [a-z0-9-] slugs.
+  if (section.heading_font) classes.push(`b-section--hf-${section.heading_font}`)
+  if (section.body_font) classes.push(`b-section--bf-${section.body_font}`)
   return classes
 }
 
