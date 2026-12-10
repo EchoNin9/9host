@@ -40,6 +40,21 @@ SECTION_FIELDS: dict[str, tuple[str, ...]] = {
     "padding": ("default", "sm", "md", "lg", "xl"),
     "align": ("default", "left", "center", "right"),
 }
+# Per-section fonts (ADR-0004 §5.1 amendment, T-62): font-catalogue keys with the right role. Like
+# ``bg_image`` they are not in SECTION_FIELDS, so normalization keeps them when set and drops null.
+SECTION_FONT_FIELDS: dict[str, str] = {"heading_font": "heading", "body_font": "body"}  # field -> role
+
+
+def _section_font(role: str) -> Validator:
+    def v(value, path):
+        if value is None:
+            return None
+        from fonts.catalog import validate_font_key  # lazy: fonts.catalog imports blocks.core
+
+        return validate_font_key(value, role, path)
+    return v
+
+
 _section_obj = obj({
     "bg": enum(*SECTION_FIELDS["bg"]),
     "bg_image": media,
@@ -47,6 +62,7 @@ _section_obj = obj({
     "width": enum(*SECTION_FIELDS["width"]),
     "padding": enum(*SECTION_FIELDS["padding"]),
     "align": enum(*SECTION_FIELDS["align"]),
+    **{field: _section_font(role) for field, role in SECTION_FONT_FIELDS.items()},
 })
 
 
@@ -55,7 +71,8 @@ def validate_section(value, path: str = "section") -> dict | None:
 
     Normalized form (ADR-0004 §5.1): ``bg_image`` / ``overlay`` are dropped unless ``bg`` is
     ``image``, then every default value is dropped; an empty result (or ``null``) is None, so a
-    stored doc has exactly one form of "no section": no key.
+    stored doc has exactly one form of "no section": no key. ``heading_font`` / ``body_font`` (T-62)
+    are kept when set (a font-only section is present) and dropped when ``null``.
     """
     out = _section_obj(value, path)
     if out is None:
@@ -73,6 +90,7 @@ def validate_section(value, path: str = "section") -> dict | None:
 def _section_wrap(html: str, section: Mapping, rctx: RenderContext, depth: int) -> str | None:
     """Wrap block HTML in the §5.2 section markup. ``width`` is coerced to default inside Columns
     (depth > 1); an image that doesn't resolve against snapshot media renders as ``bg = none``.
+    Section fonts add ``b-section--hf-{key}`` / ``b-section--bf-{key}`` after the align class (T-62).
     Returns None (no wrapper) when nothing non-default is left."""
     bg, img = section.get("bg", "none"), ""
     if bg == "image":
@@ -90,6 +108,9 @@ def _section_wrap(html: str, section: Mapping, rctx: RenderContext, depth: int) 
         if key == "width" and depth > 1:
             continue
         if section.get(key, "default") != "default":
+            classes.append(f"b-section--{prefix}-{section[key]}")
+    for key, prefix in (("heading_font", "hf"), ("body_font", "bf")):
+        if section.get(key):  # validated catalogue key, ^[a-z0-9-]{2,40}$: safe in a class name
             classes.append(f"b-section--{prefix}-{section[key]}")
     if not classes:
         return None
@@ -223,11 +244,12 @@ def _gallery_css(p):
     return ("gallery-variants",) if used else ()
 
 
-def _columns(p, rctx, depth=1, budget=None, features=None):
+def _columns(p, rctx, depth=1, budget=None, features=None, fonts=None):
     budget = [MAX_BLOCKS] if budget is None else budget
     features = set() if features is None else features
-    cols = "".join(f'<div class="b-columns__col">{_render_list(p.get(s), rctx, depth + 1, budget, features)}</div>'
-                   for s in SLOTS[: p["count"]])
+    fonts = set() if fonts is None else fonts
+    cols = "".join(f'<div class="b-columns__col">{_render_list(p.get(s), rctx, depth + 1, budget, features, fonts)}'
+                   '</div>' for s in SLOTS[: p["count"]])
     return f'<div class="b-columns b-columns--{p["count"]}">{cols}</div>'
 
 
@@ -796,7 +818,7 @@ def validate_doc(doc) -> dict:
     }
 
 
-def _render_list(items, rctx: RenderContext, depth: int, budget: list, features: set) -> str:
+def _render_list(items, rctx: RenderContext, depth: int, budget: list, features: set, fonts: set) -> str:
     out = []
     for b in items if isinstance(items, list) else []:
         if depth > MAX_DEPTH or budget[0] <= 0:
@@ -815,7 +837,7 @@ def _render_list(items, rctx: RenderContext, depth: int, budget: list, features:
         except DocValidationError:
             section = None
         if spec.slots:
-            html = _columns({**props, **{s: raw.get(s) for s in spec.slots}}, rctx, depth, budget, features)
+            html = _columns({**props, **{s: raw.get(s) for s in spec.slots}}, rctx, depth, budget, features, fonts)
         else:
             html = spec.render(props, rctx)
         if html:
@@ -823,22 +845,31 @@ def _render_list(items, rctx: RenderContext, depth: int, budget: list, features:
             if section and (wrapped := _section_wrap(html, section, rctx, depth)) is not None:
                 html = wrapped
                 features.add("sections")
+                fonts.update((role, section[field]) for field, role in SECTION_FONT_FIELDS.items()
+                             if section.get(field))
             out.append(html)
     return "\n".join(out)
 
 
-def render_doc(doc, rctx: RenderContext, *, css_features: set[str] | None = None) -> str:
+def render_doc(doc, rctx: RenderContext, *, css_features: set[str] | None = None,
+               section_fonts: set[tuple[str, str]] | None = None) -> str:
     """Render a block doc to main-column HTML. Lenient: unknown/invalid blocks and unknown props
     are skipped; caps (depth 3, 200 blocks, 256 KB stored JSON) still bound the work.
 
     ``css_features`` (optional out-parameter, ADR-0004 §5.4) collects the CSS module keys the
-    rendered blocks use, e.g. ``sections`` when a block is wrapped."""
+    rendered blocks use, e.g. ``sections`` when a block is wrapped.
+
+    ``section_fonts`` (optional out-parameter, ADR-0004 §2.4/§5.4 amendment, T-62) collects
+    ``(role, key)`` for every ``section.heading_font`` (role ``heading``) and ``section.body_font``
+    (role ``body``) on a wrapper that was actually rendered, at any depth. The compiler loads those
+    fonts and emits ``section_fonts_css`` for them."""
     features = set() if css_features is None else css_features
+    fonts = set() if section_fonts is None else section_fonts
     try:
         doc = load_doc(doc)
     except DocValidationError:
         return ""
-    return _render_list(doc.get("content"), rctx, 1, [MAX_BLOCKS], features)
+    return _render_list(doc.get("content"), rctx, 1, [MAX_BLOCKS], features, fonts)
 
 
 def legacy_doc(body: str) -> dict:

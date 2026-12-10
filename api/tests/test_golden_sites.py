@@ -56,7 +56,8 @@ def test_corpus_shape():
 # Fixtures whose style.css carries any of ADR-0004 §5.4 slots 6-8 (catalogue fonts, derived
 # colours, site style) and so link a versioned style.css; every other fixture keeps the plain link.
 FONT_FIXTURES = {"edge--fonts-schema-2-two-fonts", "style--business-generic-all-keys",
-                 "style--musician-band-tokens-light-primary"}
+                 "style--musician-band-tokens-light-primary",
+                 "sections--business-generic-section-fonts"}  # T-62: fonts set on sections only
 VERSIONED_FIXTURES = FONT_FIXTURES | {
     "sections--business-generic-legacy-branding", "sections--musician-band-tokens-no-branding",
     "sections--personal-tech-style-colour", "style--musician-band-light-palette",

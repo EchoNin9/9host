@@ -4,8 +4,9 @@ The closed vocabulary of ``site.style`` lives here (validation in ``api/site_sty
 so the render path can re-check stored values without depending on the API layer: a value that is
 not exactly valid is dropped and never reaches CSS.
 
-``style.css`` order (§5.4) ends ``... derived_colors_css, site_style_css``. ``site_style_css`` is ""
-for a site without ``style``. ``derived_colors_css`` is emitted once by the compiler, only when the
+``style.css`` order (§5.4) ends ``... derived_colors_css, site_style_css, section_fonts_css``.
+``site_style_css`` is "" for a site without ``style``; ``section_fonts_css`` (slot 9, T-62) is "" when
+no section sets a font. ``derived_colors_css`` is emitted once by the compiler, only when the
 style or a used sections/chrome module reads the derived colours, so existing sites stay byte-identical.
 """
 
@@ -180,6 +181,45 @@ def site_style_css(style: dict | None, eff: dict, tokens: dict | None, palette_c
     return css
 
 
+# Per-section fonts (ADR-0004 §5.4 slot 9, T-62). The heading face is a custom property set on the
+# section and read by one shared rule, so nested sections resolve to the nearest ancestor (inner wins)
+# whatever the rule order. Each heading selector is scoped under a section that sets a heading font:
+# (0,2,x) or more, which beats site style's HEADING_SELECTORS rule, template ``.content h2`` rules and
+# the frozen h1-h4 token rule. An explicit list, not :is(), to keep the specificity per selector.
+SECTION_HEADING_SCOPE = '.b-section[class*="b-section--hf-"] '
+SECTION_HEADING_SELECTORS = ",".join(SECTION_HEADING_SCOPE + sel for sel in HEADING_SELECTORS.split(","))
+
+
+def _section_font_keys(keys, role: str) -> list[str]:
+    """Sorted, de-duplicated catalogue keys valid for ``role``; anything else is dropped (render-time
+    re-check, as clean_value: only catalogue constants reach CSS)."""
+    from fonts.catalog import FONTS  # lazy, see clean_value
+
+    return sorted({k for k in keys or () if isinstance(k, str) and k in FONTS and role in FONTS[k].roles})
+
+
+def section_fonts_css(heading_keys, body_keys) -> str:
+    """Slot 9 of style.css: rules for the fonts set on ``section.heading_font`` / ``section.body_font``
+    anywhere on the site; "" when no section sets a font, so existing output is unchanged.
+
+    - per heading key, sorted: ``.b-section--hf-{k}{--section-heading-font:<family>}``
+    - once, if any heading key: every HEADING_SELECTORS entry scoped under
+      ``.b-section[class*="b-section--hf-"]`` set to ``var(--section-heading-font)``
+    - per body key, sorted: ``.b-section--bf-{k}{font-family:<family>}`` (body text inherits it)
+    """
+    from fonts.catalog import font_family_css  # lazy, see clean_value
+
+    heading, body = _section_font_keys(heading_keys, "heading"), _section_font_keys(body_keys, "body")
+    if not heading and not body:
+        return ""
+    css = "\n/* Section fonts (ADR-0004 §5.4) */\n"
+    css += "".join(f".b-section--hf-{k}{{--section-heading-font:{font_family_css(k)}}}\n" for k in heading)
+    if heading:
+        css += SECTION_HEADING_SELECTORS + "{font-family:var(--section-heading-font)}\n"
+    css += "".join(f".b-section--bf-{k}{{font-family:{font_family_css(k)}}}\n" for k in body)
+    return css
+
+
 def site_style_block(renderer, style, tokens: dict | None) -> str:
     """Item 8 of the §5.4 style.css order: site_style_css of the cleaned ``style``; "" when the site
     has no style. Item 7 (derived_colors_css) is emitted separately by the compiler, once, when the
@@ -193,6 +233,6 @@ def site_style_block(renderer, style, tokens: dict | None) -> str:
 
 __all__ = [
     "COLOR_KEYS", "ENUMS", "FONT_KEYS", "STYLE_COLOR_RE", "STYLE_KEYS", "clean_style", "clean_value",
-    "derived_colors_css", "effective_colors", "parse_hex", "site_style_block", "site_style_css",
-    "wants_derived_colors",
+    "derived_colors_css", "effective_colors", "parse_hex", "section_fonts_css", "site_style_block",
+    "site_style_css", "wants_derived_colors",
 ]

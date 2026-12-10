@@ -191,6 +191,13 @@ This endpoint is not byte-identical to published `style.css`.
 
 **PUT /api/tenant/sites/{id}/pages/{path}** — Update a page. Body: `{"title", "body", "status", "doc", "seo", "if_updated_at"}` (all optional). Response: `{"page": {...}}` with a new `updated_at`.
 
+- **`doc`**: the block document (ADR-0003), validated by `validate_doc`. Every block accepts the common
+  `section` prop (shape: `docs/SCHEMA.md`). Since T-62 it also takes `heading_font` and `body_font`:
+  font-catalogue keys with the `heading` / `body` role, `null` or absent for the site default. Errors:
+  `400 {"error", "path"}`, for example `{"error": "unknown font", "path": "content[0].props.section.heading_font"}`
+  or `{"error": "Bebas Neue is a heading-only font", "path": "content[0].props.section.body_font"}`.
+  Publishing copies the fonts the published docs use to the tenant's font prefix; a draft preview does the
+  same for the draft docs.
 - **`seo` (T-56)**, also accepted by `POST .../pages`: `{"title"?, "description"?, "image"?: {"media_id"}, "noindex"?}`.
   An object replaces the stored `seo`. `null`, or an object with nothing set, removes it. An omitted key
   leaves it alone. Title and description are single-line: spaces are collapsed and control characters are
