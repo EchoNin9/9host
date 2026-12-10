@@ -1,7 +1,8 @@
 /**
  * Puck field for the common `section` prop (ADR-0004 §5.3): a collapsible "Section" group of
  * visual pickers (background swatches, width and padding diagrams, alignment icons, the media
- * picker for a background image). Every control is a native radio group, so arrow keys move
+ * picker for a background image) and heading/body font pickers (T-62) that show each font in its
+ * own face. Every control is a native radio group, so arrow keys move
  * between choices, and writes only closed-enum values: defaults are never written, and clearing
  * everything removes the prop (normalizeSection).
  */
@@ -9,7 +10,9 @@ import { useId, useState } from "react"
 import { ChoiceGroup, type Choice } from "@/editor/choice-group"
 import { AlignCenter, AlignLeft, AlignRight, ChevronRight, ImageIcon, RotateCcw, TriangleAlert, Type } from "lucide-react"
 import { MediaPicker } from "@/editor/fields"
-import { SECTION_FIELDS, normalizeSection, type Section, type SectionEnumKey } from "@/editor/section"
+import { SECTION_FIELDS, normalizeSection, type Section, type SectionEnumKey, type SectionFontKey } from "@/editor/section"
+import { getFont } from "@/editor/fonts"
+import { FontPicker } from "@/components/site-style/style-controls"
 import type { MediaRef } from "@/editor/block-env"
 
 type Values<K extends SectionEnumKey> = (typeof SECTION_FIELDS)[K][number]
@@ -118,6 +121,8 @@ function summarize(s: Section): string {
     s.width && name(WIDTH_CHOICES, s.width),
     s.padding && `Padding ${name(PADDING_CHOICES, s.padding)}`,
     s.align && name(ALIGN_CHOICES, s.align),
+    s.heading_font && `Headings ${getFont(s.heading_font)?.name ?? s.heading_font}`,
+    s.body_font && `Body ${getFont(s.body_font)?.name ?? s.body_font}`,
   ].filter(Boolean)
   return parts.length ? parts.join(" · ") : "Not set"
 }
@@ -148,6 +153,12 @@ export function SectionField({
     if (out !== undefined) onChange(out ?? undefined)
   }
   const set = <K extends SectionEnumKey>(key: K, v: Values<K>) => emit({ ...s, [key]: v })
+  const setFont = (key: SectionFontKey, v: string | undefined) => {
+    const next: Record<string, unknown> = { ...s }
+    if (v) next[key] = v
+    else delete next[key]
+    emit(next)
+  }
 
   const chooseBg = (v: Values<"bg">) => {
     if (v === "image" && !s.bg_image) {
@@ -242,6 +253,28 @@ export function SectionField({
             onChange={(v) => set("align", v)}
             cols={4}
           />
+          <div role="group" aria-labelledby={`${panelId}-fonts`} className="grid gap-3">
+            <div className="space-y-0.5">
+              <p id={`${panelId}-fonts`} className="text-sm font-medium text-foreground">
+                Fonts
+              </p>
+              <p className="text-xs text-muted-foreground">For this section only. Site default follows Site style.</p>
+            </div>
+            <FontPicker
+              role="heading"
+              label="Heading font"
+              defaultLabel="Site default"
+              value={s.heading_font}
+              onChange={(v) => setFont("heading_font", v)}
+            />
+            <FontPicker
+              role="body"
+              label="Body font"
+              defaultLabel="Site default"
+              value={s.body_font}
+              onChange={(v) => setFont("body_font", v)}
+            />
+          </div>
           {(norm || invalid) && (
             <button
               type="button"

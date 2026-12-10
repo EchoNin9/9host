@@ -50,6 +50,13 @@ vi.mock("@puckeditor/core", () => ({
         >
           Edit
         </button>
+        <button
+          onClick={() =>
+            onChange({ ...data, content: [{ ...data.content[0], props: { ...data.content[0].props, section: { heading_font: "playfair-display" } } }] })
+          }
+        >
+          Set hero font
+        </button>
         <Actions />
       </div>
     )
@@ -157,6 +164,20 @@ describe("page editor autosave", () => {
     const urls = fetchMock.mock.calls.map(([u]) => new URL(u).pathname)
     expect(urls.filter((u) => /publish/.test(u))).toEqual([])
     expect(writes().every((w) => w.call === "PUT /api/tenant/sites/s1/pages/about")).toBe(true)
+  })
+
+  it("saves a section font change (T-62) as a draft, without publishing", async () => {
+    await openEditor()
+    fireEvent.click(screen.getByRole("button", { name: "Set hero font" }))
+    await advance(2100)
+    await advance(0)
+    const w = writes()
+    expect(w).toHaveLength(1)
+    expect(w[0].call).toBe("PUT /api/tenant/sites/s1/pages/about")
+    expect(w[0].body.doc.content[0].props.section).toEqual({ heading_font: "playfair-display" })
+    expect(w[0].body).not.toHaveProperty("status")
+    const urls = fetchMock.mock.calls.map(([u]) => new URL(u).pathname)
+    expect(urls.filter((u) => /publish/.test(u))).toEqual([])
   })
 
   it("saves at once when the tab is hidden", async () => {

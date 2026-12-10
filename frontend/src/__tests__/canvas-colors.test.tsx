@@ -81,11 +81,11 @@ describe("CanvasCss", () => {
     )
     const link = document.head.querySelector<HTMLLinkElement>("link[rel=stylesheet]")!
     expect(link.href).toBe("https://api.test/api/templates/business-generic/css")
-    expect(document.head.querySelector("style[data-derived-colors]")).toBeNull()
+    expect(document.head.querySelector("style[data-site-css]")).toBeNull()
     act(() => {
       link.dispatchEvent(new Event("load"))
     })
-    const derived = document.head.querySelector("style[data-derived-colors]")
+    const derived = document.head.querySelector("style[data-site-css]")
     expect(derived?.textContent).toBe(canvasDerivedColorsCss(null, BUSINESS))
     expect(link.compareDocumentPosition(derived!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
