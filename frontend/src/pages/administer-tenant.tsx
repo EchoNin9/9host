@@ -30,6 +30,10 @@ import { TenantSites } from "@/pages/tenant-sites"
 import { TenantDomains } from "@/pages/tenant-domains"
 import { TenantUsers } from "@/pages/tenant-users"
 import { SiteContentEditor } from "@/pages/site-content-editor"
+import { SiteStylePage } from "@/pages/site-style"
+import { SiteTemplateGallery } from "@/pages/site-template-gallery"
+import { SiteMenuPage } from "@/pages/site-menu"
+import { SiteHeaderFooterPage } from "@/pages/site-header-footer"
 import {
   fetchAdminTenant,
   deleteAdminTenant,
@@ -57,8 +61,26 @@ const TABS = [
  * Sites, domains, users and the content editor are the tenant dashboard's own
  * views, scoped to this tenant with superadmin impersonation.
  */
+/**
+ * Site pages a superadmin opens from the admin site editor: the same pages as the tenant routes
+ * (`/:tenantSlug/sites/:siteId/<page>`), rendered in this tenant's impersonating scope, so their
+ * `${basePath}/sites/${siteId}/<page>` links resolve under /admin/tenants/:slug.
+ */
+const SITE_PAGES: Record<string, () => React.ReactElement> = {
+  edit: () => <SiteContentEditor />,
+  style: () => <SiteStylePage />,
+  template: () => <SiteTemplateGallery />,
+  menu: () => <SiteMenuPage />,
+  "header-footer": () => <SiteHeaderFooterPage />,
+}
+
 function AdministerTenantPage() {
-  const { slug, tab = "settings", siteId } = useParams<{ slug: string; tab?: string; siteId?: string }>()
+  const { slug, tab = "settings", siteId, sitePage = "edit" } = useParams<{
+    slug: string
+    tab?: string
+    siteId?: string
+    sitePage?: string
+  }>()
   const navigate = useNavigate()
   const { isSuperadmin, loading: superadminLoading } = useAdminTenants()
   const { setImpersonate } = useImpersonation()
@@ -169,7 +191,11 @@ function AdministerTenantPage() {
       <TenantScopeProvider tenantSlug={slug} basePath={basePath} isSuperadminImpersonating embedded>
         <TenantTierProvider>
           {siteId ? (
-            <SiteContentEditor />
+            SITE_PAGES[sitePage] ? (
+              SITE_PAGES[sitePage]()
+            ) : (
+              <Navigate to={`${basePath}/sites/${siteId}/edit`} replace />
+            )
           ) : activeTab === "sites" ? (
             <TenantSites />
           ) : activeTab === "domains" ? (

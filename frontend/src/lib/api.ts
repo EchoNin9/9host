@@ -7,10 +7,12 @@
  */
 
 import type { BlockDoc, BlockLink } from "@/editor/block-env"
+import type { NavPreviewEntry } from "@/editor/site-nav"
 import {
   apiClient,
   readSiteToken,
   writeSiteToken,
+  type ApiResult,
   type RequestOptions,
   type TenantApi,
   type Transport,
@@ -530,6 +532,10 @@ export interface Site {
   branding?: SiteBranding
   /** Site style (ADR-0004 §1.2); only on single-site responses (GET/PUT/POST /api/tenant/sites/{id}). */
   style?: Record<string, unknown>
+  /** T-43 sparse per-site header / footer overrides and T-48 menu; single-site responses, only when set. */
+  header?: Record<string, unknown> | null
+  footer?: Record<string, unknown> | null
+  nav?: Record<string, unknown> | null
   published_at?: string | null
   published_version?: number | null
   created_at: string
@@ -551,6 +557,11 @@ export async function fetchSites(api: TenantApi, accessToken: string | null): Pr
 /** One site with its detail fields (style, chrome); null on any error. */
 export async function fetchSite(api: TenantApi, accessToken: string | null, siteId: string): Promise<Site | null> {
   return (await call<SiteResponse>(api, `/api/tenant/sites/${enc(siteId)}`, accessToken))?.site ?? null
+}
+
+/** One site as an ApiResult, so callers can tell "not found" (404) from any other failure. */
+export function fetchSiteResult(api: TenantApi, accessToken: string | null, siteId: string): Promise<ApiResult<SiteResponse>> {
+  return api.request<SiteResponse>(`/api/tenant/sites/${enc(siteId)}`, { token: accessToken })
 }
 
 export async function createSite(
@@ -583,6 +594,43 @@ export async function updateSite(
     body,
   })
   return data?.site ?? null
+}
+
+/** Body of a header / footer / menu save or preview (ADR-0004 §3.1, §4): an object replaces, null inherits. */
+export interface SiteChromeBody {
+  header?: object | null
+  footer?: object | null
+  nav?: object | null
+}
+
+/** PUT only the header / footer / nav keys given. The result keeps the API's `{error, path}` on a 400. */
+export async function saveSiteChrome(
+  api: TenantApi,
+  accessToken: string | null,
+  siteId: string,
+  body: SiteChromeBody
+): Promise<ApiResult<SiteResponse>> {
+  return api.request<SiteResponse>(`/api/tenant/sites/${enc(siteId)}`, { method: "PUT", body, token: accessToken })
+}
+
+/** POST .../chrome-preview: Python-rendered header and footer for unsaved settings. Nothing is stored. */
+export interface ChromePreviewResponse {
+  header_html: string
+  footer_html: string
+  nav: NavPreviewEntry[]
+}
+
+export async function fetchChromePreview(
+  api: TenantApi,
+  accessToken: string | null,
+  siteId: string,
+  body: SiteChromeBody
+): Promise<ApiResult<ChromePreviewResponse>> {
+  return api.request<ChromePreviewResponse>(`/api/tenant/sites/${enc(siteId)}/chrome-preview`, {
+    method: "POST",
+    body,
+    token: accessToken,
+  })
 }
 
 export const deleteSite = (api: TenantApi, accessToken: string | null, siteId: string) =>
