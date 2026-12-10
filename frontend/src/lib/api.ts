@@ -513,6 +513,12 @@ export interface Site {
   slug: string
   status: string
   template_id?: string
+  /**
+   * T-46b: read-only Python renderer the site compiles with (resolved like publish: tenant fork,
+   * data-only, deprecated and above-tier templates included). Only on single-site responses;
+   * absent when the site has no template. Ignored by the API if sent.
+   */
+  base_renderer?: string | null
   /** Page editor for this site (ADR-0003 §4); absent = "richtext". */
   editor?: "blocks" | "richtext"
   branding?: SiteBranding
