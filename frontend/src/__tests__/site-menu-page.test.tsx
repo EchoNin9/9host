@@ -208,8 +208,8 @@ describe("site with a custom menu", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add to menu" }))
     const url = screen.getByRole("textbox", { name: "Web address for Tickets" })
     fireEvent.change(url, { target: { value: "javascript:alert(1)" } })
-    expect(url.getAttribute("aria-invalid")).toBeNull() // the label input carries it
-    expect(screen.getByRole("textbox", { name: "Label for Tickets" }).getAttribute("aria-invalid")).toBe("true")
+    expect(url.getAttribute("aria-invalid")).toBe("true")
+    expect(screen.getByRole("textbox", { name: "Label for Tickets" }).getAttribute("aria-invalid")).toBeNull()
     expect(document.body.textContent).toContain("Use a full web address starting with https://")
     expect((screen.getByRole("button", { name: "Save menu" }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.change(url, { target: { value: "https://tickets.example.com" } })

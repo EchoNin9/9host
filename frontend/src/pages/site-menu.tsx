@@ -125,6 +125,7 @@ interface RowProps {
   preview: NavPreviewEntry | undefined
   errors: NavError[]
   serverError: string | null
+  serverPath?: string
   disabled: boolean
   dragging: string | null
   onChange: (next: MenuState, announce: string, focusId?: string) => void
@@ -154,6 +155,10 @@ function MenuRow(p: RowProps) {
   const errs = p.errors.filter((e) => e.id === item.id)
   const errorText = [...errs.map((e) => ERROR_TEXT[e.message] ?? e.message), ...(p.serverError ? [p.serverError] : [])]
   const errId = `menu-err-${item.id}`
+  // The field the error is about: the web address for `.link.url`, else the label.
+  const errPaths = [...errs.map((e) => e.path), ...(p.serverError ? [p.serverPath ?? ""] : [])]
+  const urlBad = errPaths.some((x) => x.endsWith(".link.url"))
+  const labelBad = errPaths.some((x) => !x.endsWith(".link.url"))
   const [over, setOver] = useState<"before" | "after" | "into" | null>(null)
   const optional = !group && item.link && ["home", "page", "blog", "events", "gallery"].includes(item.link.kind)
 
@@ -244,8 +249,8 @@ function MenuRow(p: RowProps) {
               value={item.label}
               placeholder={optional ? (preview?.label || linkName(item.link, titles)) : group ? "Dropdown name" : "Label"}
               aria-label={`Label for ${handleName}`}
-              aria-invalid={errorText.length > 0 || undefined}
-              aria-describedby={errorText.length ? errId : undefined}
+              aria-invalid={labelBad || undefined}
+              aria-describedby={labelBad ? errId : undefined}
               maxLength={200}
               disabled={disabled}
               onChange={(e) => p.onChange(rename(state, item.id, e.target.value), "")}
@@ -257,6 +262,8 @@ function MenuRow(p: RowProps) {
               <Input
                 value={item.link.url ?? ""}
                 aria-label={`Web address for ${name}`}
+                aria-invalid={urlBad || undefined}
+                aria-describedby={urlBad ? errId : undefined}
                 placeholder="https://example.com"
                 disabled={disabled}
                 onChange={(e) => p.onChange(setLink(state, item.id, { ...item.link!, url: e.target.value }), "")}
@@ -647,6 +654,7 @@ export function SiteMenuPanel({
                       errors={errors}
                       serverItem={serverItem}
                       serverError={error?.message ?? null}
+                      serverPath={error?.path}
                       disabled={disabled}
                       dragging={dragging}
                       onChange={change}
@@ -727,13 +735,14 @@ export function SiteMenuPanel({
 }
 
 function MenuItemTree(
-  props: Omit<RowProps, "depth" | "parentId" | "preview" | "serverError"> & {
+  props: Omit<RowProps, "depth" | "parentId" | "preview" | "serverError" | "serverPath"> & {
     byItem: Map<string, NavPreviewEntry>
     serverItem: string | null
     serverError: string | null
+    serverPath?: string
   },
 ) {
-  const { item, byItem, serverItem, serverError, ...rest } = props
+  const { item, byItem, serverItem, serverError, serverPath, ...rest } = props
   const row = (it: MenuItem, depth: 0 | 1, parentId: string | null, index: number) => (
     <MenuRow
       key={it.id}
@@ -744,6 +753,7 @@ function MenuItemTree(
       index={index}
       preview={byItem.get(it.id)}
       serverError={serverItem === it.id ? serverError : null}
+      serverPath={serverItem === it.id ? serverPath : undefined}
     />
   )
   if (!item.children) return row(item, 0, null, props.index)
