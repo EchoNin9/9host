@@ -341,8 +341,10 @@ export interface NavError {
   message: string
 }
 
+// site_nav._CONTROL_RE plus core.BIDI_C1, which the site PUT rejects in a menu (site_nav.reject_save_controls,
+// T-59a F-6). Save-side only: the canvas menu is the server's chrome-preview, and render keeps a stored menu.
 // eslint-disable-next-line no-control-regex
-const CONTROL_RE = /[\x00-\x1f\x7f]/
+const CONTROL_RE = /[\x00-\x1f\x7f\x80-\x9f\u202a-\u202e\u2066-\u2069]/
 const PATH_RE = /^[a-z0-9][a-z0-9_-]{0,99}$/
 const pyLen = (s: string) => [...s].length
 

@@ -26,7 +26,7 @@ import re
 from collections.abc import Mapping
 
 from blocks import DocValidationError, RenderContext
-from blocks.core import _PATH_RE, media, media_src
+from blocks.core import _PATH_RE, BIDI_C1_RE, media, media_src
 from reserved_slugs import HOME_PAGE_PATH, RESERVED_PAGE_PATHS
 
 MAX_PAGE_ORDER = 500
@@ -82,6 +82,8 @@ def _seo_text(value, path: str, max_len: int) -> str:
     if _CONTROL_RE.search(value):
         _fail(path, "must not contain control characters")
     text = " ".join(value.split())
+    if BIDI_C1_RE.search(text):  # after collapsing: U+0085 is a C1 control but also whitespace (T-59a F-6)
+        _fail(path, "must not contain control characters")
     if len(text) > max_len:
         _fail(path, f"longer than {max_len} characters")
     return text

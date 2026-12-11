@@ -21,7 +21,8 @@ export const TIERS = ["FREE", "PRO", "BUSINESS", "VIP"] as const
 export const NAV_STYLES = ["default", "centered", "minimal"] as const
 
 const COLOR_RE = /^#[0-9a-fA-F]{3,8}$/
-const FONT_RE = /^[A-Za-z0-9 ,'-]{1,100}$/
+// base_layout._FONT_RE: balanced, non-empty quotes (T-59a F-7)
+const FONT_RE = /^(?=.{1,100}$)(?:[A-Za-z0-9 ,-]|'[A-Za-z0-9 ,-]+')+$/
 const LENGTH_RE = /^\d{1,2}(\.\d{1,2})?(px|rem)$/
 
 export type TokenKey =

@@ -42,6 +42,7 @@ from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from blocks import DocValidationError, RenderContext, legacy_doc, load_doc, render_doc
+from blocks.core import rows_text_safe
 from fonts.catalog import font_face_css, font_files, site_font_base, used_font_keys
 from site_chrome import build_chrome, uses_chrome_v2
 from page_manager import arrange_pages, is_noindex, resolve_seo
@@ -207,6 +208,10 @@ def _meta_description(doc: dict | None) -> str:
 def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live") -> CompiledSiteBundle:
     if mode not in ("live", "draft"):
         raise ValueError(f"mode must be 'live' or 'draft', got {mode!r}")
+    # T-59a F-4: a stored non-string title/caption/body/... renders as "". Legacy template code reads
+    # these rows directly (not through RenderContext), so guard the snapshot itself.
+    snapshot = replace(snapshot, pages=rows_text_safe(snapshot.pages), posts=rows_text_safe(snapshot.posts),
+                       events=rows_text_safe(snapshot.events), media=rows_text_safe(snapshot.media))
     live = mode == "live"
     base_path = LIVE_BASE_PATH if live else DRAFT_BASE_PATH
 

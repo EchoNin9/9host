@@ -36,8 +36,10 @@ const fail = (path: string, reason: string): never => {
 const none = (v: unknown) => v === undefined || v === null
 /** Python len(): code points, not UTF-16 units. */
 const pyLen = (s: string) => [...s].length
+// core._CTRL_RE: C0 controls plus core.BIDI_C1 (C1 controls, bidi embeddings/overrides/isolates; T-59a F-6).
+// Stripped, never rejected. U+200E/U+200F/U+061C, ZWJ, ZWNJ, the soft hyphen and U+FEFF are kept.
 // eslint-disable-next-line no-control-regex
-const CTRL_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g
+const CTRL_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\x80-\x9f\u202a-\u202e\u2066-\u2069]/g
 const isMapping = (v: unknown): v is P => typeof v === "object" && v !== null && !Array.isArray(v)
 /** Own keys only, as Python's `k in dict`: `constructor`, `toString`, `__proto__` are not fields. */
 const has = (o: object, k: string) => Object.hasOwn(o, k)
@@ -48,6 +50,8 @@ const has = (o: object, k: string) => Object.hasOwn(o, k)
 const PY_SPACE = "\\t\\n\\x0b\\x0c\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000"
 const PY_STRIP_RE = new RegExp(`^[${PY_SPACE}]+|[${PY_SPACE}]+$`, "g")
 export const pyStrip = (s: string) => s.replace(PY_STRIP_RE, "")
+/** What core.text does to a string after its length check: control characters removed. */
+export const stripControls = (s: string) => s.replace(CTRL_RE, "")
 
 const text =
   (max: number): V =>
@@ -55,7 +59,7 @@ const text =
     if (none(v)) return ""
     if (typeof v !== "string") return fail(path, "must be a string")
     if (pyLen(v) > max) fail(path, `longer than ${max} characters`)
-    return v.replace(CTRL_RE, "")
+    return stripControls(v)
   }
 
 const boundedRichtext =

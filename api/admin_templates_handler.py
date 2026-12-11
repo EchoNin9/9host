@@ -17,6 +17,7 @@ POST   /api/admin/templates/{slug}/upgrade-sites     pin every site on {slug} be
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 
 from blocks import DocValidationError
@@ -291,7 +292,8 @@ def admin_templates_handler(ctx: RequestContext) -> dict:
             return _delete(store, head)
         return respond(405, {"error": "Method not allowed."})
     if len(parts) == 3 and parts[1] == "versions" and method == "GET":
-        version = store.get_template_version(slug, int(parts[2])) if parts[2].isdigit() else None
+        ascii_n = re.fullmatch(r"[0-9]{1,9}", parts[2])  # T-59a F-3: "²".isdigit() is True, int("²") raises
+        version = store.get_template_version(slug, int(parts[2])) if ascii_n else None
         return respond(200, _version_out(version)) if version else respond(404, {"error": "Version not found."})
     action = _SLUG_ACTIONS.get((method, parts[1])) if len(parts) == 2 else None
     if action is None:

@@ -134,8 +134,9 @@ export function externalOk(url: string): boolean {
   return (
     /^(https?:\/\/|mailto:)/i.test(url) &&
     !isDangerousUrl(url) &&
+    // core._external_ok, with core.BIDI_C1 (T-59a F-6)
     // eslint-disable-next-line no-control-regex
-    !/[\s\x00-\x1f\x7f<>"'`\\]/.test(url) &&
+    !/[\s\x00-\x1f\x7f\x80-\x9f\u202a-\u202e\u2066-\u2069<>"'`\\]/.test(url) &&
     url.length <= 2048
   )
 }
