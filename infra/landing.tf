@@ -67,7 +67,7 @@ resource "aws_cloudfront_distribution" "landing" {
     target_origin_id           = "S3-9host-landing"
     compress                   = true
     viewer_protocol_policy     = "redirect-to-https"
-    response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id # SEC-26
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.landing.id # SEC-26, JIN-135
     cache_policy_id            = local.managed_caching_optimized_policy_id
   }
 
