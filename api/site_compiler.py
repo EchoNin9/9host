@@ -336,7 +336,8 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
     # which also carries the token-driven rule sets and the renderer's tokens_v2_css().
     tokens_schema = template.get("tokens_schema") if use_blocks else None
     tokens3 = item3_tokens(tokens, tokens_schema)
-    token_css = schema2_token_css(renderer, tokens, tokens_schema, site.get("style")) if use_blocks else ""
+    token_css = schema2_token_css(renderer, tokens, tokens_schema, site.get("style"),
+                                  site.get("branding")) if use_blocks else ""
     derived = _derived_colors(snapshot, renderer, tokens, css_features)
     style_css = site_style_block(renderer, style, tokens3)
     css = renderer.render_site_css(

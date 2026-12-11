@@ -35,6 +35,8 @@ export type TokenKey =
   | "radius"
   | "spacing"
   | "accent"
+  | "muted"
+  | "on_primary"
 export type Tokens = Partial<Record<TokenKey, string>>
 
 type TokenDef = {
@@ -46,7 +48,10 @@ type TokenDef = {
   role?: FontRole
 }
 
-/** Order matches TEMPLATE_TOKENS (so the emitted CSS matches byte for byte); accent is last. */
+/**
+ * Order matches TEMPLATE_TOKENS (so the emitted CSS matches byte for byte): accent, then the T-60b
+ * muted / on_primary colours, are last. api/tests/fixtures/template_tokens_css.json pins both.
+ */
 export const TOKENS: TokenDef[] = [
   { key: "primary", label: "Primary", kind: "color", re: COLOR_RE, prop: "--template-primary" },
   { key: "secondary", label: "Secondary", kind: "color", re: COLOR_RE, prop: "--template-secondary" },
@@ -57,6 +62,8 @@ export const TOKENS: TokenDef[] = [
   { key: "radius", label: "Corner radius", kind: "length", re: LENGTH_RE, prop: "--template-radius" },
   { key: "spacing", label: "Spacing", kind: "length", re: LENGTH_RE, prop: "--template-spacing" },
   { key: "accent", label: "Accent", kind: "color", re: COLOR_RE, prop: "--template-accent" },
+  { key: "muted", label: "Muted text", kind: "color", re: COLOR_RE, prop: "--template-muted" },
+  { key: "on_primary", label: "Text on primary", kind: "color", re: COLOR_RE, prop: "--template-on-primary" },
 ]
 
 /** Catalogue fonts offered for a font token (validate_font_key: the key must have the role). */
