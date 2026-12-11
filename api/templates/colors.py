@@ -19,7 +19,7 @@ WHITE = "#ffffff"
 DARK_TEXT = "#111827"
 AA = 4.5
 
-_HEX_RE = re.compile(r"^#([0-9a-fA-F]{3,8})$")
+_HEX_RE = re.compile(r"^#([0-9a-fA-F]{3,8})\Z")
 
 
 def parse_hex(value) -> tuple[int, int, int] | None:

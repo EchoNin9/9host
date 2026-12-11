@@ -37,8 +37,9 @@ function mediaRef(v: unknown): MediaRef | null | undefined {
   if (!isObject(v) || Object.keys(v).some((k) => k !== "media_id")) return undefined
   const id = v.media_id ?? ""
   if (typeof id !== "string" || id.length > 64) return undefined
+  // core.text strip set (core._CTRL_RE, with the T-59a F-6 C1 and bidi controls)
   // eslint-disable-next-line no-control-regex
-  const clean = id.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "")
+  const clean = id.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\x80-\x9f\u202a-\u202e\u2066-\u2069]/g, "")
   return clean ? { media_id: clean } : null
 }
 

@@ -51,9 +51,11 @@ def rewrite_body_media_urls(body: str, tenant_slug: str, site_id: str, media_bas
     return pattern.sub(repl, body)
 
 
-_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{3,8}$")
-_FONT_RE = re.compile(r"^[A-Za-z0-9 ,'\-]{1,100}$")
-_LENGTH_RE = re.compile(r"^\d{1,2}(\.\d{1,2})?(px|rem)$")
+# \Z, not $: "$" also matches before a final "\n" (T-59a F-5). [0-9], not \d: \d is any Unicode digit.
+_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{3,8}\Z")
+# 1-100 characters; a quote opens a non-empty quoted name that must be closed (T-59a F-7).
+_FONT_RE = re.compile(r"^(?=.{1,100}\Z)(?:[A-Za-z0-9 ,\-]|'[A-Za-z0-9 ,\-]+')+\Z")
+_LENGTH_RE = re.compile(r"^[0-9]{1,2}(\.[0-9]{1,2})?(px|rem)\Z")
 
 # Template tokens (ADR-0003 §5): key -> (pattern, CSS custom property). Validated on save
 # (template_schema.validate_tokens) and again here before reaching <style>.

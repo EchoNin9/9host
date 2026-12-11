@@ -17,7 +17,7 @@ import re
 
 from .colors import derived_palette, normalize_hex, parse_hex
 
-STYLE_COLOR_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")  # no alpha: the maths need opaque colours
+STYLE_COLOR_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})\Z")  # no alpha: the maths need opaque colours
 COLOR_KEYS = ("primary", "secondary", "accent", "bg", "text")
 FONT_KEYS = {"heading_font": "heading", "body_font": "body"}  # key -> catalogue role
 ENUMS: dict[str, tuple[str, ...]] = {  # first value = default, dropped on normalize

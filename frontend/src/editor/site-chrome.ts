@@ -7,7 +7,7 @@
  * caught before it is sent. Previews come from POST .../chrome-preview (no TypeScript chrome mirror).
  */
 import { externalOk, type BlockLink } from "@/editor/block-env"
-import { SOCIAL_NETWORKS } from "@/editor/new-block-spec"
+import { SOCIAL_NETWORKS, stripControls } from "@/editor/new-block-spec"
 
 export const HEADER_LAYOUTS = ["classic", "centered", "minimal", "split"] as const
 export const FOOTER_LAYOUTS = ["simple", "columns", "social"] as const
@@ -190,16 +190,18 @@ function linkErrors(l: FooterLink, path: string, out: ChromeError[], warn: Chrom
   else if (!l.label.trim()) warn.push({ path: `${path}.label`, message: NOT_SHOWN_NO_LABEL })
   const link = l.link
   if (!link) warn.push({ path: `${path}.link`, message: NOT_SHOWN_NO_TARGET })
-  else if ((link.kind === "page" || link.kind === "post") && !PATH_RE.test(link.path ?? ""))
+  // core.link checks path and url after core.text has stripped control characters
+  else if ((link.kind === "page" || link.kind === "post") && !PATH_RE.test(stripControls(link.path ?? "")))
     out.push({ path: `${path}.link.path`, message: "invalid path" })
-  else if (link.kind === "external" && !externalOk(link.url ?? ""))
+  else if (link.kind === "external" && !externalOk(stripControls(link.url ?? "")))
     out.push({ path: `${path}.link.url`, message: "external links must be http(s):// or mailto:" })
 }
 
 export function socialUrlError(network: string, url: string): string | null {
   const scheme = network === "email" ? "mailto:" : "https://"
   if (pyLen(url) > 2048) return "longer than 2048 characters"
-  return url.toLowerCase().startsWith(scheme) && externalOk(url) ? null : `must be a valid ${scheme} URL`
+  const u = stripControls(url) // site_chrome._social: core.text strips, then the scheme and URL checks
+  return u.toLowerCase().startsWith(scheme) && externalOk(u) ? null : `must be a valid ${scheme} URL`
 }
 
 /** What validate_site_footer rejects (same paths and messages). */
