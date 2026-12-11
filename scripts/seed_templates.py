@@ -26,6 +26,11 @@ For each template below, in the TENANT#_platform partition only:
     header/footer stays legacy, ADR-0004 §0), existing versions are never edited, and the new
     version is not published: a superadmin publishes it. A template whose latest allowed_blocks is
     empty or missing is skipped (its meaning is kept).
+  - token releases (TOKEN_RELEASES: T-60b), after the block releases: for each template the release
+    lists, when none of its versions sets a marker token yet, append one new version that copies the
+    latest version's stored data and layers the release's token values over its tokens. Skipped when
+    the latest version is not tokens_schema 2. Not published; existing versions are never edited, so
+    sites pinned to them are unaffected until their owner updates.
 Idempotent: a second run performs no writes.
 
 Usage:
@@ -44,9 +49,17 @@ from datetime import datetime, timezone  # noqa: E402
 from blocks.catalog import T50_BLOCKS, T51_BLOCKS, V1_BLOCKS  # noqa: E402
 from template_schema import GENERATED_PATHS, presets_to_store, validate_version  # noqa: E402
 from templates import TEMPLATE_RENDERERS  # noqa: E402
+from templates.tokens_v2 import is_schema2  # noqa: E402
 
 # (release name, blocks it adds to every platform template's allowed_blocks), oldest first.
 BLOCK_RELEASES = (("T-50", T50_BLOCKS), ("T-51", T51_BLOCKS))
+# (release name, {slug: token values}, marker token keys), oldest first, after the block releases.
+# T-60b: each renderer's CONTRAST_TOKENS (template defaults to WCAG AA, JIN-58 K5/K6). A release is
+# done for a template once any of its versions has a marker key (no version could before T-60b).
+TOKEN_RELEASES = (
+    ("T-60b", {slug: dict(r.CONTRAST_TOKENS) for slug, r in sorted(TEMPLATE_RENDERERS.items()) if r.CONTRAST_TOKENS},
+     ("muted", "on_primary")),
+)
 
 TEMPLATES = [
     {
@@ -192,7 +205,7 @@ def seed(store, dry_run: bool = False, now: str | None = None) -> dict:
     """Migrate/seed every template through TenantStore. Returns write counts (planned on dry run)."""
     now = now or datetime.now(timezone.utc).isoformat()
     counts = {"heads_created": 0, "heads_updated": 0, "versions_created": 0, "token_versions_created": 0,
-              "release_versions_created": 0}
+              "release_versions_created": 0, "token_release_versions_created": 0}
     tag = "[dry-run] " if dry_run else ""
     for t in TEMPLATES:
         slug = t["slug"]
@@ -219,19 +232,30 @@ def seed(store, dry_run: bool = False, now: str | None = None) -> dict:
                 counts["heads_updated"] += 1
                 if not dry_run:
                     store.update_template_head(slug, missing)
+        planned = []  # dry run: versions planned for this template but not written
         if store.get_template_version(slug, 1) is None:
             print(f"  {tag}write {slug} V0001")
             counts["versions_created"] += 1
             if not dry_run:
                 store.put_template_version(slug, v1_version(t, now), n=1)
+            else:
+                planned.append({**v1_version(t, now), "version": 1})
         planned_v2 = counts["token_versions_created"]
         _seed_v2(store, t, head, now, dry_run, tag, counts)
-        planned_latest = 2 if counts["token_versions_created"] > planned_v2 else 1
-        planned = []  # dry run: release versions planned for this template but not written
+        if dry_run and counts["token_versions_created"] > planned_v2:
+            planned.append({**v2_version(t, now), "version": 2})
         for release, blocks in BLOCK_RELEASES:
-            version = _add_release(store, slug, release, blocks, now, dry_run, tag, planned_latest, planned)
+            version = _add_release(store, slug, release, blocks, now, dry_run, tag, planned)
             if version is not None:
                 counts["release_versions_created"] += 1
+                if dry_run:
+                    planned.append(version)
+        for release, by_slug, markers in TOKEN_RELEASES:
+            if slug not in by_slug:
+                continue
+            version = _add_token_release(store, slug, release, by_slug[slug], markers, now, dry_run, tag, planned)
+            if version is not None:
+                counts["token_release_versions_created"] += 1
                 if dry_run:
                     planned.append(version)
     return counts
@@ -253,17 +277,15 @@ def _seed_v2(store, t: dict, head: dict | None, now: str, dry_run: bool, tag: st
 
 
 def _add_release(store, slug: str, release: str, blocks, now: str, dry_run: bool, tag: str,
-                 planned_latest: int = 1, planned: list | None = None) -> dict | None:
+                 planned: list | None = None) -> dict | None:
     """Append V{latest+1} = the latest version's stored data + `blocks` allowed (see module doc).
     Returns the new version (with its number), or None when nothing is written. ``planned`` holds the
-    versions an earlier release planned on this dry run, so a later release stacks on top of them."""
+    versions this dry run planned but did not write (V0001, V0002, earlier releases), so a later
+    release stacks on top of them."""
     versions = store.list_template_versions(slug) + list(planned or [])
     if any(b in (v.get("allowed_blocks") or {}) for v in versions for b in blocks):
         return None  # already released (or a superadmin added them): never re-added
     latest = max(versions, key=lambda v: v["version"], default=None)
-    if dry_run and (latest is None or latest["version"] < planned_latest):
-        # V0001 / V0002 are planned above but not written on a dry run
-        latest = {"version": planned_latest, "allowed_blocks": {b: True for b in V1_BLOCKS}}
     if not latest or not latest.get("allowed_blocks"):
         print(f"  {tag}skip {release} blocks for {slug}: latest allowed_blocks is empty")
         return None
@@ -274,6 +296,30 @@ def _add_release(store, slug: str, release: str, blocks, now: str, dry_run: bool
     # head can lag behind (e.g. V0002 written, head still at 1), and head + 1 would collide.
     n = latest["version"] + 1
     print(f"  {tag}write {slug} V{n:04d} (V{latest['version']:04d} + {release} blocks)")
+    if not dry_run:
+        store.put_template_version(slug, version, n=n)
+        store.update_template_head(slug, {"latest_version": n})
+    return {**version, "version": n}
+
+
+def _add_token_release(store, slug: str, release: str, tokens: dict, markers, now: str, dry_run: bool,
+                       tag: str, planned: list | None = None) -> dict | None:
+    """Append V{latest+1} = the latest version's stored data with ``tokens`` layered over its tokens
+    (see module doc). None when nothing is written: the release is already in a version (a marker
+    key is set), or the latest version is not tokens_schema 2 (its tokens could not carry them)."""
+    versions = store.list_template_versions(slug) + list(planned or [])
+    if any(k in (v.get("tokens") or {}) for v in versions for k in markers):
+        return None  # already released (or a superadmin set them): never re-applied
+    latest = max(versions, key=lambda v: v["version"], default=None)
+    if not latest or not is_schema2(latest.get("tokens_schema")):
+        n = latest["version"] if latest else 0
+        print(f"  {tag}skip {release} tokens for {slug}: V{n:04d} is not tokens_schema 2")
+        return None
+    version = {k: v for k, v in latest.items() if k not in ("version", "slug", "created_at")}
+    version["tokens"] = {**(latest.get("tokens") or {}), **tokens}
+    version["created_at"] = now
+    n = latest["version"] + 1  # from the highest stored version, as in _add_release
+    print(f"  {tag}write {slug} V{n:04d} (V{latest['version']:04d} + {release} tokens)")
     if not dry_run:
         store.put_template_version(slug, version, n=n)
         store.update_template_head(slug, {"latest_version": n})

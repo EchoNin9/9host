@@ -26,6 +26,9 @@ class PersonalTechRenderer(TemplateRenderer):
         "body_font": "system-sans", "radius": _R, "spacing": "1rem",
     }
     RADIUS_BASE = _R
+    # T-60b K6: block buttons were white on #58a6ff (2.52:1). The template's own dark bg reads 7.48:1.
+    # The primary stays: it is also link text on the dark page, where a darker blue would fail.
+    CONTRAST_TOKENS = {"on_primary": "#0e1117"}
 
     def tokens_v2_css(self) -> str:
         """Body and heading fonts (code, nav and captions stay monospace), corner radii, hero/main

@@ -20,7 +20,7 @@ from reserved_slugs import HOME_PAGE_PATH, RESERVED_PAGE_PATHS
 from site_chrome import NAV_STYLES, validate_version_footer, validate_version_header  # noqa: F401 (NAV_STYLES re-exported)
 from templates import TEMPLATE_RENDERERS
 from fonts.catalog import validate_font_key
-from templates.base_layout import TEMPLATE_TOKENS
+from templates.base_layout import SCHEMA2_ONLY_TOKENS, TEMPLATE_TOKENS
 from templates.site_style import FONT_KEYS
 from templates.tokens_v2 import TOKENS_SCHEMA
 from tier_config import is_valid_tier
@@ -46,19 +46,20 @@ def validate_base_renderer(name) -> str:
 
 
 def validate_tokens(tokens, schema: int = TOKENS_SCHEMA) -> dict:
-    """{primary, secondary, accent, bg, text, heading_font, body_font, radius, spacing}; all optional.
+    """{primary, secondary, accent, bg, text, heading_font, body_font, radius, spacing, muted,
+    on_primary}; all optional.
 
     ``schema`` 2 (every version written from T-47 on, ADR-0004 §1.5): ``heading_font`` /
-    ``body_font`` are font-catalogue keys with the right role, and ``accent`` is allowed.
-    ``schema`` 1 is the pre-T-47 rule (free-text fonts, no ``accent``), kept for reference only:
-    validate_version never writes it again."""
+    ``body_font`` are font-catalogue keys with the right role, and ``accent``, ``muted`` and
+    ``on_primary`` (T-60b) are allowed. ``schema`` 1 is the pre-T-47 rule (free-text fonts, none of
+    those three), kept for reference only: validate_version never writes it again."""
     if tokens is None:
         return {}
     if not isinstance(tokens, dict):
         raise DocValidationError("tokens", "must be an object")
     out = {}
     for key, value in tokens.items():
-        if key not in TEMPLATE_TOKENS or (key == "accent" and schema != TOKENS_SCHEMA):
+        if key not in TEMPLATE_TOKENS or (key in SCHEMA2_ONLY_TOKENS and schema != TOKENS_SCHEMA):
             raise DocValidationError(f"tokens.{key}", "unknown token")
         if value in (None, ""):
             continue

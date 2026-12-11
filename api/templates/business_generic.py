@@ -23,6 +23,8 @@ class BusinessGenericRenderer(TemplateRenderer):
         "heading_font": "system-serif", "body_font": "system-sans", "radius": _R, "spacing": "1rem",
     }
     RADIUS_BASE = _R
+    # T-60b K5: #6b7280 muted was 4.39:1 on the #f3f4f6 footer and 4.21:1 on the section tint.
+    CONTRAST_TOKENS = {"muted": "#4b5563"}
 
     def tokens_v2_css(self) -> str:
         """Fonts, corner radii, the hero/main padding and the events accent border as tokens."""
