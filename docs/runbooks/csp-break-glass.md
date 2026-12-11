@@ -104,18 +104,26 @@ A `PreconditionFailed` error means the policy changed since step 1 (a deploy pro
 
 ## Step 4: confirm at the edge
 
-No invalidation is needed: the policy applies to each response. Run the public header check for the phase you rolled back **to**:
+No invalidation is needed: the policy applies to each response.
+
+**Sites or landing incident, before PR-C is live** (stage app still Report-Only), after filter 2b: run the public header check for the phase you rolled back **to**:
 
 ```bash
-scripts/check_csp_headers.sh pr-a   # sites/landing incident after PR-B: back to Report-Only (2b) or absent (2a)
+scripts/check_csp_headers.sh pr-a   # sites + /preview + landing back to Report-Only
 ```
 
-With filter 2a, `check_csp_headers.sh` reports the CSP as absent on those surfaces; that is expected, so check the headers by hand:
+**Sites or landing incident, after PR-C is live:** don't use `check_csp_headers.sh pr-a`. It also expects `app_stage` to be Report-Only, and after PR-C stage is enforcing, so the check fails on `stage.echo9.net` even when the rollback worked. No phase of the script matches "sites rolled back, app enforcing", so check the site surfaces with the `curl` lines below.
+
+**Filter 2a (any time):** `check_csp_headers.sh` reports the CSP as absent on those surfaces, which is expected, so check by hand.
+
+Manual check for the site surfaces (2a: no `content-security-policy` line at all; 2b: only `content-security-policy-report-only`):
 
 ```bash
 curl -sSI https://echo9.net/ | grep -i content-security
+curl -sSI https://preview.echo9.net/ | grep -i content-security
 curl -sSI https://<site>.echo9.net/ | grep -i content-security
-curl -sSI https://<site>.echo9.net/preview/ | grep -i content-security
+curl -sSI https://<site>.echo9.net/preview/ | grep -i content-security   # 403 without a token; still carries the header
+curl -sSI https://<custom-domain>/ | grep -i content-security            # e.g. jinks.ca
 ```
 
 ## Step 5: hold until the revert PR lands
