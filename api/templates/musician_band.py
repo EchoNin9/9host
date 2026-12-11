@@ -25,6 +25,17 @@ class MusicianBandRenderer(TemplateRenderer):
         "heading_font": "system-serif", "radius": _R, "spacing": "1rem",
     }
     RADIUS_BASE = _R
+    # T-60f R2. Links, the page title and the hero alt button were #e11d48 on #0f0f0f (4.08:1): #f43f5e
+    # reads 5.2:1 (4.7:1 on the #1a1a1a cards). White on it would be 3.7:1, so button text is the page's
+    # own #0f0f0f (5.2:1). accent keeps #e11d48 (the header underline and tour-date borders). The muted
+    # token keeps today's #a3a3a3 and brings the footer onto it (muted_token_css): #555 on #0a0a0a was
+    # 2.65:1. The legacy (non-blocks) footer is unchanged: item 4 is blocks sites only.
+    CONTRAST_TOKENS = {"primary": "#f43f5e", "on_primary": "#0f0f0f", "muted": "#a3a3a3"}
+
+    def muted_token_css(self) -> str:
+        """The footer's #555 text and links read the muted token (8:1 on #0a0a0a), as palette_css()
+        already has them for a site with style colours."""
+        return ".site-footer{color:var(--template-muted)}\n.site-footer a{color:var(--template-muted)}\n"
 
     def tokens_v2_css(self) -> str:
         """Fonts, corner radii (not the round logo), the hero/main padding and the accent rules."""

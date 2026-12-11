@@ -351,9 +351,10 @@ class TemplateRenderer(ABC):
     DEFAULT_TOKENS: dict[str, str] = {}
     # The length tokens_v2_css() multiplies (radius_css): the V0002 radius token.
     RADIUS_BASE: str = "8px"
-    # T-60b (JIN-58 fix list K5, K6): token values the contrast release layers over the latest
-    # version's tokens, as a new unpublished version (scripts/seed_templates.py TOKEN_RELEASES), so
-    # the template defaults reach WCAG AA. {} = nothing to fix. tests/test_template_contrast.py.
+    # T-60b, T-60f (JIN-58 fix list K5, K6; JIN-125): the token values the contrast releases together
+    # layer over the latest version's tokens, each as a new unpublished version (scripts/
+    # seed_templates.py TOKEN_RELEASES, which freezes each release's own values), so the template
+    # defaults reach WCAG AA. {} = nothing to fix. tests/test_template_contrast.py.
     CONTRAST_TOKENS: dict[str, str] = {}
 
     def html_head(

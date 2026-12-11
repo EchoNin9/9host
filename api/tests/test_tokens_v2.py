@@ -298,7 +298,7 @@ def test_seed_writes_v0002_tokens_and_is_idempotent(dynamodb_table):
     store = DynamoDBTenantStore(dynamodb_table)
     assert seed_templates.seed(store) == {"heads_created": 5, "heads_updated": 0, "versions_created": 5,
                                           "token_versions_created": 5, "release_versions_created": 10,
-                                          "token_release_versions_created": 4}
+                                          "token_release_versions_created": 6}
     for slug in SLUGS:
         v1, v2 = store.get_template_version(slug, 1), store.get_template_version(slug, 2)
         assert v1["tokens"] == {} and "tokens_schema" not in v1
@@ -306,9 +306,9 @@ def test_seed_writes_v0002_tokens_and_is_idempotent(dynamodb_table):
         assert v2["header"] == v1["header"] == seed_templates.V0001_HEADER  # legacy chrome: tokens only
         assert v2["footer"] == v1["footer"] and v2["page_presets"] == v1["page_presets"]
         head = store.get_template(slug)
-        # V0003 and V0004 are the T-50 and T-51 block releases on top of V0002, V0005 the T-60b
-        # contrast tokens where the template has them; nothing is auto-published.
-        latest = 5 if get_renderer(slug).CONTRAST_TOKENS else 4
+        # V0003 and V0004 are the T-50 and T-51 block releases on top of V0002, then one version per
+        # contrast token release listing the template (T-60b, T-60f); nothing is auto-published.
+        latest = 4 + sum(slug in by_slug for _, by_slug, _ in seed_templates.TOKEN_RELEASES)
         assert (head["latest_version"], head["published_version"]) == (latest, 1)
     before = sorted(json.dumps(i, default=str, sort_keys=True) for i in dynamodb_table.scan()["Items"])
     assert seed_templates.seed(store) == {"heads_created": 0, "heads_updated": 0, "versions_created": 0,
