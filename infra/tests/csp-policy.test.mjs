@@ -211,9 +211,29 @@ test('transitional hosts per plan §3.1: never Google Fonts on app_stage, landin
   }
 });
 
-test('PR-A phase: prod app untouched, everything else report-only', () => {
+test('PR-B phase: sites, /preview and landing enforce; stage app report-only; prod app untouched', () => {
   assert.equal(rendered.app.mode, 'off');
-  for (const n of ['app_stage', 'site', 'site_preview', 'landing']) assert.equal(rendered[n].mode, 'report_only', n);
+  assert.equal(rendered.app_stage.mode, 'report_only');
+  for (const n of ['site', 'site_preview', 'landing']) assert.equal(rendered[n].mode, 'enforce', n);
+});
+
+// PR-B changes only the header mode. These are the exact values served as
+// Content-Security-Policy-Report-Only after PR-A (curl -I, 11 Dec 2026), so enforcing them changes no directive.
+test('PR-B enforces the same directive values that were live as Report-Only', () => {
+  const embeds = 'frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.google.com';
+  const siteTail = `style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; media-src 'self'; ${embeds}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'`;
+  assert.equal(rendered.site.value, `default-src 'self'; script-src 'none'; ${siteTail}`);
+  assert.equal(rendered.site_preview.value,
+    `default-src 'self'; script-src 'sha256-Tes8tuCbHAdoo8BVSo8mXrCoxfHDKA6qAGeSAP/lqxE='; ${siteTail}`);
+  assert.equal(rendered.landing.value,
+    "default-src 'self'; script-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
+});
+
+test('site keeps script-src \'none\' with no Cloudflare beacon host (owner decision; allowing it is JIN-140)', () => {
+  for (const n of ['site', 'site_preview', 'landing']) {
+    assert.ok(!/cloudflareinsights\.com/.test(rendered[n].value), `${n} allows cloudflareinsights.com`);
+  }
+  assert.deepEqual(directives(rendered.site.value)['script-src'], ["'none'"]);
 });
 
 test('attachments: staging→app_stage, production→app, sites→site/site_preview, landing→landing, /media/*→media', () => {
