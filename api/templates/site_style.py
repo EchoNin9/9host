@@ -5,8 +5,8 @@ so the render path can re-check stored values without depending on the API layer
 not exactly valid is dropped and never reaches CSS.
 
 ``style.css`` order (§5.4) ends ``... derived_colors_css, site_style_css, section_fonts_css``.
-``site_style_css`` is "" for a site without ``style``; ``section_fonts_css`` (slot 9, T-62) is "" when
-no section sets a font. ``derived_colors_css`` is emitted once by the compiler, only when the
+``site_style_css`` (followed by ``primary_ink_css``, T-60a) is "" for a site without ``style``;
+``section_fonts_css`` (slot 9, T-62) is "" when no section sets a font. ``derived_colors_css`` is emitted once by the compiler, only when the
 style or a used sections/chrome module reads the derived colours, so existing sites stay byte-identical.
 """
 
@@ -61,6 +61,18 @@ BUTTONS = {
 # the specificity at (0,1,0): this rule comes last in style.css, so anything higher would also beat
 # the section/CTA-tone .b-button overrides (.b-section--bg-brand .b-button etc., (0,2,0)).
 ON_PRIMARY_BUTTON_RULE = ".b-button:not(:where(.b-button--alt)){color:var(--brand-on-primary)}\n"
+
+# Primary ink (T-60a, fix-list K2). Frozen CSS uses raw --brand-primary as link and alt-button text,
+# which fails with a light primary (#facc15 is 1.5:1 on a light page). With a site colour set, every
+# shared primary-as-text rule reads --brand-primary-ink instead (ADR-0004 §1.2: primary stepped toward
+# text until it reads on bg and tint). Each selector keeps the specificity of the rule it overrides, so
+# template rules that give a link another colour (.site-nav a, .site-footer a, .b-button, section and
+# CTA-tone overrides) still win. :where() keeps .content a at (0,1,1) and leaves buttons alone.
+INK_KEYS = ("primary", "bg", "text")
+PRIMARY_INK_RULES = ("a,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt"
+                     "{color:var(--brand-primary-ink)}\n")
+# ``button: outline`` draws a 2px raw-primary border (BUTTONS): a UI boundary needs 3:1, so it reads ink.
+OUTLINE_BORDER_RULE = ".b-button{border-color:var(--brand-primary-ink)}\n"
 
 
 def clean_value(key: str, value):
@@ -220,19 +232,39 @@ def section_fonts_css(heading_keys, body_keys) -> str:
     return css
 
 
+def primary_ink_css(style: dict | None, eff: dict, renderer=None) -> str:
+    """Item 8, after site_style_css (T-60a): primary-as-text rules re-pointed to --brand-primary-ink.
+
+    "" unless the clean ``style`` sets ``primary``, ``bg`` or ``text`` (the colours the ink is derived
+    from) or ``button: outline``, so legacy sites, and sites whose style sets only fonts or enums, stay
+    byte-identical. With a colour key: PRIMARY_INK_RULES plus the renderer's own primary_ink_css(eff)
+    for its template-specific selectors. With ``button: outline``: OUTLINE_BORDER_RULE. Each case
+    triggers derived_colors_css (wants_derived_colors), so the variable is always defined.
+    """
+    if not style:
+        return ""
+    css = ""
+    if any(k in style for k in INK_KEYS):
+        css += PRIMARY_INK_RULES + (renderer.primary_ink_css(eff) if renderer is not None else "")
+    if style.get("button") == "outline":
+        css += OUTLINE_BORDER_RULE
+    return "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\n" + css if css else ""
+
+
 def site_style_block(renderer, style, tokens: dict | None) -> str:
-    """Item 8 of the §5.4 style.css order: site_style_css of the cleaned ``style``; "" when the site
-    has no style. Item 7 (derived_colors_css) is emitted separately by the compiler, once, when the
-    style or a sections/chrome module triggers it."""
+    """Item 8 of the §5.4 style.css order: site_style_css of the cleaned ``style``, then
+    primary_ink_css; "" when the site has no style. Item 7 (derived_colors_css) is emitted separately by
+    the compiler, once, when the style or a sections/chrome module triggers it."""
     style = clean_style(style)
     if style is None:
         return ""
-    return site_style_css(style, effective_colors(style, None, tokens, renderer.DEFAULT_COLORS), tokens,
-                          renderer.palette_css())
+    eff = effective_colors(style, None, tokens, renderer.DEFAULT_COLORS)
+    return site_style_css(style, eff, tokens, renderer.palette_css()) + primary_ink_css(style, eff, renderer)
 
 
 __all__ = [
     "COLOR_KEYS", "ENUMS", "FONT_KEYS", "STYLE_COLOR_RE", "STYLE_KEYS", "clean_style", "clean_value",
-    "derived_colors_css", "effective_colors", "parse_hex", "section_fonts_css", "site_style_block",
+    "derived_colors_css", "effective_colors", "parse_hex", "primary_ink_css", "section_fonts_css",
+    "site_style_block",
     "site_style_css", "wants_derived_colors",
 ]

@@ -66,6 +66,10 @@ class ProfessionalServicesRenderer(TemplateRenderer):
         "heading": "#0f172a",
     }
 
+    def primary_ink_css(self, eff: dict) -> str:
+        """T-60a: the nav hover (on the tint) and the page-nav arrows."""
+        return ".site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n"
+
     def palette_css(self) -> str:
         """ADR-0004 §1.2 audit: --template-accent-light becomes the derived tint. The hero and
         footer paint var(--template-heading) as a background, which site style re-points to the

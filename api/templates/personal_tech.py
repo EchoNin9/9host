@@ -62,6 +62,13 @@ class PersonalTechRenderer(TemplateRenderer):
         "heading": "#c9d1d9",
     }
 
+    def primary_ink_css(self, eff: dict) -> str:
+        """T-60a: the primary site title, nav hover, ``##`` / ``~/`` prefixes and posts list links, and the
+        dashed underline of prose links (a thin border in the link colour)."""
+        return (".site-title,.site-nav a:hover,.page-title::before,.page-nav li a::before,.posts-list a"
+                "{color:var(--brand-primary-ink)}\n"
+                ".content a:not(:where(.b-button)){border-bottom-color:var(--brand-primary-ink)}\n")
+
     def palette_css(self) -> str:
         """ADR-0004 §1.2 audit: the #e6edf3 headings and the --template-surface-hover code,
         pre and blockquote backgrounds follow the site palette. Kept: a translucent shadow."""
