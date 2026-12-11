@@ -211,10 +211,22 @@ test('transitional hosts per plan §3.1: never Google Fonts on app_stage, landin
   }
 });
 
-test('PR-B phase: sites, /preview and landing enforce; stage app report-only; prod app untouched', () => {
-  assert.equal(rendered.app.mode, 'off');
-  assert.equal(rendered.app_stage.mode, 'report_only');
-  for (const n of ['site', 'site_preview', 'landing']) assert.equal(rendered[n].mode, 'enforce', n);
+test('PR-C phase: stage app, sites, /preview and landing enforce; prod app report-only', () => {
+  assert.equal(rendered.app.mode, 'report_only');
+  for (const n of ['app_stage', 'site', 'site_preview', 'landing']) assert.equal(rendered[n].mode, 'enforce', n);
+});
+
+// PR-C changes only the two app header modes. app_stage enforces exactly what it served as
+// Report-Only after PR-A; prod app still carries the transitional hosts until PR-D (plan §3.1).
+test('PR-C: app_stage enforces with no transitional hosts; prod app reports with them', () => {
+  const stage = directives(rendered.app_stage.value);
+  for (const d of ['style-src', 'font-src']) {
+    assert.ok(!stage[d].some((h) => /rsms\.me|fonts\.(googleapis|gstatic)\.com/.test(h)), `app_stage ${d}`);
+  }
+  assert.deepEqual(stage['script-src'], ["'self'"]);
+  const prod = directives(rendered.app.value);
+  assert.ok(prod['style-src'].includes('https://fonts.googleapis.com') && prod['style-src'].includes('https://rsms.me'));
+  assert.ok(prod['font-src'].includes('https://fonts.gstatic.com') && prod['font-src'].includes('https://rsms.me'));
 });
 
 // PR-B changes only the header mode. These are the exact values served as
