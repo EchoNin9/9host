@@ -27,7 +27,9 @@ class PersonalResumeRenderer(TemplateRenderer):
     RADIUS_BASE = _R
     # T-60b K5 (same defect, found by the T-60 matrix): #64748b muted was 4.11:1 on the section tint
     # and 3.9:1 on the #dbeafe blockquote.
-    CONTRAST_TOKENS = {"muted": "#566375"}
+    # T-60f R3: the hero alt button (primary text) was 4.46:1 on the section tint. #1d4ed8 reads 5.8:1
+    # there, 6.4:1 on the page and carries white button text at 6.7:1. accent keeps #2563eb (borders).
+    CONTRAST_TOKENS = {"muted": "#566375", "primary": "#1d4ed8"}
 
     def tokens_v2_css(self) -> str:
         """The two font variables, corner radii, hero/main padding and the accent rules. The print

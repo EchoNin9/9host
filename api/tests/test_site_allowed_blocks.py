@@ -64,7 +64,7 @@ def test_unpinned_legacy_site_reads_v0001(api):
 def test_site_pinned_to_the_seeded_release_version_gets_all_24_blocks(api):
     _seed(api)
     latest = _store(api).get_template("musician-band")["latest_version"]
-    assert latest == 4  # V0003 = T-50, V0004 = T-51
+    assert latest == 5  # V0003 = T-50, V0004 = T-51, V0005 = T-60f contrast tokens (same blocks)
     site = _create(api)
     code, _ = call("POST", f"/api/admin/templates/musician-band/publish", superadmin(api), tenant=None,
                    body={"version": latest})

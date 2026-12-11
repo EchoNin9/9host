@@ -17,7 +17,7 @@ from publish_handler import _compile_inputs
 from site_compiler import compile_site
 from template_schema import validate_allowed_blocks, validate_page_presets, validate_tokens, validate_version
 from templates.base_layout import template_tokens_css
-from templates import TEMPLATE_RENDERERS
+from templates import TEMPLATE_RENDERERS, get_renderer
 from tenant_store import DynamoDBTenantStore, InMemoryTenantStore
 from tests.test_handlers_integration import api, call, owner, rsa_key, superadmin, tuser  # noqa: F401
 from tests.test_site_compiler import make_snapshot
@@ -135,8 +135,10 @@ class CountingStore(InMemoryTenantStore):
 
 NO_WRITES = {"heads_created": 0, "heads_updated": 0, "versions_created": 0, "token_versions_created": 0,
              "release_versions_created": 0, "token_release_versions_created": 0}
-# T-60b: the contrast token release adds a version to these templates (renderer CONTRAST_TOKENS).
-CONTRAST_SLUGS = {s for s, r in TEMPLATE_RENDERERS.items() if r.CONTRAST_TOKENS}
+# T-60b, T-60f: versions the contrast token releases add per template (renderer CONTRAST_TOKENS):
+# one each, two for personal-resume (in both releases).
+TOKEN_RELEASE_VERSIONS = {s: sum(s in by_slug for _, by_slug, _ in seed_templates.TOKEN_RELEASES)
+                          for s in TEMPLATE_RENDERERS}
 
 
 def test_seed_migrates_legacy_heads_once():
@@ -147,16 +149,16 @@ def test_seed_migrates_legacy_heads_once():
     store.writes.clear()
 
     planned = {"heads_created": 0, "heads_updated": 5, "versions_created": 5, "token_versions_created": 5,
-               "release_versions_created": 10, "token_release_versions_created": 4}
+               "release_versions_created": 10, "token_release_versions_created": 6}
     assert seed_templates.seed(store, dry_run=True) == planned
     assert store.writes == []
 
     counts = seed_templates.seed(store)
     assert counts == planned
     # per template: head SET, V0001, V0002 (T-47 tokens) + latest_version SET, V0003 (T-50 blocks) +
-    # latest_version SET, V0004 (T-51 blocks) + latest_version SET; for 4 templates V0005 (T-60b
-    # contrast tokens) + latest_version SET
-    assert len(store.writes) == 48
+    # latest_version SET, V0004 (T-51 blocks) + latest_version SET; 6 contrast token versions (T-60b:
+    # 4 templates, T-60f: 2) + latest_version SET each
+    assert len(store.writes) == 52
     assert all(pk == "TENANT#_platform" and sk.startswith("TEMPLATE#") for pk, sk in store.items)
     head = store.get_template("personal-tech")
     assert head["name"] == "Edited"  # never overwritten
@@ -178,10 +180,10 @@ def test_seed_creates_missing_templates_and_is_idempotent_on_dynamodb(dynamodb_t
     store = DynamoDBTenantStore(dynamodb_table)
     assert seed_templates.seed(store) == {"heads_created": 5, "heads_updated": 0, "versions_created": 5,
                                           "token_versions_created": 5, "release_versions_created": 10,
-                                          "token_release_versions_created": 4}
+                                          "token_release_versions_created": 6}
     before = sorted(json.dumps(i, default=str, sort_keys=True) for i in dynamodb_table.scan()["Items"])
-    # 5 heads, 5 x V0001, 5 x V0002 (tokens), 5 x V0003 (T-50), 5 x V0004 (T-51), 4 x V0005 (T-60b)
-    assert len(before) == 29
+    # 5 heads, 5 x V0001, 5 x V0002 (tokens), 5 x V0003 (T-50), 5 x V0004 (T-51), 4 x T-60b, 2 x T-60f
+    assert len(before) == 31
     assert seed_templates.seed(store) == NO_WRITES
     assert sorted(json.dumps(i, default=str, sort_keys=True) for i in dynamodb_table.scan()["Items"]) == before
 
@@ -483,7 +485,7 @@ def test_seed_v0001_and_v0002_allow_the_v1_blocks_then_v0003_adds_t50_and_v0004_
         assert list(v4["allowed_blocks"])[-6:] == list(T51_BLOCKS)
         assert {k: v for k, v in v4.items() if k not in ("allowed_blocks", "version")} == same
         head = store.get_template(t["slug"])
-        assert (head["latest_version"], head["published_version"]) == (5 if t["slug"] in CONTRAST_SLUGS else 4, 1)
+        assert (head["latest_version"], head["published_version"]) == (4 + TOKEN_RELEASE_VERSIONS[t["slug"]], 1)
 
 
 def test_seed_release_copies_the_latest_superadmin_version_verbatim():
@@ -514,7 +516,9 @@ def test_seed_release_copies_the_latest_superadmin_version_verbatim():
         assert v["created_at"] == "2026-12-09"
     assert store2.get_template_version(slug, 2)["allowed_blocks"] == {"Hero": True, "RichText": True}  # untouched
     head = store2.get_template(slug)
-    assert (head["latest_version"], head["published_version"]) == (4, 2)  # musician-band: no T-60b tokens
+    # V0005: the T-60f contrast tokens layered over the superadmin's (as T-60b does), unpublished.
+    assert (head["latest_version"], head["published_version"]) == (5, 2)
+    assert store2.get_template_version(slug, 5)["tokens"] == get_renderer(slug).CONTRAST_TOKENS
 
 
 def test_seed_release_never_re_adds_blocks_a_superadmin_removed():
@@ -571,10 +575,11 @@ def test_seed_release_keeps_the_meaning_of_an_empty_allowlist():
         v = seed_templates.v2_version(t, "2026-01-02")
         v["allowed_blocks"] = {}  # a superadmin's latest version with an empty allowlist
         store.put_template_version(t["slug"], v, n=2)
-    # No block release; the T-60b token release copies the empty allowlist verbatim (its meaning kept).
-    assert seed_templates.seed(store) == {**NO_WRITES, "token_release_versions_created": len(CONTRAST_SLUGS)}
+    # No block release; the token releases copy the empty allowlist verbatim (its meaning kept).
+    assert seed_templates.seed(store) == {**NO_WRITES,
+                                          "token_release_versions_created": sum(TOKEN_RELEASE_VERSIONS.values())}
     for t in seed_templates.TEMPLATES:
-        latest = 3 if t["slug"] in CONTRAST_SLUGS else 2
+        latest = 2 + TOKEN_RELEASE_VERSIONS[t["slug"]]
         assert store.get_template(t["slug"])["latest_version"] == latest
         assert store.get_template_version(t["slug"], latest)["allowed_blocks"] == {}
     assert seed_templates.seed(store) == NO_WRITES

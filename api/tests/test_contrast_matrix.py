@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -196,6 +197,120 @@ def test_musician_band_header_layouts(layout, palette):
     chrome = CHROME_TEXT + (".site-nav > ul > li > a",)
     assert _matrix_failures("musician-band", dict(PALETTES[palette]), chrome=chrome, content=False,
                             layout=layout) == []
+
+
+# --- T-60f: template defaults (no style) on each template's latest version ------------------------
+# A site with no style colours shows the template's own defaults, from the version it is pinned to. A
+# site updating today gets the latest version the seed leaves, in either environment shape:
+# - "fresh": a new environment (V0002 DEFAULT_TOKENS, the block releases, the token releases);
+# - "stage": stage and prod as stored after T-60b (tests.test_template_contrast.stage_store): personal-tech
+#   V0002-V0004 superadmin-authored before T-47 (chrome v2, no tokens), then the seed's releases.
+
+LINK = {"kind": "page", "path": "contact"}
+MEDIA = [{"id": "m1", "s3_key": "acme/s1/photo.jpg", "caption": "Photo"}]
+SITE_FOOTER = {"layout": "columns", "text": "Small print", "show_copyright": True, "columns": [
+    {"heading": "Visit", "links": [{"label": "About", "link": {"kind": "page", "path": "about"}}]}]}
+
+
+def _blocks_doc(title: str) -> dict:
+    """Every block the T-60 re-check found white-on-primary or primary-as-text in, plus muted text."""
+    button = {"label": "Go", "link": LINK}
+    doc = _doc(title)
+    doc["content"] += [
+        {"type": "Hero", "props": {"id": "t1", "heading": "On tint", "section": {"bg": "tint"},
+                                   "cta": {"label": "Primary", "link": LINK}, "cta2": {"label": "Alt", "link": LINK}}},
+        {"type": "RichText", "props": {"id": "t2", "section": {"bg": "tint"},
+                                       "html": '<p>Tinted <a href="/about/">link</a>.</p>'}},
+        {"type": "ImageText", "props": {"id": "b1", "image": {"media_id": "m1"}, "alt": "A", "heading": "H",
+                                        "html": '<p>Body <a href="/about/">link</a></p>', "button": button}},
+        {"type": "Banner", "props": {"id": "b2", "text": "Note", "button": button}},
+        {"type": "PricingTable", "props": {"id": "b3", "heading": "Plans", "plans": [
+            {"name": "Pro", "price": "$9", "period": "/m", "features": ["F"], "highlighted": True, "button": button},
+            {"name": "Basic", "price": "$1", "button": button}]}},
+        {"type": "ButtonGroup", "props": {"id": "b4", "buttons": [
+            {**button, "style": "primary"}, {**button, "style": "secondary"}, {**button, "style": "outline"}]}},
+        {"type": "CallToAction", "props": {"id": "b5", "heading": "Join", "text": "Now", "button": button}},
+        {"type": "Features", "props": {"id": "b6", "heading": "F", "intro": "Intro", "items": [
+            {"title": "A", "text": "Text"}, {"title": "B", "text": "More"}]}},
+    ]
+    return doc
+
+
+def _latest_template(env: str, slug: str) -> dict:
+    """The snapshot ``template`` for a site pinned to ``slug``'s latest version (as publish builds it)."""
+    from site_chrome import pinned_chrome
+    from templates.tokens_v2 import pinned_tokens
+    from tests.test_template_contrast import latest_versions
+
+    version = latest_versions(env)[slug]
+    return {"slug": slug, "base_renderer": slug, **pinned_tokens(version), **pinned_chrome(version)}
+
+
+def _default_snapshot(template: dict, chrome_v2: bool) -> SiteSnapshot:
+    snap = snapshot(template["slug"], None)
+    site = {k: v for k, v in snap.site.items() if k not in ("nav", "header")}
+    if chrome_v2:
+        site.update(nav=NAV, header={"layout": "classic"}, footer=SITE_FOOTER)
+    pages_ = [{**p, "doc": _blocks_doc(p["title"])} for p in snap.pages]
+    return replace(snap, site=site, template=template, pages=pages_, media=MEDIA)
+
+
+# Primary as text, primary buttons (and on_primary), muted text and the footer (R1, R2, R3).
+DEFAULT_TEXT = CONTENT_TEXT + (
+    ".b-button", ".b-features__intro", ".b-features__text", ".b-imagetext a:not(.b-button)",
+    ".site-footer", ".site-footer a",
+)
+OPTIONAL = (".b-imagetext a:not(.b-button)", ".site-footer a")  # the legacy footer has no links
+FOOTER_V2_TEXT = (".site-footer__heading", ".site-footer__text", ".site-footer__copy", ".site-footer__col a")
+
+
+def _default_failures(template: dict, chrome_v2: bool) -> list[str]:
+    failures: list[str] = []
+    for path, page in pages(_default_snapshot(template, chrome_v2)).items():
+        found: list[str] = []
+        for sel in DEFAULT_TEXT + (FOOTER_V2_TEXT + CHROME_CURRENT if chrome_v2 else ()):
+            _check_text(page, sel, found, required=sel not in OPTIONAL)
+        _check_border(page, ".b-hero__cta.b-button--alt", found)
+        failures += [f"{path}: {f}" for f in found]
+    return failures
+
+
+@pytest.mark.parametrize("chrome_v2", [True, False], ids=["chrome-v2", "version-chrome"])
+@pytest.mark.parametrize("env", ["fresh", "stage"])
+@pytest.mark.parametrize("slug", TEMPLATES)
+def test_template_defaults_on_the_latest_version(slug, env, chrome_v2):
+    """Text 4.5:1, UI 3:1 with the template's own colours on its latest version (T-60f R1-R3)."""
+    assert _default_failures(_latest_template(env, slug), chrome_v2) == []
+
+
+def test_template_default_failures_are_real_before_t60f():
+    """Guard for the test above: on the versions stage stores today (before T-60f), the same checks
+    find what the T-60 re-check measured with axe (two decimals, truncated)."""
+    def worst(slug: str, version_n: int, chrome_v2: bool = True) -> list[str]:
+        from site_chrome import pinned_chrome
+        from templates.tokens_v2 import pinned_tokens
+        from tests.test_template_contrast import stage_store
+
+        v = stage_store().get_template_version(slug, version_n)
+        template = {"slug": slug, "base_renderer": slug, **pinned_tokens(v), **pinned_chrome(v)}
+        return _default_failures(template, chrome_v2)
+
+    def measured(failures: list[str], sel: str) -> set[float]:
+        return {float(m.group(1)) for f in failures if f.split(": ")[1].startswith(sel + " ")
+                for m in [re.search(r"text (\d+\.\d+):1$", f)] if m}
+
+    def found(failures: list[str], sel: str, axe: float) -> bool:
+        return any(round(abs(r - axe), 2) <= 0.01 for r in measured(failures, sel))  # axe truncates, we round
+
+    tech = worst("personal-tech", 4)
+    assert found(tech, ".b-button", 2.52)
+    band = worst("musician-band", 4)
+    for sel in (".b-hero__cta.b-button--alt", ".b-linklist__link", ".b-postlist__list a", ".b-richtext p > a"):
+        assert found(band, sel, 4.08), sel
+    for sel in (".site-footer__heading", ".site-footer__text", ".site-footer__copy", ".site-footer__col a"):
+        assert found(band, sel, 2.65), sel
+    assert found(worst("musician-band", 4, chrome_v2=False), ".site-footer", 2.65)  # legacy footer markup
+    assert found(worst("personal-resume", 5), ".b-hero__cta.b-button--alt", 4.46)
 
 
 # --- primary_ink_css: when it is emitted ----------------------------------------------------------

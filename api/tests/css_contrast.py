@@ -9,8 +9,8 @@ order) for the desktop media context:
   yes, ``max-width: 768px`` and ``print`` no). ``@font-face`` and other at-rules are skipped.
 - Selectors: type, ``*``, ``.class``, ``#id``, ``[attr]``, ``[attr="v"]``, ``[attr*="v"]``,
   ``[attr^="v"]``, ``:not()``, ``:is()``, ``:where()``, ``:has()`` (descendant, ``>`` and ``+``
-  relative selectors), ``:root``, ``:first-child``, ``:last-child``; descendant, ``>``, ``+`` and
-  ``~`` combinators. ``:hover``-like states never match (the page at rest), and a rule whose subject
+  relative selectors), ``:root``, ``:first-child``, ``:last-child``, ``:only-child``; descendant,
+  ``>``, ``+`` and ``~`` combinators. ``:hover``-like states never match (the page at rest), and a rule whose subject
   is a pseudo-element never applies to the element. Anything else raises, so a new construct can't
   silently match nothing.
 - Custom properties cascade and inherit; ``var()`` resolves with fallbacks; ``color`` inherits;
@@ -326,6 +326,8 @@ def _match_simple(el: Element, part: str) -> bool:
             return not el.prev_siblings()
         if name == "last-child":
             return not el.next_siblings()
+        if name == "only-child":
+            return not el.prev_siblings() and not el.next_siblings()
         raise ValueError(f"unsupported pseudo-class: {part}")
     return el.tag == part.lower()
 
