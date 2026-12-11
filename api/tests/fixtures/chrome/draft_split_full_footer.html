@@ -279,6 +279,13 @@ ul, ol { list-style: none; }
   .b-hero__heading { font-size: 1.75rem; }
 }
 
+/* Accessibility (T-60d): opted-in sites only */
+.content a { text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
 /* Chrome v2: header and footer (ADR-0004 §3) */
 .skip-link { position: absolute; left: 1rem; top: -100px; z-index: 100; padding: 0.5rem 1rem;
   background: var(--brand-bg, var(--template-bg, #fff)); color: var(--brand-text, var(--template-text, #111));
@@ -377,7 +384,7 @@ html:has(.site-header--sticky) { scroll-padding-top: 5rem; }
       <nav class="site-menu__nav" aria-label="Main"><ul><li><a href="/preview/about/" aria-current="page">About</a></li><li><a href="/preview/privacy/">Privacy</a></li><li><a href="/preview/contact/">Contact &amp; us</a></li><li><a href="/preview/blog/">Blog</a></li><li><a href="/preview/events/">Events</a></li><li><a href="/preview/gallery/">Gallery</a></li></ul></nav></details>
   </header>
   <main class="main-content" id="main">
-    <h2 class="page-title">About</h2>
+    <h1 class="page-title">About</h1>
     <div class="content"><p>a</p></div>
   </main>
   <footer class="site-footer site-footer--simple">

@@ -288,7 +288,9 @@ def test_every_template_supports_every_layout(slug):
             css = bundle.files["style.css"].decode()
             renderer = TEMPLATE_RENDERERS[slug]()
             derived = derived_block(css)
-            assert css == renderer.render_site_css(blocks=True, css_features=("chrome",), derived_colors_css=derived)
+            # T-60d: chrome v2 is an opt-in trigger, so the a11y module comes too (sorted before chrome).
+            assert css == renderer.render_site_css(blocks=True, css_features=("a11y", "chrome"),
+                                                   derived_colors_css=derived)
             assert css.endswith(CHROME_CSS + derived) and css.count("Chrome v2") == 1
 
 
@@ -424,7 +426,8 @@ def test_chrome_module_only_when_v2():
     plain = compile_site(snap()).files["style.css"].decode()
     v2 = compile_site(snap(site_extra={"footer": {}})).files["style.css"].decode()
     assert "Chrome v2" not in plain and not DERIVED_RE.search(plain)
-    assert v2 == plain + CSS_MODULES["chrome"] + derived_block(v2)
+    assert "Accessibility (T-60d)" not in plain
+    assert v2 == plain + CSS_MODULES["a11y"] + CSS_MODULES["chrome"] + derived_block(v2)  # T-60d: a11y with v2
     assert v2.index(".b-hero") < v2.index("Chrome v2")
 
 
