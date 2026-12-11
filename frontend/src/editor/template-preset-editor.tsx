@@ -5,7 +5,7 @@
  * Lazy-loaded by the template editor page so Puck stays out of the admin chunk when unused.
  */
 import { Puck, type Config, type Data } from "@puckeditor/core"
-import "@puckeditor/core/puck.css"
+import "@puckeditor/core/no-external.css"
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import type { BlockDoc } from "@/editor/block-env"
 import { makeBlockConfig, PUCK_UI, PUCK_VIEWPORTS, toDoc, toPuckData } from "@/editor/puck-config"

@@ -14,7 +14,7 @@
  * page), previewed in the site's own style; a new page with nothing on it offers layouts at once.
  */
 import { createUsePuck, Puck, type Data } from "@puckeditor/core"
-import "@puckeditor/core/puck.css"
+import "@puckeditor/core/no-external.css"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
 import { ArrowLeft, Eye, FileQuestion, Save } from "lucide-react"
