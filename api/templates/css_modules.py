@@ -17,6 +17,10 @@ from __future__ import annotations
 # #fff/#111827). Overlays are sized so their fixed text colour keeps 4.5:1 on a worst-case photo:
 # #fff on white + rgba(0,0,0,.55) is 4.74:1, #111827 on black + rgba(255,255,255,.6) is 6.23:1
 # (tests/test_sections.py computes both).
+# Wide (T-60c): grows up to 72rem but stops short of the page gutter. max(2rem, 2 x spacing unit) is
+# never less than any template's .main-content inline padding (2rem / 1.5rem frozen, or the same
+# multiples of the spacing unit with tokens schema 2; 1rem or 1 unit at <=768px), so on phones a wide
+# section is the page column and at 1440px it is 72rem as before. Its own padding is untouched.
 SECTIONS_CSS = """
 /* Sections (ADR-0004 §5) */
 .site-wrapper { overflow-x: clip; }
@@ -68,7 +72,9 @@ SECTIONS_CSS = """
 }
 .b-section--overlay-light a:not(.b-button) { color: inherit; text-decoration: underline; }
 .b-section--w-narrow > .b-section__inner { max-width: 42rem; margin-inline: auto; }
-.b-section--w-wide { margin-inline: min(0px, calc(50% - min(50vw, 36rem))); }
+.b-section--w-wide {
+  margin-inline: min(0px, calc(50% - min(50vw - max(2rem, var(--brand-space, var(--template-spacing, 1rem)) * 2), 36rem)));
+}
 .b-section--w-full { margin-inline: calc(50% - 50vw); padding-inline: calc(50vw - 50%); }
 .b-section--w-full + .b-section--w-full { margin-top: 0; }
 .b-section--w-full:has(+ .b-section--w-full) { margin-bottom: 0; }

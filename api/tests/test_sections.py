@@ -275,6 +275,87 @@ def test_module_css_override_hook():
     assert r.module_css("sections") == CSS_MODULES["sections"]
 
 
+# --- wide sections keep the page gutter (T-60c, K8) --------------------------------------------
+# The geometry is evaluated from the real CSS: the .b-section--w-wide margin expression and each
+# template's .main-content max-width and inline padding (the page gutter), at desktop and <=768px.
+# With tokens schema 2 (tokens_v2_css) the gutter scales with the spacing unit; schema 1 keeps the
+# frozen literals. --brand-space comes from Site style spacing (compact, normal, relaxed).
+
+def _wide_rule() -> str:
+    return re.search(r"\.b-section--w-wide\s*{([^}]*)}", CSS_MODULES["sections"]).group(1)
+
+
+def _wide_margin_expr() -> str:
+    return re.search(r"margin-inline:\s*(.+);", _wide_rule()).group(1)
+
+
+def _len_px(v: str) -> float:
+    n, unit = re.fullmatch(r"([\d.]+)(px|rem)", v.strip()).groups()
+    return float(n) * (16 if unit == "rem" else 1)
+
+
+def _main_geometry(slug):
+    """(max-width, desktop gutter, <=768px gutter) in px from the template's frozen CSS."""
+    css = TEMPLATE_RENDERERS[slug]().render_css()
+    main = re.search(r"\n\.main-content\s*{([^}]*)}", css).group(1)
+    max_w = _len_px(re.search(r"max-width:\s*([^;]+);", main).group(1))
+    desktop = _len_px(re.search(r"padding:\s*\S+\s+([^;]+);", main).group(1))
+    (mobile,) = re.findall(r"\.main-content\s*{\s*padding:\s*\S+\s+([\d.]+rem);\s*}", css)
+    return max_w, desktop, _len_px(mobile)
+
+
+def _eval_css_len(expr: str, *, vw: float, cb: float, env: dict) -> float:
+    """px value of a CSS length expression (calc/min/max/var, px rem vw %) for a containing block cb."""
+    var = re.compile(r"var\((--[\w-]+)(?:,\s*([^()]*))?\)")
+    while var.search(expr):
+        expr = var.sub(lambda m: env.get(m.group(1), m.group(2)), expr)
+    expr = expr.replace("calc(", "(")
+    units = {"px": "1", "rem": "16", "vw": f"{vw / 100}", "%": f"{cb / 100}"}
+    expr = re.sub(r"(\d+(?:\.\d+)?)(px|rem|vw|%)", lambda m: f"({m.group(1)}*{units[m.group(2)]})", expr)
+    assert re.fullmatch(r"[\d.\s()+\-*/,minax]*", expr), expr
+    return eval(expr, {"__builtins__": {}}, {"min": min, "max": max})  # noqa: S307 - digits and min/max only
+
+
+def _wide_box(slug, vw, *, space=None, v2=False, expr=None):
+    """(gutter, section edge distance from the viewport edge, section width, column width) in px."""
+    max_w, desktop, mobile = _main_geometry(slug)
+    unit = 16 if space is None else _len_px(space)
+    gutter = (mobile if vw <= 768 else desktop) * (unit / 16 if v2 else 1)
+    main = min(vw, max_w)
+    cb = main - 2 * gutter
+    env = {"--template-spacing": "1rem"} | ({"--brand-space": space} if space else {})
+    m = _eval_css_len(expr or _wide_margin_expr(), vw=vw, cb=cb, env=env)
+    return gutter, (vw - main) / 2 + gutter + m, cb - 2 * m, cb
+
+
+@pytest.mark.parametrize("slug", sorted(TEMPLATE_RENDERERS))
+@pytest.mark.parametrize("space,v2", [(None, False), (None, True), ("0.75rem", False), ("0.75rem", True),
+                                      ("1.375rem", False), ("1.375rem", True)])
+def test_wide_section_keeps_the_page_gutter(slug, space, v2):
+    for vw in [320, 360, 390, 768, 769, 900, 1024, 1100, 1200, 1280, 1440, 1920]:
+        gutter, edge, width, cb = _wide_box(slug, vw, space=space, v2=v2)
+        assert edge >= gutter - 1e-6, (slug, vw, edge, gutter)  # never closer to the screen edge
+        assert width >= cb - 1e-6, (slug, vw)  # never narrower than the page column
+
+
+@pytest.mark.parametrize("slug", sorted(TEMPLATE_RENDERERS))
+def test_wide_section_matches_column_on_phones_and_still_widens_on_desktop(slug):
+    for vw in (360, 768):
+        _, _, width, cb = _wide_box(slug, vw)
+        assert width == pytest.approx(cb), (slug, vw)
+    # 1440: as before T-60c, min(100vw, 72rem) = 1152px, wider than every template's column.
+    old = "min(0px, calc(50% - min(50vw, 36rem)))"
+    _, _, width, cb = _wide_box(slug, 1440)
+    assert width == pytest.approx(_wide_box(slug, 1440, expr=old)[2]) == pytest.approx(1152)
+    assert width > cb
+
+
+def test_wide_section_leaves_background_padding_alone():
+    """bg-tint/brand/image sections keep their own padding-inline when wide: the width rule only
+    sets the outer margin (w-full is the one that trades padding for a full bleed)."""
+    assert "padding" not in _wide_rule()
+
+
 # --- contrast (WCAG AA with default tokens) ----------------------------------------------------
 # Worst case for an image background is a pure white (dark overlay) or pure black (light overlay)
 # photo; the overlay is composited in sRGB as browsers do. Text colours are the module's fixed ones.
