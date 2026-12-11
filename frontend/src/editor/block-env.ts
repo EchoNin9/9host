@@ -113,7 +113,10 @@ function unescapeEntities(s: string): string {
 
 export function isDangerousUrl(url: string): boolean {
   if (!url) return false
-  let cleaned = url
+  // The <textarea> decoder turns a raw NUL into U+FFFD (HTML parser rule), which the control-char
+  // strip below would then miss. Python's html.unescape leaves it as NUL, so drop it first (T-59b).
+  // eslint-disable-next-line no-control-regex
+  let cleaned = url.replace(/\x00/g, "")
   for (let i = 0; i < 3; i++) {
     const next = unescapeEntities(cleaned)
     if (next === cleaned) break

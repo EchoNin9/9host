@@ -9,8 +9,11 @@
  */
 import fs from "node:fs"
 import path from "node:path"
+import { createElement, Fragment } from "react"
 import { describe, expect, it } from "vitest"
-import { isDangerousUrl, sanitizeHtml } from "../editor/block-env"
+import { render } from "@testing-library/react"
+import { buildEnv, isDangerousUrl, sanitizeHtml } from "../editor/block-env"
+import { renderItems } from "../editor/blocks"
 import { previewDocument } from "../components/site-style/preview-document"
 import { chromePreviewDocument } from "../components/site-chrome/chrome-preview-document"
 
@@ -72,12 +75,21 @@ describe("isDangerousUrl matches the Python sanitizer on obfuscated schemes", ()
   it.each([
     "javascript:alert(1)", "JAVASCRIPT:alert(1)", " javascript:alert(1)", "java\tscript:alert(1)",
     "&#106;avascript:alert(1)", "jav&#x09;ascript:alert(1)", "%6Aavascript:alert(1)",
-    "vbscript:msgbox(1)", "data:text/html,<script>alert(1)</script>",
+    "vbscript:msgbox(1)", "data:text/html,<script>alert(1)</script>", "java\u0000script:alert(1)",
+    "java\u0001script:alert(1)", "java\u007fscript:alert(1)", "java\u0085script:alert(1)",
   ])("%j is dangerous", (url) => {
     expect(isDangerousUrl(url)).toBe(true)
   })
   it.each(["https://example.com/", "/about/", "mailto:a@b.c", "#top"])("%j is fine", (url) => {
     expect(isDangerousUrl(url)).toBe(false)
+  })
+})
+
+describe("Embed tolerates tampered provider values (T-59b F-10)", () => {
+  it.each(["constructor", "__proto__", "toString", "hasOwnProperty", "evil"])("provider %j renders nothing", (provider) => {
+    const items = [{ type: "Embed", props: { id: "e1", provider, embed_id: "dQw4w9WgXcQ" } }]
+    const { container } = render(createElement(Fragment, null, ...renderItems(items, buildEnv({}))))
+    expect(container.querySelector("iframe")).toBeNull()
   })
 })
 
@@ -171,4 +183,38 @@ describe("raw-HTML sinks in the admin SPA", () => {
     expect(count).toBeGreaterThan(0)
     expect(bad).toEqual([])
   })
+})
+
+// --- no third-party font requests (T-59b F-2, ADR-0004 §2.3) ----------------------------------------
+// Puck copies every host <link rel="stylesheet"> into the canvas iframe, so the admin shell's font
+// links end up in the canvas. The admin UI and the landing site self-host their fonts.
+
+const REPO = path.resolve(__dirname, "../../..")
+const SHELL_FILES = [
+  "frontend/index.html", "frontend/src/index.css", "frontend/src/app-fonts.css",
+  "landing/index.html", "landing/404.html", "landing/style.css",
+]
+const THIRD_PARTY = /fonts\.googleapis\.com|fonts\.gstatic\.com|use\.typekit\.net|fonts\.bunny\.net|@import\s+url\(\s*["']?(https?:)?\/\//i
+
+describe("admin and landing fonts are self-hosted", () => {
+  it.each(SHELL_FILES)("%s has no third-party font host", (rel) => {
+    const src = fs.readFileSync(path.join(REPO, rel), "utf8")
+    expect(src).not.toMatch(THIRD_PARTY)
+    expect(src).not.toMatch(/<link[^>]+rel=["']?preconnect/i)
+  })
+
+  it.each([["frontend/src/app-fonts.css", ["Geist", "Geist Mono"]], ["landing/style.css", ["Geist", "Geist Mono", "Instrument Serif"]]] as const)(
+    "%s declares its families with local woff2 files that exist",
+    (rel, families) => {
+      const css = fs.readFileSync(path.join(REPO, rel), "utf8")
+      const faces = [...css.matchAll(/@font-face\s*{([^}]*)}/g)].map((m) => m[1])
+      for (const fam of families) expect(faces.some((f) => f.includes(`font-family: "${fam}"`))).toBe(true)
+      const urls = faces.flatMap((f) => [...f.matchAll(/url\(\s*"([^"]+)"\s*\)/g)].map((m) => m[1]))
+      expect(urls.length).toBeGreaterThan(0)
+      for (const u of urls) {
+        expect(u).toMatch(/^\.{0,2}\/?[\w./-]+\.woff2$/)
+        expect(fs.existsSync(path.resolve(path.dirname(path.join(REPO, rel)), u))).toBe(true)
+      }
+    },
+  )
 })

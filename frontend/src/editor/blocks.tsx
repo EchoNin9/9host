@@ -295,7 +295,8 @@ export function renderBlock(
     case "Embed": {
       const provider = str(p.provider)
       const id = str(p.embed_id)
-      if (!EMBED_PATTERNS[provider]?.test(id)) return null
+      // Own-key lookup: a tampered provider like "constructor" must not reach Object.prototype (T-59b F-10).
+      if (!Object.hasOwn(EMBED_PATTERNS, provider) || !EMBED_PATTERNS[provider].test(id)) return null
       const src = EMBED_URLS[provider] + pyQuote(id) + (provider === "google_maps" ? "&output=embed" : "")
       return (
         <div className={`b-embed b-embed--${provider}`}>
