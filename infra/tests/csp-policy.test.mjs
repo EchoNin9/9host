@@ -201,7 +201,10 @@ test('transitional hosts per plan §3.1: never Google Fonts on app_stage, landin
   for (const n of ['app_stage', 'site', 'site_preview', 'landing']) {
     for (const h of gfonts) assert.ok(!rendered[n].value.includes(h), `${n} allows ${h}`);
   }
-  for (const n of ['site', 'site_preview', 'landing']) assert.ok(!rendered[n].value.includes(L.csp_rsms), n);
+  for (const n of ['app_stage', 'site', 'site_preview', 'landing']) assert.ok(!rendered[n].value.includes(L.csp_rsms), n);
+  // PR-0b (#67) is live on stage: app_stage carries no transitional hosts at all.
+  assert.deepEqual(inputs.app_stage.extra_style_hosts, []);
+  assert.deepEqual(inputs.app_stage.extra_font_hosts, []);
   // Prod app keeps the transitional hosts until JIN-112 and PR-0b are live on app.echo9.net (PR-D).
   if (rendered.app.mode !== 'enforce') {
     for (const h of [...gfonts, L.csp_rsms]) assert.ok(rendered.app.value.includes(h), `app needs ${h}`);

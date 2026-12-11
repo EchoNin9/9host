@@ -59,7 +59,7 @@ def phase_headers(phase):
     for k, v in sites.items():
         h[k] = {site_header: v}
     if phase in ("pr-a", "pr-b"):
-        h["stage"] = {RO: STAGE_RSMS}
+        h["stage"] = {RO: STAGE}
     elif phase == "pr-c":
         h["stage"], h["app"] = {ENF: STAGE}, {RO: PROD_TRANSITIONAL}
     else:
@@ -92,11 +92,11 @@ def test_each_phase_passes_with_its_planned_headers(tmp_path, phase):
     assert f"PASS ({phase})" in r.stdout
 
 
-def test_pr_a_without_rsms_when_pr0b_is_on_stage(tmp_path):
+def test_pr_a_with_rsms_when_pr0b_is_not_on_stage(tmp_path):
     h = phase_headers("pr-a")
-    h["stage"] = {RO: STAGE}
+    h["stage"] = {RO: STAGE_RSMS}
     assert run(tmp_path, "pr-a", h).returncode == 1
-    assert run(tmp_path, "pr-a", h, STAGE_RSMS="0").returncode == 0
+    assert run(tmp_path, "pr-a", h, STAGE_RSMS="1").returncode == 0
 
 
 @pytest.mark.parametrize("phase,surface,headers,why", [

@@ -14,7 +14,8 @@
 # Env:
 #   SITE_HOST    a live tenant site on *.echo9.net   (default jinks4.echo9.net)
 #   CUSTOM_HOST  a custom-domain site                (default jinks.ca)
-#   STAGE_RSMS   pr-a only: 1 if app_stage still allows https://rsms.me (PR-0b not yet on stage), else 0 (default 1)
+#   STAGE_RSMS   pr-a/pr-b: 1 if app_stage still allows https://rsms.me (PR-0b not yet on stage), else 0 (default 0;
+#                PR-0b (#67) is live on stage)
 #   CHECK_CSP_FETCH  test hook: a command run as `$CHECK_CSP_FETCH <url>` that prints raw response headers
 #   MAX_WAIT     seconds to keep retrying for CloudFront propagation (default 600); RETRY_EVERY (default 30)
 set -uo pipefail
@@ -22,7 +23,7 @@ set -uo pipefail
 PHASE="${1:-}"
 SITE_HOST="${SITE_HOST:-jinks4.echo9.net}"
 CUSTOM_HOST="${CUSTOM_HOST:-jinks.ca}"
-STAGE_RSMS="${STAGE_RSMS:-1}"
+STAGE_RSMS="${STAGE_RSMS:-0}"
 MAX_WAIT="${MAX_WAIT:-600}"
 RETRY_EVERY="${RETRY_EVERY:-30}"
 

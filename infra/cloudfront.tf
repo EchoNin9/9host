@@ -568,8 +568,8 @@ locals {
     app_stage = {
       mode              = "report_only"
       origin            = "https://stage.${var.domains[0]}"
-      extra_style_hosts = [local.csp_rsms] # only until PR-0b is live on stage; must be gone before PR-C
-      extra_font_hosts  = [local.csp_rsms]
+      extra_style_hosts = [] # PR-0b (#67) is live on stage, so no transitional hosts
+      extra_font_hosts  = []
     }
     app = {
       mode              = "off" # prod: no CSP until PR-C (main's bundle still loads Google Fonts and rsms.me)
@@ -594,7 +594,7 @@ locals {
     "frame-ancestors 'self'",
   ]
   # base64(sha256(text between <script> and </script> in api/site_compiler.py _DRAFT_TOKEN_SCRIPT,
-  # including the leading and trailing newline)). Pinned by api/tests/test_csp_preview_hash.py.
+  # including the leading and trailing newline)). Pinned by api/tests/test_csp_pins.py.
   csp_preview_script_hash = "'sha256-Tes8tuCbHAdoo8BVSo8mXrCoxfHDKA6qAGeSAP/lqxE='"
 
   # Landing (plan §3.4).
