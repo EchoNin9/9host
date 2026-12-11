@@ -58,7 +58,7 @@ const FONT_BY_FAMILY: Record<string, string> = Object.fromEntries(
 )
 // base_layout._COLOR_RE / _FONT_RE
 const LEGACY_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/
-const LEGACY_FONT_RE = /^[A-Za-z0-9 ,'-]{1,100}$/
+const LEGACY_FONT_RE = /^(?=.{1,100}$)(?:[A-Za-z0-9 ,-]|'[A-Za-z0-9 ,-]+')+$/ // balanced quotes (T-59a F-7)
 
 function str(v: unknown): string {
   return typeof v === "string" ? v : ""

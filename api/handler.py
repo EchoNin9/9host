@@ -12,6 +12,7 @@ with an admin-impersonated RequestContext (superadmin only).
 """
 
 import dataclasses
+import re
 
 from admin_handler import (
     create_tenant_handler,
@@ -158,7 +159,8 @@ def _route_template_css(event, context, path, method):
     raw = ((event.get("queryStringParameters") or {}).get("version") or "").strip()
     tokens = tokens_schema = None
     if raw:
-        if not raw.isdigit() or not 0 < int(raw) < 10000:
+        # ASCII digits only (T-59a F-3): str.isdigit() accepts "²", which int() then rejects.
+        if not re.fullmatch(r"[0-9]{1,4}", raw) or not 0 < int(raw) < 10000:
             return respond(400, {"error": "version must be a positive integer.", "path": "version"})
         version = DynamoDBTenantStore().get_template_version(parts[0].lower(), int(raw))
         if version is None:

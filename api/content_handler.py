@@ -56,6 +56,15 @@ ENTITIES = {
 _DEFAULTS = {"status": "DRAFT", "published_at": None, "sort_order": None}
 PAGE_EXTRAS = ("seo", "public_path")  # T-56: only in page responses when set
 
+# Free-text fields (T-59a F-4) -> cap in characters (None: no cap). One check for POST and PUT: a
+# non-string is a 400 with a ``path``, ``null`` stores "".
+TEXT_CAPS = {"title": 200, "body": None, "caption": 500, "venue": 200, "location": 200, "event_date": 40}
+_CREATE_TEXT = {
+    "pages": ("title", "body"), "posts": ("title", "body"),
+    "events": ("title", "event_date", "venue", "location"), "media": ("caption",),
+}
+_CREATE_KEYS = {"pages": ("path",), "posts": ("slug",), "events": (), "media": ("s3_key",)}
+
 
 def _out(item: dict, fields: tuple[str, ...]) -> dict:
     return {f: item.get(f, _DEFAULTS.get(f, "")) for f in fields}
@@ -65,8 +74,33 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _text_field(field: str, value) -> str:
+    """A ``TEXT_CAPS`` field from a request body: "" for ``null``; DocValidationError (path = field)
+    for a non-string or a value over its cap."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise DocValidationError(field, "must be a string")
+    cap = TEXT_CAPS[field]
+    if cap is not None and len(value) > cap:
+        raise DocValidationError(field, f"longer than {cap} characters")
+    return value
+
+
+def _key_field(body: dict, field: str) -> str:
+    """``path`` / ``slug`` / ``s3_key``, stripped; "" when missing or ``null``; DocValidationError for a
+    non-string (``.strip()`` on it used to raise, a 500)."""
+    value = body.get(field)
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise DocValidationError(field, "must be a string")
+    return value.strip()
+
+
 def _apply_fields(item: dict, body: dict, fields: tuple[str, ...]) -> None:
-    """Apply body fields with status normalization (Task 1.145)."""
+    """Apply body fields with status normalization (Task 1.145). Text fields go through
+    ``_text_field`` (DocValidationError on a bad value)."""
     for field in fields:
         if field not in body:
             continue
@@ -81,7 +115,7 @@ def _apply_fields(item: dict, body: dict, fields: tuple[str, ...]) -> None:
             except (TypeError, ValueError):
                 pass
         else:
-            item[field] = val if isinstance(val, str) else str(val)
+            item[field] = _text_field(field, val)
 
 
 def _page_summary(item: dict) -> dict:
@@ -184,13 +218,18 @@ def _validate_slug(value: str, field: str, reserved: frozenset) -> str | None:
 def _new_item(store, tenant_slug: str, site_id: str, entity: str, body: dict, s3,
               site: dict | None = None) -> tuple[dict | None, dict | None]:
     """Build a new content row for POST. Returns (item, None) or (None, error response)."""
+    try:
+        texts = {f: _text_field(f, body.get(f)) for f in _CREATE_TEXT[entity]}
+        keys = {f: _key_field(body, f) for f in _CREATE_KEYS[entity]}
+    except DocValidationError as e:
+        return None, respond(400, {"error": e.message, "path": e.path})
     now = _now()
     item = {"status": validate_content_status(body.get("status")), "created_at": now, "updated_at": now}
     if item["status"] == "PUBLISHED":
         item["published_at"] = now
 
     if entity == "pages":
-        path = (body.get("path") or "").strip().lower()
+        path = keys["path"].lower()
         has_doc = body.get("doc") is not None
         err = None if (path == HOME_PAGE_PATH and has_doc) else _validate_slug(path, "path", RESERVED_PAGE_PATHS)
         if err:
@@ -200,7 +239,7 @@ def _new_item(store, tenant_slug: str, site_id: str, entity: str, body: dict, s3
         stored_home = store.get_content(tenant_slug, site_id, "PAGE", HOME_PAGE_PATH) if path != HOME_PAGE_PATH else None
         if stored_home and stored_home.get("public_path") == path:  # a demoted _home is served there (T-56)
             return None, respond(409, {"error": "Page path already exists."})
-        item.update(path=path, title=body.get("title", ""), body=body.get("body", ""))
+        item.update(path=path, title=texts["title"], body=texts["body"])
         if has_doc:
             err = _apply_doc(store, tenant_slug, site_id, item, body["doc"], "title" in body)
             if err:
@@ -214,19 +253,16 @@ def _new_item(store, tenant_slug: str, site_id: str, entity: str, body: dict, s3
             taken = {p.get("path") for p in store.list_content(tenant_slug, site_id, "PAGE")}
             item["public_path"] = public_slug(item.get("title") or "", taken)
     elif entity == "posts":
-        slug = (body.get("slug") or "").strip().lower() or str(uuid.uuid4())[:8]
+        slug = keys["slug"].lower() or str(uuid.uuid4())[:8]
         err = _validate_slug(slug, "slug", RESERVED_POST_SLUGS)
         if err:
             return None, respond(400, {"error": err})
-        item.update(id=str(uuid.uuid4()), slug=slug, title=body.get("title", ""),
-                    body=sanitize_html(str(body.get("body") or "")))  # sanitize-on-save (ADR-0003 §3)
+        item.update(id=str(uuid.uuid4()), slug=slug, title=texts["title"],
+                    body=sanitize_html(texts["body"]))  # sanitize-on-save (ADR-0003 §3)
     elif entity == "events":
-        item.update(
-            id=str(uuid.uuid4()), title=body.get("title", ""), event_date=body.get("event_date", ""),
-            venue=body.get("venue", ""), location=body.get("location", ""),
-        )
+        item.update(id=str(uuid.uuid4()), **texts)
     else:  # media
-        s3_key = (body.get("s3_key") or "").strip()
+        s3_key = keys["s3_key"]
         if not s3_key:
             return None, respond(400, {"error": "s3_key is required. Upload via POST /upload-url first."})
         if not s3_key.startswith(f"{tenant_slug}/{site_id}/"):
@@ -235,7 +271,7 @@ def _new_item(store, tenant_slug: str, site_id: str, entity: str, body: dict, s3
             size = s3.head_object(Bucket=S3_MEDIA_BUCKET, Key=s3_key).get("ContentLength", 0) or 0
         except ClientError:
             return None, respond(404, {"error": "S3 object not found. Upload via POST /upload-url first."})
-        item.update(id=str(uuid.uuid4()), s3_key=s3_key, caption=body.get("caption", ""), size_bytes=int(size))
+        item.update(id=str(uuid.uuid4()), s3_key=s3_key, caption=texts["caption"], size_bytes=int(size))
         _apply_fields(item, body, ("sort_order",))
     return item, None
 
@@ -326,13 +362,16 @@ def content_handler(ctx: RequestContext) -> dict:
     if expected is not None and expected != item.get("updated_at"):
         # Fast path; the conditional write below is what makes this safe under a race.
         return _page_conflict(item)
-    if entity == "posts" and "slug" in body:
-        slug = (body["slug"] or "").strip().lower()
-        err = _validate_slug(slug, "slug", RESERVED_POST_SLUGS)
-        if err:
-            return respond(400, {"error": err})
-        item["slug"] = slug
-    _apply_fields(item, body, updatable)
+    try:
+        if entity == "posts" and "slug" in body:
+            slug = _key_field(body, "slug").lower()
+            err = _validate_slug(slug, "slug", RESERVED_POST_SLUGS)
+            if err:
+                return respond(400, {"error": err})
+            item["slug"] = slug
+        _apply_fields(item, body, updatable)
+    except DocValidationError as e:  # T-59a F-4
+        return respond(400, {"error": e.message, "path": e.path})
     if entity == "pages":
         err = _apply_seo(store, tenant_slug, site_id, item, body)
         if err:

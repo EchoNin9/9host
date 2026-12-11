@@ -19,7 +19,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from blocks import DocValidationError
-from blocks.core import RenderContext, link, resolve_href
+from blocks.core import BIDI_C1_RE, RenderContext, link, resolve_href
 from templates.chrome import ChromeLink
 
 MAX_NAV_ITEMS = 12
@@ -140,6 +140,33 @@ def validate_nav(value, path: str = "nav") -> dict:
     if nav_size(out) > MAX_NAV_BYTES:
         _fail(path, "larger than 16 KB")
     return out
+
+
+def reject_save_controls(value, path: str = "nav") -> None:
+    """Save-only check (T-59a F-6), run on the request value once ``validate_nav`` has accepted it:
+    a label (after collapsing spaces, since U+0085 is also whitespace) or link string carrying a C1
+    or bidi control (``core.BIDI_C1``) raises DocValidationError. ``validate_nav`` does not reject
+    these, because it runs again at render (``stored_nav``) and a stored menu must not turn into the
+    auto-nav; ``core.link`` strips them from link strings, so they are checked here on the raw value."""
+    for i, item in enumerate(value.get("items") or ()):
+        _reject_item_controls(item, f"{path}.items[{i}]")
+
+
+def _reject_item_controls(item: Mapping, path: str) -> None:
+    def label(v, p):
+        if isinstance(v, str) and BIDI_C1_RE.search(" ".join(v.split())):
+            _fail(p, "must not contain control characters")
+
+    if item.get("children") is not None:  # same order as validate_nav: label, then children
+        label(item.get("label"), f"{path}.label")
+        for i, child in enumerate(item["children"]):
+            _reject_item_controls(child, f"{path}.children[{i}]")
+        return
+    lk = item.get("link")
+    for key, v in (lk.items() if isinstance(lk, Mapping) else ()):
+        if isinstance(v, str) and BIDI_C1_RE.search(v):
+            _fail(f"{path}.link.{key}", "must not contain control characters")
+    label(item.get("label"), f"{path}.label")
 
 
 # --- resolution ------------------------------------------------------------------------------

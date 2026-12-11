@@ -41,7 +41,7 @@ const RADIUS: Record<string, string> = { none: "0", sm: "4px", md: "8px", lg: "1
 const SPACING: Record<string, string> = { compact: "0.75rem", normal: "1rem", relaxed: "1.375rem" }
 const STYLE_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
 const HEX_RE = /^#([0-9a-fA-F]{3,8})$/
-const TOKEN_FONT_RE = /^[A-Za-z0-9 ,'-]{1,100}$/ // base_layout._FONT_RE
+const TOKEN_FONT_RE = /^(?=.{1,100}$)(?:[A-Za-z0-9 ,-]|'[A-Za-z0-9 ,-]+')+$/ // base_layout._FONT_RE (T-59a F-7)
 const LEGACY_COLOR_KEYS = { primary: "primary_color", bg: "background_color", text: "text_color" } as const
 
 interface CatalogFont {

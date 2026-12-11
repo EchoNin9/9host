@@ -4,6 +4,8 @@
  * validators (api/site_nav.validate_nav, api/site_chrome.validate_site_header / _footer, spawned
  * once). The client checks (navErrors, headerErrors, footerErrors) must agree with Python on
  * accept / reject and on the first failing path; every editor operation must yield a valid menu.
+ * A menu goes through the site PUT's save path: validate_nav, then site_nav.reject_save_controls
+ * (T-59a F-6: C1 and bidi controls are rejected on save only, never at render).
  */
 import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
@@ -39,9 +41,13 @@ const API_DIR = path.resolve(import.meta.dirname, "../../../api")
 const PY_SCRIPT = `
 import json, sys
 from blocks import DocValidationError
-from site_nav import validate_nav
+from site_nav import reject_save_controls, validate_nav
 from site_chrome import validate_site_header, validate_site_footer
-V = {"nav": validate_nav, "header": validate_site_header, "footer": validate_site_footer}
+def save_nav(value, key):
+    out = validate_nav(value, key)
+    reject_save_controls(value, key)
+    return out
+V = {"nav": save_nav, "header": validate_site_header, "footer": validate_site_footer}
 out = []
 for key, value in json.load(sys.stdin):
     try:
@@ -151,6 +157,16 @@ const navCases: MenuState[] = [
   fromNav({ items: [{ label: "a\u001cb\u0085c", link: page("x") }] }),
   fromNav({ items: [{ label: "\ufeff", link: page("x") }] }),
   fromNav({ items: [{ label: "a\u007fb", link: page("x") }] }),
+  // T-59a F-6: C1 and bidi controls are rejected on save; RTL marks, ZWJ and U+0085 (whitespace) are not
+  fromNav({ items: [{ label: "A\u202eB", link: page("x") }] }),
+  fromNav({ items: [{ label: "a\u009bb", link: page("x") }] }),
+  fromNav({ items: [{ label: "a\u0080", link: page("x") }] }),
+  fromNav({ items: [{ label: "G\u2066", children: [] }] }),
+  fromNav({ items: [{ label: "G", children: [{ label: "c\u202a", link: page("x") }] }] }),
+  fromNav({ items: [{ label: "X", link: { kind: "external", url: "https://a.example/\u202e" } }] }),
+  fromNav({ items: [{ label: "X", link: { kind: "page", path: "about\u202e" } }] }),
+  fromNav({ items: [{ label: "\u05e9\u05dc\u05d5\u05dd\u200f \u200e\u061c\u200d\u200c\u00ad", link: page("x") }] }),
+  fromNav({ items: [{ label: "a\u0085\u0085b", link: page("x") }] }),
   fromNav({ items: Array.from({ length: 13 }, (_, i) => ({ link: page(`t${i}`) })) }),
   fromNav({ items: [{ label: "G", children: Array.from({ length: 9 }, (_, i) => ({ link: page(`c${i}`) })) }] }),
   fromNav({
@@ -196,6 +212,11 @@ const footerCases: FooterOverride[] = [
   { social: [social("instagram", "https://a.example"), social("instagram", "https://b.example")] },
   { social: [social("myspace", "https://myspace.com/x")] },
   { social: SOCIAL_NETWORKS.map((n) => social(n.key, n.key === "email" ? "mailto:a@b.example" : `https://x.example/${n.key}`)) },
+  { links: [{ label: "Pri\u202evacy\u009b", link: page("privacy") }] }, // core.text strips them (T-59a F-6)
+  { links: [{ label: "Shop", link: { kind: "external", url: "https://shop.example/\u202e" } }] },
+  { links: [{ label: "About", link: { kind: "page", path: "about\u202e\u0001" } }] },
+  { social: [social("github", "https://github.com/\u202eacme\u0001")] },
+  { social: [social("github", "https://github.com/\u0085acme")] },
 ]
 
 describe("client validation agrees with Python", () => {

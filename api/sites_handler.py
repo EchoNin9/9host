@@ -38,7 +38,7 @@ from publish_handler import (
 )
 from request_context import RequestContext, respond
 from site_chrome import MAX_SITE_SETTINGS_BYTES, settings_size, validate_site_footer, validate_site_header
-from site_nav import validate_nav
+from site_nav import reject_save_controls, validate_nav
 from site_compiler import chrome_preview, renderer_slug
 from reserved_slugs import is_reserved_slug, reserved_slug_error
 from site_style import validate_style
@@ -134,6 +134,8 @@ def _validated_chrome(store, tenant_slug: str, site_id: str, key: str, value) ->
     """Sparse header/footer or the menu from a request (DocValidationError on bad input). Footer and
     menu links to the site's own host become internal links, as for page docs (ADR-0004 §3.1, §4)."""
     out = _CHROME_VALIDATORS[key](value, key)
+    if key == "nav":  # save-only (T-59a F-6); validate_nav itself runs again at render
+        reject_save_controls(value, key)
     if (key == "footer" and (out.get("links") or out.get("columns"))) or (key == "nav" and out["items"]):
         page_paths = public_page_paths(store.list_content(tenant_slug, site_id, "PAGE"))
         out = normalize_own_links(out, _own_hosts(store, tenant_slug, site_id), page_paths)

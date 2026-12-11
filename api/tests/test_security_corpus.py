@@ -686,17 +686,17 @@ def test_canvas_css_endpoint_rejects_bad_versions_without_reflecting(version):
     assert version.strip() not in resp["body"] or version.strip().isdigit()
 
 
-@pytest.mark.xfail(strict=True, reason="T-59 finding F-3: '²'.isdigit() is True but int('²') raises, so a "
-                   "non-ASCII digit gives an unhandled 500 instead of 400 (no reflection)")
 def test_canvas_css_endpoint_rejects_non_ascii_digits():
+    """T-59 finding F-3 (fixed in T-59a): '²'.isdigit() is True but int('²') raises; now a 400."""
     assert _css_get({"version": "²"})["statusCode"] == 400
 
 
 # --- non-string values stored by create paths can't break the render ----------------------------------
 
-@pytest.mark.xfail(strict=True, reason="T-59 finding F-4: media/page create paths keep non-string caption/title; "
-                   "render_doc then raises (the tenant can only break publishing of their own site)")
 def test_non_string_media_caption_does_not_crash_render():
+    """T-59 finding F-4 (fixed in T-59a): a stored non-string caption renders as "", the image still shows."""
     ctx = RenderContext.build(tenant_slug="acme", site_id="s1",
                               media=[{"id": "m1", "s3_key": "acme/s1/a.jpg", "caption": {"x": 1}}])
-    render_doc({"schema": 1, "content": [_block("Image", image={"media_id": "m1"})]}, ctx)
+    out = render_doc({"schema": 1, "content": [_block("Image", image={"media_id": "m1"})]}, ctx)
+    assert "<img" in out
+    assert "{'x': 1}" not in out and "{&#39;x&#39;: 1}" not in out
