@@ -618,17 +618,19 @@ locals {
         "EXTRA_STYLE_HOSTS", join(" ", p.extra_style_hosts)),
       "EXTRA_FONT_HOSTS", join(" ", p.extra_font_hosts)))])
     } },
+    # PR-B (JIN-141, plan §4 Phase 2): sites, /preview* and landing enforce the same values they
+    # served as Report-Only after PR-A. Break-glass: docs/runbooks/csp-break-glass.md.
     {
       site = {
-        mode  = "report_only"
+        mode  = "enforce"
         value = join("; ", [for d in local.csp_site_template : replace(d, "SCRIPT_SRC", "'none'")])
       }
       site_preview = {
-        mode  = "report_only"
+        mode  = "enforce"
         value = join("; ", [for d in local.csp_site_template : replace(d, "SCRIPT_SRC", local.csp_preview_script_hash)])
       }
       landing = {
-        mode  = "report_only"
+        mode  = "enforce"
         value = join("; ", local.csp_landing_template)
       }
     },
