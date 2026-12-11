@@ -69,7 +69,7 @@ export function OverrideMark({
         type="button"
         disabled={disabled}
         onClick={onReset}
-        aria-label={`Use the template default for ${name}`}
+        aria-label={`Use template default${templateLabel ? ` (${templateLabel})` : ""} for ${name}`}
         className="text-muted-foreground underline underline-offset-2 hover:text-foreground disabled:opacity-50"
       >
         Use template default{templateLabel ? ` (${templateLabel})` : ""}

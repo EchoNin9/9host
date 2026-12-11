@@ -378,7 +378,9 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
       // Until the site exists nothing was made, so a new attempt starts from the current choices.
       const previous = progress?.site ? progress : null
       const result = await runSetup(api, plan(), previous, { upload: (siteId) => uploadPlaceholder(api, siteId), onProgress: setProgress })
-      if (result.site && !hasFailures(result) && !result.mediaFailed) openEditor(result)
+      // Straight to the editor only when everything was set up; otherwise the result screen says what wasn't.
+      if (result.site && !hasFailures(result) && !result.mediaFailed && !result.pages.some((pg) => pg.state === "skipped"))
+        openEditor(result)
     } finally {
       setBusy(false)
     }
@@ -488,7 +490,9 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
         ) : templates.length === 0 ? (
           <Notice tone="warning">No templates are available. Ask your platform admin to add one.</Notice>
         ) : (
-          <ul role="radiogroup" aria-labelledby={headingId} className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          // A radiogroup can't own <li>s (T-60, axe listitem): the group wraps a plain list of cards.
+          <div role="radiogroup" aria-labelledby={headingId}>
+          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {templates.map((t) => (
               <ChoiceCard
                 key={t.slug}
@@ -516,6 +520,7 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
               </ChoiceCard>
             ))}
           </ul>
+          </div>
         )}
       </section>
     )
@@ -596,7 +601,8 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
           <h3 id={`${uid}-home`} className="text-sm font-medium text-foreground">
             Home page
           </h3>
-          <ul role="radiogroup" aria-labelledby={`${uid}-home`} className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          <div role="radiogroup" aria-labelledby={`${uid}-home`}>
+          <ul className="grid grid-cols-2 gap-4 md:grid-cols-4">
             {HOME_LAYOUTS.map((l) => card(l, "radio", homeId === l.id, () => setHomeId(l.id), `${uid}-home-layout`))}
             <ChoiceCard
               type="radio"
@@ -612,6 +618,7 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
               </span>
             </ChoiceCard>
           </ul>
+          </div>
         </div>
         <div className="grid gap-3">
           <h3 id={`${uid}-more`} className="text-sm font-medium text-foreground">
@@ -640,14 +647,27 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
     )
   } else {
     const failed = progress && hasFailures(progress)
+    const skipped = !!progress?.pages.some((pg) => pg.state === "skipped")
     body = (
       <section aria-labelledby={headingId} className="grid max-w-2xl gap-5">
         {heading(
-          siteCreated ? (failed ? "Your site is created, but some parts are missing" : "Your site is ready") : "Ready to create",
           siteCreated
-            ? failed
-              ? "Here is what was and wasn't set up. Retry the missing parts, or carry on and add them yourself later."
-              : "Everything is set up as a draft. Nothing is published until you publish it."
+            ? busy
+              ? "Setting up your site…"
+              : failed
+                ? "Your site is created, but some parts are missing"
+                : skipped
+                  ? "Your site is ready, without some starter pages"
+                  : "Your site is ready"
+            : "Ready to create",
+          siteCreated
+            ? busy
+              ? "Adding your style, sample images and starter pages. Keep this page open until it finishes."
+              : failed
+                ? "Here is what was and wasn't set up. Retry the missing parts, or carry on and add them yourself later."
+                : skipped
+                  ? "The template version this site uses doesn't include every block those pages use, so they weren't added. Add pages from the editor instead."
+                  : "Everything is set up as a draft. Nothing is published until you publish it."
             : "Check your choices. The site and its pages are created as drafts; nothing is published."
         )}
         {progress?.siteError && (
@@ -677,14 +697,15 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
               ],
               ["Starter pages", layouts.length ? layouts.map((l) => (l.category === "home" ? `Home (${l.name})` : l.name)).join(", ") : "None", 3],
             ].map(([label, value, i]) => (
-              <div key={label as string} className="flex items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">{label}</dt>
-                  <dd className="text-sm break-words text-foreground">{value}</dd>
-                </div>
-                <Button variant="ghost" size="sm" className="shrink-0" onClick={() => go(i as number)} disabled={busy} aria-label={`Change ${String(label).toLowerCase()}`}>
-                  Change
-                </Button>
+              // dt and dd only inside each row (T-60, axe definition-list): the button sits in its own dd.
+              <div key={label as string} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3">
+                <dt className="col-start-1 text-xs text-muted-foreground">{label}</dt>
+                <dd className="col-start-1 text-sm break-words text-foreground">{value}</dd>
+                <dd className="col-start-2 row-span-2 row-start-1">
+                  <Button variant="ghost" size="sm" onClick={() => go(i as number)} disabled={busy} aria-label={`Change ${String(label).toLowerCase()}`}>
+                    Change
+                  </Button>
+                </dd>
               </div>
             ))}
           </dl>

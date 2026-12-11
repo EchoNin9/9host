@@ -72,10 +72,10 @@ function TenantSwitcher() {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              aria-label={`Current tenant ${name}. Switch tenant`}
               className="data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:p-0!"
             >
               <SwitcherLabel name={name} slug={tenantSlug} />
+              <span className="sr-only">Switch tenant</span>
               <ChevronsUpDown className="size-4 text-muted-foreground" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>

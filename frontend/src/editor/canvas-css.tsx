@@ -5,6 +5,27 @@ import type { SectionFonts } from "./section-fonts"
 const NO_SECTION_FONTS: SectionFonts = { heading: [], body: [] }
 
 /**
+ * Puck copies the admin app's stylesheets into the canvas iframe, so the admin's base layer
+ * (`body { font-size: var(--text-sm) }`, Tailwind's html font and line-height) would apply to the
+ * blocks, which then render at 14px instead of the published 16px (T-60). This puts those back to
+ * the browser defaults a published page starts from. It is unlayered, so it beats the admin's
+ * `@layer base`, and it goes in before the template stylesheet, so any template body/html rule wins.
+ */
+export const CANVAS_RESET_CSS =
+  "html{font-family:initial;line-height:normal;-webkit-text-size-adjust:auto;tab-size:8}body{font-size:medium;line-height:normal}"
+
+/**
+ * Python butts adjacent full-width sections together with sibling selectors (css_modules.py:
+ * `.b-section--w-full + .b-section--w-full`, `.b-section--w-full:has(+ .b-section--w-full)`). Puck
+ * wraps each canvas block in div[data-puck-component], so those never match there and the canvas
+ * showed a gap the published page doesn't have (T-60). Same rules, through the wrappers; their
+ * specificity beats the section margins wherever they sit.
+ */
+export const CANVAS_WRAPPER_CSS =
+  "[data-puck-component]:has(>.b-section--w-full)+[data-puck-component]>.b-section--w-full{margin-top:0}" +
+  "[data-puck-component]:has(>.b-section--w-full):has(+[data-puck-component]>.b-section--w-full)>.b-section--w-full{margin-bottom:0}"
+
+/**
  * Adds the template stylesheet to the Puck canvas iframe, then (once it has loaded, so the template's
  * --template-primary/bg/text are readable) one <style> with what Python appends to style.css: the
  * @font-face rules, derived colours, Site style and section font rules (ADR-0004 §1.2, §2.4, §5.4).
@@ -22,6 +43,10 @@ export function CanvasCss({ doc, href, colors, sections = NO_SECTION_FONTS, chil
   const [loadedCss, setLoadedCss] = useState<{ doc: Document; href: string; defaults: Record<string, string> } | null>(null)
   useEffect(() => {
     if (!doc) return
+    const reset = doc.createElement("style")
+    reset.setAttribute("data-canvas-reset", "")
+    reset.textContent = CANVAS_RESET_CSS + CANVAS_WRAPPER_CSS
+    doc.head.appendChild(reset)
     const link = doc.createElement("link")
     link.rel = "stylesheet"
     link.href = href
@@ -31,6 +56,7 @@ export function CanvasCss({ doc, href, colors, sections = NO_SECTION_FONTS, chil
     return () => {
       link.removeEventListener("load", onLoad)
       link.remove()
+      reset.remove()
     }
   }, [doc, href])
   const current = loadedCss && loadedCss.doc === doc && loadedCss.href === href ? loadedCss.defaults : null
