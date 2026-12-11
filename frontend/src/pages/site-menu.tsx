@@ -294,7 +294,7 @@ function MenuRow(p: RowProps) {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <p className="flex min-w-0 flex-wrap items-center gap-x-2">
                 <span className="truncate">{group ? `Dropdown · ${item.children!.length} of ${NAV_LIMITS.children} items` : describeLink(item.link)}</span>
-                {optional && !item.label.trim() && <span className="text-muted-foreground/80">· name follows the page</span>}
+                {optional && !item.label.trim() && <span>· name follows the page</span>}
               </p>
               {!group && newTab}
             </div>

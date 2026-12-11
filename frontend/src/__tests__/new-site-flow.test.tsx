@@ -365,3 +365,61 @@ describe("starter pages", () => {
     }
   })
 })
+
+describe("T-60: result screen", () => {
+  it("stays on the result screen and explains when starter pages were skipped (no silent jump to the editor)", async () => {
+    const { api } = fakeApi((c) =>
+      c.path === "/api/tenant/sites" && c.method === "POST"
+        ? { ok: true, status: 201, data: { site: { id: "s1", name: "x", slug: "x", status: "draft", allowed_blocks: { Hero: true, RichText: true } } } }
+        : undefined
+    )
+    const { router } = renderFlow(api)
+    await walkToReview()
+    fireEvent.click(screen.getByRole("button", { name: "Create site" }))
+    expect(await screen.findByRole("button", { name: "Open the editor" })).toBeTruthy()
+    expect(router.state.location.pathname).toBe("/acme/sites")
+    expect(screen.getByRole("heading", { name: "Your site is ready, without some starter pages" })).toBeTruthy()
+    expect(screen.getByText(/doesn.t include every block those pages use/)).toBeTruthy()
+  })
+
+  it("says it is still setting up while pages are being created", async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((r) => (release = r))
+    const { api } = fakeApi()
+    const request = api.request as unknown as ReturnType<typeof vi.fn>
+    const inner = request.getMockImplementation() as (path: string, opts?: { method?: string }) => Promise<unknown>
+    request.mockImplementation(async (path: string, opts: { method?: string } = {}) => {
+      if (path.endsWith("/pages") && opts.method === "POST") await gate
+      return inner(path, opts)
+    })
+    renderFlow(api)
+    await walkToReview()
+    fireEvent.click(screen.getByRole("button", { name: "Create site" }))
+    expect(await screen.findByRole("heading", { name: "Setting up your site…" })).toBeTruthy()
+    expect(screen.queryByRole("heading", { name: /^Your site is ready/ })).toBeNull()
+    release()
+  })
+
+  it("choice grids and the review list use valid list markup (no li under a radiogroup, dl holds dt/dd groups)", async () => {
+    const { api } = fakeApi()
+    const { container } = { container: document.body }
+    renderFlow(api)
+    await fillName()
+    fireEvent.click(nextBtn())
+    await screen.findByRole("radio", { name: "Band template" })
+    for (const g of container.querySelectorAll('[role="radiogroup"]')) expect(g.querySelector(":scope > li")).toBeNull()
+    fireEvent.click(screen.getByRole("radio", { name: "Band template" }))
+    fireEvent.click(nextBtn())
+    fireEvent.click(screen.getByRole("button", { name: "Skip, use template defaults" }))
+    await screen.findByRole("heading", { name: "Starter pages" })
+    for (const g of container.querySelectorAll('[role="radiogroup"]')) expect(g.querySelector(":scope > li")).toBeNull()
+    fireEvent.click(nextBtn())
+    await screen.findByRole("heading", { name: "Ready to create" })
+    const dl = container.querySelector("dl")!
+    for (const child of dl.children) {
+      expect(child.tagName).toBe("DIV")
+      for (const c of child.children) expect(["DT", "DD"]).toContain(c.tagName)
+    }
+    expect(screen.getByRole("button", { name: "Change template" })).toBeTruthy()
+  })
+})
