@@ -328,6 +328,10 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
     text_files: dict[str, str] = {}
     if chrome:
         css_features.add("chrome")
+    # T-60d (K3, K9, and K4's visually-hidden h1): only behind the ADR-0004 opt-in triggers, so a site
+    # that has not opted in stays byte-identical. Legacy chrome already has its <h1 class="site-title">.
+    if style is not None or chrome or "sections" in css_features:
+        css_features.add("a11y")
     # Schema-2 tokens (ADR-0004 §1.5, T-47): catalogue-key font tokens leave item 3 for item 4,
     # which also carries the token-driven rule sets and the renderer's tokens_v2_css().
     tokens_schema = template.get("tokens_schema") if use_blocks else None

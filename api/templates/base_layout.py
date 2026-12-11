@@ -294,6 +294,33 @@ def _list_or(items: str, empty: str) -> str:
     return items or empty
 
 
+def _page_title(text: str, chrome) -> str:
+    """The page title: ``<h2>`` under legacy chrome's ``<h1 class="site-title">`` (frozen), ``<h1>`` on
+    chrome v2, whose site title is a ``<span>`` (ADR-0004 §3.2; T-60d K4: one h1 per page)."""
+    tag = "h2" if chrome is None else "h1"
+    return f'<{tag} class="page-title">{escape_html(text)}</{tag}>'
+
+
+_FIRST_HEADING_RE = re.compile(r"<h([1-6])\b[^>]*>")
+_HERO_H2 = '<h2 class="b-hero__heading">'
+
+
+def one_h1(main_html: str, site_name: str) -> str:
+    """A chrome v2 home page's main content with exactly one leading ``<h1>`` (T-60d K4). Home pages have
+    no page title, so the first heading becomes the h1 when it is a Hero heading (escaped text, so its
+    ``</h2>`` is the next one); an authored leading ``<h1>`` is kept; otherwise a visually hidden h1
+    with the site name comes first (``.visually-hidden``, ``a11y`` CSS module). Headings that follow
+    keep their levels, so none is skipped."""
+    m = _FIRST_HEADING_RE.search(main_html)
+    if m and m.group(1) == "1":
+        return main_html
+    if m and m.group(0) == _HERO_H2:
+        end = main_html.index("</h2>", m.end())
+        return (main_html[:m.start()] + '<h1 class="b-hero__heading">' + main_html[m.end():end] + "</h1>"
+                + main_html[end + len("</h2>"):])
+    return f'<h1 class="visually-hidden">{escape_html(site_name)}</h1>\n    {main_html}'
+
+
 class TemplateRenderer(ABC):
     """
     Base class for template-specific HTML/CSS rendering.
@@ -412,10 +439,10 @@ class TemplateRenderer(ABC):
         return f"""  <footer class="site-footer">&copy; {year}{escape_html(site_name)}</footer>
 </div>"""
 
-    def html_hero(self, site_name: str) -> str:
-        """Generate hero section for index page."""
+    def html_hero(self, site_name: str, tag: str = "h2") -> str:
+        """Generate hero section for index page (``tag``: h1 on chrome v2, T-60d)."""
         return f"""  <section class="hero">
-    <h2 class="hero-title">{escape_html(site_name)}</h2>
+    <{tag} class="hero-title">{escape_html(site_name)}</{tag}>
     <p class="hero-subtitle">Welcome to {escape_html(site_name)}</p>
   </section>"""
 
@@ -445,7 +472,7 @@ class TemplateRenderer(ABC):
         if chrome is not None:  # chrome v2; None keeps the legacy markup byte-identical
             parts = [self.html_header_v2(chrome, site_name, branding, media_base, base_path)]
             if hero:
-                parts.append(self.html_hero(site_name))
+                parts.append(self.html_hero(site_name, "h1"))
             parts.append(f'  <main class="main-content" id="main">\n{main}\n  </main>')
             parts.append(self.html_footer_v2(chrome, site_name))
             return _document(head, "\n".join(parts))
@@ -512,7 +539,7 @@ class TemplateRenderer(ABC):
         rich-text body (sanitized) under the page title. ``seo``, ``canonical``: see html_head."""
         if main_html is None:
             main_html = legacy_content_html(body, tenant_slug, site_id, media_base)
-        main = f'    <h2 class="page-title">{escape_html(title or path)}</h2>\n    {main_html}'
+        main = f'    {_page_title(title or path, chrome)}\n    {main_html}'
         return self._chrome(title or path, site_name, branding, media_base, nav, base_path, main,
                             meta_description, meta_image, chrome=chrome, seo=seo, canonical=canonical)
 
@@ -531,6 +558,8 @@ class TemplateRenderer(ABC):
     ) -> str:
         """Render index.html from the home page: the reserved `_home` block doc or the page the site's
         ``home_page`` names (T-56); replaces render_index's hero + nav list. ``seo``: see html_head."""
+        if chrome is not None:
+            main_html = one_h1(main_html, site_name)
         return self._chrome(site_name, site_name, branding, media_base, nav, base_path, f"    {main_html}",
                             meta_description, meta_image, chrome=chrome, seo=seo)
 
@@ -603,7 +632,7 @@ class TemplateRenderer(ABC):
             for p in posts
         )
         items = _list_or(items, "    <li>No posts yet.</li>\n")
-        main = f'    <h2 class="page-title">Blog</h2>\n    <ul class="posts-list">\n{items}    </ul>'
+        main = f'    {_page_title("Blog", chrome)}\n    <ul class="posts-list">\n{items}    </ul>'
         return self._chrome("Blog", site_name, branding, media_base, nav, base_path, main, chrome=chrome)
 
     def render_post_detail(
@@ -628,7 +657,7 @@ class TemplateRenderer(ABC):
         meta_desc = post.get("excerpt") or _plain_text(sanitize_html(body))
         meta_img = media_url(post.get("featured_image_s3_key", ""), media_base) if post.get("featured_image_s3_key") else ""
         main = (
-            f'    <h2 class="page-title">{escape_html(post.get("title", ""))}</h2>\n'
+            f'    {_page_title(post.get("title", ""), chrome)}\n'
             f'    <div class="content post-body">{sanitize_html(body_rewritten)}</div>'
         )
         return self._chrome(post.get("title", ""), site_name, branding, media_base, nav, base_path, main,
@@ -652,7 +681,7 @@ class TemplateRenderer(ABC):
             for e in events
         )
         items = _list_or(items, "    <li>No events yet.</li>\n")
-        main = f'    <h2 class="page-title">Events</h2>\n    <ul class="events-list">\n{items}    </ul>'
+        main = f'    {_page_title("Events", chrome)}\n    <ul class="events-list">\n{items}    </ul>'
         return self._chrome("Events", site_name, branding, media_base, nav, base_path, main, chrome=chrome)
 
     def render_gallery(
@@ -672,7 +701,7 @@ class TemplateRenderer(ABC):
             for m in media
         )
         items = _list_or(items, "    <p>No media yet.</p>\n")
-        main = f'    <h2 class="page-title">Gallery</h2>\n    <div class="media-gallery">\n{items}    </div>'
+        main = f'    {_page_title("Gallery", chrome)}\n    <div class="media-gallery">\n{items}    </div>'
         return self._chrome("Gallery", site_name, branding, media_base, nav, base_path, main, chrome=chrome)
 
     def render_404(
@@ -687,7 +716,7 @@ class TemplateRenderer(ABC):
         """Render template-aware 404 page (Task 1.127)."""
         sb = base_path.rstrip("/")
         main = (
-            '    <h2 class="page-title">Page not found</h2>\n'
+            f'    {_page_title("Page not found", chrome)}\n'
             '    <p>The page you requested could not be found.</p>\n'
             f'    <p><a href="{sb}/">Return to home</a></p>'
         )
