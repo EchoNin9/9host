@@ -53,6 +53,10 @@ class BusinessGenericRenderer(TemplateRenderer):
         "heading": "#1e3a5f",
     }
 
+    def primary_ink_css(self, eff: dict) -> str:
+        """T-60a: hover colours on the header surface and the posts list."""
+        return ".site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n"
+
     def palette_css(self) -> str:
         """ADR-0004 §1.2 audit: the blockquote, gallery caption and footer literals follow the site
         palette. Kept: the hero gradient with #fff text (self-contained), the primary-derived

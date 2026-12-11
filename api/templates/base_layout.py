@@ -568,6 +568,12 @@ class TemplateRenderer(ABC):
         (ADR-0004 §1.2). Emitted only when site style sets ``bg`` or ``text``."""
         return ""
 
+    def primary_ink_css(self, eff: dict) -> str:
+        """This template's own primary-as-text rules re-pointed to --brand-primary-ink (T-60a, ADR-0004
+        §1.2), plus anything on a fixed background the template keeps (``eff``: the effective primary,
+        bg and text). Emitted after the shared PRIMARY_INK_RULES only when site style sets a colour."""
+        return ""
+
     def tokens_v2_css(self) -> str:
         """Rule sets re-expressing this template's hard-coded fonts, radii, spacing and accent
         decorations as the token variables (ADR-0004 §1.5), each with the renderer's own literal as

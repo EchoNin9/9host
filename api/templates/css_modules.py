@@ -88,7 +88,9 @@ SECTIONS_CSS = """
 """
 
 # Chrome v2 (T-43): layout only. Colours, fonts and sizes still come from each template's own
-# .site-header / .site-title / .site-nav / .site-footer rules, which this module layers on.
+# .site-header / .site-title / .site-nav / .site-footer rules, which this module layers on. The current
+# nav item and its group's summary read --brand-primary-ink (T-60a): raw primary fails as text with a
+# light primary, and derived_colors_css is always emitted with this module.
 CHROME_CSS = """
 /* Chrome v2: header and footer (ADR-0004 §3) */
 .skip-link { position: absolute; left: 1rem; top: -100px; z-index: 100; padding: 0.5rem 1rem;
@@ -99,7 +101,7 @@ CHROME_CSS = """
 .site-brand:hover { text-decoration: none; }
 .site-header .site-title { margin: 0; }
 .site-nav ul { margin: 0; padding: 0; list-style: none; }
-.site-nav [aria-current="page"], .site-menu__nav [aria-current="page"] { color: var(--brand-primary, var(--template-primary)); }
+.site-nav [aria-current="page"], .site-menu__nav [aria-current="page"] { color: var(--brand-primary-ink); }
 .site-header--classic { justify-content: space-between; }
 .site-header--centered { flex-direction: column; justify-content: center; text-align: center; }
 .site-header--centered .site-nav ul { justify-content: center; }
@@ -155,7 +157,7 @@ html:has(.site-header--sticky) { scroll-padding-top: 5rem; }
 .site-nav__group > details > summary::after { content: ""; width: 0.35em; height: 0.35em; border: solid currentColor;
   border-width: 0 2px 2px 0; transform: translateY(-25%) rotate(45deg); }
 .site-nav__group > details[open] > summary::after { transform: translateY(25%) rotate(-135deg); }
-.site-nav__group:has([aria-current="page"]) > details > summary { color: var(--brand-primary, var(--template-primary)); }
+.site-nav__group:has([aria-current="page"]) > details > summary { color: var(--brand-primary-ink); }
 .site-nav .site-nav__group ul { position: absolute; left: 0; top: calc(100% + 0.5rem); z-index: 60; min-width: 12rem;
   display: flex; flex-direction: column; flex-wrap: nowrap; gap: 0.5rem; margin: 0; padding: 0.75rem 1rem;
   list-style: none; text-align: left; background: var(--brand-bg, var(--template-surface, var(--template-bg, #fff)));

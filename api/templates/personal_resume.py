@@ -56,6 +56,10 @@ class PersonalResumeRenderer(TemplateRenderer):
         "heading": "#0f172a",
     }
 
+    def primary_ink_css(self, eff: dict) -> str:
+        """T-60a: the nav hover (on the tint) and the posts list links."""
+        return ".site-nav a:hover,.posts-list a{color:var(--brand-primary-ink)}\n"
+
     def palette_css(self) -> str:
         """ADR-0004 §1.2 audit: the --template-accent-light nav-hover and blockquote background
         becomes the derived tint. Kept: the black-on-white @media print rules and a shadow."""

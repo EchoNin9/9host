@@ -379,8 +379,8 @@ def _alt_cta_colour(css):
         for sel in (s.strip() for s in sels.split(",")):
             if "b-button" not in sel:
                 continue
-            if " " in sel:  # descendant rules: only section / CTA-tone contexts, absent here
-                assert sel.split()[0].startswith((".b-section--", ".b-cta--")), sel
+            if " " in sel:  # descendant rules: only section / CTA-tone / prose contexts, absent here
+                assert sel.split()[0].startswith((".b-section--", ".b-cta--", ".content")), sel
                 continue
             m = _compound(sel)
             if m and m[0] and (best is None or (m[1], order) >= best[:2]):
@@ -397,9 +397,10 @@ def test_alt_cta_keeps_its_colour_with_site_primary(button):
     css = compile_site(_variant_site("business-generic", home, style=style)).files["style.css"].decode()
     _, _, colour, sel = _alt_cta_colour(css)
     assert "--brand-on-primary" not in colour, sel
-    if button in ("outline", "soft"):  # the button style recolours every button with the readable ink
-        assert colour == "var(--brand-primary-ink)"
-    else:
-        assert (sel, colour) == (".b-button--alt", "var(--brand-primary, var(--template-primary, #2563eb))")
+    # T-60a (K2): with a site colour the transparent alt CTA reads the readable primary ink, not raw
+    # primary (a light primary such as #facc15 would be 1.5:1); outline/soft buttons already did.
+    assert colour == "var(--brand-primary-ink)", sel
+    if button not in ("outline", "soft"):
+        assert sel == ".b-button--alt"
     # The primary CTA still gets the on-primary colour.
     assert ".b-button:not(:where(.b-button--alt)){color:var(--brand-on-primary)}" in css

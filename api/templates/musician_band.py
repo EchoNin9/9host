@@ -5,6 +5,7 @@ Dark theme, hero image, tour dates grid. For band/artist sites.
 """
 
 from .base_layout import ACCENT, TemplateRenderer, radius_css, rich_text_content_css, space_css
+from .colors import WHITE, step
 
 _R = "8px"
 
@@ -52,6 +53,32 @@ class MusicianBandRenderer(TemplateRenderer):
         "muted": "#a3a3a3",
         "heading": "#f5f5f5",
     }
+
+    # The header bar keeps its frozen #000 under every palette (palette_css), with #aaa nav links.
+    HEADER_BG = "#000000"
+    HEADER_LINK = "#aaa"
+
+    def primary_ink_css(self, eff: dict) -> str:
+        """T-60a (fix-list K1, K2). Page: the primary page title and hovers read --brand-primary-ink.
+
+        Header: --brand-primary-ink is derived for the page background, so on the #000 bar a light
+        palette's ink (and its dark text, which the dropdown summary and the mobile Menu toggle inherit)
+        would vanish. Colours on the bar come from the bar instead, as ``.site-nav a`` already does:
+        resting text is #aaa, and the current item (and hover) is the primary stepped toward white until
+        it reads on #000 (colors.step). The dropdown panels sit on the page background (chrome module),
+        so their links take the page text colour and the current one keeps the page ink."""
+        bar = step(eff["primary"], [self.HEADER_BG], WHITE)
+        desktop = ".site-header .site-nav"
+        return (
+            ".page-title,.page-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n"
+            f".site-header .site-menu__toggle,{desktop} .site-nav__group > details > summary"
+            f"{{color:{self.HEADER_LINK}}}\n"
+            f'{desktop} > ul > li > a[aria-current="page"],{desktop} > ul > li > a:hover,'
+            f'{desktop} .site-nav__group:has([aria-current="page"]) > details > summary{{color:{bar}}}\n'
+            f"{desktop} .site-nav__group ul a{{color:var(--template-text)}}\n"
+            f'{desktop} .site-nav__group ul a[aria-current="page"],{desktop} .site-nav__group ul a:hover'
+            "{color:var(--brand-primary-ink)}\n"
+        )
 
     def palette_css(self) -> str:
         """ADR-0004 §1.2 audit: text on the page background and on surfaces, the gallery caption
