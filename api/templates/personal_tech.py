@@ -5,6 +5,7 @@ Clean, code-friendly, project cards. For developer/tech portfolios.
 """
 
 from .base_layout import ACCENT, TemplateRenderer, radius_css, rich_text_content_css, space_css
+from .css_modules import A11Y_PROSE_LINKS_CSS
 
 
 _R = "8px"
@@ -64,6 +65,12 @@ class PersonalTechRenderer(TemplateRenderer):
         return (":root{--template-surface-hover:var(--template-surface)}\n"
                 ".hero-title,.page-title,.content h1,.content h2,.content h3,.content h4,"
                 ".events-list li strong{color:var(--template-heading)}\n")
+
+    def module_css(self, key: str) -> str:
+        """T-60d K3: prose links here already carry a non-colour cue (the dashed ``.content a`` border in
+        render_css()), so the ``a11y`` module skips its underline rather than draw a second line."""
+        css = super().module_css(key)
+        return css.replace(A11Y_PROSE_LINKS_CSS, "", 1) if key == "a11y" else css
 
     def render_css(self) -> str:
         return """

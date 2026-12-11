@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (Capper, 2026-12-08), revision 3. Kotter's backend review (JIN-60, 17 points) and Pixel's frontend/design review (JIN-61, 23 points) are folded in. See "Review resolution" and "Lead decisions" at the end.
 - **Amended:** 2026-12-10 (`T-62`, per-section heading/body fonts): §2.4, §5.1, §5.2, §5.4 and §6. See "Lead decisions (Capper, 2026-12-10)".
+- **Amended:** 2026-12-11 (`T-60d`, accessibility fixes for opted-in sites: `a11y` CSS module, one `<h1>` per chrome v2 page). See "Amendment: T-60d" at the end.
 - **Date:** 2026-12-08
 - **Deciders:** Capper (lead), with Kotter (backend) and Pixel (frontend/design). The owner approved the build plan on JIN-36 (revision 2).
 - **Tickets:** `T-40` (this ADR). It is the contract for `T-41`–`T-58`. Where a ticket and this ADR differ, this ADR wins.
@@ -745,3 +746,16 @@ Origin: the owner's request on JIN-53 ("I can't change the font on hero section"
 4. **Font loading** covers section fonts from the docs being compiled: published docs for live, draft docs for draft (§2.4).
 5. **`SCHEMA_VERSION` stays `1`** (§6): the keys are additive and optional. After a rollback, older code's `validate_section` rejects the unknown key, so a block whose `section` sets a font renders unwrapped (all its section settings are lost until the code returns, the existing §5.2 rule), never hidden. Older code also rejects such a doc on save.
 6. **Byte identity:** every existing golden hash is unchanged. New behaviour is covered by the `section_heading_font`, `section_body_font` and `section_fonts_both` block goldens and the `sections--business-generic-section-fonts` golden site.
+
+## Amendment: T-60d accessibility fixes, opted-in sites only (2026-12-11)
+
+Origin: `T-60` fix list items K3, K4 and K9 (JIN-58, ticket JIN-121). Capper's decision on JIN-121: sites that have not opted in stay byte-identical (§0), and the fixes ship only behind the existing triggers. Whether legacy sites also change is an owner decision recorded for `T-61`.
+
+1. **Trigger.** `compile_site` adds a new CSS module, `a11y` (§5.4), when **any** existing opt-in trigger holds: site `style` is present (including `{}`), chrome v2 is active (§3.2), or the `sections` module is used. Otherwise nothing is added.
+2. **K3, prose links.** The module sets `.content a { text-decoration: underline; }` (RichText, FAQ answers, ImageText text, legacy page and post bodies). At (0,1,1) after `render_css()` it beats each template's `a { text-decoration: none }`. Button-styled links keep their own, more specific rules. `personal-tech` overrides `module_css("a11y")` to drop only this rule, because its `.content a` already has a dashed border (a non-colour cue).
+3. **K9, reduced motion.** The module sets `@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }`, after every template's frozen `scroll-behavior: smooth`.
+4. **K4, one `<h1>` per page.** Legacy chrome already has `<h1 class="site-title">`, and its markup is unchanged. On chrome v2, where the title is a `<span>`:
+   - `.page-title` (pages, blog, posts, events, gallery, 404) and the index `.hero-title` render as `<h1>`.
+   - On the home page (no page title), the first heading in `main` becomes the `<h1>` when it is a Hero heading (`<h1 class="b-hero__heading">`). An authored leading `<h1>` is kept. Otherwise a visually hidden `<h1 class="visually-hidden">{site name}</h1>` comes first (the class is in the `a11y` module).
+   - Later headings keep their levels, so none is skipped. Block renderers and their React mirrors are unchanged: the promotion is page-level, and every template sets these classes' size, weight and margin explicitly (with a `*` margin reset), so `<h1>` and `<h2>` render the same.
+5. **Goldens.** Every legacy golden hash is unchanged. The hashes of the 13 opted-in golden sites (`style--*`, `sections--*`, `nav--*`, `edge--fonts-schema-2-two-fonts`, `page-manager--order-home-pointer`) and the chrome v2 and heading-font fixtures were regenerated for this change only.

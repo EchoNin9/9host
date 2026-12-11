@@ -578,7 +578,25 @@ BANNER_CSS = f"""
 }}
 """
 
+# T-60d (T-60 fix list K3, K4, K9). Added by compile_site only behind the ADR-0004 opt-in triggers (site
+# ``style`` present, chrome v2, or the ``sections`` module in use), so sites that have not opted in stay
+# byte-identical (ADR-0004 §0). Static: no tenant input, no variables.
+# K3 (WCAG 1.4.1): links in prose (``.content``: RichText, FAQ answers, ImageText text, legacy page and
+# post bodies) are underlined, not told apart by colour alone. (0,1,1) after render_css() beats every
+# template's ``a { text-decoration: none }``; button-styled links keep their own higher-specificity rules.
+A11Y_PROSE_LINKS_CSS = ".content a { text-decoration: underline; }\n"
+A11Y_CSS = (
+    "\n/* Accessibility (T-60d): opted-in sites only */\n"
+    + A11Y_PROSE_LINKS_CSS
+    # K9: every template's frozen render_css() sets html { scroll-behavior: smooth; }.
+    + "@media (prefers-reduced-motion: reduce) {\n  html { scroll-behavior: auto; }\n}\n"
+    # K4: the chrome v2 home page's h1 when it does not start with a Hero heading (the site name).
+    + ".visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;"
+    " overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }\n"
+)
+
 CSS_MODULES: dict[str, str] = {
+    "a11y": A11Y_CSS,  # T-60d: K3, K4, K9; added when a site opts in (style, chrome v2 or sections)
     "chrome": CHROME_CSS,  # T-43: chrome v2 header/footer, added when the site renders chrome v2
     "cta-variants": CTA_VARIANTS_CSS,  # T-53
     "gallery-variants": GALLERY_VARIANTS_CSS,  # T-53

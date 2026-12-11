@@ -19,6 +19,7 @@ from fonts.catalog import FONTS, font_family_css
 from site_compiler import compile_site
 from site_style import validate_style
 from templates import TEMPLATE_RENDERERS, get_renderer
+from templates.css_modules import CSS_MODULES
 from templates.colors import contrast, derived_palette, luminance, mix, muted, normalize_hex, on, parse_hex, step
 from templates.site_style import (
     clean_style, derived_colors_css, effective_colors, site_style_block, site_style_css, wants_derived_colors,
@@ -320,7 +321,9 @@ def test_no_style_is_byte_identical_and_empty_style_only_drops_legacy_branding()
     snap = FIXTURES["business-generic--branding-all"]
     plain = compile_site(snap)
     empty = compile_site(_with_style("business-generic--branding-all", {}))
-    assert empty.files["style.css"] == plain.files["style.css"]  # style {} emits no CSS
+    # style {} emits no style CSS; it is an opt-in trigger, so only the T-60d a11y module is added.
+    assert empty.files["style.css"].decode().replace(CSS_MODULES["a11y"], "", 1) == plain.files["style.css"].decode()
+    assert CSS_MODULES["a11y"] not in plain.files["style.css"].decode()
     html = empty.files["index.html"].decode()
     assert "--brand-primary" not in html and "<style>" not in html  # legacy colours/font off
     assert 'class="site-logo"' in html and 'og:image" content="/media/acme/s1/logo.png"' in html  # logo kept
