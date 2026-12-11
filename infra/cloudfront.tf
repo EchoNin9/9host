@@ -566,13 +566,13 @@ locals {
   # Per-policy app inputs (plan §2 condition): a mode or host change here reaches one surface only.
   csp_app_inputs = {
     app_stage = {
-      mode              = "report_only"
+      mode              = "enforce" # PR-C: A1-A11 clean on stage in 3 engines, no rsms.me (JIN-135, JIN-142)
       origin            = "https://stage.${var.domains[0]}"
       extra_style_hosts = [] # PR-0b (#67) is live on stage, so no transitional hosts
       extra_font_hosts  = []
     }
     app = {
-      mode              = "off" # prod: no CSP until PR-C (main's bundle still loads Google Fonts and rsms.me)
+      mode              = "report_only" # PR-C; enforce in PR-D after the develop->main release (main's bundle still loads Google Fonts and rsms.me)
       origin            = "https://app.${var.domains[0]}"
       extra_style_hosts = [local.csp_gfonts_style, local.csp_rsms]
       extra_font_hosts  = [local.csp_gfonts_font, local.csp_rsms]
