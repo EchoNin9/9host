@@ -12,7 +12,7 @@ import {
   stylePayload,
   styleFromBranding,
 } from "@/editor/style-form"
-import { TEMPLATE_DEFAULT_COLORS, TEMPLATE_PALETTE_CSS, derivedColorsCss, effectiveColors, siteStyleCss } from "@/editor/site-style"
+import { TEMPLATE_DEFAULT_COLORS, TEMPLATE_PALETTE_CSS, derivedColorsCss, effectiveColors, primaryInkCss, siteStyleCss } from "@/editor/site-style"
 import { fontFaceCss } from "@/editor/fonts"
 
 describe("styleFromBranding (ADR-0004 §1.4 pre-fill)", () => {
@@ -142,7 +142,8 @@ describe("previewCss", () => {
     expect(previewCss(style, null, "musician-band")).toBe(
       fontFaceCss(["playfair-display"]) +
         derivedColorsCss(eff) +
-        siteStyleCss(style, eff, null, TEMPLATE_PALETTE_CSS["musician-band"]),
+        siteStyleCss(style, eff, null, TEMPLATE_PALETTE_CSS["musician-band"]) +
+        primaryInkCss(style, eff, "musician-band"),
     )
   })
   it("legacy: derived colours from branding, then the branding overrides", () => {
@@ -150,10 +151,12 @@ describe("previewCss", () => {
     const eff = effectiveColors(null, branding, null, TEMPLATE_DEFAULT_COLORS["business-generic"])
     expect(previewCss(null, branding, "business-generic")).toBe(derivedColorsCss(eff) + legacyBrandingCss(branding))
   })
-  it("an unknown renderer falls back to business-generic defaults and no palette_css", () => {
+  it("an unknown renderer falls back to business-generic defaults, no palette_css and only the shared ink rules", () => {
     const style = { bg: "#ffffff" }
     const eff = effectiveColors(style, null, null, TEMPLATE_DEFAULT_COLORS["business-generic"])
-    expect(previewCss(style, null, "custom-thing")).toBe(derivedColorsCss(eff) + siteStyleCss(style, eff, null, ""))
+    expect(previewCss(style, null, "custom-thing")).toBe(
+      derivedColorsCss(eff) + siteStyleCss(style, eff, null, "") + primaryInkCss(style, eff, null),
+    )
   })
   it("never references a third-party font host", () => {
     const css = previewCss({ heading_font: "inter", body_font: "lora" }, null, "business-generic")
