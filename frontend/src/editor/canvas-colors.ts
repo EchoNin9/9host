@@ -12,7 +12,15 @@
  */
 import { fontFaceCss } from "./fonts"
 import type { SectionFonts } from "./section-fonts"
-import { TEMPLATE_PALETTE_CSS, cleanStyle, derivedColorsCss, effectiveColors, sectionFontsCss, siteStyleCss } from "./site-style"
+import {
+  TEMPLATE_PALETTE_CSS,
+  cleanStyle,
+  derivedColorsCss,
+  effectiveColors,
+  primaryInkCss,
+  sectionFontsCss,
+  siteStyleCss,
+} from "./site-style"
 
 export interface CanvasSiteColors {
   style?: unknown
@@ -49,7 +57,8 @@ export function canvasDerivedColorsCss(site: CanvasSiteColors | null, defaults: 
 /**
  * Everything the canvas adds after the template stylesheet, in style.css order (ADR-0004 §5.4
  * items 6-9): @font-face for the Site style fonts and every section font in the doc (§2.4), the
- * derived colours, the Site style rules and the section font rules (T-62).
+ * derived colours, the Site style rules plus the primary ink rules (T-60a, item 8) and the section
+ * font rules (T-62). The primary ink's template part needs the site's renderer (T-46b base_renderer).
  */
 export function canvasSiteCss(
   site: CanvasSiteColors | null,
@@ -64,7 +73,9 @@ export function canvasSiteCss(
   const palette = (site?.renderer && TEMPLATE_PALETTE_CSS[site.renderer]) || ""
   return (
     fontFaceCss([...siteFonts, ...sections.heading, ...sections.body]) +
-    (resolved ? derivedColorsCss(eff) + siteStyleCss(style, eff, null, palette) : "") +
+    (resolved
+      ? derivedColorsCss(eff) + siteStyleCss(style, eff, null, palette) + primaryInkCss(style, eff, site?.renderer ?? null)
+      : "") +
     sectionFontsCss(sections.heading, sections.body)
   )
 }

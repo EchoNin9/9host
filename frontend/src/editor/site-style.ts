@@ -299,6 +299,56 @@ export function siteStyleCss(
   return css
 }
 
+// --- primary ink (api/templates/site_style.py primary_ink_css, T-60a, ADR-0004 §1.2) --------------
+
+const INK_KEYS = ["primary", "bg", "text"] as const
+/** Shared primary-as-text rules re-pointed to --brand-primary-ink (site_style.PRIMARY_INK_RULES). */
+export const PRIMARY_INK_RULES =
+  "a,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n"
+/** `button: outline` border at 3:1 (site_style.OUTLINE_BORDER_RULE). */
+export const OUTLINE_BORDER_RULE = ".b-button{border-color:var(--brand-primary-ink)}\n"
+
+const MUSICIAN_HEADER_BG = "#000000"
+const MUSICIAN_HEADER_LINK = "#aaa"
+const MB_NAV = ".site-header .site-nav"
+
+/** Each renderer's own primary_ink_css(eff) (api/templates/<renderer>.py); missing ones are "". */
+export const TEMPLATE_PRIMARY_INK: Record<string, (eff: EffectiveColors) => string> = {
+  "business-generic": () => ".site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n",
+  // The #000 header bar: resting text #aaa, current/hover the primary stepped toward white on #000.
+  "musician-band": (eff) =>
+    ".page-title,.page-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n" +
+    `.site-header .site-menu__toggle,${MB_NAV} .site-nav__group > details > summary{color:${MUSICIAN_HEADER_LINK}}\n` +
+    `${MB_NAV} > ul > li > a[aria-current="page"],${MB_NAV} > ul > li > a:hover,` +
+    `${MB_NAV} .site-nav__group:has([aria-current="page"]) > details > summary` +
+    `{color:${step(eff.primary, [MUSICIAN_HEADER_BG], "#ffffff")}}\n` +
+    `${MB_NAV} .site-nav__group ul a{color:var(--template-text)}\n` +
+    `${MB_NAV} .site-nav__group ul a[aria-current="page"],${MB_NAV} .site-nav__group ul a:hover` +
+    "{color:var(--brand-primary-ink)}\n",
+  "personal-resume": () => ".site-nav a:hover,.posts-list a{color:var(--brand-primary-ink)}\n",
+  "personal-tech": () =>
+    ".site-title,.site-nav a:hover,.page-title::before,.page-nav li a::before,.posts-list a" +
+    "{color:var(--brand-primary-ink)}\n" +
+    ".content a:not(:where(.b-button)){border-bottom-color:var(--brand-primary-ink)}\n",
+  "professional-services": () => ".site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n",
+}
+
+/**
+ * Style.css item 8, after siteStyleCss: "" unless the clean `style` sets primary, bg or text, or
+ * `button: outline`, so sites that have not opted in are unchanged. `renderer` null or unknown adds
+ * only the shared rules (Python's renderer=None).
+ */
+export function primaryInkCss(style: SiteStyle | null, eff: EffectiveColors, renderer: string | null): string {
+  if (!style) return ""
+  let css = ""
+  if (INK_KEYS.some((k) => k in style)) {
+    const own = renderer ? TEMPLATE_PRIMARY_INK[renderer] : undefined
+    css += PRIMARY_INK_RULES + (own ? own(eff) : "")
+  }
+  if (style.button === "outline") css += OUTLINE_BORDER_RULE
+  return css ? "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\n" + css : ""
+}
+
 // --- section fonts CSS (api/templates/site_style.py section_fonts_css, ADR-0004 §5.4 slot 9) -------
 
 const SECTION_HEADING_SELECTORS = HEADING_SELECTORS.split(",")

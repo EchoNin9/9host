@@ -6,7 +6,7 @@
  *   `branding`. A legacy site saved untouched sends nothing, so its output cannot change.
  * - Contrast warnings (warn, never block).
  * - Preview CSS: the same pieces, in the same order, as the published style.css slots 6–8
- *   (fonts, derived colours, site style), all from the Python mirrors.
+ *   (fonts, derived colours, site style + primary ink), all from the Python mirrors.
  */
 import { fontFaceCss } from "./fonts"
 import {
@@ -21,6 +21,7 @@ import {
   fontFor,
   normalizeHex,
   onColor,
+  primaryInkCss,
   siteStyleCss,
   type SiteStyle,
 } from "./site-style"
@@ -195,7 +196,12 @@ export function previewCss(style: SiteStyle | null, branding: Record<string, unk
   const clean = cleanStyle(style) ?? {}
   const eff = effectiveColors(clean, null, null, defaults)
   const fonts = [clean.heading_font, clean.body_font].filter((k): k is string => !!k)
-  return fontFaceCss(fonts) + derivedColorsCss(eff) + siteStyleCss(clean, eff, null, TEMPLATE_PALETTE_CSS[renderer] ?? "")
+  return (
+    fontFaceCss(fonts) +
+    derivedColorsCss(eff) +
+    siteStyleCss(clean, eff, null, TEMPLATE_PALETTE_CSS[renderer] ?? "") +
+    primaryInkCss(clean, eff, renderer)
+  )
 }
 
 /** The canvas stylesheet for the preview: the site's template at its pinned version (T-47), as
