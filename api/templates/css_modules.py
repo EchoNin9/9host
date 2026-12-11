@@ -94,7 +94,9 @@ SECTIONS_CSS = """
 """
 
 # Chrome v2 (T-43): layout only. Colours, fonts and sizes still come from each template's own
-# .site-header / .site-title / .site-nav / .site-footer rules, which this module layers on.
+# .site-header / .site-title / .site-nav / .site-footer rules, which this module layers on. The current
+# nav item and its group's summary read --brand-primary-ink (T-60a): raw primary fails as text with a
+# light primary, and derived_colors_css is always emitted with this module.
 CHROME_CSS = """
 /* Chrome v2: header and footer (ADR-0004 §3) */
 .skip-link { position: absolute; left: 1rem; top: -100px; z-index: 100; padding: 0.5rem 1rem;
@@ -105,7 +107,7 @@ CHROME_CSS = """
 .site-brand:hover { text-decoration: none; }
 .site-header .site-title { margin: 0; }
 .site-nav ul { margin: 0; padding: 0; list-style: none; }
-.site-nav [aria-current="page"], .site-menu__nav [aria-current="page"] { color: var(--brand-primary, var(--template-primary)); }
+.site-nav [aria-current="page"], .site-menu__nav [aria-current="page"] { color: var(--brand-primary-ink); }
 .site-header--classic { justify-content: space-between; }
 .site-header--centered { flex-direction: column; justify-content: center; text-align: center; }
 .site-header--centered .site-nav ul { justify-content: center; }
@@ -161,7 +163,7 @@ html:has(.site-header--sticky) { scroll-padding-top: 5rem; }
 .site-nav__group > details > summary::after { content: ""; width: 0.35em; height: 0.35em; border: solid currentColor;
   border-width: 0 2px 2px 0; transform: translateY(-25%) rotate(45deg); }
 .site-nav__group > details[open] > summary::after { transform: translateY(25%) rotate(-135deg); }
-.site-nav__group:has([aria-current="page"]) > details > summary { color: var(--brand-primary, var(--template-primary)); }
+.site-nav__group:has([aria-current="page"]) > details > summary { color: var(--brand-primary-ink); }
 .site-nav .site-nav__group ul { position: absolute; left: 0; top: calc(100% + 0.5rem); z-index: 60; min-width: 12rem;
   display: flex; flex-direction: column; flex-wrap: nowrap; gap: 0.5rem; margin: 0; padding: 0.75rem 1rem;
   list-style: none; text-align: left; background: var(--brand-bg, var(--template-surface, var(--template-bg, #fff)));
@@ -454,6 +456,10 @@ IMAGE_TEXT_CSS = """
 # modules are in site_compiler.DERIVED_COLOR_MODULES. accent (ADR-0004 §1.1) is the banner's accent
 # tone rule only. Button group modifiers use two classes, (0,2,0), so they beat the site style
 # .b-button rule sets (one class, emitted last) but keep the site's button radius.
+# On a coloured section (brand, overlays) the secondary button is see-through with a thin ring, so
+# its text has exactly the section's contrast (on(primary) >= 4.5:1, the overlays' 4.74:1 / 6.23:1).
+# A tinted background there always lowers it: T-60 K7 measured 3.8:1 (Coastal) and 3.97:1
+# (Terracotta) with the earlier 18% currentColor mix. The 2px solid ring stays the outline's.
 TEAM_CSS = f"""
 /* Team (T-51) */
 .b-team {{ margin-bottom: 1.5rem; }}
@@ -526,7 +532,8 @@ BUTTON_GROUP_CSS = f"""
 .b-buttons .b-buttons__button--outline {{ background: transparent; color: var(--brand-primary-ink);
   border: 0; padding: 0.65rem 1.4rem; box-shadow: inset 0 0 0 2px currentColor; }}
 :is({_ON_COLOUR}) .b-buttons .b-buttons__button--secondary {{
-  background: color-mix(in srgb, currentColor 18%, transparent); color: inherit; }}
+  background: transparent; color: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent); }}
 :is({_ON_COLOUR}) .b-buttons .b-buttons__button--outline {{ background: transparent; color: inherit; }}
 @media (max-width: 480px) {{
   .b-buttons {{ flex-direction: column; align-items: stretch; }}

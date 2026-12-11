@@ -56,7 +56,16 @@ const offered = () =>
     .map((b) => b.getAttribute("aria-label"))
 
 import App from "@/App"
-import { presetPathError, templateTokensCss, toColorInput, tokenError, tokenErrors } from "@/lib/template-tokens"
+import {
+  presetPathError,
+  templateTokensCss,
+  toColorInput,
+  tokenError,
+  tokenErrors,
+  TOKENS,
+  type Tokens,
+} from "@/lib/template-tokens"
+import tokensCssFixture from "../../../api/tests/fixtures/template_tokens_css.json"
 import { describeTemplatePath, emptyDraft } from "@/editor/template-data"
 import { templateCssUrl } from "@/lib/api-client"
 
@@ -164,6 +173,18 @@ describe("token validation (mirrors base_layout TEMPLATE_TOKENS)", () => {
     expect(css).toContain(";--template-body-font:system-ui, -apple-system")
     expect(css).toContain('@font-face{font-family:"Lora"')
     expect(css).not.toContain("System sans")
+  })
+
+  it("matches template_tokens_css and the TEMPLATE_TOKENS order on the shared fixture (T-60b)", () => {
+    expect(TOKENS.map((t) => t.key)).toEqual(tokensCssFixture.keys)
+    for (const c of tokensCssFixture.cases) expect(templateTokensCss(c.tokens as Tokens), c.name).toBe(c.css)
+  })
+
+  it("validates the T-60b muted and on_primary colour tokens", () => {
+    expect(tokenError("muted", "#4b5563")).toBeNull()
+    expect(tokenError("on_primary", "#0e1117")).toBeNull()
+    expect(tokenError("muted", "grey")).toMatch(/hex/)
+    expect(tokenError("on_primary", "#fff;}")).toMatch(/hex/)
   })
 
   it("asks the canvas CSS endpoint for the pinned version's tokens above V0001", () => {

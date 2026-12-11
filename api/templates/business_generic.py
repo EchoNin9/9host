@@ -23,6 +23,8 @@ class BusinessGenericRenderer(TemplateRenderer):
         "heading_font": "system-serif", "body_font": "system-sans", "radius": _R, "spacing": "1rem",
     }
     RADIUS_BASE = _R
+    # T-60b K5: #6b7280 muted was 4.39:1 on the #f3f4f6 footer and 4.21:1 on the section tint.
+    CONTRAST_TOKENS = {"muted": "#4b5563"}
 
     def tokens_v2_css(self) -> str:
         """Fonts, corner radii, the hero/main padding and the events accent border as tokens."""
@@ -52,6 +54,10 @@ class BusinessGenericRenderer(TemplateRenderer):
         "muted": "#6b7280",
         "heading": "#1e3a5f",
     }
+
+    def primary_ink_css(self, eff: dict) -> str:
+        """T-60a: hover colours on the header surface and the posts list."""
+        return ".site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n"
 
     def palette_css(self) -> str:
         """ADR-0004 §1.2 audit: the blockquote, gallery caption and footer literals follow the site

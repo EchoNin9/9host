@@ -22,7 +22,8 @@ from templates import TEMPLATE_RENDERERS, get_renderer
 from templates.css_modules import CSS_MODULES
 from templates.colors import contrast, derived_palette, luminance, mix, muted, normalize_hex, on, parse_hex, step
 from templates.site_style import (
-    clean_style, derived_colors_css, effective_colors, site_style_block, site_style_css, wants_derived_colors,
+    PRIMARY_INK_RULES, clean_style, derived_colors_css, effective_colors, primary_ink_css, site_style_block,
+    site_style_css, wants_derived_colors,
 )
 from tests.test_golden_sites import FIXTURES
 
@@ -296,7 +297,10 @@ def test_site_style_goldens(path):
     if case["force_derived"] is False and case["style"] is not None and case["legacy_branding"] is None:
         derived = derived_colors_css(effective_colors(clean_style(case["style"]), None, case["tokens"],
                                                       r.DEFAULT_COLORS))
-        assert css == (derived if wants_derived_colors(clean_style(case["style"])) else "") + site_style_block(
+        # site_style_block = site_style_css (these shared goldens) + primary_ink_css (T-60a, own tests).
+        style = clean_style(case["style"])
+        ink = primary_ink_css(style, effective_colors(style, None, case["tokens"], r.DEFAULT_COLORS), r)
+        assert css + ink == (derived if wants_derived_colors(style) else "") + site_style_block(
             r, case["style"], case["tokens"])
 
 
@@ -337,7 +341,10 @@ def test_style_reaches_style_css_last(slug):
     base = compile_site(FIXTURES[f"{slug}--tokens"]).files["style.css"].decode()
     assert css.startswith(base)  # appended after render_css + blocks_css + template tokens
     assert css.index("--template-primary: #b91c1c;") < css.index("--brand-primary:#123456")
-    assert css.rstrip().endswith(".b-hero__heading{font-family:var(--brand-heading-font)}")
+    # Site style ends with the heading rule set, then the primary-ink rules (T-60a) for its colour.
+    heading = css.index(".b-hero__heading{font-family:var(--brand-heading-font)}")
+    assert heading < css.index("/* Primary ink (T-60a, ADR-0004 §1.2) */") == css.rindex("/*")
+    assert PRIMARY_INK_RULES in css[heading:]
 
 
 def test_precedence_template_token_site_style_and_both():

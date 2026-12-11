@@ -71,7 +71,14 @@ TEMPLATE_TOKENS: dict[str, tuple[re.Pattern, str]] = {
     # T-47 (ADR-0004 §1.5): schema-2 versions only. Appended last, so the output for every token set
     # stored before T-47 (none has ``accent``: validate_tokens rejected it) is unchanged.
     "accent": (_COLOR_RE, "--template-accent"),
+    # T-60b: schema-2 versions only, appended after accent for the same reason. ``muted`` overrides
+    # the renderer's --template-muted; ``on_primary`` is the button text colour on the template's
+    # primary (templates.tokens_v2.ON_PRIMARY_TOKEN_RULE reads it).
+    "muted": (_COLOR_RE, "--template-muted"),
+    "on_primary": (_COLOR_RE, "--template-on-primary"),
 }
+# Tokens validate_tokens accepts only in a ``tokens_schema: 2`` version.
+SCHEMA2_ONLY_TOKENS = frozenset({"accent", "muted", "on_primary"})
 
 # Schema-2 helpers for TemplateRenderer.tokens_v2_css() (ADR-0004 §1.5). A site style value wins,
 # then the version's token, then the renderer's own literal. ACCENT falls back to the site primary
@@ -344,6 +351,10 @@ class TemplateRenderer(ABC):
     DEFAULT_TOKENS: dict[str, str] = {}
     # The length tokens_v2_css() multiplies (radius_css): the V0002 radius token.
     RADIUS_BASE: str = "8px"
+    # T-60b (JIN-58 fix list K5, K6): token values the contrast release layers over the latest
+    # version's tokens, as a new unpublished version (scripts/seed_templates.py TOKEN_RELEASES), so
+    # the template defaults reach WCAG AA. {} = nothing to fix. tests/test_template_contrast.py.
+    CONTRAST_TOKENS: dict[str, str] = {}
 
     def html_head(
         self,
@@ -568,12 +579,23 @@ class TemplateRenderer(ABC):
         (ADR-0004 §1.2). Emitted only when site style sets ``bg`` or ``text``."""
         return ""
 
+    def primary_ink_css(self, eff: dict) -> str:
+        """This template's own primary-as-text rules re-pointed to --brand-primary-ink (T-60a, ADR-0004
+        §1.2), plus anything on a fixed background the template keeps (``eff``: the effective primary,
+        bg and text). Emitted after the shared PRIMARY_INK_RULES only when site style sets a colour."""
+        return ""
+
     def tokens_v2_css(self) -> str:
         """Rule sets re-expressing this template's hard-coded fonts, radii, spacing and accent
         decorations as the token variables (ADR-0004 §1.5), each with the renderer's own literal as
         the last fallback. Emitted only for a ``tokens_schema: 2`` version that sets tokens
         (``templates.tokens_v2``); render_css() text never changes. With the renderer's
         DEFAULT_TOKENS every declaration resolves to exactly what render_css() gives."""
+        return ""
+
+    def muted_token_css(self) -> str:
+        """Rule sets keeping a ``muted`` token (T-60b) off surfaces it was not chosen for: emitted
+        after it (style.css item 4) only for a schema-2 version that sets ``muted``. Default ""."""
         return ""
 
     def render_site_css(self, blocks: bool = False, tokens: dict | None = None, *,

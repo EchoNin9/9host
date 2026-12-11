@@ -25,6 +25,9 @@ class PersonalResumeRenderer(TemplateRenderer):
         "heading_font": "system-serif", "body_font": "system-sans", "radius": _R, "spacing": "1rem",
     }
     RADIUS_BASE = _R
+    # T-60b K5 (same defect, found by the T-60 matrix): #64748b muted was 4.11:1 on the section tint
+    # and 3.9:1 on the #dbeafe blockquote.
+    CONTRAST_TOKENS = {"muted": "#566375"}
 
     def tokens_v2_css(self) -> str:
         """The two font variables, corner radii, hero/main padding and the accent rules. The print
@@ -55,6 +58,10 @@ class PersonalResumeRenderer(TemplateRenderer):
         "muted": "#64748b",
         "heading": "#0f172a",
     }
+
+    def primary_ink_css(self, eff: dict) -> str:
+        """T-60a: the nav hover (on the tint) and the posts list links."""
+        return ".site-nav a:hover,.posts-list a{color:var(--brand-primary-ink)}\n"
 
     def palette_css(self) -> str:
         """ADR-0004 §1.2 audit: the --template-accent-light nav-hover and blockquote background

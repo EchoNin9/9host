@@ -1,0 +1,76 @@
+{
+  "_doc": "T-60b parity: base_layout.template_tokens_css (style.css item 3) and its TypeScript mirror templateTokensCss (frontend/src/lib/template-tokens.ts) for colour and length tokens, and the TEMPLATE_TOKENS key order. Regenerate from Python; never hand-edit.",
+  "keys": [
+    "primary",
+    "secondary",
+    "bg",
+    "text",
+    "heading_font",
+    "body_font",
+    "radius",
+    "spacing",
+    "accent",
+    "muted",
+    "on_primary"
+  ],
+  "cases": [
+    {
+      "name": "v0002-colours-and-lengths",
+      "tokens": {
+        "primary": "#0d9488",
+        "secondary": "#0f766e",
+        "accent": "#0d9488",
+        "bg": "#f8fafc",
+        "text": "#475569",
+        "radius": "8px",
+        "spacing": "1rem"
+      },
+      "css": "\n/* Template tokens (ADR-0003 §5) */\n:root {\n  --template-primary: #0d9488;\n  --template-secondary: #0f766e;\n  --template-bg: #f8fafc;\n  --template-text: #475569;\n  --template-radius: 8px;\n  --template-spacing: 1rem;\n  --template-accent: #0d9488;\n}\n"
+    },
+    {
+      "name": "t60b-professional-services",
+      "tokens": {
+        "primary": "#0f766e",
+        "secondary": "#115e59",
+        "accent": "#0d9488",
+        "bg": "#f8fafc",
+        "text": "#475569",
+        "radius": "8px",
+        "spacing": "1rem",
+        "muted": "#566375"
+      },
+      "css": "\n/* Template tokens (ADR-0003 §5) */\n:root {\n  --template-primary: #0f766e;\n  --template-secondary: #115e59;\n  --template-bg: #f8fafc;\n  --template-text: #475569;\n  --template-radius: 8px;\n  --template-spacing: 1rem;\n  --template-accent: #0d9488;\n  --template-muted: #566375;\n}\n"
+    },
+    {
+      "name": "t60b-personal-tech",
+      "tokens": {
+        "primary": "#58a6ff",
+        "secondary": "#3fb950",
+        "accent": "#58a6ff",
+        "bg": "#0e1117",
+        "text": "#c9d1d9",
+        "radius": "8px",
+        "spacing": "1rem",
+        "on_primary": "#0e1117"
+      },
+      "css": "\n/* Template tokens (ADR-0003 §5) */\n:root {\n  --template-primary: #58a6ff;\n  --template-secondary: #3fb950;\n  --template-bg: #0e1117;\n  --template-text: #c9d1d9;\n  --template-radius: 8px;\n  --template-spacing: 1rem;\n  --template-accent: #58a6ff;\n  --template-on-primary: #0e1117;\n}\n"
+    },
+    {
+      "name": "new-tokens-only",
+      "tokens": {
+        "on_primary": "#fff",
+        "muted": "#4b5563"
+      },
+      "css": "\n/* Template tokens (ADR-0003 §5) */\n:root {\n  --template-muted: #4b5563;\n  --template-on-primary: #fff;\n}\n"
+    },
+    {
+      "name": "invalid-new-tokens-dropped",
+      "tokens": {
+        "primary": "#123",
+        "muted": "grey",
+        "on_primary": "#ffffff;}"
+      },
+      "css": "\n/* Template tokens (ADR-0003 §5) */\n:root {\n  --template-primary: #123;\n}\n"
+    }
+  ]
+}

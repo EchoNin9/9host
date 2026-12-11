@@ -17,6 +17,7 @@ from publish_handler import _compile_inputs
 from site_compiler import compile_site
 from template_schema import validate_allowed_blocks, validate_page_presets, validate_tokens, validate_version
 from templates.base_layout import template_tokens_css
+from templates import TEMPLATE_RENDERERS
 from tenant_store import DynamoDBTenantStore, InMemoryTenantStore
 from tests.test_handlers_integration import api, call, owner, rsa_key, superadmin, tuser  # noqa: F401
 from tests.test_site_compiler import make_snapshot
@@ -133,7 +134,9 @@ class CountingStore(InMemoryTenantStore):
 
 
 NO_WRITES = {"heads_created": 0, "heads_updated": 0, "versions_created": 0, "token_versions_created": 0,
-             "release_versions_created": 0}
+             "release_versions_created": 0, "token_release_versions_created": 0}
+# T-60b: the contrast token release adds a version to these templates (renderer CONTRAST_TOKENS).
+CONTRAST_SLUGS = {s for s, r in TEMPLATE_RENDERERS.items() if r.CONTRAST_TOKENS}
 
 
 def test_seed_migrates_legacy_heads_once():
@@ -144,20 +147,22 @@ def test_seed_migrates_legacy_heads_once():
     store.writes.clear()
 
     planned = {"heads_created": 0, "heads_updated": 5, "versions_created": 5, "token_versions_created": 5,
-               "release_versions_created": 10}
+               "release_versions_created": 10, "token_release_versions_created": 4}
     assert seed_templates.seed(store, dry_run=True) == planned
     assert store.writes == []
 
     counts = seed_templates.seed(store)
     assert counts == planned
     # per template: head SET, V0001, V0002 (T-47 tokens) + latest_version SET, V0003 (T-50 blocks) +
-    # latest_version SET, V0004 (T-51 blocks) + latest_version SET
-    assert len(store.writes) == 40
+    # latest_version SET, V0004 (T-51 blocks) + latest_version SET; for 4 templates V0005 (T-60b
+    # contrast tokens) + latest_version SET
+    assert len(store.writes) == 48
     assert all(pk == "TENANT#_platform" and sk.startswith("TEMPLATE#") for pk, sk in store.items)
     head = store.get_template("personal-tech")
     assert head["name"] == "Edited"  # never overwritten
-    # V0002 (T-47 tokens), V0003 (T-50) and V0004 (T-51 blocks) are appended but not published.
-    assert (head["base_renderer"], head["latest_version"], head["published_version"]) == ("personal-tech", 4, 1)
+    # V0002 (T-47 tokens), V0003 (T-50), V0004 (T-51 blocks) and V0005 (T-60b tokens) are appended
+    # but not published.
+    assert (head["base_renderer"], head["latest_version"], head["published_version"]) == ("personal-tech", 5, 1)
     v1 = store.get_template_version("personal-tech", 1)
     presets = {p: json.loads(d) for p, d in v1["page_presets"].items()}
     assert sorted(presets) == ["_home", "about", "contact", "projects"]  # "blog" is compiler-generated
@@ -172,9 +177,11 @@ def test_seed_migrates_legacy_heads_once():
 def test_seed_creates_missing_templates_and_is_idempotent_on_dynamodb(dynamodb_table):
     store = DynamoDBTenantStore(dynamodb_table)
     assert seed_templates.seed(store) == {"heads_created": 5, "heads_updated": 0, "versions_created": 5,
-                                          "token_versions_created": 5, "release_versions_created": 10}
+                                          "token_versions_created": 5, "release_versions_created": 10,
+                                          "token_release_versions_created": 4}
     before = sorted(json.dumps(i, default=str, sort_keys=True) for i in dynamodb_table.scan()["Items"])
-    assert len(before) == 25  # 5 heads, 5 x V0001, 5 x V0002 (tokens), 5 x V0003 (T-50), 5 x V0004 (T-51)
+    # 5 heads, 5 x V0001, 5 x V0002 (tokens), 5 x V0003 (T-50), 5 x V0004 (T-51), 4 x V0005 (T-60b)
+    assert len(before) == 29
     assert seed_templates.seed(store) == NO_WRITES
     assert sorted(json.dumps(i, default=str, sort_keys=True) for i in dynamodb_table.scan()["Items"]) == before
 
@@ -476,7 +483,7 @@ def test_seed_v0001_and_v0002_allow_the_v1_blocks_then_v0003_adds_t50_and_v0004_
         assert list(v4["allowed_blocks"])[-6:] == list(T51_BLOCKS)
         assert {k: v for k, v in v4.items() if k not in ("allowed_blocks", "version")} == same
         head = store.get_template(t["slug"])
-        assert (head["latest_version"], head["published_version"]) == (4, 1)
+        assert (head["latest_version"], head["published_version"]) == (5 if t["slug"] in CONTRAST_SLUGS else 4, 1)
 
 
 def test_seed_release_copies_the_latest_superadmin_version_verbatim():
@@ -507,22 +514,22 @@ def test_seed_release_copies_the_latest_superadmin_version_verbatim():
         assert v["created_at"] == "2026-12-09"
     assert store2.get_template_version(slug, 2)["allowed_blocks"] == {"Hero": True, "RichText": True}  # untouched
     head = store2.get_template(slug)
-    assert (head["latest_version"], head["published_version"]) == (4, 2)
+    assert (head["latest_version"], head["published_version"]) == (4, 2)  # musician-band: no T-60b tokens
 
 
 def test_seed_release_never_re_adds_blocks_a_superadmin_removed():
     store = InMemoryTenantStore()
     seed_templates.seed(store)
     slug = "personal-tech"
-    v4 = store.get_template_version(slug, 4)
-    trimmed = {k: v for k, v in v4.items() if k != "version"}
+    v5 = store.get_template_version(slug, 5)  # V0004 + the T-60b tokens
+    trimmed = {k: v for k, v in v5.items() if k != "version"}
     trimmed["allowed_blocks"] = {b: True for b in V1_BLOCKS}  # superadmin dropped every T-50 and T-51 block
-    assert store.put_template_version(slug, trimmed) == 5
+    assert store.put_template_version(slug, trimmed) == 6
     assert seed_templates.seed(store) == NO_WRITES
-    assert store.get_template(slug)["latest_version"] == 5
+    assert store.get_template(slug)["latest_version"] == 6
     # Dropping only the T-51 blocks is kept too.
     only_t50 = {**trimmed, "allowed_blocks": {**trimmed["allowed_blocks"], **{b: True for b in T50_BLOCKS}}}
-    assert store.put_template_version(slug, only_t50) == 6
+    assert store.put_template_version(slug, only_t50) == 7
     assert seed_templates.seed(store) == NO_WRITES
 
 
@@ -533,6 +540,7 @@ def test_seed_t51_release_on_an_environment_that_already_has_the_t50_release(sto
         store.put_template_head(t["slug"], {"name": t["name"], "latest_version": 1, "published_version": 1,
                                             "base_renderer": t["slug"]})
         store.put_template_version(t["slug"], seed_templates.v1_version(t, "2026-01-01"), n=1)
+    monkeypatch.setattr(seed_templates, "TOKEN_RELEASES", ())  # the T-51 run, before T-60b existed
     with monkeypatch.context() as m:  # the T-50 seed run (before this release existed)
         m.setattr(seed_templates, "BLOCK_RELEASES", seed_templates.BLOCK_RELEASES[:1])
         seed_templates.seed(store, now="2026-12-09")
@@ -563,13 +571,19 @@ def test_seed_release_keeps_the_meaning_of_an_empty_allowlist():
         v = seed_templates.v2_version(t, "2026-01-02")
         v["allowed_blocks"] = {}  # a superadmin's latest version with an empty allowlist
         store.put_template_version(t["slug"], v, n=2)
+    # No block release; the T-60b token release copies the empty allowlist verbatim (its meaning kept).
+    assert seed_templates.seed(store) == {**NO_WRITES, "token_release_versions_created": len(CONTRAST_SLUGS)}
+    for t in seed_templates.TEMPLATES:
+        latest = 3 if t["slug"] in CONTRAST_SLUGS else 2
+        assert store.get_template(t["slug"])["latest_version"] == latest
+        assert store.get_template_version(t["slug"], latest)["allowed_blocks"] == {}
     assert seed_templates.seed(store) == NO_WRITES
-    assert all(store.get_template(t["slug"])["latest_version"] == 2 for t in seed_templates.TEMPLATES)
 
 
-def test_seed_release_recovers_from_a_partial_earlier_run(store, capsys):
+def test_seed_release_recovers_from_a_partial_earlier_run(store, capsys, monkeypatch):
     """V0002 written but the run died before moving the head (head still at 1): the release must
     write V0003 explicitly and move the head, not compute head + 1 = 2 and abort the seed."""
+    monkeypatch.setattr(seed_templates, "TOKEN_RELEASES", ())  # T-60b: test_template_contrast.py
     for t in seed_templates.TEMPLATES:
         store.put_template_head(t["slug"], {"name": t["name"], "latest_version": 1, "published_version": 1,
                                             "base_renderer": t["slug"]})

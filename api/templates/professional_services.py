@@ -25,6 +25,14 @@ class ProfessionalServicesRenderer(TemplateRenderer):
         "body_font": "system-sans", "radius": _R, "spacing": "1rem",
     }
     RADIUS_BASE = _R
+    # T-60b K5/K6: #94a3b8 muted was 2.45:1 on the page; #0d9488 carried white text (CTA buttons) and
+    # was the current-nav colour on white at 3.74:1. Teal 700 for the primary (white on it 5.47:1),
+    # teal 800 for its hover (secondary); the accent decorations keep #0d9488 (non-text, 3:1).
+    CONTRAST_TOKENS = {"primary": "#0f766e", "secondary": "#115e59", "muted": "#566375"}
+
+    def muted_token_css(self) -> str:
+        """The footer is dark (#0f172a): it keeps its own light grey, as palette_css() pins it."""
+        return ".site-footer{color:#94a3b8}\n.site-footer a{color:#94a3b8}\n"
 
     def tokens_v2_css(self) -> str:
         """Fonts (headings fall back to the body face, as today), corner radii, hero/main padding
@@ -57,6 +65,10 @@ class ProfessionalServicesRenderer(TemplateRenderer):
         "muted": "#94a3b8",
         "heading": "#0f172a",
     }
+
+    def primary_ink_css(self, eff: dict) -> str:
+        """T-60a: the nav hover (on the tint) and the page-nav arrows."""
+        return ".site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n"
 
     def palette_css(self) -> str:
         """ADR-0004 §1.2 audit: --template-accent-light becomes the derived tint. The hero and
