@@ -410,16 +410,21 @@ Already changed for published sites when these merged to `develop` (not at relea
 
 ### 11.1 Pre-checks (all must pass; stop on any failure)
 
-Set `RELEASE_HEAD` to the hash the final report on JIN-37 recommends (`68c49f0` plus docs-only merges).
+Run every step from the repo root of a checkout, in one terminal. Set `RELEASE_HEAD` to the full hash the final report on JIN-37 recommends (`68c49f0` plus docs-only merges):
+```bash
+RELEASE_HEAD=<full hash from the JIN-37 report>
+```
 
 1. **#74's head is the recommended hash.** #74 follows the `develop` branch, not a commit:
    ```bash
-   gh pr view 74 --repo EchoNin9/9host --json headRefOid --jq .headRefOid   # must equal RELEASE_HEAD
-   git fetch origin && git diff --stat 68c49f0..RELEASE_HEAD                  # only *.md files (or empty)
+   gh pr view 74 --repo EchoNin9/9host --json headRefOid --jq .headRefOid   # must equal $RELEASE_HEAD
+   git fetch origin && git diff --stat 68c49f0.."$RELEASE_HEAD"               # only *.md files (or empty)
    ```
    Until you decide, only markdown-only PRs may merge to `develop`; anything else moves #74 and deploys to the shared stack.
-2. **The four suites pass on `RELEASE_HEAD`** (from a clean checkout):
+2. **The four suites pass on `RELEASE_HEAD`.** In a clean checkout, create `.venv` first (steps 5–7 use it too); skip that line if `.venv` already exists:
    ```bash
+   git switch --detach "$RELEASE_HEAD"
+   test -x .venv/bin/python || { python3.12 -m venv .venv && .venv/bin/pip install -q -r api/requirements-dev.txt; }
    cd api && ../.venv/bin/pytest -q && cd ..
    npm --prefix frontend ci && npm --prefix frontend test -- --run
    npm --prefix frontend run build
@@ -432,34 +437,41 @@ Set `RELEASE_HEAD` to the hash the final report on JIN-37 recommends (`68c49f0` 
    gh run list --repo EchoNin9/9host --workflow main.yml --limit 5
    ```
    All `completed`. Both workflows share the `9host-tofu-deploy` concurrency group, but don't stack them.
-4. **`tofu plan` shows only the Lambda hash. This is the only gate.** `main.yml` runs `tofu plan` and then `tofu apply -auto-approve` with no pause, so nothing in the workflow can stop on a bad plan. Run it yourself first, from `RELEASE_HEAD`:
+4. **`tofu plan` shows only the Lambda hash. This is the only gate.** `main.yml` runs `tofu plan` and then `tofu apply -auto-approve` with no pause, so nothing in the workflow can stop on a bad plan. Run it yourself first, from `RELEASE_HEAD` (step 2 already switched to it); the last line returns to the repo root for steps 5–7:
    ```bash
-   git switch --detach RELEASE_HEAD
+   git rev-parse HEAD                                # must equal $RELEASE_HEAD
    scripts/build-lambda-package.sh
    cd infra
-   tofu init -reconfigure -backend-config="bucket=9host-tofu-state-452644920012" \
+   AWS_PROFILE=echo9 tofu init -reconfigure -backend-config="bucket=9host-tofu-state-452644920012" \
      -backend-config="key=9host/terraform.tfstate" -backend-config="region=us-east-1" \
      -backend-config="dynamodb_table=9host-tofu-state-lock"
    AWS_PROFILE=echo9 tofu plan -no-color -lock=false \
      -var="github_org_repo=EchoNin9/9host" -var='domains=["echo9.net"]' > release-plan.txt
+   cd ..
    ```
    **Expected:** `Plan: 0 to add, 1 to change, 0 to destroy`, and the one change is `aws_lambda_function.api` with only `source_code_hash` (and the computed `last_modified`) changing. Anything else: **stop**, don't merge.
-5. **`seed_templates.py` dry run writes nothing:**
+   - A local build always hashes differently from CI's, so that one Lambda change is expected here and carries no information. In the `main.yml` log the plan will most likely say **"No changes"** for the Lambda instead: CI's build hash has been stable since 11 Dec 07:52 UTC (six later Deploy Staging runs left the function alone). Both are fine.
+   - `api/requirements.txt` leaves `cryptography`, `awscrt` and `dnspython` unpinned and the package build uses `--upgrade`. On 12 Dec the deployed versions (51.0.1, 0.38.3, 2.9.2) were the latest on PyPI, so a merge ships nothing new. On merge day, `.venv/bin/pip index versions cryptography` (and the same for `awscrt`, `dnspython`) should still show those as the latest; if one has moved, the release deploys it to the shared Lambda untested. Decide whether to accept that or pin first.
+5. **The three data scripts `main.yml` runs write nothing** (all dry runs, read-only):
    ```bash
    AWS_PROFILE=echo9 AWS_DEFAULT_REGION=us-east-1 .venv/bin/python scripts/seed_templates.py --table 9host-main --dry-run
+   AWS_PROFILE=echo9 AWS_DEFAULT_REGION=us-east-1 .venv/bin/python scripts/backfill_gsi4_sites.py --table 9host-main --dry-run
+   AWS_PROFILE=echo9 AWS_DEFAULT_REGION=us-east-1 .venv/bin/python scripts/backfill_by_entity.py --table 9host-main --dry-run
    ```
-   Expected (as on 12 Dec): `Seeding 5 templates in table 9host-main (dry run)...` and then `Done.` with every count 0, and no `[dry-run]` lines in between. `dev.yml` has already seeded the shared table, so `main.yml`'s seed step (which writes) should find nothing to do.
+   Expected (as on 12 Dec): `seed_templates` prints `Seeding 5 templates in table 9host-main (dry run)...` and then `Done.` with every count 0, and no `[dry-run]` lines in between; `backfill_gsi4_sites` prints `No SITE items need gsi4 backfill.`; `backfill_by_entity` prints `Would index 0 tenant row(s) and 0 domain row(s) in 9host-main.` `dev.yml` has already run all three against the shared table, so `main.yml`'s writing runs should find nothing to do.
 6. **SEC-14 child-row check (read-only):**
    ```bash
    AWS_PROFILE=echo9 AWS_DEFAULT_REGION=us-east-1 .venv/bin/python scripts/backfill_gsi4_sites.py --table 9host-main --cleanup-child-rows
    ```
    Never add `--apply` here. On 12 Dec it reported `5 child row(s) would be cleaned`: the SEC-14 cleanup has never been applied. That's harmless (slug checks ignore child rows) and doesn't block the release; applying it is a separate owner decision (`TASKS.md`, "Deferred"). Record the count.
-7. **Published-site baseline (read-only):**
+7. **Published-site baselines (read-only).** The first records what the compiler would produce from the table; the second records the files actually live in `9host-sites`:
    ```bash
    AWS_PROFILE=echo9 AWS_DEFAULT_REGION=us-east-1 .venv/bin/python scripts/golden_sites.py \
      --from-table 9host-main --out golden-before.json
+   aws s3api list-objects-v2 --bucket 9host-sites --profile echo9 \
+     --query 'Contents[].[Key,ETag]' --output text | sort > sites-before.txt
    ```
-   No `{"error": …}` entries. Keep the file for 11.5.
+   No `{"error": …}` entries. Keep both files for 11.5.
 
 Script flags and what writes: `docs/BATCH_JOBS.md`.
 
@@ -467,13 +479,18 @@ Script flags and what writes: `docs/BATCH_JOBS.md`.
 
 `9host-frontend-production` has **versioning disabled** (`infra/s3.tf`) and `main.yml` syncs with `--delete`. After the merge, no copy of today's bundle exists anywhere unless you take one now. This copy is the **only** rollback for the admin app.
 
+Take the copy **outside the repo checkout**, in a directory that holds nothing else, and write down its full path:
+
 ```bash
-B=prod-frontend-backup-$(date -u +%Y%m%dT%H%MZ)
-aws s3 sync s3://9host-frontend-production/ "./$B/" --profile echo9
+B="$HOME/9host-rollback/prod-frontend-$(date -u +%Y%m%dT%H%MZ)"
+mkdir -p "$B"
+aws s3 sync s3://9host-frontend-production/ "$B/" --profile echo9
 aws s3 ls s3://9host-frontend-production/ --recursive --summarize --profile echo9 > "$B.listing.txt"
+find "$B" -type f | wc -l     # expect 19
+echo "$B"                      # record this literal path; 11.6 needs it, and B won't exist in a new terminal
 ```
 
-On 12 Dec the bucket held **19 objects, 2,336,094 bytes**, and `fonts/` was empty. Check that the local copy has the same count, and keep it until 11.5 passes and you are happy with the release.
+On 12 Dec the bucket held **19 objects, 2,336,094 bytes**, and `fonts/` was empty. The `find` count must match the `Total Objects` line at the end of `$B.listing.txt` (the listing sits next to the directory, not inside it, so a restore doesn't upload it). Keep the copy until 11.5 passes and you are happy with the release.
 
 ### 11.3 Merge #74
 
@@ -487,6 +504,8 @@ Merge it in the GitHub UI (a merge commit). `main.yml` ("Deploy Production"; exp
 6. the landing sync and invalidation (the same `landing/` that `develop` already deployed).
 
 Watch it: `gh run watch <id> --repo EchoNin9/9host --exit-status`. Stage gets the same bundle it already serves.
+
+If the vitest step fails only with the known flaky teardown error (`TASKS.md`, "Flaky vitest teardown": every test passes but vitest reports an unhandled `dispatchEvent` error and exits 1), the job has stopped before AWS and nothing is deployed. Re-running **that same new run** (`gh run rerun <id> --repo EchoNin9/9host`) is safe: it runs from the same `main` commit. This is different from re-running an old Deploy Production run, which 11.6 forbids.
 
 ### 11.4 What you don't need to do
 
@@ -511,22 +530,43 @@ Watch it: `gh run watch <id> --repo EchoNin9/9host --exit-status`. Stage gets th
    Then check that the prod app serves the new bundle, the same as stage:
    `diff <(curl -s https://app.echo9.net/ | grep -o 'assets/index-[^"]*') <(curl -s https://stage.echo9.net/ | grep -o 'assets/index-[^"]*')` prints nothing. Sign in on app.echo9.net and open a page in the editor: the block picker lists Features, Testimonials, PricingTable and FAQ.
 3. **CSP headers:** `scripts/check_csp_headers.sh pr-c` prints `PASS (pr-c)`. The phase stays `pr-c` until PR-D merges.
-4. **Published sites unchanged:** run the 11.1 step 7 command again with `--out golden-after.json`, then `diff golden-before.json golden-after.json`. Expected: no difference. A site published in between is the only acceptable reason for one.
+4. **Published sites unchanged:** list the live files again and compare with the 11.1 step 7 listing:
+   ```bash
+   aws s3api list-objects-v2 --bucket 9host-sites --profile echo9 \
+     --query 'Contents[].[Key,ETag]' --output text | sort > sites-after.txt
+   diff sites-before.txt sites-after.txt
+   ```
+   Expected: no difference. A site published in between is the only acceptable reason for one. This is the check that reads the live files. Running `golden_sites.py` again with `--out golden-after.json` and diffing it with `golden-before.json` only shows whether the **table** changed (any saved edit counts, published or not), so use it to explain a difference, not as the check.
 5. **Then the CSP PR-D gate, JIN-148:** A1–A11 on app.echo9.net in three engines, against the new bundle, under Report-Only. PR-D (#72) is posted for your `tofu plan` approval only if that is clean.
 
 ### 11.6 Rollback
 
 **Fix-forward is the default.** Restoring the old admin bundle is the last resort, because it brings back data loss (11.7).
 
-**The only rollback is the admin bundle, from the 11.2 copy, to the production bucket only:**
-```bash
-aws s3 sync "./$B/" s3://9host-frontend-production/ --delete --profile echo9
-aws s3 cp s3://9host-frontend-production/index.html s3://9host-frontend-production/index.html \
-  --metadata-directive REPLACE --cache-control "no-cache, no-store, must-revalidate" \
-  --content-type "text/html; charset=utf-8" --profile echo9
-aws cloudfront create-invalidation --distribution-id E26B25DDJUH6YE --paths "/*" --profile echo9
-```
+**The only rollback is the admin bundle, from the 11.2 copy, to the production bucket only.** `--delete` replaces everything in the bucket with whatever the source directory holds, so set the source explicitly and check it before anything writes:
+
+1. **Set `B` to the literal path you recorded in 11.2 and check it.** Don't rely on a `B` left over from an earlier shell.
+   ```bash
+   B=/path/recorded/in/11.2          # e.g. /home/<you>/9host-rollback/prod-frontend-20261213T0900Z
+   test -s "$B/index.html" && test -d "$B/assets" && echo "backup OK: $(find "$B" -type f | wc -l) files" \
+     || echo "STOP: backup not found"
+   ```
+   Continue only on `backup OK: 19 files`.
+2. **Dry run.** The output must show only uploads of files from `$B` (19 of them) and deletes of the new bundle's files, nothing else:
+   ```bash
+   aws s3 sync "${B:?}/" s3://9host-frontend-production/ --delete --dryrun --profile echo9
+   ```
+3. **Restore, fix `index.html` caching, invalidate:**
+   ```bash
+   aws s3 sync "${B:?}/" s3://9host-frontend-production/ --delete --profile echo9
+   aws s3 cp s3://9host-frontend-production/index.html s3://9host-frontend-production/index.html \
+     --metadata-directive REPLACE --cache-control "no-cache, no-store, must-revalidate" \
+     --content-type "text/html; charset=utf-8" --profile echo9
+   aws cloudfront create-invalidation --distribution-id E26B25DDJUH6YE --paths "/*" --profile echo9
+   ```
 Don't touch `9host-frontend-staging`: stage keeps the new bundle.
+
+**This restore works only while the prod app's CSP is Report-Only**, which is the state until PR-D (#72) merges. PR-D enforces CSP on app.echo9.net without the transitional Google Fonts and `rsms.me` hosts (`infra/cloudfront.tf`, `app` entry), and the old bundle loads both, so after PR-D its styles and fonts would be blocked. After PR-D, put the `app` policy back to Report-Only first (`docs/runbooks/csp-break-glass.md`, the app.echo9.net row), then restore.
 
 **Never revert the merge on `main`, and never run `main.yml` from an older ref** (no `workflow_dispatch` on an old commit, no re-run of an old Deploy Production run). Either one runs `main.yml` in full from the 15 Nov tree against the **shared** stack:
 - `tofu apply` with `main`'s old config, which has none of the response-headers policies: CSP and the SEC-26 security headers come off every site, `/preview`, landing and both apps. The SEC-12 edge functions, SEC-06 throttling and SEC-17's `COGNITO_CLIENT_ID` revert too.
@@ -544,10 +584,10 @@ Source: Pixel's result on JIN-155, 12 Dec 2026. It is an **offline replay**, not
 - **Only page content is at risk.** One save in the old page editor returns `200` with no warning, and:
   - deletes every T-50/T-51 block (Features, Testimonials, PricingTable, FAQ, Stats, ImageText, Team, LogoRow, SocialLinks, ButtonGroup, CardGrid, Banner);
   - removes every block's `section` settings (background, width, padding, align) and section fonts;
-  - resets T-53 variants to their defaults (Hero layout and height, CallToAction layout and tone) and removes Hero `cta2`.
+  - resets every T-53 variant to its default and removes Hero `cta2`. The variant props (`VARIANT_KEYS` in `frontend/src/editor/variants.ts`) are Hero `layout`, `height`; Gallery `layout`, `captions`, `aspect`; CallToAction `layout`, `tone`; PostList `display`, `per_row`, `show_image`, `show_date`, `show_excerpt`; EventList `display`, `per_row`, `show_date`, `show_venue`.
   Until that save, the old editor shows each new block as a "No configuration for {type}" placeholder, so it looks as if it's still there.
 - **What survives:** per-page SEO, page title and description; site style, nav, header/footer, page order, home page and logo. The old Branding tab saves fine unchanged on a styled site; changing a colour or font there is refused with a `400`, so nothing is lost.
-- **Tabs left open across the release:** an old page editor that is already open keeps saving and dropping content. One not yet opened fails to load its chunk (the release deletes the old files), which shows an error but loses nothing.
+- **Tabs left open across the release:** an old page editor that is already open keeps saving and dropping content. One that hasn't opened the editor yet usually fails to load the editor chunk (the release deletes the old files) and shows an error. It **can still lose content**: the old chunk (`assets/page-editor-*.js`) is served with no `Cache-Control`, so the browser may load it from its own cache, and that editor then drops content on save as above. Reloading every tab (11.5 step 1) is the fix in both cases.
 - **A rollback to the old bundle** makes every admin session the old editor: any page with new blocks, section settings or variants loses them the first time it is saved there. This is the same loss as the JIN-145 incident, where a test page had to be restored from a snapshot (JIN-147).
 
 ### 11.8 Infra, edge, IAM and workflow commits in the release
