@@ -87,3 +87,4 @@ Published sites are served with an enforcing Content-Security-Policy (`csp_site_
 ### Design bar for editor UI
 - Prefer visual pickers (swatches, thumbnails, live previews) to raw dropdowns.
 - Check every UI change at mobile, tablet and desktop widths, with keyboard only, and for colour contrast (WCAG AA).
+- For published-site changes, check the six T-60 reference sites on stage (`t60-*.echo9.net`, listed in [`docs/TEMPLATES.md`](docs/TEMPLATES.md) §9) at 360, 768, 1024 and 1440 px with axe, and compare the editor canvas with the live page. Known deferred gaps (K10–K12, P9–P12) are listed there too.

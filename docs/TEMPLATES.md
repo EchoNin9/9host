@@ -57,6 +57,21 @@ versions in this order, each copying the latest version and changing one thing:
 The seed never edits an existing version and never publishes: a superadmin publishes, and sites move
 only when updated. Script flags are in `docs/BATCH_JOBS.md`.
 
+**Published versions** (shared table, so the same on stage and app.echo9.net), all owner-approved,
+from the T-60 fix list on JIN-58:
+
+| Template | Published | Contents |
+|---|---|---|
+| `business-generic` | V5 | V4 (24 blocks, patterns, layouts) + T-60b `muted` |
+| `musician-band` | V5 | V4 + T-60f `primary`, `on_primary`, `muted` |
+| `personal-resume` | V6 | V5 (T-60b `muted`) + T-60f `primary` |
+| `personal-tech` | V5 | V4 + T-60b `on_primary`, written as `tokens_schema: 2` |
+| `professional-services` | V5 | V4 + T-60b `primary`, `secondary`, `muted` |
+
+V4 of all five was published on 11 Dec 2026 at 01:15 UTC, the T-60b versions at 06:52 UTC, and the
+T-60f versions at 07:53 UTC. New sites start on these versions. Existing sites keep their pin until
+the owner accepts the editor's "Update" offer.
+
 ---
 
 ## 2. How the layers stack
@@ -85,7 +100,7 @@ fixed:
 | 2 | block CSS | `blocks_css()` | blocks sites |
 | 3 | template tokens | `template_tokens_css(tokens)` | blocks sites with tokens |
 | 4 | schema-2 token CSS | `tokens_v2.schema2_token_css` | pinned version has `tokens_schema: 2` and a valid token |
-| 5 | CSS modules, sorted by key | `CSS_MODULES` in `api/templates/css_modules.py` | a rendered block uses the module |
+| 5 | CSS modules, sorted by key | `CSS_MODULES` in `api/templates/css_modules.py` | a rendered block uses the module; `chrome` with chrome v2; `a11y` when the site opts in (below) |
 | 6 | `@font-face` | `fonts.catalog.font_face_css` | a catalogue web font is used (style, schema-2 tokens, section fonts) |
 | 7 | derived colours | `site_style.derived_colors_css` | a used module is in `DERIVED_COLOR_MODULES` (`api/site_compiler.py`), or the style sets a colour or `button: outline\|soft` |
 | 8 | site style, then primary ink | `site_style.site_style_block` | the site has `style` (primary ink only when it sets `primary`, `bg` or `text`, or `button: outline`) |
@@ -94,6 +109,18 @@ fixed:
 Parts 3–9 are empty when unused, so a site that sets nothing new compiles byte-identically. Existing
 CSS strings are frozen (ADR-0004 §0): new shared CSS goes in a new CSS module, and a renderer can
 override a module with `module_css(key)`.
+
+### Accessibility on opted-in sites (T-60d)
+
+A site **opts in** when it has a site `style`, renders chrome v2, or uses the `sections` module
+(`api/site_compiler.py`). Only opted-in sites get the following, so other sites stay byte-identical:
+- the `a11y` CSS module: prose links (`.content a`: RichText, FAQ answers, ImageText text, page and
+  post bodies) are underlined (WCAG 1.4.1), and `prefers-reduced-motion` turns off the templates'
+  smooth scrolling;
+- **one `<h1>` per page.** On chrome v2 the page title is an `<h1>` (the site title is a `<span>`).
+  On the home page (`one_h1` in `base_layout.py`), a leading Hero heading becomes the `<h1>`; an
+  authored leading `<h1>` is kept; otherwise a visually hidden `<h1>` with the site name goes first.
+  The editor canvas still shows the Hero heading as `<h2>`; that difference is expected.
 
 **Editor canvas.** `GET /api/templates/{slug}/css` returns parts 1–3 plus *every* module
 (`canvas_css()`); with `?version=N` it also applies that version's tokens (parts 3–4) exactly as a
@@ -457,3 +484,46 @@ generate its golden. Rules, file shape and commands: [`docs/PATTERNS.md`](PATTER
 These change stored shapes, so they need an ADR-0004 amendment and a SCHEMA change first. Append new
 keys after the existing ones (output for stored data must not change), gate them on
 `tokens_schema: 2` for tokens, and extend the site-style goldens.
+
+---
+
+## 9. Reference sites and known gaps
+
+### Stage reference sites (T-60)
+
+Six sites on stage (tenant `t60-check`) cover every template, header and footer layout, sticky
+header, custom menu with a dropdown and an external link, and every block on their `/showcase/` and
+`/blocks/` pages. Leave them in place: use them to check a change at 360, 768, 1024 and 1440 px,
+with axe, and to compare the editor canvas with the published page.
+
+| Site | Template · version | Palette · pairing | Header / footer |
+|---|---|---|---|
+| https://t60-business.echo9.net | `business-generic` · V4 | Harbour · Clean | classic, sticky / columns; custom menu with dropdown and external link; `/showcase/`, `/blocks/` |
+| https://t60-band.echo9.net | `musician-band` · V4 | Midnight · Poster | centered / social; custom menu; `/showcase/`, `/blocks/` |
+| https://t60-cv.echo9.net | `personal-resume` · V4 | Evergreen · Literary | minimal / simple |
+| https://t60-dev.echo9.net | `personal-tech` · V4 | Ink & coral · Technical | split, sticky / columns + social; `/showcase/`, `/blocks/` |
+| https://t60-firm.echo9.net | `professional-services` · V4 | Terracotta · Editorial | classic / social; custom menu |
+| https://t60-co.echo9.net | `business-generic` · V5 | template defaults | centered, sticky / simple |
+
+The five styled sites stay on V4 on purpose: they are the "existing site with an Update offer" case.
+`t60-co` is the template-defaults case. At the T-60 sign-off (develop `1bec5b3`), all 136
+page × width checks were axe-clean with no sideways scroll, and the 65-combination palette × template
+matrix had 0 violations.
+
+### Known gaps (deferred from T-60)
+
+Status and owners are tracked in [`TASKS.md`](../TASKS.md). Listed here so the next change to these
+areas knows about them.
+
+| ID | Area | Gap |
+|---|---|---|
+| K10 | chrome | a custom menu can show a duplicate "Main" navigation label |
+| K11 | `LogoRow` | lazy-loaded logo `<img>` has no width or height, so before it loads it is a 0×0 focus target (still on t60-band) |
+| K12 | pattern `hero-announcement` | extra gap between the banner and the hero on mobile |
+| P9 | guided new-site flow | no resume after the flow is interrupted |
+| P10 | page editor | Puck's own panels are cramped at 360 px |
+| P11 | admin | layout polish in the admin screens |
+| P12 | `Embed` (google_maps) | the contact-page map makes third-party requests; **kept by owner decision** |
+
+P13 (admin Google Fonts) was fixed by self-hosting (T-59b, #64), and P15 (canvas inherited the admin's
+`--brand-primary`) by T-60h (#73).
