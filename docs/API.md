@@ -4,63 +4,64 @@ API Gateway HTTP API — routes require `Authorization: Bearer <token>` (Cognito
 
 ## Endpoints
 
+Checked against the route table in `api/handler.py` on `develop` `68c49f0` (12 Dec 2026). Field shapes are in [SCHEMA.md](SCHEMA.md); this file covers requests, responses and errors. Errors are JSON `{"error": "<message>"}`; validation errors on the ADR-0004 fields add `"path"` (for example `{"error": "unknown field", "path": "header.bogus"}`). On a `400` nothing is written.
+
+Every `/api/admin/tenants/{slug}/{sites|domains|users|tusers|roles}/…` route runs the matching tenant handler below as an impersonating superadmin (effective role admin). Each request with `X-Impersonate-Tenant`, or under `/api/admin/tenants/{slug}/`, is written to the CloudWatch audit log (SEC-18).
+
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | GET | /api/health | No | Health check |
-| POST | /api/auth/site-login | No | Non-Cognito tenant user login. Body: username, password, site (tenant_slug). Returns token. |
+| POST | /api/auth/site-login | No | Non-Cognito tenant user login. Body: username, password, site (tenant_slug). Returns token. Lockout: see "Security behaviour". |
 | GET | /api/tenants | Yes | List tenants for authenticated user |
-| POST | /api/tenants | Yes | Create tenant (self-serve). Body: slug, name?. Tier FREE. Cognito only. |
+| POST | /api/tenants | Yes | Create tenant (self-serve). Body: slug, name?. Tier FREE. Cognito only. At most 5 per user (SEC-11). |
+| GET | /api/validate-slug | Yes | `?slug=` availability check for site slugs |
 | GET | /api/tenant | Yes | Tenant metadata (requires X-Tenant-Slug or subdomain) |
-| GET | /api/tenant/analytics | Yes | Analytics placeholder (Pro+ tier; requires X-Tenant-Slug or subdomain) |
-| GET | /api/tenant/sites | Yes | List sites (requires X-Tenant-Slug or subdomain) |
-| POST | /api/tenant/sites | Yes | Create site |
-| GET | /api/tenant/sites/{id} | Yes | Get site |
-| PUT | /api/tenant/sites/{id} | Yes | Update site |
-| DELETE | /api/tenant/sites/{id} | Yes | Delete site |
-| GET | /api/tenant/domains | Yes | List domains (Pro+; requires X-Tenant-Slug or subdomain) |
-| POST | /api/tenant/domains | Yes | Add domain |
-| GET | /api/tenant/domains/{domain} | Yes | Get domain |
-| DELETE | /api/tenant/domains/{domain} | Yes | Remove domain |
+| PUT | /api/tenant | Yes | Update tenant (owner transfer etc.) |
+| PATCH | /api/tenant | Yes | Self-serve module toggles (SEC-07 rules below) |
+| GET | /api/tenant/analytics | Yes | Analytics placeholder (Pro+ tier) |
+| GET, POST | /api/tenant/sites | Yes | List / create sites. Create is capped per tier (SEC-11). |
+| GET, PUT, DELETE | /api/tenant/sites/{id} | Yes | Get / update / delete a site |
+| GET | /api/tenant/sites/{id}/preview | Yes | Merge site + template for preview (`?template=`) |
+| POST | /api/tenant/sites/{id}/chrome-preview | Yes | Render unsaved header/footer/nav (T-43, T-48) |
+| POST | /api/tenant/sites/{id}/template-update | Yes | Pin the site to its template's published version (takes effect on next publish) |
+| POST | /api/tenant/sites/{id}/upload-url | Yes | Presigned media upload. Body: `content_length`, `filename`. Quota: SEC-09. |
+| POST | /api/tenant/sites/{id}/publish | Yes | Publish live |
+| POST | /api/tenant/sites/{id}/rollback | Yes | Roll back to a published version |
+| GET | /api/tenant/sites/{id}/draft-token | Yes | Draft preview token (bound to the site's host, SEC-12) |
+| POST | /api/tenant/sites/{id}/draft-publish | Yes | Compile the draft preview |
+| GET, POST | /api/tenant/sites/{id}/{pages\|posts\|events\|media} | Yes | List / create content |
+| GET, PUT, DELETE | /api/tenant/sites/{id}/{pages\|posts\|events\|media}/{key} | Yes | Get / update / delete one item (pages are keyed by path) |
+| GET | /api/tenant/sites/{id}/media/{id}/url | Yes | Media URL |
+| GET, POST | /api/tenant/domains | Yes | List / add domains (Pro+) |
+| GET, DELETE | /api/tenant/domains/{domain} | Yes | Get / remove a domain |
+| POST | /api/tenant/domains/{domain}/activate | Yes | Re-check TXT proof and Cloudflare status now (SEC-05) |
 | GET | /api/tenant/users | Yes | List Cognito users (admin/manager) |
-| GET | /api/tenant/users/{sub}/permissions | Yes | Get/put user permissions |
-| GET | /api/tenant/tusers | Yes | List non-Cognito tenant users (admin/manager) |
-| POST | /api/tenant/tusers | Yes | Create non-Cognito user. Body: username, password, display_name, role. |
-| PUT | /api/tenant/tusers/{username} | Yes | Update non-Cognito user |
-| DELETE | /api/tenant/tusers/{username} | Yes | Delete non-Cognito user |
-| GET | /api/tenant/roles | Yes | List custom roles (admin/manager) |
-| POST | /api/tenant/roles | Yes | Create custom role. Body: name, permissions. |
-| PUT | /api/tenant/roles/{name} | Yes | Update custom role permissions |
-| DELETE | /api/tenant/roles/{name} | Yes | Delete custom role (fail if users assigned) |
-| GET | /api/templates | Yes | List templates (tier-filtered; requires X-Tenant-Slug or subdomain) |
-| POST | /api/tenant/billing/checkout | Yes | Create Stripe Checkout Session for subscription (admin/manager) |
-| POST | /api/tenant/billing/portal | Yes | Create Stripe Customer Portal session (admin/manager) |
-| POST | /api/webhooks/stripe | No | Stripe webhook (signature-verified) |
-| GET | /api/admin/tenants | Yes | List all tenants (superadmin) |
-| GET | /api/admin/tenants/{slug} | Yes | Get tenant (superadmin) |
-| PATCH | /api/admin/tenants/{slug} | Yes | Update tenant tier/name/module_overrides (superadmin) |
-| GET | /api/admin/templates | Yes | List all templates (superadmin) |
-| POST | /api/admin/tenants | Yes | Create tenant (superadmin). Body: slug, name, tier. |
-| DELETE | /api/admin/tenants/{slug} | Yes | Delete tenant + cascade (superadmin) |
-| GET | /api/admin/tenants/{slug}/domains | Yes | List domains (superadmin) |
-| POST | /api/admin/tenants/{slug}/domains | Yes | Add domain (superadmin). Body: domain, site_id. |
-| DELETE | /api/admin/tenants/{slug}/domains/{domain} | Yes | Remove domain (superadmin) |
-| GET | /api/admin/tenants/{slug}/sites | Yes | List sites (superadmin) |
-| POST | /api/admin/tenants/{slug}/sites | Yes | Create site (superadmin). Body: name, slug?, template_id? |
-| GET | /api/admin/tenants/{slug}/sites/{id} | Yes | Get site (superadmin) |
-| PUT | /api/admin/tenants/{slug}/sites/{id} | Yes | Update site (superadmin) |
-| DELETE | /api/admin/tenants/{slug}/sites/{id} | Yes | Delete site (superadmin) |
-| GET | /api/admin/tenants/{slug}/users | Yes | List users (superadmin) |
-| POST | /api/admin/tenants/{slug}/users | Yes | Add user (superadmin). Body: sub, role?, email?, name? |
-| PUT | /api/admin/tenants/{slug}/users/{sub} | Yes | Update user role/email/name (superadmin) |
-| DELETE | /api/admin/tenants/{slug}/users/{sub} | Yes | Remove user (superadmin) |
-| GET | /api/admin/tenants/{slug}/users/{sub}/permissions | Yes | Get user permissions (superadmin) |
-| PUT | /api/admin/tenants/{slug}/users/{sub}/permissions | Yes | Update user permissions (superadmin) |
-| PUT | /api/admin/tenants/{slug}/settings | Yes | Update tenant settings (superadmin). Body: tier?, name?, module_overrides?, owner_sub? |
-| GET | /api/admin/templates | Yes | List all templates (superadmin) |
-| POST | /api/admin/templates | Yes | Create template (superadmin) |
-| GET | /api/admin/templates/{slug} | Yes | Get template (superadmin) |
-| PUT | /api/admin/templates/{slug} | Yes | Update template (superadmin) |
-| DELETE | /api/admin/templates/{slug} | Yes | Delete template (superadmin) |
+| GET, PUT | /api/tenant/users/{sub}/permissions | Yes | Get/put user permissions |
+| GET, POST | /api/tenant/tusers | Yes | List / create non-Cognito users. Password 8–72 (SEC-31). |
+| PUT, DELETE | /api/tenant/tusers/{username} | Yes | Update / delete a non-Cognito user (SEC-03, SEC-04) |
+| GET, POST | /api/tenant/roles | Yes | List / create custom roles (built-in admin/manager only) |
+| PUT, DELETE | /api/tenant/roles/{name} | Yes | Update / delete a custom role (delete fails if users are assigned) |
+| GET | /api/templates | Yes | List templates (tier-filtered) |
+| GET | /api/templates/{slug}/css | No | Canvas CSS for the editor (`?version=N`, T-47) |
+| POST | /api/tenant/billing/checkout | Yes | Stripe Checkout Session (admin/manager). Redirect allowlist: SEC-23. |
+| POST | /api/tenant/billing/portal | Yes | Stripe Customer Portal session (admin/manager) |
+| POST | /api/webhooks/stripe | No | Stripe webhook (signature-verified; SEC-22) |
+| GET | /api/admin/users | Yes | All users (superadmin) |
+| GET | /api/admin/stats | Yes | Platform counts (superadmin) |
+| GET | /api/admin/edge-kvs | Yes | CloudFront KVS host mappings, `__` keys hidden (superadmin) |
+| GET, POST | /api/admin/tenants | Yes | List / create tenants (superadmin). Create: slug, name, tier; `409` on a lost race (SEC-15). |
+| GET, PATCH, DELETE | /api/admin/tenants/{slug} | Yes | Get / update tier, name, module_overrides / delete + cascade (superadmin) |
+| GET, PUT | /api/admin/tenants/{slug}/settings | Yes | Tenant settings (superadmin). Body: tier?, name?, module_overrides?, owner_sub? |
+| any | /api/admin/tenants/{slug}/{sites\|domains\|users\|tusers\|roles}/… | Yes | The tenant routes above, for any tenant (superadmin) |
+| GET, POST | /api/admin/templates | Yes | List heads / create a head (no versions yet) (superadmin) |
+| GET, PUT, DELETE | /api/admin/templates/{slug} | Yes | Head + versions summary / update metadata or `deprecated` / delete (`409` while any site uses it) |
+| GET | /api/admin/templates/{slug}/versions/{n} | Yes | One immutable version |
+| POST | /api/admin/templates/{slug}/versions | Yes | Create version `V{latest+1}` (tokens, allowed_blocks, page_presets, header, footer) |
+| POST | /api/admin/templates/{slug}/publish | Yes | Set `published_version` to an existing version |
+| POST | /api/admin/templates/{slug}/preview | Yes | Compile a sample site → `{html}` (no S3 write) |
+| POST | /api/admin/templates/{slug}/upgrade-sites | Yes | Pin every site on `{slug}` below `vN` to `vN` |
+
+**No fonts or patterns endpoint.** Fonts are static files: the editor loads them from the SPA at `/fonts/v1/{file}` (synced from `frontend/dist/fonts/` by CI), and published sites and drafts load them from `/media/{tenant}/_fonts/v1/{file}`, copied there by publish and draft-publish. Section patterns and page layouts are JSON bundled in the SPA (`frontend/src/patterns/`); inserting one saves the page through the normal page `PUT`, and its sample images go through `upload-url` + media `POST` like any upload.
 
 ## GET /api/tenant/analytics
 
@@ -104,7 +105,7 @@ Single-site responses (GET, POST, PUT, `template-update`) also carry two read-on
   - `null` removes it, and the site returns to legacy branding.
   - Omitting `style` leaves it unchanged.
   - Values are normalized: colours become lower-case `#rrggbb`. Empty values and enum defaults (`radius: default`, `spacing: default`, `button: solid`) are dropped.
-  - Validation errors return `400 {"error": "<message>", "path": "style.<key>"}`. Example messages: `unknown field`, `must be a #rgb or #rrggbb colour`, `unknown font`, `font cannot be used for body text`, `must be one of …`. Nothing is written.
+  - Validation errors return `400 {"error": "<message>", "path": "style.<key>"}`. Example messages: `unknown field`, `must be a #rgb or #rrggbb colour`, `unknown font`, `Bebas Neue is a heading-only font`, `must be one of …`. Nothing is written.
 - **Legacy branding on a styled site**
   - A successful `style` write removes the legacy colour/font keys from `branding` and keeps `logo_s3_key`.
   - While the site has `style`, a non-empty `branding.primary_color` or `branding.font_family` returns `400 {"error": "This site uses Site style; edit colours and fonts there.", "path": "branding.primary_color"}`. This includes a request that sends `style` too.
@@ -115,26 +116,16 @@ Single-site responses (GET, POST, PUT, `template-update`) also carry two read-on
 an object replaces the stored object, an omitted key leaves it alone, and `null` removes it (the site
 then inherits from its template version). Only the keys you send are stored. Admin/manager only.
 
-- `header`: `layout` (`classic|centered|minimal|split`), `sticky`, `show_logo`, `show_title` (booleans;
-  `show_logo` and `show_title` cannot both be false). `nav_style` is not accepted on a site.
-- `footer`: `layout` (`simple|columns|social`), `text` (≤500), `links` (≤20 `{label, link}`), `columns`
-  (≤4 `{heading, links}` with ≤8 links each), `social` (≤12 `{network, url}`, each network at most
-  once), `show_copyright` (boolean). `network` is one of facebook, instagram, x, threads, bluesky,
-  mastodon, linkedin, youtube, tiktok, github, spotify, soundcloud, bandcamp, email. `url` must be
-  `https://` (`mailto:` for email) and pass the external-link rules, so `javascript:`, `data:` and URLs
-  without a scheme are rejected. External links to the site's own host are stored as internal links.
+- Fields, enums, defaults and limits: [SCHEMA.md "Header and footer config"](SCHEMA.md#header-and-footer-config-t-43-adr-0004-3). `nav_style` is not accepted on a site.
 - Errors: `400 {"error", "path"}`, for example `{"error": "unknown field", "path": "header.bogus"}`.
   `style`, `header`, `footer` and `nav` together must stay under 32 KB
   (`{"error": "Site settings larger than 32 KB", "path": ""}`). Nothing is written on a 400.
 - `GET /api/tenant/sites/{id}` returns `header`/`footer`/`nav` when they are set. The list endpoint does not.
 
 `PUT` also accepts `nav`, the site menu (T-48, ADR-0004 §4). An object replaces the stored menu, an omitted
-key leaves it alone, and `null` removes it (back to the auto-nav). Admin/manager only. Shape and rules:
-`docs/SCHEMA.md` (`nav`).
+key leaves it alone, and `null` removes it (back to the auto-nav). Admin/manager only. Shape and limits
+(12 top-level items, 8 children, 60 total, 16 KB): [SCHEMA.md](SCHEMA.md#site) `nav`.
 
-- `{"auto_add"?: bool (default true), "items": [...]}`. Item: `{"label"?, "link", "hidden"?}` or a group
-  `{"label", "children": [...], "hidden"?}`; children are link items.
-- Limits: 12 top-level items, 8 children per group, 60 items in total, labels 1–60 characters, 16 KB.
 - Rejected with `400 {"error", "path"}` and nothing written: unknown keys including a client `id`
   (`unknown field`), `children` on a child (`only one dropdown level`), a group with a `link`, a missing
   label on a `post`/`external` link or group, control characters in a label or link, and external URLs that
@@ -183,9 +174,15 @@ is. The `auto_add` entries follow (`source: "auto"`). Nothing is stored. Also se
 `POST /api/admin/tenants/{slug}/sites/{id}/chrome-preview` for superadmins. Errors: `401`, `403`
 (member), `404` (unknown site), `400` as above.
 
-**GET /api/templates/{slug}/css** — Public CSS for the editor canvas. It contains the template CSS, block
-CSS and every shared CSS module, including the `chrome` module, so the canvas can show any layout.
-This endpoint is not byte-identical to published `style.css`.
+**GET /api/templates/{slug}/css[?version=N]** — Public CSS for the editor canvas (no auth). It contains the
+template CSS, block CSS and every shared CSS module, including the `chrome` module, so the canvas can show any
+layout. This endpoint is not byte-identical to published `style.css`.
+- A data-only template (no renderer of its own) is served with its head's `base_renderer` CSS.
+- `?version=N` (T-47) adds that platform version's token CSS, as a site pinned to it compiles it. `N` must be
+  1–4 ASCII digits and between 1 and 9999, else `400 {"error": "version must be a positive integer.", "path": "version"}`
+  (T-59a fixed a `500` on `²`). An unknown version is `404 {"error": "Template version not found."}`; an unknown
+  template `404 {"error": "Template not found."}`.
+- `Content-Type: text/css; charset=utf-8`, `Cache-Control: public, max-age=300`. Other methods get `405`.
 
 **DELETE /api/tenant/sites/{id}** — Delete site. 204 No Content.
 
@@ -224,14 +221,62 @@ This endpoint is not byte-identical to published `style.css`.
 
 ## Domains API (/api/tenant/domains)
 
-**Requirements:** Cognito auth, tenant membership, tenant tier Pro or Business (X-Tenant-Slug or subdomain).
-
-**GET /api/tenant/domains** — List domains. Response: `{"domains": [{"domain", "site_id", "status", "created_at", "updated_at"}, ...]}`
-
-**POST /api/tenant/domains** — Add domain. Body: `{"domain": "example.com", "site_id": "uuid", "status": "pending"}`. domain and site_id required. status: pending | verified.
-
-**GET /api/tenant/domains/{domain}** — Get domain. Response: `{"domain": {...}}`
-
-**DELETE /api/tenant/domains/{domain}** — Remove domain. 204 No Content.
+**Requirements:** Cognito auth, tenant membership, tenant tier Pro or Business (X-Tenant-Slug or subdomain). Domain write routes also honour a custom role's `domains` permission (T-23). Row shape: SCHEMA.md "Custom Domain".
 
 **403 (Pro required):** `{"error": "Custom Domains requires Pro or Business tier.", "tier": "FREE", "upgrade_required": true}`
+
+**Ownership proof first (SEC-05).** Nothing reaches Cloudflare or the KVS until the tenant proves ownership with a TXT record.
+
+- **`POST /api/tenant/domains`**, body `{"domain", "site_id"}`. A leading `www.` is stripped: one row covers the apex and `www.{apex}`.
+  - `201 {"domain": {...}, "message": "Add TXT _9host-verify.{domain} = {token}, then point {domain} and www.{domain} at proxy.echonin9.com (ALIAS/ANAME for the apex, CNAME for www)."}`. No Cloudflare call is made.
+  - `409 {"error": "Domain already exists for this tenant."}`.
+  - `409 {"error": "Domain is already in use by another site."}` when another tenant has a **verified or ACTIVE** row for the apex or its `www`. Unverified claims don't block the real owner.
+- **Before the proof**, a domain response has `status: "PENDING_VALIDATION"`, `www_domain`, `www_status: "PENDING_VALIDATION"`, and `validation_records[0] = {"type": "TXT", "name": "_9host-verify.{domain}", "value": "<token>", "purpose": "ownership"}` (the same list is in `acm_validation_records` for older clients).
+- **When the proof is checked:** `POST /api/tenant/domains/{domain}/activate` always checks; `GET` list and `GET` one check pending rows at most every 30 s per row. A DNS error counts as "not yet".
+- **After the proof**, Cloudflare custom hostnames are created for the apex and `www`. `validation_records` then lists Cloudflare's records (apex first, then `www`), and `cf_hostname_id`, `cf_status`, `ssl_status` and `verification_errors` appear when set. The row becomes `ACTIVE` when the apex is active and its KVS mapping was written; `www` is tracked in `www_status` and mapped on publish once active.
+- **`activate` responses:** `200 {domain, validation_records, acm_validation_records, message}`. While pending the message is `"Add the _9host-verify TXT record, then point {d} and www.{d} at proxy.echonin9.com (ALIAS/ANAME for the apex, CNAME for www). SSL is issued automatically once verified."`, then `"Domain is active."`. When the apex and `www` are both already active: `400 {"error": "Domain already ACTIVE. No activation needed."}`.
+- **`DELETE /api/tenant/domains/{domain}`** removes the Cloudflare hostnames and KVS keys first. If any removal fails the row is kept and the response is `502 {"error": "Could not remove the domain's routing. Try again.", "code": "cloudflare_upstream_error"}` (SEC-21). Other Cloudflare errors use `{"error", "code": "cloudflare_<kind>"}` with kinds `upstream_error`, `duplicate`, `not_found`, `not_configured`. Success: `204`.
+- Live sites map the apex in the KVS, and `www.{apex}` once `www_status` is `ACTIVE`, only while the tenant has `custom_domains` (SEC-07).
+
+## Security behaviour (SEC-03 … SEC-31, 15–19 Nov 2026)
+
+These are already live on the shared API and edge (they merged to `develop` before the T-40 build). Status and hashes: `TASKS.md`. Stored fields: SCHEMA.md.
+
+**Auth and accounts**
+- **Site-login lockout (SEC-31):** 5 failed `POST /api/auth/site-login` attempts lock the TUSER for 15 minutes: `429 {"error": "Too many failed attempts. Try again later."}`. The lock is checked before the password, so a correct password also gets `429` while locked. There is no `Retry-After` header. A bad password is still `401 {"error": "Invalid site or credentials."}`. A successful login or an admin password reset clears the counter.
+- **Equal-time misses (SEC-16):** an unknown tenant or user runs bcrypt against a dummy hash and returns the same `401`.
+- **TUSER passwords (SEC-31):** 8–72 characters (72 in UTF-8 bytes). `POST /api/tenant/tusers` → `400 {"error": "password is required and must be 8-72 characters."}`; `PUT` → `400 {"error": "password must be 8-72 characters."}`.
+- **Token revocation (SEC-04):** site-login JWTs carry `tv` (the row's `token_version`) and must have `exp`, `iat` and `username`. The role comes from the TUSER row on every request, so a deleted user, a demotion or a password reset (which rotates `token_version`) takes effect at once: `403 {"error": "Forbidden. Tenant user is locked to their tenant."}`.
+- **Custom roles (SEC-03):** a caller with a custom role may only edit or delete `member` TUSERs (a TUSER may still update their own account): `403 {"error": "Custom roles may only manage: member."}`.
+- **Cognito client (SEC-17):** an access token whose `client_id` isn't the app client (`COGNITO_CLIENT_ID`) is treated as unauthenticated (`401`).
+- **Impersonation audit (SEC-18):** CloudWatch line `audit: {"event": "superadmin_impersonation", "sub", "tenant", "method", "path", "request_id"}`. No response change.
+
+**Limits**
+- **API throttling (SEC-06):** API Gateway `$default` stage, 100 requests/s with a burst of 200, **shared by every caller**. Over the limit API Gateway itself returns `429`. Per-client limits are deferred (F-8, JIN-127).
+- **Storage quota (SEC-09):** `upload-url` reserves the declared `content_length` against the tier quota (FREE 100 MB, PRO 1 GB, BUSINESS 5 GB, VIP 20 GB): `413 {"error": "Storage quota reached ({quota} MB). Delete media to free space."}`. The presigned POST then only accepts up to that `content_length`. The per-file limit is unchanged (10 MB): `400 {"error": "File too large. Max … per upload."}`. Deleting media frees its bytes.
+- **Creation caps (SEC-11):** self-serve `POST /api/tenants`: at most 5 tenants where you are admin, `403 {"error": "You can create at most 5 tenants."}`. `POST /api/tenant/sites`: FREE 3, PRO 10, BUSINESS 50, VIP unlimited, `403 {"error": "{Tier} tier allows {cap} sites.", "upgrade_required": true}`.
+- **Conditional tenant create (SEC-15):** a lost race on the same slug is `409 {"error": "Tenant already exists: {slug}"}` (self-serve and superadmin).
+
+**Tenants, modules, billing**
+- **Module toggles (SEC-07):** `PATCH /api/tenant` merges into `module_overrides`. Turning a module off stores `false`; turning it on removes the key, so the tier decides. A module the tier lacks: `403 {"error": "Cannot enable {k} on {tier} tier. Upgrade required.", "feature": k, "tier": tier, "upgrade_required": true}`. Superadmin grants (`true`) are kept.
+- **Gallery is PRO-only (SEC-08):** `gallery/index.html`, its menu link and its sitemap entry are compiled only when the site has media **and** the tenant's resolved `media_gallery` feature (PRO and above, or an override). A non-PRO site with media loses its gallery page on its **next** publish. Media uploads stay available on every tier.
+- **Stripe webhook (SEC-22):** updates never recreate a deleted tenant, and a subscription event older than the last applied one (`stripe_event_created`) is skipped. Both still answer `200 {"received": true}`.
+- **Billing redirects (SEC-23):** `success_url`/`cancel_url`/`return_url` must be `https://app.{domain}` or `https://stage.{domain}`: `400 {"error": "success_url and cancel_url must be on the 9host app."}` / `400 {"error": "return_url must be on the 9host app."}`.
+
+**Deletes**
+- **Stop on routing failure (SEC-21):** domain, site and tenant deletes stop at the first Cloudflare or KVS error (`502`, see Domains) instead of leaving a live mapping behind.
+- **Media with its owner (SEC-28):** deleting a site or tenant also deletes its `9host-media` objects.
+
+**Content**
+- **Legacy RichText (SEC-19):** RichText HTML is sanitized on save, legacy-wrapped bodies included; a page `body` `PUT` re-wraps the sanitized body into `doc`. No response shape change.
+
+**Edge (sites distribution, SEC-12)** — not API responses, but they change what a browser gets:
+- `/site/{tenant}/{site_id}/…` is served only on a host that the KVS maps to exactly that tenant and site. On any other host: `404` (`text/plain`, `Not Found`, `cache-control: no-store`).
+- `/media/{tenant}/…` on a site host is served only when `{tenant}` is the host's tenant; otherwise `404`. So is any path with `..`, an unmapped host or a malformed mapping. (The admin apps' own `/media/*` is unchanged.)
+- Draft-preview tokens carry `host = {site_slug}.{domain}`; `/preview` with a token for another host is `403 Invalid token`. Drafts open only on the site's own `*.echo9.net` host, not on custom domains.
+
+**Response headers (SEC-26, then JIN-135 CSP)** — set by CloudFront response-headers policies (`infra/cloudfront.tf`):
+- Apps (`app.echo9.net`, `stage.echo9.net`): HSTS (1 year), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and CSP.
+- Sites, `/preview` and landing: `nosniff`, `Referrer-Policy` and CSP (no HSTS on sites, because the same responses reach custom domains).
+- `/media/*`: `nosniff`, `Referrer-Policy` and a fixed sandbox CSP.
+- **CSP modes today:** sites, `/preview`, landing and `stage.echo9.net` **enforce**; `app.echo9.net` is **Report-Only** until PR-D (#72). Break-glass: `docs/runbooks/csp-break-glass.md`. Check with `scripts/check_csp_headers.sh pr-c` (`docs/BATCH_JOBS.md`).

@@ -3,6 +3,20 @@
 > **Table:** `9host-main`  
 > **Rule:** Every item MUST have a Partition Key starting with `TENANT#`.  
 > **Reference:** Orangewhip used `USER#{sub}` + `PROFILE`; 9host extends with tenant prefix.
+>
+> **This file is the single home for field shapes and their validation limits** (checked against `develop` `68c49f0`, 12 Dec 2026). Other docs link here instead of restating them: endpoints and error responses are in [API.md](API.md), how to author tokens, blocks, fonts and patterns is in [TEMPLATES.md](TEMPLATES.md), terms are in [GLOSSARY.md](../GLOSSARY.md).
+
+**Customization fields (ADR-0004), where they are below:**
+
+| Field | Stored on | Section |
+|---|---|---|
+| `style` | site | [Site → `style`](#site) |
+| `header`, `footer` | site (sparse), template version (dense) | [Header and footer config](#header-and-footer-config-t-43-adr-0004-3) |
+| `nav` | site | [Site → `nav`](#site) |
+| `page_order`, `home_page` | site | [Site → `page_order` / `home_page`](#site) |
+| `seo`, `public_path` | page | [Content Entities → PAGE](#content-entities-task-193) |
+| `doc`, block `section` props and section fonts | page | [Block docs](#block-docs-adr-0003-adr-0004-5) |
+| `tokens`, `tokens_schema: 2`, `allowed_blocks`, `page_presets` | template version | [Site Template](#site-template-task-130133-t-32a-t-47) |
 
 ---
 
@@ -25,7 +39,8 @@
 | Site          | `TENANT#{slug}`  | `SITE#{id}`            | Hosted website                 |
 | Custom Domain | `TENANT#{slug}`  | `DOMAIN#{domain}`      | Domain → site mapping (Pro+)   |
 | User Permissions | `TENANT#{slug}`  | `USER#{sub}#PERMISSIONS` | Per-user module access (Task 1.25) |
-| Site Template | `TENANT#_platform` | `TEMPLATE#{slug}`   | Platform site templates (Task 1.30) |
+| Site Template (head) | `TENANT#_platform` | `TEMPLATE#{slug}`   | Platform site templates (Task 1.30, T-32a) |
+| Site Template version | `TENANT#_platform` | `TEMPLATE#{slug}#V#{nnnn}` | Immutable template version, e.g. `#V#0005` (T-32a) |
 | Tenant User (non-Cognito) | `TENANT#{slug}`  | `TUSER#{username}`   | DB-authenticated tenant user (Task 1.42) |
 | Custom Role | `TENANT#{slug}`  | `ROLE#{name}`   | Tenant-defined role with permissions (Task 1.43) |
 
@@ -45,9 +60,13 @@ name: string           # Display name
 tier: string           # FREE | PRO | BUSINESS | VIP
 owner_sub: string      # Cognito sub of primary tenantadmin (Task 1.26)
 module_overrides: map  # (optional) Task 1.28. Override tier features: { custom_domains: true, advanced_analytics: true }
-storage_used_bytes: N  # (optional) Task 1.88. Total bytes in 9host-media. Default 0. Updated on upload/delete.
+storage_used_bytes: N  # (optional) Task 1.88. Bytes in 9host-media. SEC-09: reserved atomically when an
+                       #   upload URL is issued (conditional ADD, capped at the tier quota); subtracted on media delete
 stripe_customer_id: S      # (optional) Stripe customer ID (Task 3.1)
 stripe_subscription_id: S # (optional) Active subscription ID
+stripe_event_created: N   # (optional) SEC-22. Stripe `event.created` of the last applied subscription event;
+                          #   older events are skipped
+gsi3pk / gsi3sk: S     # ENTITY#TENANT / TENANT#{slug} (T-17, byEntity)
 created_at: string     # ISO8601
 updated_at: string
 ```
@@ -70,14 +89,19 @@ updated_at: string
 
 ```
 PK: TENANT#acme
-SK: SITE#site-uuid
+SK: SITE_META#site-uuid    (read path; mirrored to the legacy SK SITE#site-uuid on every write)
 ---
-gsi4pk: string        # SLUG#{site_slug} — for bySiteSlug GSI (Task 1.76)
+gsi4pk: string        # SLUG#{site_slug} — for bySiteSlug GSI (Task 1.76). Legacy SITE# row only.
 gsi4sk: string        # SITE#{id} — for bySiteSlug GSI
 name: string
 slug: string           # URL path segment, e.g. "my-site"
 status: string         # draft | published
+editor: string         # (optional) "blocks" | "richtext". Absent reads as "richtext"; new sites get "blocks" (T-31f)
 template_id: string    # (optional) Task 1.32. Template slug used to create site.
+template_version: N    # (optional) T-32a pin to TEMPLATE#{template_id}#V#{n}. Absent reads as 1. New sites
+                       #   get the template's published_version
+published_version: N   # (optional) last published S3 version (published/v{N}/)
+published_at: string   # (optional) ISO8601
 header: map            # (optional) T-43 sparse override: layout|sticky|show_logo|show_title (only keys set)
 footer: map            # (optional) T-43 sparse override: layout|text|links|columns|social|show_copyright
 nav: map               # (optional) T-48 site menu {auto_add, items[]} (ADR-0004 §4) — see below
@@ -88,6 +112,12 @@ style: map             # (optional) T-41 site style (ADR-0004 §1.1), strings on
 created_at: string
 updated_at: string
 ```
+
+**Site rows.** Site metadata lives on `SITE_META#{id}` and is mirrored to the legacy `SITE#{id}` row (Bug #3,
+expand-contract). `update_site` sets changed fields on both rows atomically. **SEC-14:** only a site row may
+carry `gsi4pk`/`gsi4sk`, and a `bySiteSlug` hit counts only when `gsi4sk` is exactly `SITE#{id}` (no further
+`#`). Child rows (`SITE#{id}#PAGE#…`, `#POST#…`) that older backfill runs indexed are ignored; removing their
+keys is a manual cleanup (`docs/BATCH_JOBS.md`, `backfill_gsi4_sites.py --cleanup-child-rows`).
 
 **`nav` (T-48, ADR-0004 §4).** Optional site menu, stored on the `SITE_META#` row and its `SITE#` mirror
 (booleans and strings only, no numbers). Absent means today's auto-nav (every page, then Blog, Events,
@@ -139,49 +169,114 @@ here and every value is inherited.
 | Key | Value (stored form) |
 |---|---|
 | `primary`, `secondary`, `accent`, `bg`, `text` | Lower-case `#rrggbb`. Input is `#rgb` or `#rrggbb`, with no alpha. |
-| `heading_font` | A font catalogue key with the `heading` role (`api/fonts/catalog.py`). |
+| `heading_font` | A font catalogue key with the `heading` role (`api/fonts/catalog.py`, catalogue `v1`, 27 families). |
 | `body_font` | A catalogue key with the `body` role. Display faces are heading-only. |
 | `radius` | `none` \| `sm` \| `md` \| `lg`. The default value `default` is never stored. |
 | `spacing` | `compact` \| `normal` \| `relaxed`. The default value `default` is never stored. |
 | `button` | `outline` \| `pill` \| `soft`. The default value `solid` is never stored. |
 
+- Keys and enums are defined in `api/templates/site_style.py` (`STYLE_KEYS`, `ENUMS`) and validated by `api/site_style.py` `validate_style`. An unknown key fails with `unknown field`; a display face as `body_font` fails with `<Name> is a heading-only font`; a non-string fails with `must be a font key`, an unknown key with `unknown font`.
+- Rendered values: `radius` none/sm/md/lg = `0`/`4px`/`8px`/`16px`; `spacing` compact/normal/relaxed = `0.75rem`/`1rem`/`1.375rem`.
+- **Size:** `style`, `header`, `footer` and `nav` together are at most 32 KB of compact JSON (`MAX_SITE_SETTINGS_BYTES`).
 - **Precedence**, lowest to highest: renderer defaults → template tokens (blocks sites) → site `style`.
 - **Legacy `branding` colours and font** (`primary_color`, `secondary_color`, `background_color`, `text_color`, `font_family`) apply only while `style` is absent. They are removed from `branding` on every `style` write.
 - **`logo_s3_key`** stays in `branding`.
 - **Tier gating:** `style` is dropped from the publish snapshot when the `branding` module is off.
 - **`bg` / `text` output:** besides `--brand-bg` / `--brand-text`, the style sets `--template-bg` and `--template-text` to the effective colours, plus the derived `--template-surface`, `--template-border`, `--template-muted` and `--template-heading`. Then it adds the renderer's `palette_css()`, which re-points the frozen template's colour literals to those variables (ADR-0004 §1.2). Each renderer documents what it re-points and what it keeps. `tests/test_palette_css.py` enforces this audit.
 
-### Site Template (Task 1.30–1.33)
+### Header and footer config (T-43, ADR-0004 §3)
 
-Platform-level templates. Stored under `TENANT#_platform` to satisfy PK rule.
+Validated by `api/site_chrome.py`. The same field set is stored two ways:
+- **Site** `header` / `footer`: a **sparse** override. Only the keys sent are stored; `null` keys are dropped.
+- **Template version** `header` / `footer`: **dense**. Every field is resolved against the defaults below. The deprecated `nav_style` (`default` | `centered` | `minimal`) is accepted on a version write as an alias for `layout` (`classic` | `centered` | `minimal`) when `layout` is absent, and is never stored. A site does not accept `nav_style`.
+
+A site's effective config is built key by key: defaults, then its pinned version, then the site's sparse override. The version's header/footer reach the publish snapshot for `editor=blocks` sites only.
+
+**`header`**
+
+| Field | Values | Default |
+|---|---|---|
+| `layout` | `classic` \| `centered` \| `minimal` \| `split` | `classic` |
+| `sticky` | boolean | `false` |
+| `show_logo` | boolean | `true` |
+| `show_title` | boolean | `true` |
+
+`show_logo` and `show_title` can't both be `false` (`header.show_title: logo or title must be shown`).
+
+**`footer`**
+
+| Field | Values | Default |
+|---|---|---|
+| `layout` | `simple` \| `columns` \| `social` | `simple` |
+| `text` | string, at most 500 characters | `""` |
+| `links` | at most 20 `{label, link}`; `label` at most 100 characters; `link` is the block `link` shape (see `nav` above) | `[]` |
+| `columns` | at most 4 `{heading, links}`; `heading` at most 60 characters; at most 8 links each | `[]` |
+| `social` | at most 12 `{network, url}`, each network at most once | `[]` |
+| `show_copyright` | boolean | `true` |
+
+- `network` is one of `facebook`, `instagram`, `x`, `threads`, `bluesky`, `mastodon`, `linkedin`, `youtube`, `tiktok`, `github`, `spotify`, `soundcloud`, `bandcamp`, `email`.
+- `url` is at most 2048 characters and must start with `https://` (`mailto:` for `email`) and pass the external-link rules, so `javascript:`, `data:` and scheme-less URLs fail (`must be a valid https:// URL`).
+- External links to the site's own host are stored as internal links.
+- Unknown keys fail with `unknown field`. Errors use paths like `footer.columns[1].links[0].label`.
+- **Chrome v2 trigger:** a site renders the v2 header/footer markup only when it has `header`, `footer` or `nav`, or (blocks sites) when its pinned version's raw header/footer has a post-T-43 key (`layout`, `sticky`, `show_title`, `columns`, `social`, `show_copyright`). Otherwise it renders the legacy markup, byte-identical. Stored chrome that no longer validates renders as if absent.
+- `style`, `header`, `footer` and `nav` together are at most 32 KB.
+
+### Site Template (Task 1.30–1.33, T-32a, T-47)
+
+Platform templates live under `TENANT#_platform` (to satisfy the PK rule) as a **head** row plus immutable **version** rows. The five templates are `business-generic`, `musician-band`, `personal-resume`, `personal-tech`, `professional-services`; each has a Python renderer in `api/templates/` (module names use underscores). Seeded and migrated by `scripts/seed_templates.py` (`docs/BATCH_JOBS.md`).
+
+**Head:**
 
 ```
 PK: TENANT#_platform
 SK: TEMPLATE#musician-band
 ---
-slug: string           # musician-band | personal-tech | personal-resume | professional-services | business-generic
-name: string           # Display name
-description: string    # Short description
-tier_required: string  # FREE | PRO | BUSINESS — minimum tier to use this template
-components: map        # JSON structure: which backend components/pages to include
-created_at: string
-updated_at: string
+slug: string             # lowercase alnum + hyphen, at most 64
+name: string
+description: string
+tier_required: string    # FREE | PRO | BUSINESS — minimum tier to select it
+base_renderer: string    # Python renderer slug. Seeded heads use their own slug; an admin-created head defaults
+                         #   to business-generic (a data-only template borrows another template's renderer)
+latest_version: N        # highest version written
+published_version: N     # version new sites are pinned to; 0 = unpublished (can't be selected)
+deprecated: bool         # can't be newly selected; sites already on it keep working
+components: map          # legacy (pre-T-32a); only returned by GET /api/templates, not used to compile
+created_at / updated_at: string
 ```
 
-**Header/footer on template versions (T-43, ADR-0004 §3.1):** a `TEMPLATE#{slug}` version item
-stores `header` and `footer` **dense**, with every field resolved:
-`header = {layout, sticky, show_logo, show_title}` and
-`footer = {layout, text, links, columns, social, show_copyright}`. The deprecated `nav_style`
-(`default|centered|minimal`) is accepted on write as an alias for `layout`. A site's effective config is
-built key by key: defaults, then the pinned version, then the site's sparse `header`/`footer`. The
-version's header/footer reach the publish snapshot for `editor=blocks` sites only. A site renders
-**chrome v2** only when it has `header`, `footer` or `nav`, or when its raw stored version has a post-T-43
-key (`layout`, `sticky`, `show_title`, `columns`, `social`, `show_copyright`). Otherwise it renders the
-legacy markup, byte-identical.
+**Version** (written by `POST /api/admin/templates/{slug}/versions`, never edited afterwards):
 
-**Templates:** musician-band, personal-tech, personal-resume, professional-services, business-generic
+```
+PK: TENANT#_platform
+SK: TEMPLATE#musician-band#V#0005
+---
+schema: 1                # TEMPLATE_SCHEMA
+tokens_schema: 2         # every version written from T-47 on (ADR-0004 §1.5)
+tokens: map              # see below
+allowed_blocks: map      # {BlockType: true | "<TIER>"}; a list in the request means all true. Tier values are
+                         #   stored, not enforced (T-34). Absent in the request = the whole catalogue
+page_presets: map        # {path: doc JSON string}; at most 20; path is `_home` or a valid page slug that is not
+                         #   reserved and not blog/posts/events/gallery; each doc passes validate_doc
+header: map              # dense, see "Header and footer config"
+footer: map              # dense
+```
 
-**Access:** GET /api/templates returns tenant-tier-filtered list. Superadmin CRUD via /api/admin/templates.
+**`tokens` (`api/template_schema.py` `validate_tokens`).** All optional; empty values are dropped; unknown keys fail with `tokens.<key>: unknown token`.
+
+| Token | Value | CSS variable | `tokens_schema` |
+|---|---|---|---|
+| `primary`, `secondary`, `bg`, `text` | `#` + 3–8 hex digits | `--template-primary`, `--template-secondary`, `--template-bg`, `--template-text` | 1 and 2 |
+| `heading_font`, `body_font` | schema 2: a font catalogue key with the matching role; schema 1: free-text font stack | `--template-heading-font`, `--template-body-font` | 1 and 2 |
+| `radius`, `spacing` | a length: 1–2 digits, optional 1–2 decimals, `px` or `rem` (e.g. `8px`, `1.25rem`) | `--template-radius`, `--template-spacing` | 1 and 2 |
+| `accent` | colour | `--template-accent` | 2 only (T-47) |
+| `muted` | colour | `--template-muted` | 2 only (T-60b) |
+| `on_primary` | colour (button text on the primary) | `--template-on-primary` | 2 only (T-60b) |
+
+- **`tokens_schema: 2`** is the marker that switches on the new token behaviour: catalogue font keys, `accent`/`muted`/`on_primary`, and each renderer's `tokens_v2_css()` rules (`api/templates/tokens_v2.py`). A version without it (the seeded `V0001`s) compiles exactly as before. `validate_version` never writes schema 1 again.
+- Token CSS is emitted on blocks sites only. A site uses the tokens of the version it is pinned to (`template_version`).
+- Which CSS each token drives, and how to author a template: [TEMPLATES.md](TEMPLATES.md).
+
+**Access:** `GET /api/templates` returns the tenant-tier-filtered list. Superadmin CRUD and versioning via `/api/admin/templates` ([API.md](API.md)).
 
 ### Tenant Template (Task 1.123 — Forked from Platform)
 
@@ -206,18 +301,31 @@ updated_at: string
 
 ### Custom Domain (Pro+)
 
+Custom domains go through Cloudflare for SaaS (T-07); the ACM fields from Task 1.99 are legacy. SEC-05 stores one row per **apex** (a leading `www.` is stripped) and tracks `www.{apex}` on the same row.
+
 ```
 PK: TENANT#acme
 SK: DOMAIN#example.com
+gsi2pk: DOMAIN#example.com   gsi2sk: TENANT#acme   (byDomain)
+gsi3pk: ENTITY#DOMAIN        (byEntity, T-17)
 ---
-site_id: string        # SITE#id
-status: string         # pending | verified | PENDING_VALIDATION | ACTIVE (Task 1.99)
-created_at: string
-updated_at: string
-verification_cname_target: string   # (optional) Task 1.81. CNAME target user should add (e.g. CloudFront domain)
-verification_txt_record: string     # (optional) Task 1.81. TXT value for ownership verification (e.g. 9host-verify=abc123)
-acm_certificate_arn: string        # (optional) Task 1.99. ACM cert ARN when requested; EventBridge adds alias on ISSUED
+site_id: string             # site id the domain serves
+status: string              # PENDING_VALIDATION | ACTIVE (older rows may still say pending | verified)
+verify_token: string        # SEC-05: random hex; the tenant publishes TXT _9host-verify.{apex} = verify_token
+ownership_verified: bool    # SEC-05: true once the TXT matched (legacy ACTIVE rows were grandfathered to true).
+                            #   Only verified or ACTIVE rows count as "in use" for another tenant's claim
+www: bool                   # SEC-05: www.{apex} is managed with the apex (true on new rows)
+cf_hostname_id: string      # Cloudflare custom hostname for the apex (created only after the TXT proof)
+cf_status, ssl_status: string
+validation_records: string  # JSON list of Cloudflare validation records for the apex
+verification_errors: ...    # Cloudflare's verification errors, if any
+www_cf_hostname_id, www_status, www_ssl_status, www_validation_records   # the same for www.{apex}
+last_checked_at: string     # last status poll; GETs poll at most every 30 s per row
+created_at / updated_at: string
+verification_cname_target, verification_txt_record, acm_certificate_arn  # legacy (Task 1.81 / 1.99)
 ```
+
+The row is `ACTIVE` once the apex is active on Cloudflare and its KVS host mapping was written; `www` is tracked separately and is mapped in the KVS on publish once `www_status` is `ACTIVE`. Responses: [API.md](API.md) "Domains API".
 
 ### User Permissions (Task 1.25)
 
@@ -245,7 +353,13 @@ created_at: string
 updated_at: string
 gsi3pk: string         # ENTITY#USER (for superadmin global listing)
 gsi3sk: string         # TENANT#{slug}#TUSER#{username}
+token_version: string  # SEC-04: random hex, set on create and rotated on a password change. Site-login JWTs carry
+                       #   it as `tv`; a token whose `tv` doesn't match the row (or whose row is gone) gets no role
+failed_logins: N       # SEC-31: failed site logins since the last success (removed on success or admin reset)
+locked_until: N        # SEC-31: epoch seconds; set for 15 minutes after the 5th failure. No TTL, no separate row
 ```
+
+Passwords are 8–72 characters (72 measured in UTF-8 bytes, the bcrypt limit; SEC-31).
 
 No Cognito sub. Authenticated via POST /api/auth/site-login. Same username can exist in different tenants.
 
@@ -298,6 +412,16 @@ against the site's other page paths and is not a reserved path. While it is set,
 at `/{public_path}/`, `page` links with that path resolve to it, and no other page can be created at that
 path. The row key stays `_home`.
 
+#### Block docs (ADR-0003, ADR-0004 §5)
+
+A page `doc` (blocks sites) is a compact JSON string, validated and normalized on save by `validate_doc` in `api/blocks/catalog.py`:
+
+- `{"schema": 1, "root"?: {"props"}, "content": [block, …]}`, each block `{"type", "props"}`. `SCHEMA_VERSION` is still `1`: every ADR-0004 addition is optional.
+- Limits: at most 200 blocks (`MAX_BLOCKS`), nesting depth 3 (`MAX_DEPTH`, `Columns`), 262144 bytes (`MAX_DOC_BYTES`, 256 KB).
+- 24 block types (`BLOCKS`): Banner, ButtonGroup, CallToAction, CardGrid, Columns, Divider, Embed, EventList, FAQ, Features, Gallery, Hero, Image, ImageText, LinkList, LogoRow, PostList, PricingTable, RichText, SocialLinks, Spacer, Stats, Team, Testimonials. Their props and variants are documented in [TEMPLATES.md](TEMPLATES.md).
+- Unknown types and props fail. Errors are `{"error", "path"}` with paths like `content[2].props.items[0].title`.
+- Rich text (`RichText`, FAQ answers, `ImageText` text) is sanitized on save, legacy-wrapped bodies included (SEC-19).
+
 **Block doc `section` prop (ADR-0004 §5, T-44).** Every block, nested ones included, accepts one
 optional common prop, `section`. Closed enums (first value is the default), a media reference and
 two font-catalogue keys:
@@ -320,6 +444,8 @@ fonts render as `b-section--hf-{key}` / `b-section--bf-{key}` classes on the wra
 Inside nested sections the innermost heading font wins. Docs without `section` are unchanged
 (`SCHEMA_VERSION` stays `1`). Unknown keys fail with `unknown prop`; errors use the usual
 `content[i].props.section.<field>` path.
+
+#### Other content entities
 
 **POST** — Blog posts, updates.
 
@@ -392,7 +518,9 @@ updated_at: string
 | List tenant users (non-Cognito) | Query     | PK=`TENANT#{slug}`, SK begins_with `TUSER#` |
 | Get custom role                | GetItem   | PK=`TENANT#{slug}`, SK=`ROLE#{name}` |
 | List custom roles              | Query     | PK=`TENANT#{slug}`, SK begins_with `ROLE#` |
-| Check site slug taken globally | Query GSI | GSI4PK=`SLUG#{slug}` (bySiteSlug) |
+| Check site slug taken globally | Query GSI | GSI4PK=`SLUG#{slug}` (bySiteSlug); only hits with GSI4SK exactly `SITE#{id}` count (SEC-14) |
+| Get template version | GetItem | PK=`TENANT#_platform`, SK=`TEMPLATE#{slug}#V#{nnnn}` |
+| List template versions | Query | PK=`TENANT#_platform`, SK begins_with `TEMPLATE#{slug}#V#` |
 | List site content (pages, posts, etc.) | Query | PK=`TENANT#{slug}`, SK begins_with `SITE#{id}#` |
 
 ---
@@ -449,7 +577,7 @@ updated_at: string
 
 **Projection:** ALL
 
-**Query:** `gsi4pk = SLUG#my-site` → returns site(s) with that slug. Tenant slugs are reserved from site slugs: creating a tenant with slug `my-site` is rejected if a site already uses it.
+**Query:** `gsi4pk = SLUG#my-site` → returns site(s) with that slug. Tenant slugs are reserved from site slugs: creating a tenant with slug `my-site` is rejected if a site already uses it. Since SEC-14 only legacy `SITE#{id}` rows carry these keys; a hit whose `gsi4sk` has a further `#` (a child row from an older backfill) is ignored.
 
 ---
 
