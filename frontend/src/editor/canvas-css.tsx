@@ -12,7 +12,16 @@ const NO_SECTION_FONTS: SectionFonts = { heading: [], body: [] }
  * `@layer base`, and it goes in before the template stylesheet, so any template body/html rule wins.
  */
 export const CANVAS_RESET_CSS =
-  "html{font-family:initial;line-height:normal;-webkit-text-size-adjust:auto;tab-size:8}body{font-size:medium;line-height:normal}"
+  "html{font-family:initial;line-height:normal;-webkit-text-size-adjust:auto;tab-size:8}body{font-size:medium;line-height:normal}" +
+  /*
+   * The admin also declares --brand-* tokens for its own UI (index.css :root, and .dark for the dark
+   * theme). Published CSS reads --brand-primary/--brand-accent as "the site chose a colour"
+   * (`var(--brand-primary, var(--template-primary))`), so a site with no colour of its own showed the
+   * admin's terracotta in the canvas (T-60h, P15). `initial` is the guaranteed-invalid value, so var()
+   * falls back to the template exactly as on the published page. Same specificity as the site's own
+   * `:root{--brand-primary:…}`, which comes later in the iframe and still wins.
+   */
+  ":root,.dark{--brand-coral:initial;--brand-primary:initial;--brand-primary-foreground:initial;--brand-accent:initial;--brand-muted:initial}"
 
 /**
  * Python butts adjacent full-width sections together with sibling selectors (css_modules.py:
