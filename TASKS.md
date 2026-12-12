@@ -323,6 +323,61 @@
 | 2.97 | agent2 | Superadmin quota UI: edit storage quota override in Administer Tenant | DEFERRED | Post-MVP. Depends on 1.103. |
 | 1.95b | agent1 | Orphan cleanup: scheduled Lambda to sweep 9host-media for unreferenced objects | DEFERRED | Post-MVP. DELETE hook in 1.95 handles cleanup. Manual sweep quarterly. |
 
+### Overhaul and follow-on tickets — `T-01`–`T-39` (Nov 2026)
+
+> Moved here from `AGENTS.md` (T-61), which now only points to this file. Specs: `docs/UNATTENDED_ORCHESTRATION.md` (`T-01`–`T-12`, and §7 for `T-13`–`T-19`); outcomes and rollout commands: `docs/RUNBOOK_POST_CUTOVER.md` §5–§10. Hashes are as recorded at the time.
+
+**Overhaul (`T-01`–`T-12`).** Deployed 2026-11-12: `develop` and `main` both live (PR #16, merge `f3f7741`); the §6 cutover is complete. Pushes to `develop`/`main` run `tofu apply` + frontend deploy via CI.
+
+| ID | Agent | Task | Status | Notes |
+|----|-------|------|--------|-------|
+| T-01 | agent1/agent2 | Pytest + Vitest harness & HTML sanitizer | DONE | |
+| T-02 | agent1 | Deep `RequestContext` & auth/secret caching | DONE | |
+| T-03 | agent1 | Deep `TenantStore`; fix `SITE#` scan + media delete crash | DONE | |
+| T-04 | agent1 | Pure `SiteCompiler` (root `/` links + XSS clean) & `SiteStoragePort` | DONE | |
+| T-05 | agent3/agent2 | Fix Stripe billing bugs + `VITE_ENABLE_BILLING` feature flag | DONE | |
+| T-06 | agent1 | CloudFront KVS + `cf-site-content.js` + preview HMAC verify | DONE | |
+| T-07 | agent1 | `CloudflareSaaSAdapter`; delete AWS ACM custom-domain infra | DONE | |
+| T-08 | agent1 | Split admin SPA (`app`/`stage`) vs public sites (`*.echo9.net`) + S3 lifecycle | DONE | Code only; see runbook §6 before pushing. |
+| T-09 | agent1 | Migrate API handlers to `RequestContext`/`TenantStore`; drop duplicate admin CRUD | DONE | |
+| T-10 | agent2 | Frontend deep `ApiClient`; delete `RootRoute`; unify admin/tenant views | DONE | |
+| T-11 | agent1 | Clean vendored wheels from `api/` into a build-artifact step | DONE | |
+| T-12 | all | Full regression suite, OpenTofu validate, spec/standards review gate | DONE | |
+
+**Follow-on tickets (`T-13`–`T-39`).** Full scope in runbook §7 and later sections.
+
+| ID | Agent | Task | Status | Notes |
+|----|-------|------|--------|-------|
+| T-13 | agent1 | Migrate remaining legacy-auth handlers to `RequestContext`; delete `auth_helpers`/`middleware` auth path | DONE `9033b46` | |
+| T-14 | agent1 | Atomic site-metadata writes, S3 cleanup on site delete, migration marker on tenant create | DONE `e61f57b` | |
+| T-15 | agent1 | Verify & enforce custom `ROLE` permissions server-side | DONE `519e416` | |
+| T-16 | agent1 | CI test gate, deploy-role KVS scoping, untrack `infra/api.zip`, `tofu fmt` drift | DONE `e549b3d`, `ce1e516`, `1398c06` | ClouDNS provider bug → T-24. |
+| T-17 | agent1 | `byEntity` index entries for tenants/domains to replace superadmin scans | DONE `f26969b` | |
+| T-18 | agent1/agent2 | Small hardening (sanitizer `rel`, `X-Forwarded-Host` trust, Cloudflare poll throttle, admin console polish) | DONE `53a27b4` | Edge-function part reverted in `3394394`/`aa3ad44` (sites 503 for ~15 min) → T-21; prod `/media/*` → T-22. |
+| T-19 | all | Post-deploy runtime verification (edge functions, Lambda bundle, Cloudflare, browser) | DONE `d8c90e2` | Browser checks need the owner. |
+| T-20 | agent1/agent2 | Superadmin users console: platform admins (Cognito `superadmin` group) in their own section | DONE `7d2c0d4` | Owner request 2026-11-12. |
+| T-21 | agent1 | Re-land the `X-Forwarded-Host` proxy-secret edge check; CI `test-function` step | DONE `5f088e4` | **Enforcement rolled out 2026-11-12:** Worker version `2a231778`, `PROXY_SECRET` set, `__proxy_secret__` KVS key written; forged `X-Forwarded-Host` → 404. Rollback: delete the KVS key (runbook §7 status). |
+| T-22 | agent1 | `/media/*` cache behaviour on the production admin SPA distribution | DONE `55de689` | |
+| T-23 | agent1 | Enforce remaining CustomRole permission keys (domains, analytics, settings, users) | DONE `f068e73` | |
+| T-24 | agent1 | ClouDNS provider read bug: move `echo9.net` edge records to an API script | DONE `b9b544f` | `infra/cloudns/scripts/edge_records.py`. |
+| T-25 | owner | Expired cert on non-9host distribution `E164B9WJ8ALT9F` | Superseded 2026-11-12 | Distribution **disabled**; aliases `echonin9.com`/`echo9.tech` (+www) removed; `echo9.ca`/`www.echo9.ca` left attached until T-36. |
+| T-26 | — | Align the admin SPA with `docs/ui-mockups.html` | Superseded by T-30 | 2026-11-12. |
+| T-27 | agent1/agent2 | Drop the built-in `editor` role; stored `editor` reads as `member` | DONE `ca81513` | Owner decision 2026-11-12. |
+| T-28 | agent1 | CI `test-function` gate depends on `jinks4.echo9.net` staying mapped | OPEN (noted) | Change `--mapped-host` in `infra/tests/cf_test_function.py` if that site is ever removed. |
+| T-29 | agent2 | Showcase redesign of the landing page (`landing/`) | DONE `c04f424` | Live on echo9.net via `develop`, owner-approved. |
+| T-30 | agent2 | Redesign the admin SPA (app/stage); supersedes T-26 | DONE `00a560b` | Audit `docs/T-30-ux-audit.md`. On app.echo9.net after owner merge (PR #20). |
+| T-31 | agent1/agent2 | WYSIWYG site templates (block editor) | DONE | ADR-0003 accepted (`0e575f7`); T-31a–e `9dedac2`, `d04fb49`, `9662205`, `0c6d55d`; T-31f `58c045f`, `96ed354` (2026-11-15: all 3 live sites on blocks, new sites default to blocks; runbook §10). Block editor on `app` too (`VITE_ENABLE_BLOCK_EDITOR` in `main.yml`, PR #22). |
+| T-32 | agent1/agent2 | WYSIWYG template admin | OPEN | T-32a `ae07655`, T-32b `6d70bb3` DONE (full page, no side sheet). |
+| T-33 | agent1 | Split landing preview from production: `develop` deploys only to `preview.echo9.net`, prod `echo9.net`/`www` only from `main` | TODO | Needs `.tf` (separate bucket/distribution or path). Today `develop` CI syncs `landing/` to the shared prod bucket. |
+| T-34 | agent1/agent2 | Template/block tier gating (Pro+ blocks via `tier_config.py` + `FeatureGate`) | TODO | `allowed_blocks` tier values are stored but not enforced. |
+| T-35 | agent1/agent2 | T-30 follow-ups | OPEN (partly closed) | Item list below. |
+| T-36 | owner | Delete disabled `E164B9WJ8ALT9F` after observation, its expired cert `0c9db415-7a99-4933-864b-eb3967ffc397`, and old origins (API Gateway `uc61iphvod`, S3 `e9lbp-blog.echon9ne.com`, `www.echon9ne.com`) | TODO (owner sign-off) | No access logs existed, so confirm nothing broke first. `get-distribution-config` backup taken 2026-11-12. Frees `echo9.ca`/`www.echo9.ca`. |
+| T-37 | owner | `echo9.ca` / `echo9.tech` business site (own distribution, certs, DNS) | Not 9host scope | Other project. |
+| T-38 | agent1/agent2 | WYSIWYG follow-ups from the §9 run | OPEN (mostly closed) | Item list below. |
+| T-39 | agent1 | Drop the page `body` dual-write and the legacy (no-doc) compile branch after observation (ADR-0003 §4); decide whether to bulk-set `editor=blocks` on sites with no `editor` | TODO | |
+
+Landing production cutover done 2026-11-12 (`echo9.net`/`www.echo9.net` → `9host-landing`); see runbook §6 DONE.
+
 ### Customization Build — `T-40`–`T-62` (2026-12, ADR-0004)
 
 > Plan approved on JIN-36; kickoff JIN-37. Contract: [docs/adr/0004-site-style-chrome-and-sections.md](docs/adr/0004-site-style-chrome-and-sections.md). Lead/reviewer: Capper. agent1 = Kotter (backend), agent2 = Pixel (frontend/design), agent3 = Capper's own commits. PRs to `develop`; existing sites stay byte-identical (golden hash corpus, ADR-0004 §6).
@@ -462,6 +517,7 @@ Also in the range: `c88370c` (T-31 `AGENTS.md` note, docs only).
 | L-1 / F-9 | — | NUL/control characters kept in rich text; `data:image/svg+xml` hrefs in rich text | Accepted risk | T-59 report (JIN-57). L-1 is pinned as a strict `xfail` in `api/tests/test_security_corpus.py`. |
 | T-52b follow-up | agent1 | Enforce `allowed_blocks` on page-doc saves | TODO | Today the list only drives the editor's picker. |
 | SEC-15 follow-up | agent1 | Site-slug create race | TODO | Recorded in the SEC-15 commit as still open. |
+| Flaky vitest teardown | agent2 | `src/__tests__/page-manager-ui.test.tsx` sometimes leaves a Radix `react-focus-scope` timer that calls `dispatchEvent` after jsdom teardown. Vitest reports an unhandled error and exits 1 although every test passes | TODO | Seen in 1 of 4 runs on `68c49f0` (1187 tests passed; JIN-59 `verification` document). Not a test failure; re-run if CI hits it. |
 
 ---
 

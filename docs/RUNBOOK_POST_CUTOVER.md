@@ -490,7 +490,11 @@ Watch it: `gh run watch <id> --repo EchoNin9/9host --exit-status`. Stage gets th
 
 ### 11.4 What you don't need to do
 
-- **Republish: not required.** Publishing runs in the shared Lambda, which already runs `develop`'s compiler, and published sites are static files in `9host-sites` that `main.yml` doesn't touch (it only invalidates the sites distribution). Nothing about a published site changes at merge. **The one known difference is SEC-08:** a site on a tier without the gallery module (below PRO) that has media loses its `/gallery/` page on its **next** publish, whenever that happens. That has been true since 15 Nov.
+- **Republish: not required, and no published site changes because of the release.** Publishing runs in the shared Lambda, which already runs `develop`'s compiler. Published sites are static files in `9host-sites`; `main.yml` doesn't touch them, it only invalidates the sites distribution. Evidence: Capper's same-render baseline (the `verification` document on JIN-59, 12 Dec). It ran `golden_sites.py --from-table 9host-main` read-only twice, once with `main`'s `api/` and once with `develop`'s:
+  - 10 published sites covered, 0 errors under either compiler;
+  - 2 compile byte-identically;
+  - the other 8 differ only because each was opted in through the stage editor: the six `t60-check` test sites; `jinks` `80e9d9b4…` (a section font on its About page); and `jinks` `8e19335e…` (section props and musician-band template v5, already republished through the shared Lambda on 12 Dec). In every case the HTML diff is only the `style.css?v=<hash>` link, plus additive CSS in `style.css`.
+  - **SEC-08 exception:** no site in the table loses its gallery page today. A future site below PRO that has media and no gallery module will lose `/gallery/` on its **next** publish; that has been true since 15 Nov.
 - **Fonts: no separate step.** `main.yml` syncs `frontend/dist/fonts/` (136 woff2 files) to the prod bucket. Sites already get their fonts from `/media/{tenant}/_fonts/v1/`, copied there by publish.
 - **Feature flags: nothing to set.** Both workflows build the frontend with the same values: `VITE_API_URL` (from `tofu output`), `VITE_COGNITO_USER_POOL_ID` and `VITE_COGNITO_CLIENT_ID` (repo variables), `VITE_COGNITO_REGION` (variable, default `us-east-1`) and `VITE_ENABLE_BLOCK_EDITOR: "true"`. The frontend also reads `VITE_ENABLE_BILLING`, which neither workflow sets, so billing stays off on both.
 
