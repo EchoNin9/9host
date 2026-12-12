@@ -1,5 +1,17 @@
 # Icons
 
+Two closed icon sets, both shipped as Python SVG constants and rendered by the compiler. Tenants store
+a key (and, for social links, a URL); they never supply SVG. Both sets are exported to JSON for the
+editor's React mirror, and pytest fails if the JSON drifts.
+
+| Set | Count | Python source | Frontend copy | Export script | Used by |
+|---|---|---|---|---|---|
+| Feature icons | 40 | `api/templates/feature_icons.py` | `frontend/src/editor/feature-icons.json` | `scripts/export_feature_icons.py` | `Features` block (`icon`) |
+| Social icons | 14 networks + menu icon | `api/templates/social_icons.py` | `frontend/src/editor/social-icons.json` | `scripts/export_social_icons.py` | footer `social` layout, `SocialLinks` and `Team` blocks; `MENU_ICON` for the header menu toggle |
+
+**Only ever add keys.** Removing or renaming one makes every stored block or footer that uses it
+invalid: the block is skipped at compile and rejected on its next save.
+
 ## Feature icons (T-50)
 
 `api/templates/feature_icons.py` ships a closed set of 40 inline SVG icons for the `Features` block.
@@ -60,9 +72,38 @@ the meaning) and `stroke="currentColor"`, so the icon takes the text colour.
 | `thumbs-up` | Thumbs up | `thumbs-up` |
 | `book` | Book | `book-open` |
 
-## Social icons (T-43)
+## Social icons (T-43, T-51)
 
-See `api/templates/social_icons.py`: Simple Icons paths (CC0 1.0) plus original 9host glyphs (CC0).
+`SOCIAL_NETWORKS` (ADR-0004 §3.3) is the closed list of networks for the chrome v2 `social` footer and
+the `SocialLinks` and `Team` blocks. Each icon is one 24×24 path, `fill="currentColor"`,
+`aria-hidden="true" focusable="false"`; the accessible name comes from the link (`aria-label` with the
+network name, or a visible label). A link must be `https://` for every network except `email`, which
+must be `mailto:`; each network at most once per list.
+
+| Key | Name | Source |
+|---|---|---|
+| `facebook` | Facebook | Simple Icons v16.40.0 |
+| `instagram` | Instagram | Simple Icons v16.40.0 |
+| `x` | X | Simple Icons v16.40.0 |
+| `threads` | Threads | Simple Icons v16.40.0 |
+| `bluesky` | Bluesky | Simple Icons v16.40.0 |
+| `mastodon` | Mastodon | Simple Icons v16.40.0 |
+| `linkedin` | LinkedIn | Simple Icons v13.21.0 (dropped from later releases) |
+| `youtube` | YouTube | Simple Icons v16.40.0 |
+| `tiktok` | TikTok | Simple Icons v16.40.0 |
+| `github` | GitHub | Simple Icons v16.40.0 |
+| `spotify` | Spotify | Simple Icons v16.40.0 |
+| `soundcloud` | SoundCloud | Simple Icons v16.40.0 |
+| `bandcamp` | Bandcamp | Simple Icons v16.40.0 |
+| `email` | Email | original to 9host |
+| `MENU_ICON` | (header menu toggle) | original to 9host |
+
+- **Licence:** [Simple Icons](https://simpleicons.org) paths are CC0 1.0 (public domain); the
+  original 9host glyphs are CC0 too. No notice is required. Brand marks remain their owners'
+  trademarks and are used only to link to the tenant's own profile.
+- **Changing the set:** edit `_ICONS` (and `SOCIAL_NETWORKS`, appending) in `social_icons.py`, run
+  `python3 scripts/export_social_icons.py` (`tests/test_social_icons.py` checks the drift), and add
+  the row above.
 
 ## Lucide licence
 

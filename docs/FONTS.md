@@ -3,11 +3,14 @@
 Tenant sites can use the fonts below, and only these (ADR-0004 §2). Every font file is served by 9host itself. No site, draft or editor page requests fonts from Google Fonts or any other third party.
 
 - **Source of truth:** `api/fonts/catalog.py` (`FONTS`, `FONT_CATALOG_VERSION = "v1"`).
+- **Catalogue:** 27 families: 24 self-hosted web fonts (10 sans, 7 serif, 5 display, 2 mono) and 3 system stacks. Display faces are heading-only; every other key can be a heading or body font.
+- **Where tenants choose them:** site style `heading_font` / `body_font` (Style panel, with 10 ready-made pairings in `frontend/src/editor/style-presets.ts`), per-section `heading_font` / `body_font` (T-62), and superadmin template tokens (schema 2). Field shapes: `docs/SCHEMA.md`.
 - **Files:** `api/fonts/files/`. These are static woff2 instances, `latin` and `latin-ext` subsets, named `{key}-{subset}-{weight}-{style}.woff2`.
   - 136 files, 2,805,376 bytes (2.68 MiB) in total.
   - That includes 700 italic for the body serifs `lora`, `merriweather` and `source-serif-4` (the §2.2 option, 171 KB).
-- **Licence texts:** `api/fonts/LICENSES/{key}.txt`. Each is the licence file shipped with the font, including its copyright and Reserved Font Name lines.
+- **Licence texts:** `api/fonts/LICENSES/{key}.txt` (24 files, one per web font). Each is the licence file shipped with the font, including its copyright and Reserved Font Name lines.
 - **Frontend copy:** `frontend/src/editor/font-catalog.json`, written by `scripts/export_font_catalog.py`. A pytest test fails when it is stale.
+- **Size:** `api/fonts/` is 3.2 MB on disk and ships in the Lambda package (files plus licences).
 
 All 24 web fonts are licensed under the **SIL Open Font License 1.1**. The catalogue accepts only OFL-1.1 or Apache-2.0. The OFL lets us bundle, serve and subset the fonts with any software, including commercial hosting, as long as the fonts are not sold on their own and the licence travels with them. The licence texts in `api/fonts/LICENSES/` satisfy that.
 
@@ -16,6 +19,8 @@ All 24 web fonts are licensed under the **SIL Open Font License 1.1**. The catal
 The files are copied unchanged from the [Fontsource](https://fontsource.org) npm packages `@fontsource/{key}` (versions in the table). Fontsource repackages the upstream Google Fonts releases without modification. The files were fetched once, for `T-42`, and are committed. Nothing is fetched at build time or runtime.
 
 To change a file: replace it from the same package, bump `FONT_CATALOG_VERSION` (the version is a URL path segment, so caches can't serve stale bytes), re-run `scripts/export_font_catalog.py`, and update this table.
+
+To add a font: follow `docs/TEMPLATES.md` §8 "A font", then add its row below. Never reuse a key for a different family.
 
 ## Web fonts
 
@@ -71,4 +76,4 @@ These have no files and are always available. They need no licence.
 | Draft preview | Same URL | Same. `/media/*` is outside `/preview*`, so no token is needed. |
 | Editor canvas, Style panel, font picker (`app.` / `stage.`) | `/fonts/{version}/{file}` | The SPA bucket. A Vite plugin copies the files to `dist/fonts/{version}/`, and CI uploads them as `font/woff2`. |
 
-Only fonts a site actually uses (its effective heading and body font) get `@font-face` rules, with `font-display: swap`. Legacy free-text `branding.font_family` values and template font tokens without `tokens_schema: 2` are never loaded, so those sites render exactly as before.
+Only fonts a site actually uses get `@font-face` rules, with `font-display: swap`: its site style heading and body fonts, its schema-2 template font tokens, and any font set on a rendered section (`fonts.catalog.used_font_keys`). At publish, `ensure_fonts` (`api/site_storage.py`) copies just those files to the tenant's `_fonts/` prefix. Legacy free-text `branding.font_family` values and template font tokens without `tokens_schema: 2` are never loaded, so those sites render exactly as before.
