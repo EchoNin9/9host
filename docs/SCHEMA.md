@@ -263,18 +263,18 @@ footer: map              # dense
 
 **`tokens` (`api/template_schema.py` `validate_tokens`).** All optional; empty values are dropped; unknown keys fail with `tokens.<key>: unknown token`.
 
-| Token | Value | CSS variable | `tokens_schema` |
-|---|---|---|---|
-| `primary`, `secondary`, `bg`, `text` | `#` + 3–8 hex digits | `--template-primary`, `--template-secondary`, `--template-bg`, `--template-text` | 1 and 2 |
-| `heading_font`, `body_font` | schema 2: a font catalogue key with the matching role; schema 1: free-text font stack | `--template-heading-font`, `--template-body-font` | 1 and 2 |
-| `radius`, `spacing` | a length: 1–2 digits, optional 1–2 decimals, `px` or `rem` (e.g. `8px`, `1.25rem`) | `--template-radius`, `--template-spacing` | 1 and 2 |
-| `accent` | colour | `--template-accent` | 2 only (T-47) |
-| `muted` | colour | `--template-muted` | 2 only (T-60b) |
-| `on_primary` | colour (button text on the primary) | `--template-on-primary` | 2 only (T-60b) |
+| Token | Value (validation) | `tokens_schema` |
+|---|---|---|
+| `primary`, `secondary`, `bg`, `text` | `#` + 3–8 hex digits | 1 and 2 |
+| `heading_font`, `body_font` | schema 2: a font catalogue key with the matching role; schema 1: free-text font stack | 1 and 2 |
+| `radius`, `spacing` | a length: 1–2 digits, optional 1–2 decimals, `px` or `rem` (e.g. `8px`, `1.25rem`) | 1 and 2 |
+| `accent`, `muted`, `on_primary` | colour, as above | 2 only (`accent` T-47; `muted`, `on_primary` T-60b) |
+
+The CSS variable each token sets (`--template-*`), the seeded values and the contrast releases are in [TEMPLATES.md](TEMPLATES.md) §3–§4.
 
 - **`tokens_schema: 2`** is the marker that switches on the new token behaviour: catalogue font keys, `accent`/`muted`/`on_primary`, and each renderer's `tokens_v2_css()` rules (`api/templates/tokens_v2.py`). A version without it (the seeded `V0001`s) compiles exactly as before. `validate_version` never writes schema 1 again.
 - Token CSS is emitted on blocks sites only. A site uses the tokens of the version it is pinned to (`template_version`).
-- Which CSS each token drives, and how to author a template: [TEMPLATES.md](TEMPLATES.md).
+- How to author a template version: [TEMPLATES.md](TEMPLATES.md).
 
 **Access:** `GET /api/templates` returns the tenant-tier-filtered list. Superadmin CRUD and versioning via `/api/admin/templates` ([API.md](API.md)).
 
