@@ -366,7 +366,7 @@
 | T-60f | agent1 | Template-default contrast on each template's latest version (R1–R3) | DONE `03ef339` (#65) | |
 | T-60g | agent2 | Publish the T-60f template versions; re-check 3 on stage | DONE (data only, no PR) | JIN-132. Owner-approved template publishes on the shared table, so they are live on app.echo9.net too: V4 of all five templates (11 Dec 01:15 UTC); V5 of business-generic, personal-resume, professional-services (06:52 UTC); personal-tech V5, musician-band V5, personal-resume V6 (07:53 UTC). Published versions now: business-generic 5, musician-band 5, personal-resume 6, personal-tech 5, professional-services 5. |
 | T-60h | agent2 | Editor canvas no longer inherits the admin's `--brand-primary` (P15) | DONE `68c49f0` (#73) | JIN-151. |
-| T-61 | lead + agent1 + agent2 | Docs, final report, `develop` → `main` recommendation (owner merges) | DONE (PR #NN) | JIN-59. Backend docs and runbook §11 in this PR (JIN-156); frontend docs in Pixel's PR (JIN-157). The final report and the release decision are on JIN-37. |
+| T-61 | lead + agent1 + agent2 | Docs, final report, `develop` → `main` recommendation (owner merges) | DONE (PR #76) | JIN-59. Backend docs and runbook §11 in this PR (JIN-156); frontend docs in Pixel's PR (JIN-157). The final report and the release decision are on JIN-37. |
 | T-62 | agent1 → agent2 | Per-section heading/body font (`section.heading_font` / `section.body_font`) | DONE `5fe9ab0` (#53) + `5013eaa` (#52) | Backend T-62a #53, editor T-62b #52. |
 
 #### CSP rollout (T-59 F-1, JIN-135) — merged to `develop`
