@@ -13,8 +13,9 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import type { FeatureKey } from "@/lib/feature-flags"
-import { getRequiredTier, isBillingEnabled } from "@/lib/feature-flags"
+import { isBillingEnabled, requiredTierFor } from "@/lib/feature-flags"
 import { FEATURE_LABELS } from "@/lib/feature-labels"
+import { useTierFacts } from "@/hooks/use-tier"
 
 
 export interface UpgradePromptProps {
@@ -34,11 +35,13 @@ export function UpgradePrompt({
   title,
   description,
 }: UpgradePromptProps) {
+  // Required tier from GET /api/tenant (JIN-168), falling back to the client table.
+  const facts = useTierFacts()
   if (!isBillingEnabled()) {
     return null
   }
 
-  const tier = feature ? getRequiredTier(feature) : "pro"
+  const tier = feature ? requiredTierFor(feature, facts) : "pro"
   const labels = feature ? FEATURE_LABELS[feature] : null
   const displayTitle = title ?? labels?.title ?? "Upgrade required"
   const displayDesc =

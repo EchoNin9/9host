@@ -2,8 +2,12 @@
 Domains API — GET/POST/DELETE /api/tenant/domains[/{domain}[/activate]]
 (also serves /api/admin/tenants/{slug}/domains).
 
-Custom domains require the ``custom_domains`` feature (Pro+ tier or module override); an
-impersonating superadmin bypasses the tier gate. Domains are Cloudflare for SaaS custom
+Custom domains require the ``custom_domains`` feature: Pro+ tier with billing on, every tier while
+billing is off (JIN-168, ``tier_config.BILLING_OFF_GRANTS``), or a module override; an
+impersonating superadmin bypasses the tier gate. A tenant may hold at most
+``tier_config.max_domains(tier)`` domain rows, pending and active (JIN-168, billing on or off).
+A superadmin ``false`` override is not a durable kill switch (the tenant can switch the module back
+on while its tier grants it); for abuse, remove the tenant's domains. Domains are Cloudflare for SaaS custom
 hostnames (``CNAME -> proxy.echonin9.com``, apex + www, SEC-05 TXT proof first) managed through ``custom_domain_handler``, which keeps
 Cloudflare, HostMappingKVS and the DOMAIN# row in sync.
 """
@@ -18,6 +22,7 @@ from custom_domain_handler import (
 )
 from request_context import HttpError, RequestContext, respond
 from tenant_store import DynamoDBTenantStore
+from tier_config import max_domains, tier_has_feature
 
 BASE_PATH = "/api/tenant/domains"
 MANAGE_ROLES = ("admin", "manager")
@@ -78,6 +83,10 @@ def _create_domain(store, tenant_slug: str, body: dict) -> dict:
         return respond(404, {"error": "Site not found."})
     if store.get_domain(tenant_slug, domain):
         return respond(409, {"error": "Domain already exists for this tenant."})
+    tier = ((store.get_tenant(tenant_slug) or {}).get("tier") or "FREE").upper()
+    cap = max_domains(tier)
+    if cap is not None and len(store.list_domains(tenant_slug)) >= cap:  # JIN-168: pending + active rows
+        return respond(403, {"error": f"{tier.title()} tier allows {cap} custom domains.", "upgrade_required": True})
     if store.domain_owner(domain) or store.domain_owner(f"www.{domain}"):
         return respond(409, {"error": "Domain is already in use by another site."})
     out = domain_to_response(register_domain(store.table, tenant_slug, domain, site_id))
@@ -118,6 +127,12 @@ def domains_handler(ctx: RequestContext) -> dict:
             ctx.require_feature("custom_domains")
         except HttpError:
             tier = ((ctx.tenant_item or {}).get("tier") or "FREE").upper()
+            if tier_has_feature(tier, "custom_domains"):
+                # The tier grants it, so the module was switched off (tenant or superadmin override).
+                return respond(403, {
+                    "error": "Custom Domains is switched off for this tenant. Turn it on in Modules.",
+                    "tier": tier, "upgrade_required": False,
+                })
             return respond(403, {
                 "error": "Custom Domains requires Pro, Business, or VIP tier.", "tier": tier, "upgrade_required": True,
             })

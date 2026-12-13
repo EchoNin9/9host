@@ -63,6 +63,7 @@ The deep repository module hiding all DynamoDB single-table (`9host-main`) key c
 
 ### BillingFeatureFlag (`VITE_ENABLE_BILLING` / `BILLING_ENABLED`)
 Boolean flag (default `false` in MVP) that hides the Billing tab, pricing tier cards, and upgrade CTAs in the frontend UI while keeping the underlying Stripe Checkout and Webhook handlers tested and ready to enable when set to `true`.
+While the API's `BILLING_ENABLED` is off (not `true`/`1`/`yes`), every tier, FREE included, also gets `custom_domains` and `media_gallery` by default (JIN-168, `tier_config.BILLING_OFF_GRANTS`); `advanced_analytics` stays Pro+. The frontend never mirrors this: it reads `tier_defaults` / `required_tier` / `resolved_features` from `GET /api/tenant`. `VITE_ENABLE_BILLING` only decides whether billing UI shows. Do not use `BILLING_ENABLED=true` as a rollback switch for the grant: it also opens Stripe checkout.
 
 ### BlockEditorFlag (`VITE_ENABLE_BLOCK_EDITOR`)
 Shows the block (WYSIWYG) page editor in the Admin SPA. Set to `"true"` in both deploy workflows.

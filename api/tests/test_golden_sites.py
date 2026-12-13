@@ -172,3 +172,19 @@ def test_from_table_records_a_broken_site_and_continues(dynamodb_table):
                                   "status": "published", "template_id": "no-such-template"})
     out = golden.table_hashes(dynamodb_table)
     assert "error" in out["acme/s3"] and "live/index.html" in out["acme/s1"]
+
+
+@pytest.mark.parametrize("billing, state", [(None, "off"), ("true", "on")])
+def test_from_table_prints_billing_state_to_stderr(dynamodb_table, monkeypatch, capsys, billing, state):
+    """JIN-168: --from-table resolves tier features from the shell; it names the billing state on
+    stderr (stdout stays pure JSON)."""
+    import boto3
+
+    if billing:
+        monkeypatch.setenv("BILLING_ENABLED", billing)
+    _seed(dynamodb_table)
+    monkeypatch.setattr(boto3, "resource", lambda *a, **k: type("R", (), {"Table": lambda self, n: dynamodb_table})())
+    assert golden.main(["--from-table", "9host-main", "--tenant", "beta"]) == 0
+    out = capsys.readouterr()
+    assert out.err.startswith(f"BILLING_ENABLED: {state} ")
+    assert set(json.loads(out.out)) == {"beta/s9"}

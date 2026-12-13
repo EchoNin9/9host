@@ -200,6 +200,8 @@ export interface AdminTenantDetail {
   owner_sub?: string | null
   owner_email?: string | null
   module_overrides?: Record<string, boolean>
+  /** JIN-168: {TIER: {module key: default}} with the server's billing rule applied. */
+  tier_defaults_by_tier?: Record<string, Record<string, boolean>>
   created_at?: string
   updated_at?: string
 }
@@ -322,6 +324,10 @@ export interface TenantMetadata {
   owner_sub: string | null
   module_overrides?: Record<string, boolean>
   resolved_features?: ResolvedFeatures
+  /** JIN-168: what the tier grants per module key with no override (server billing rule applied). */
+  tier_defaults?: Record<string, boolean>
+  /** JIN-168: minimum tier per module key ("FREE" | "PRO" | "BUSINESS"), server billing rule applied. */
+  required_tier?: Record<string, string>
   created_at?: string
   updated_at?: string
 }

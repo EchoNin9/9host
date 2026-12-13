@@ -365,7 +365,7 @@ class TestRejections:
             ctx.require_superadmin()
         assert e.value.status == 403
 
-    def test_require_feature(self, rsa_key, dynamodb_table):
+    def test_require_feature(self, rsa_key, dynamodb_table, billing_on):  # JIN-168: billing-on tier rule
         dynamodb_table.put_item(Item={"pk": "TENANT#acme", "sk": "TENANT", "tier": "FREE"})
         dynamodb_table.put_item(
             Item={"pk": "TENANT#pro", "sk": "TENANT", "tier": "PRO", "module_overrides": {"branding": False}}

@@ -406,7 +406,7 @@ What is in the range (`git log --first-parent origin/main..origin/develop`; tick
 - the T-40–T-62 site builder (PRs #23–#55), T-59/T-59a/T-59b, T-60 and T-60a–h (#56–#65, #73);
 - the CSP rollout PR-0 to PR-C (#66–#71). The prod app stays **Report-Only** until PR-D (#72), which merges only after this release and the JIN-148 gate.
 
-Already changed for published sites when these merged to `develop` (not at release): SEC-08 gallery page PRO-only (on each site's next publish), SEC-12 cross-tenant `/site/…` and `/media/…` paths return 404, SEC-19 legacy RichText sanitized on save, SEC-26 security headers with enforcing CSP on sites, `/preview` and landing.
+Already changed for published sites when these merged to `develop` (not at release): SEC-08 gallery page only with the `media_gallery` feature (on each site's next publish; since JIN-168 every tier has it while billing is off), SEC-12 cross-tenant `/site/…` and `/media/…` paths return 404, SEC-19 legacy RichText sanitized on save, SEC-26 security headers with enforcing CSP on sites, `/preview` and landing.
 
 ### 11.1 Pre-checks (all must pass; stop on any failure)
 
@@ -513,7 +513,7 @@ If the vitest step fails only with the known flaky teardown error (`TASKS.md`, "
   - 10 published sites covered, 0 errors under either compiler;
   - 2 compile byte-identically;
   - the other 8 differ only because each was opted in through the stage editor: the six `t60-check` test sites; `jinks` `80e9d9b4…` (a section font on its About page); and `jinks` `8e19335e…` (section props and musician-band template v5, already republished through the shared Lambda on 12 Dec). In every case the HTML diff is only the `style.css?v=<hash>` link, plus additive CSS in `style.css`.
-  - **SEC-08 exception:** no site in the table loses its gallery page today. A future site below PRO that has media and no gallery module will lose `/gallery/` on its **next** publish; that has been true since 15 Nov.
+  - **SEC-08 exception:** no site in the table loses its gallery page today. With billing on, a site below PRO that has media and no gallery module loses `/gallery/` on its **next** publish (true since 15 Nov). While billing is off (prod today), JIN-168 gives every tier `media_gallery`, so a FREE site with media **gains** `/gallery/` on its next publish. `republish_all_sites.py` and `golden_sites.py --from-table` print the `BILLING_ENABLED` state they resolved from your shell before doing any work: check it says `off` for prod.
 - **Fonts: no separate step.** `main.yml` syncs `frontend/dist/fonts/` (136 woff2 files) to the prod bucket. Sites already get their fonts from `/media/{tenant}/_fonts/v1/`, copied there by publish.
 - **Feature flags: nothing to set.** Both workflows build the frontend with the same values: `VITE_API_URL` (from `tofu output`), `VITE_COGNITO_USER_POOL_ID` and `VITE_COGNITO_CLIENT_ID` (repo variables), `VITE_COGNITO_REGION` (variable, default `us-east-1`) and `VITE_ENABLE_BLOCK_EDITOR: "true"`. The frontend also reads `VITE_ENABLE_BILLING`, which neither workflow sets, so billing stays off on both.
 

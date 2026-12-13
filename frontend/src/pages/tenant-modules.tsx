@@ -3,6 +3,8 @@
  * Dedicated Modules/Apps dashboard with grid of toggles.
  * Reuses tenant-settings module_overrides logic.
  * Task 2.89: add updates/blog, events_shows, media_gallery, branding.
+ * JIN-168: locks and tier badges come from the tenant API (tier_defaults, required_tier), which applies
+ * the server's billing rule; the client tier table is only a fallback when those fields are absent.
  */
 
 import { useState } from "react"
@@ -36,9 +38,11 @@ import { TenantPage, TenantPageHeader } from "@/components/tenant-page"
 import { cn } from "@/lib/utils"
 import {
   ALL_MODULE_KEYS,
-  getRequiredTier,
   isBillingEnabled,
+  requiredTierFor,
+  tierGrants,
   type FeatureKey,
+  type FeatureTier,
 } from "@/lib/feature-flags"
 
 const MODULE_META: Record<
@@ -77,17 +81,6 @@ const MODULE_META: Record<
   },
 }
 
-const TIER_ORDER = ["free", "pro", "business", "vip"] as const
-type TierSlug = (typeof TIER_ORDER)[number]
-
-/** VIP has same rank as business (Task 2.83). */
-function tierRank(t: string): number {
-  const lower = t.toLowerCase()
-  if (lower === "vip") return 2
-  const i = TIER_ORDER.indexOf(lower as TierSlug)
-  return i >= 0 ? i : -1
-}
-
 function TenantModules() {
   const { tenantSlug } = useTenant()
   const { api } = useTenantScope()
@@ -95,7 +88,7 @@ function TenantModules() {
   const { tenant, loading, refetch } = useTenantMetadata()
   const [savingKey, setSavingKey] = useState<string | null>(null)
 
-  const currentTier = (tenant?.tier?.toLowerCase() ?? "free") as TierSlug
+  const currentTier = (tenant?.tier?.toLowerCase() ?? "free") as FeatureTier
 
   const handleToggle = async (key: FeatureKey, value: boolean) => {
     if (!tenantSlug || !tenant || !canEdit) return
@@ -122,10 +115,8 @@ function TenantModules() {
           {ALL_MODULE_KEYS.map((key) => {
             const meta = MODULE_META[key]
             const Icon = meta.icon
-            const requiredTier = getRequiredTier(key)
-            const tierUnlocked =
-              currentTier === "vip" ||
-              tierRank(currentTier) >= tierRank(requiredTier)
+            const requiredTier = requiredTierFor(key, tenant)
+            const tierUnlocked = tierGrants(currentTier, key, tenant)
             const enabled =
               tenant?.resolved_features?.[key] ??
               tenant?.module_overrides?.[key] ??

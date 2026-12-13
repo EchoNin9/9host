@@ -1,5 +1,7 @@
 /**
- * FeatureGate: wraps premium UI elements. Pro+ tier unlocks custom_domains, advanced_analytics.
+ * FeatureGate: wraps premium UI elements. Access comes from the tenant API: resolved_features,
+ * then tier_defaults (JIN-168: the server applies the billing rule, e.g. custom_domains and
+ * media_gallery for every tier while billing is off); the client tier table is only a fallback.
  * Aligns with saas-architecture.mdc: <FeatureGate feature="custom_domains"> or <FeatureGate feature="advanced_analytics">
  * When locked, shows UpgradePrompt by default (links to billing/checkout).
  */
