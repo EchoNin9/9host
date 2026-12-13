@@ -15,9 +15,9 @@ Every `/api/admin/tenants/{slug}/{sites|domains|users|tusers|roles}/…` route r
 | GET | /api/tenants | Yes | List tenants for authenticated user |
 | POST | /api/tenants | Yes | Create tenant (self-serve). Body: slug, name?. Tier FREE. Cognito only. At most 5 per user (SEC-11). |
 | GET | /api/validate-slug | Yes | `?slug=` availability check for site slugs |
-| GET | /api/tenant | Yes | Tenant metadata (requires X-Tenant-Slug or subdomain) |
+| GET | /api/tenant | Yes | Tenant metadata (requires X-Tenant-Slug or subdomain). Includes `resolved_features`, `tier_defaults` and `required_tier` (JIN-168, below). |
 | PUT | /api/tenant | Yes | Update tenant (owner transfer etc.) |
-| PATCH | /api/tenant | Yes | Self-serve module toggles (SEC-07 rules below) |
+| PATCH | /api/tenant | Yes | Self-serve module toggles (SEC-07 rules below). Response: `module_overrides`, `resolved_features`, `tier_defaults`, `required_tier`. |
 | GET | /api/tenant/analytics | Yes | Analytics placeholder (Pro+ tier) |
 | GET, POST | /api/tenant/sites | Yes | List / create sites. Create is capped per tier (SEC-11). |
 | GET, PUT, DELETE | /api/tenant/sites/{id} | Yes | Get / update / delete a site |
@@ -32,7 +32,7 @@ Every `/api/admin/tenants/{slug}/{sites|domains|users|tusers|roles}/…` route r
 | GET, POST | /api/tenant/sites/{id}/{pages\|posts\|events\|media} | Yes | List / create content |
 | GET, PUT, DELETE | /api/tenant/sites/{id}/{pages\|posts\|events\|media}/{key} | Yes | Get / update / delete one item (pages are keyed by path) |
 | GET | /api/tenant/sites/{id}/media/{id}/url | Yes | Media URL |
-| GET, POST | /api/tenant/domains | Yes | List / add domains (Pro+) |
+| GET, POST | /api/tenant/domains | Yes | List / add domains (`custom_domains`: every tier while billing is off, Pro+ with billing on). Add is capped per tier (JIN-168). |
 | GET, DELETE | /api/tenant/domains/{domain} | Yes | Get / remove a domain |
 | POST | /api/tenant/domains/{domain}/activate | Yes | Re-check TXT proof and Cloudflare status now (SEC-05) |
 | GET | /api/tenant/users | Yes | List Cognito users (admin/manager) |
@@ -50,7 +50,7 @@ Every `/api/admin/tenants/{slug}/{sites|domains|users|tusers|roles}/…` route r
 | GET | /api/admin/stats | Yes | Platform counts (superadmin) |
 | GET | /api/admin/edge-kvs | Yes | CloudFront KVS host mappings, `__` keys hidden (superadmin) |
 | GET, POST | /api/admin/tenants | Yes | List / create tenants (superadmin). Create: slug, name, tier; `409` on a lost race (SEC-15). |
-| GET, PATCH, DELETE | /api/admin/tenants/{slug} | Yes | Get / update tier, name, module_overrides / delete + cascade (superadmin) |
+| GET, PATCH, DELETE | /api/admin/tenants/{slug} | Yes | Get / update tier, name, module_overrides / delete + cascade (superadmin). GET and PATCH include `tier_defaults_by_tier` (`{TIER: {key: bool}}`, JIN-168). |
 | GET, PUT | /api/admin/tenants/{slug}/settings | Yes | Tenant settings (superadmin). Body: tier?, name?, module_overrides?, owner_sub? |
 | any | /api/admin/tenants/{slug}/{sites\|domains\|users\|tusers\|roles}/… | Yes | The tenant routes above, for any tenant (superadmin) |
 | GET, POST | /api/admin/templates | Yes | List heads / create a head (no versions yet) (superadmin) |
@@ -221,15 +221,18 @@ layout. This endpoint is not byte-identical to published `style.css`.
 
 ## Domains API (/api/tenant/domains)
 
-**Requirements:** Cognito auth, tenant membership, tenant tier Pro or Business (X-Tenant-Slug or subdomain). Domain write routes also honour a custom role's `domains` permission (T-23). Row shape: SCHEMA.md "Custom Domain".
+**Requirements:** Cognito auth, tenant membership (X-Tenant-Slug or subdomain), and the resolved `custom_domains` feature: every tier while billing is off (JIN-168), Pro, Business or VIP with billing on, or a module override. An impersonating superadmin skips this check. Domain write routes also honour a custom role's `domains` permission (T-23). Row shape: SCHEMA.md "Custom Domain".
 
-**403 (Pro required):** `{"error": "Custom Domains requires Pro or Business tier.", "tier": "FREE", "upgrade_required": true}`
+**403 (tier):** `{"error": "Custom Domains requires Pro, Business, or VIP tier.", "tier": "FREE", "upgrade_required": true}` (billing on only).
+
+**403 (switched off):** the tier grants it but `module_overrides.custom_domains` is `false`: `{"error": "Custom Domains is switched off for this tenant. Turn it on in Modules.", "tier": "<TIER>", "upgrade_required": false}`. A superadmin `false` override is not a durable kill switch: the tenant can switch the module back on (`PATCH /api/tenant`) whenever the tier default grants it. For custom-domain abuse, remove the tenant's domains instead.
 
 **Ownership proof first (SEC-05).** Nothing reaches Cloudflare or the KVS until the tenant proves ownership with a TXT record.
 
 - **`POST /api/tenant/domains`**, body `{"domain", "site_id"}`. A leading `www.` is stripped: one row covers the apex and `www.{apex}`.
   - `201 {"domain": {...}, "message": "Add TXT _9host-verify.{domain} = {token}, then point {domain} and www.{domain} at proxy.echonin9.com (ALIAS/ANAME for the apex, CNAME for www)."}`. No Cloudflare call is made.
   - `409 {"error": "Domain already exists for this tenant."}`.
+  - **Domain cap (JIN-168, billing on or off):** FREE 3, PRO 10, BUSINESS 50, VIP unlimited, counting every domain row of the tenant, pending and active. Over the cap: `403 {"error": "{Tier} tier allows {cap} custom domains.", "upgrade_required": true}`. Deleting a domain frees a slot.
   - `409 {"error": "Domain is already in use by another site."}` when another tenant has a **verified or ACTIVE** row for the apex or its `www`. Unverified claims don't block the real owner.
 - **Before the proof**, a domain response has `status: "PENDING_VALIDATION"`, `www_domain`, `www_status: "PENDING_VALIDATION"`, and `validation_records[0] = {"type": "TXT", "name": "_9host-verify.{domain}", "value": "<token>", "purpose": "ownership"}` (the same list is in `acm_validation_records` for older clients).
 - **When the proof is checked:** `POST /api/tenant/domains/{domain}/activate` always checks; `GET` list and `GET` one check pending rows at most every 30 s per row. A DNS error counts as "not yet".
@@ -259,7 +262,8 @@ These are already live on the shared API and edge (they merged to `develop` befo
 
 **Tenants, modules, billing**
 - **Module toggles (SEC-07):** `PATCH /api/tenant` merges into `module_overrides`. Turning a module off stores `false`; turning it on removes the key, so the tier decides. A module the tier lacks: `403 {"error": "Cannot enable {k} on {tier} tier. Upgrade required.", "feature": k, "tier": tier, "upgrade_required": true}`. Superadmin grants (`true`) are kept.
-- **Gallery is PRO-only (SEC-08):** `gallery/index.html`, its menu link and its sitemap entry are compiled only when the site has media **and** the tenant's resolved `media_gallery` feature (PRO and above, or an override). A non-PRO site with media loses its gallery page on its **next** publish. Media uploads stay available on every tier.
+- **Gallery page follows `media_gallery` (SEC-08, JIN-168):** `gallery/index.html`, its menu link and its sitemap entry are compiled only when the site has media **and** the tenant's resolved `media_gallery` feature. While billing is off every tier has it (JIN-168); with billing on it is PRO and above, or an override. A site whose tenant lacks it (billing on below PRO, or switched off) loses its gallery page on its **next** publish. Media uploads stay available on every tier.
+- **Tier defaults (JIN-168):** `GET /api/tenant` and the `PATCH /api/tenant` response include `tier_defaults` (`{key: bool}` for every module key: what the tier grants with no override) and `required_tier` (`{key: "FREE"|"PRO"|"BUSINESS"}`), both computed by `tier_config` with the billing rule applied. While billing is off, `required_tier` is `"FREE"` for `custom_domains` and `media_gallery`. `resolved_features` is unchanged: the override if set, else the tier default.
 - **Stripe webhook (SEC-22):** updates never recreate a deleted tenant, and a subscription event older than the last applied one (`stripe_event_created`) is skipped. Both still answer `200 {"received": true}`.
 - **Billing redirects (SEC-23):** `success_url`/`cancel_url`/`return_url` must be `https://app.{domain}` or `https://stage.{domain}`: `400 {"error": "success_url and cancel_url must be on the 9host app."}` / `400 {"error": "return_url must be on the 9host app."}`.
 

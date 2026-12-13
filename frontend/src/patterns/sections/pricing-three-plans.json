@@ -19,7 +19,7 @@
         "type": "PricingTable",
         "props": {
           "id": "pricing-three-plans-1",
-          "heading": "Simple, honest pricing",
+          "heading": "Prices per visit",
           "plans": [
             {
               "name": "Basic",

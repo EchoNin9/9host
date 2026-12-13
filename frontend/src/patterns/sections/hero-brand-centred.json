@@ -19,8 +19,8 @@
         "type": "Hero",
         "props": {
           "id": "hero-brand-centred-1",
-          "heading": "Good work, done properly, close to home",
-          "subheading": "We are a small, local team. Tell us what you need and we will give you a straight answer and a fair price.",
+          "heading": "Home repairs in Springfield",
+          "subheading": "Tell us what needs doing and we’ll send a written price, usually within two days.",
           "cta": {
             "label": "Get a quote",
             "link": {

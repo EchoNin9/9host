@@ -199,6 +199,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.from_table:
         import boto3
+        from tier_config import billing_state_line
+
+        # JIN-168: features resolve from this shell's BILLING_ENABLED. stderr keeps stdout pure JSON.
+        print(billing_state_line(), file=sys.stderr)
 
         table = boto3.resource("dynamodb", region_name=args.region).Table(args.from_table)
         result = json.dumps(table_hashes(table, args.generated_at, args.tenant), indent=1, sort_keys=True) + "\n"

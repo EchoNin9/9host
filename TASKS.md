@@ -438,6 +438,12 @@ The owner approved F-1 on JIN-126. Every `.tf` PR here had an owner plan approva
 | JIN-145 PR-D | agent1 | Enforce CSP on prod `app`; drop the transitional font hosts | TODO (draft #72) | Merges only after the release and the JIN-148 gate. |
 | — | — | Ignore `.paperclip-inbound/` | DONE `710cc0b` (#69) | `.gitignore` only. |
 
+#### Billing-off grant (JIN-168)
+
+| ID | Agent | Task | Status | Notes |
+|----|-------|------|--------|-------|
+| JIN-168 | agent1 | While billing is off, every tier gets `custom_domains` + `media_gallery`; per-tenant domain cap (FREE 3, PRO 10, BUSINESS 50); `GET /api/tenant` returns `tier_defaults` / `required_tier` and the frontend reads them | IN REVIEW (#80) | Owner decision 13 Dec (JIN-164). Merging to `develop` releases the prod API. Rollback: revert on `develop`, never `BILLING_ENABLED=true`. FREE domain cap (3) confirmed by Adam, 13 Dec. |
+
 #### November security fixes `SEC-03`–`SEC-31` (15–19 Nov 2026, agent1)
 
 Direct commits to `develop`, not PR merges, made before the T-40 build started. They are in `main..develop`, so PR #74 releases them, but everything except the admin bundle is **already live in production** (one shared stack; see runbook §11). Behaviour and response changes: [docs/API.md](docs/API.md) "Security behaviour". Infra commits and their approval state: runbook §11 infra table.
@@ -513,7 +519,7 @@ Also in the range: `c88370c` (T-31 `AGENTS.md` note, docs only).
 | CSP PR-D | agent1 | Enforce CSP on prod `app.echo9.net` | BLOCKED | Draft #72 (JIN-145). Gate: JIN-148 (A1–A11 on prod against the new bundle), after the release. |
 | JIN-140 | agent1 | Allow only the Cloudflare Web Analytics beacon on tenant sites | BACKLOG | Owner decision (JIN-126): blocked for now. |
 | SEC-14 cleanup | owner | Remove leftover gsi4 keys from child rows: `backfill_gsi4_sites.py --cleanup-child-rows --apply` | TODO (owner decision) | Never applied: the read-only run on 12 Dec found 5 child rows. Slug checks already ignore them. |
-| JIN-62 | agent1 | Block links to `/gallery/` on sites without the gallery page (SEC-08) | BACKLOG | Needs owner sign-off: changes published output. |
+| JIN-62 | agent1 | Block links to `/gallery/` on sites without the gallery page (SEC-08) | BACKLOG | Needs owner sign-off: changes published output. Moot while billing is off: JIN-168 gives every tier the gallery page. |
 | L-1 / F-9 | — | NUL/control characters kept in rich text; `data:image/svg+xml` hrefs in rich text | Accepted risk | T-59 report (JIN-57). L-1 is pinned as a strict `xfail` in `api/tests/test_security_corpus.py`. |
 | T-52b follow-up | agent1 | Enforce `allowed_blocks` on page-doc saves | TODO | Today the list only drives the editor's picker. |
 | SEC-15 follow-up | agent1 | Site-slug create race | TODO | Recorded in the SEC-15 commit as still open. |
@@ -656,7 +662,7 @@ From Plan Evaluation Feedback (plan_evaluation_feedback_9e308802). Suggested exe
 
 | Tier | Custom Domains | Advanced Analytics | Payment | Assignable by |
 |------|----------------|-------------------|--------|---------------|
-| Free | ❌ | ❌ | — | superadmin |
+| Free | ✅ while billing is off (JIN-168), ❌ with billing on | ❌ | — | superadmin |
 | Pro | ✅ | ✅ | Stripe | superadmin, checkout |
 | Business | ✅ | ✅ (+ more) | Stripe | superadmin, checkout |
 | VIP | ✅ | ✅ (+ more) | — | superadmin only |

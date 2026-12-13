@@ -8,9 +8,9 @@
     "campaign",
     "sign up"
   ],
-  "description": "One focused page for an offer or campaign: headline, benefits, proof, pricing and one action.",
+  "description": "One page for a single offer, with prices, reviews and one button to book.",
   "title": "Spring offer",
-  "meta_description": "Book before the end of the month and your first visit is free.",
+  "meta_description": "Book before the end of April and we won't charge for the first visit.",
   "sections": [
     "hero-brand-centred",
     "features-three-icons",

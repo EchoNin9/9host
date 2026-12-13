@@ -417,7 +417,7 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
   if (step === 0) {
     body = (
       <section aria-labelledby={headingId} className="grid max-w-xl gap-5">
-        {heading("Name and address", "What is the site called, and where will people find it? You can change both later.")}
+        {heading("Name and address", "Give the site a name and choose its web address. You can change both later.")}
         <FormField label="Site name" htmlFor={`${uid}-name`}>
           <Input
             id={`${uid}-name`}
@@ -464,12 +464,12 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
             {slugStatus === "available" && <span className="text-success">Available: {address}.echo9.net</span>}
             {slugStatus === "taken" && <span className="text-destructive">This address is already taken. Try another.</span>}
             {slugStatus === "invalid" && <span className="text-destructive">Use lowercase letters, numbers and hyphens only.</span>}
-            {(slugStatus === "idle" || slugStatus === "checking") && "Filled in from the name; edit it if you like. Lowercase letters, numbers, hyphens."}
+            {(slugStatus === "idle" || slugStatus === "checking") && "We fill this in from the name. Use lowercase letters, numbers and hyphens."}
           </p>
         </div>
         <div className="rounded-lg border border-dashed p-4">
           <p className="text-sm font-medium text-foreground">Prefer to set it up yourself?</p>
-          <p className="mb-3 text-sm text-muted-foreground">Create an empty site now and pick a template next. No pages are added.</p>
+          <p className="mb-3 text-sm text-muted-foreground">We’ll create an empty site and take you to the template list. No pages are added.</p>
           <Button variant="outline" onClick={() => void quickStart()} disabled={busy || slugBlocks}>
             Skip setup, start blank
           </Button>
@@ -484,7 +484,7 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
   } else if (step === 1) {
     body = (
       <section aria-labelledby={headingId} className="grid gap-5">
-        {heading("Choose a template", "The template sets the layout of your header, footer and pages. You can switch later; your pages are kept.")}
+        {heading("Choose a template", "The template sets the layout of your header, footer and pages. If you switch later, your pages stay.")}
         {templates === null ? (
           <LoadingState label="Loading templates…" />
         ) : templates.length === 0 ? (
@@ -527,7 +527,7 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
   } else if (step === 2) {
     body = (
       <section aria-labelledby={headingId} className="grid gap-5">
-        {heading("Pick a look", "A colour palette and a font pairing. Or keep the template's own; you can fine-tune everything in Site style later.")}
+        {heading("Pick a look", "Choose colours and fonts, or keep the template’s. You can change them any time in Site style.")}
         <div className="grid gap-6 lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)] lg:items-start">
           <div className="grid gap-6">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3">
@@ -596,7 +596,7 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
     )
     body = (
       <section aria-labelledby={headingId} className="grid gap-6">
-        {heading("Starter pages", "Ready-made pages with sample text and images, created as drafts in your new style. Edit or delete them afterwards.")}
+        {heading("Starter pages", "These pages come with sample text and photos for you to replace. They’re saved as drafts.")}
         <div className="grid gap-3">
           <h3 id={`${uid}-home`} className="text-sm font-medium text-foreground">
             Home page
@@ -614,7 +614,7 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
               <span className="flex aspect-[4/5] items-center justify-center border-b bg-muted/40 text-sm text-muted-foreground">Empty</span>
               <span className="flex flex-col gap-0.5 px-3 py-2.5">
                 <span className="text-sm font-medium text-foreground">Blank</span>
-                <span className="text-xs text-muted-foreground">Start the home page from scratch in the editor.</span>
+                <span className="text-xs text-muted-foreground">An empty home page to fill in yourself.</span>
               </span>
             </ChoiceCard>
           </ul>
@@ -655,20 +655,20 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
             ? busy
               ? "Setting up your site…"
               : failed
-                ? "Your site is created, but some parts are missing"
+                ? "Your site was created, but some parts weren’t set up"
                 : skipped
-                  ? "Your site is ready, without some starter pages"
+                  ? "Your site is ready, but some starter pages weren’t added"
                   : "Your site is ready"
             : "Ready to create",
           siteCreated
             ? busy
-              ? "Adding your style, sample images and starter pages. Keep this page open until it finishes."
+              ? "Adding your colours, fonts and starter pages. Keep this page open until it’s done."
               : failed
-                ? "Here is what was and wasn't set up. Retry the missing parts, or carry on and add them yourself later."
+                ? "You can try the missing parts again, or go to the editor and add them yourself."
                 : skipped
-                  ? "The template version this site uses doesn't include every block those pages use, so they weren't added. Add pages from the editor instead."
-                  : "Everything is set up as a draft. Nothing is published until you publish it."
-            : "Check your choices. The site and its pages are created as drafts; nothing is published."
+                  ? "This template doesn’t support some of the blocks on those pages. You can add pages from the editor."
+                  : "Everything is saved as a draft. Nothing goes live until you publish it."
+            : "Check your choices. The site and its pages are saved as drafts, and nothing goes live until you publish."
         )}
         {progress?.siteError && (
           <Notice
@@ -730,7 +730,7 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
         )}
         {progress?.mediaFailed && !busy && (
           <Notice tone="warning">
-            Some sample images could not be added to your media library, so those pages show without them. Choose your own images in the editor.
+            Some sample photos couldn’t be added to your media library, so a few pages have empty image spaces. You can add your own photos in the editor.
           </Notice>
         )}
         {progress?.site && !busy && (
@@ -756,7 +756,7 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
       <TenantPageHeader
         back={{ to: `${basePath}/sites`, label: "Sites" }}
         title="New site"
-        description="A few choices and you get a draft site with real pages to edit."
+        description="Pick a template, colours and starter pages. Everything is saved as a draft."
         actions={
           !siteCreated && (
             <Button variant="ghost" onClick={onCancel} disabled={busy}>

@@ -7,9 +7,9 @@
     "plans",
     "faq"
   ],
-  "description": "Your plans, proof that people like you, and answers to payment questions.",
+  "description": "Your prices, a few reviews and answers to questions about paying.",
   "title": "Pricing",
-  "meta_description": "Simple, honest pricing with no surprises.",
+  "meta_description": "What each visit costs and what it includes.",
   "sections": [
     "pricing-three-plans",
     "testimonials-with-stats",

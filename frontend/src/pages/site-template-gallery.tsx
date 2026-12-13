@@ -27,10 +27,10 @@ function sampleDoc(cssHref: string, siteName: string): string {
 <body><div class="site-wrapper"><header class="site-header"><h1 class="site-title">${name}</h1>
 <nav class="site-nav"><ul><li><a href="#">About</a></li><li><a href="#">Blog</a></li><li><a href="#">Contact</a></li></ul></nav></header>
 <main class="main-content"><section class="b-hero b-hero--center"><h2 class="b-hero__heading">${name}</h2>
-<p class="b-hero__subheading">A short line about what you do and who it is for.</p><a class="b-button b-hero__cta" href="#">Get in touch</a></section>
-<div class="b-columns b-columns--2"><div class="b-columns__col"><div class="b-richtext content"><h2>About us</h2><p>Tell visitors your story. Text, images, columns and buttons are all blocks you can rearrange.</p></div></div>
+<p class="b-hero__subheading">This is sample text to show the template.</p><a class="b-button b-hero__cta" href="#">Get in touch</a></section>
+<div class="b-columns b-columns--2"><div class="b-columns__col"><div class="b-richtext content"><h2>About us</h2><p>We started in 2014 with one van. Text, images, columns and buttons are blocks you can move around.</p></div></div>
 <div class="b-columns__col"><div class="b-richtext content"><h2>What we do</h2><ul><li>Services</li><li>Events</li><li>News</li></ul></div></div></div>
-<section class="b-cta b-cta--primary"><h2 class="b-cta__heading">Ready to start?</h2><p class="b-cta__text">We reply within a day.</p><a class="b-button" href="#">Contact</a></section>
+<section class="b-cta b-cta--primary"><h2 class="b-cta__heading">Need something fixed?</h2><p class="b-cta__text">We reply within a day.</p><a class="b-button" href="#">Contact</a></section>
 </main><footer class="site-footer">&copy; ${name}</footer></div></body></html>`
 }
 

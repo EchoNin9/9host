@@ -43,11 +43,20 @@ import {
 } from "@/lib/api"
 import { Building2, Globe, GlobeLock, MoreHorizontal, Settings, Trash2, UserCog, Users } from "lucide-react"
 
-import { ALL_MODULE_KEYS } from "@/lib/feature-flags"
+import { ALL_MODULE_KEYS, tierGrants, type FeatureKey, type FeatureTier } from "@/lib/feature-flags"
 
-const DEFAULT_MODULE_OVERRIDES: Record<string, boolean> = Object.fromEntries(
-  ALL_MODULE_KEYS.map((k) => [k, false])
-)
+/** No overrides: every module follows its tier default. */
+const NO_MODULE_OVERRIDES: Record<string, boolean> = {}
+
+/**
+ * Tier default for a module (JIN-168): the admin API's tier_defaults_by_tier, which applies the
+ * server's billing rule, else the client tier table. Used to show the resolved value per module.
+ */
+function adminTierDefault(tenant: AdminTenantDetail, tier: string, key: FeatureKey): boolean {
+  const fromApi = tenant.tier_defaults_by_tier?.[tier.toUpperCase()]?.[key]
+  if (typeof fromApi === "boolean") return fromApi
+  return tierGrants(tier.toLowerCase() as FeatureTier, key)
+}
 
 const TABS = [
   { id: "settings", label: "Settings", icon: Settings },
@@ -232,7 +241,7 @@ function AdminSettingsTab({
   const [tier, setTier] = useState(tenant.tier)
   const [ownerSub, setOwnerSub] = useState<string>(tenant.owner_sub ?? "")
   const [moduleOverrides, setModuleOverrides] = useState<Record<string, boolean>>(
-    tenant.module_overrides ?? DEFAULT_MODULE_OVERRIDES
+    tenant.module_overrides ?? NO_MODULE_OVERRIDES
   )
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -241,7 +250,7 @@ function AdminSettingsTab({
     setName(tenant.name)
     setTier(tenant.tier)
     setOwnerSub(tenant.owner_sub ?? "")
-    setModuleOverrides(tenant.module_overrides ?? DEFAULT_MODULE_OVERRIDES)
+    setModuleOverrides(tenant.module_overrides ?? NO_MODULE_OVERRIDES)
   }, [tenant.slug, tenant.name, tenant.tier, tenant.owner_sub, tenant.module_overrides])
 
   const { users } = useTenantUsers()
@@ -302,16 +311,25 @@ function AdminSettingsTab({
         </FormField>
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Module overrides</legend>
-          <p className="text-xs text-muted-foreground">Force a module on for this tenant regardless of its tier.</p>
+          <p className="text-xs text-muted-foreground">
+            Each switch shows the effective value: the override if one is set, else what the tier grants. Changing a
+            switch stores an override. An &ldquo;off&rdquo; override is not a durable kill switch: the tenant can turn
+            the module back on while its tier grants it. For domain abuse, remove the domains.
+          </p>
           <div className="grid gap-px overflow-hidden rounded-md border bg-border sm:grid-cols-2">
             {ALL_MODULE_KEYS.map((key) => (
               <label
                 key={key}
                 className="flex cursor-pointer items-center justify-between gap-3 bg-card px-3 py-2.5 hover:bg-accent"
               >
-                <span className="text-sm capitalize">{key.replace("_", " ")}</span>
+                <span className="text-sm capitalize">
+                  {key.replace("_", " ")}
+                  <span className="ml-2 text-xs normal-case text-muted-foreground">
+                    {key in moduleOverrides ? "override" : "tier default"}
+                  </span>
+                </span>
                 <Switch
-                  checked={moduleOverrides[key] ?? false}
+                  checked={moduleOverrides[key] ?? adminTierDefault(tenant, tier, key)}
                   onCheckedChange={(v) => setModuleOverrides((m) => ({ ...m, [key]: v }))}
                   aria-label={key.replace("_", " ")}
                 />

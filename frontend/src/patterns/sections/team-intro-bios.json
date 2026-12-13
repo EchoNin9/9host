@@ -19,7 +19,7 @@
         "type": "RichText",
         "props": {
           "id": "team-intro-bios-1",
-          "html": "<h2>The people you will meet</h2><p>We are a small team, so you will get to know us. Here is who does what.</p>",
+          "html": "<h2>The people you will meet</h2><p>There are six of us. These are the three you’re most likely to talk to.</p>",
           "section": {
             "width": "narrow",
             "align": "center"
@@ -55,7 +55,7 @@
               },
               "name": "Tom Becker",
               "role": "Operations",
-              "bio": "Tom keeps the diary, the vans and the team running on time.",
+              "bio": "Tom books the jobs and looks after the vans.",
               "links": [
                 {
                   "network": "email",
@@ -69,7 +69,7 @@
               },
               "name": "Daniel Okafor",
               "role": "Customer care",
-              "bio": "Daniel is the friendly voice on the phone and the person who checks in after every job.",
+              "bio": "Daniel answers the phone and calls you a month after every job to check it’s still working.",
               "links": [
                 {
                   "network": "email",

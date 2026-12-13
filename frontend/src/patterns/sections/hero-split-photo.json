@@ -19,8 +19,8 @@
         "type": "Hero",
         "props": {
           "id": "hero-split-photo-1",
-          "heading": "Friendly, reliable help when you need it",
-          "subheading": "Booked online in a minute, done by people who care about the details.",
+          "heading": "Small repairs, done this week",
+          "subheading": "Dripping taps, sticking doors, loose tiles. Book online and we can usually come within five working days.",
           "image": {
             "media_id": "placeholder-scene-1"
           },

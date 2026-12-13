@@ -92,7 +92,9 @@ def republish(table_name: str, region: str, tenant_slug: str | None, dry_run: bo
     results carry the compiled ``bundle``."""
     import publish_handler
     from tenant_store import DynamoDBTenantStore
+    from tier_config import billing_state_line
 
+    print(billing_state_line())  # JIN-168: features resolve from this shell's BILLING_ENABLED
     dynamodb = boto3.resource("dynamodb", region_name=region)
     table = dynamodb.Table(table_name)
     store = DynamoDBTenantStore(table)

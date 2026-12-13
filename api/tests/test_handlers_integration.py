@@ -797,7 +797,7 @@ def _tenant_row(api):
     return api.table.get_item(Key={"pk": "TENANT#acme", "sk": "TENANT"})["Item"]
 
 
-def test_sec07_self_enabled_features_do_not_survive_downgrade(api):
+def test_sec07_self_enabled_features_do_not_survive_downgrade(api, billing_on):  # JIN-168: billing-on rule
     tok = owner(api)  # acme is PRO
     code, _ = call("PATCH", "/api/tenant", tok, body={"module_overrides": {
         "custom_domains": True, "advanced_analytics": True, "media_gallery": True}})
@@ -810,7 +810,7 @@ def test_sec07_self_enabled_features_do_not_survive_downgrade(api):
     assert (feats["custom_domains"], feats["advanced_analytics"], feats["media_gallery"]) == (False, False, False)
 
 
-def test_sec07_tenant_can_disable_and_keeps_superadmin_grant(api):
+def test_sec07_tenant_can_disable_and_keeps_superadmin_grant(api, billing_on):  # JIN-168: billing-on rule
     api.table.update_item(Key={"pk": "TENANT#acme", "sk": "TENANT"},
                           UpdateExpression="SET tier = :t, module_overrides = :mo",
                           ExpressionAttributeValues={":t": "FREE", ":mo": {"advanced_analytics": True}})
@@ -823,7 +823,7 @@ def test_sec07_tenant_can_disable_and_keeps_superadmin_grant(api):
     assert call("PATCH", "/api/tenant", tok, body={"module_overrides": {"custom_domains": True}})[0] == 403
 
 
-def test_sec08_free_tier_publishes_no_gallery_page(api):
+def test_sec08_free_tier_publishes_no_gallery_page(api, billing_on):  # JIN-168: billing-on rule
     import publish_handler as ph
     from site_compiler import compile_site
     from tenant_store import DynamoDBTenantStore as Store
@@ -842,6 +842,95 @@ def test_sec08_free_tier_publishes_no_gallery_page(api):
     snap = ph._build_snapshot(api.table, "acme", site_id, store.get_site("acme", site_id), {"slug": "basic"},
                               "/media/", feats, published_only=True, generated_at="2026-11-15T00:00:00Z")
     assert "gallery/index.html" in compile_site(snap, mode="live").files
+
+
+# ---------------------------------------------------------------------------
+# JIN-168: billing-off grant of custom_domains + media_gallery to every tier
+# ---------------------------------------------------------------------------
+
+
+def _set_free(api, overrides=None):
+    expr, vals = "SET tier = :t", {":t": "FREE"}
+    if overrides is not None:
+        expr, vals = expr + ", module_overrides = :mo", {**vals, ":mo": overrides}
+    api.table.update_item(Key={"pk": "TENANT#acme", "sk": "TENANT"}, UpdateExpression=expr,
+                          ExpressionAttributeValues=vals)
+
+
+@pytest.mark.parametrize("billing, gallery", [(None, True), ("true", False)])
+def test_jin168_free_tenant_gallery_follows_billing(api, monkeypatch, billing, gallery):
+    import publish_handler as ph
+    from site_compiler import compile_site
+    from tenant_store import DynamoDBTenantStore as Store
+
+    if billing:
+        monkeypatch.setenv("BILLING_ENABLED", billing)
+    _set_free(api)
+    site_id = create_site(api, owner(api))
+    store = Store(api.table)
+    store.put_content("acme", site_id, "MEDIA", {"s3_key": f"acme/{site_id}/a.png", "caption": "c"})
+    feats = ph._resolve_features(_tenant_row(api))
+    assert feats["media_gallery"] is gallery and feats["custom_domains"] is gallery
+    assert feats["advanced_analytics"] is False  # never part of the grant
+    snap = ph._build_snapshot(api.table, "acme", site_id, store.get_site("acme", site_id), {"slug": "basic"},
+                              "/media/", feats, published_only=True, generated_at="2026-11-15T00:00:00Z")
+    assert snap.gallery is gallery
+    assert ("gallery/index.html" in compile_site(snap, mode="live").files) is gallery
+
+
+def test_jin168_explicit_false_override_beats_grant_and_tenant_can_switch_back_on(api):
+    import publish_handler as ph
+
+    _set_free(api, {"media_gallery": False})
+    assert ph._resolve_features(_tenant_row(api))["media_gallery"] is False
+    tok = owner(api)
+    code, body = call("GET", "/api/tenant", tok)
+    assert code == 200
+    assert body["resolved_features"]["media_gallery"] is False
+    assert body["tier_defaults"]["media_gallery"] is True and body["required_tier"]["media_gallery"] == "FREE"
+    # Switch it back on: "on" means "use the tier default", so the override is dropped.
+    code, body = call("PATCH", "/api/tenant", tok, body={"module_overrides": {"media_gallery": True}})
+    assert code == 200, body
+    assert body["resolved_features"]["media_gallery"] is True
+    assert "media_gallery" not in _tenant_row(api).get("module_overrides", {})
+    assert body["tier_defaults"]["media_gallery"] is True and body["required_tier"]["media_gallery"] == "FREE"
+    # ... and off again.
+    code, body = call("PATCH", "/api/tenant", tok, body={"module_overrides": {"media_gallery": False}})
+    assert code == 200 and body["resolved_features"]["media_gallery"] is False
+
+
+@pytest.mark.parametrize("billing", [None, "true"])
+def test_jin168_get_tenant_exposes_tier_defaults_and_required_tier(api, monkeypatch, billing):
+    if billing:
+        monkeypatch.setenv("BILLING_ENABLED", billing)
+    _set_free(api)
+    code, body = call("GET", "/api/tenant", owner(api))
+    assert code == 200
+    granted = billing is None
+    assert body["tier_defaults"] == {
+        "custom_domains": granted, "advanced_analytics": False, "updates_blog": True,
+        "events_shows": True, "media_gallery": granted, "branding": True,
+    }
+    assert body["required_tier"] == {
+        "custom_domains": "FREE" if granted else "PRO", "advanced_analytics": "PRO", "updates_blog": "FREE",
+        "events_shows": "FREE", "media_gallery": "FREE" if granted else "PRO", "branding": "FREE",
+    }
+    assert body["resolved_features"] == body["tier_defaults"]  # no overrides stored
+    # The superadmin detail carries the defaults for every tier (resolved value in the admin form).
+    code, detail = call("GET", "/api/admin/tenants/acme", superadmin(api))
+    assert code == 200
+    assert detail["tier_defaults_by_tier"]["FREE"] == body["tier_defaults"]
+    assert detail["tier_defaults_by_tier"]["PRO"]["advanced_analytics"] is True
+
+
+def test_jin168_free_tenant_can_enable_granted_module_but_not_analytics(api):
+    _set_free(api)
+    tok = owner(api)
+    assert call("PATCH", "/api/tenant", tok, body={"module_overrides": {"custom_domains": True}})[0] == 200
+    code, body = call("PATCH", "/api/tenant", tok, body={"module_overrides": {"advanced_analytics": True}})
+    assert code == 403 and body["upgrade_required"] is True
+    assert call("GET", "/api/tenant/domains", tok)[0] == 200
+    assert call("GET", "/api/tenant/analytics", tok)[0] == 403
 
 
 # ---------------------------------------------------------------------------

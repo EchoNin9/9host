@@ -196,37 +196,30 @@ test('app_stage and app take separate mode and extra-host inputs (plan §2 condi
   }
 });
 
-test('transitional hosts per plan §3.1: never Google Fonts on app_stage, landing or sites', () => {
-  const gfonts = [L.csp_gfonts_style, L.csp_gfonts_font];
-  for (const n of ['app_stage', 'site', 'site_preview', 'landing']) {
-    for (const h of gfonts) assert.ok(!rendered[n].value.includes(h), `${n} allows ${h}`);
+test('transitional hosts per plan §3.1: no Google Fonts or rsms.me on any policy (PR-D)', () => {
+  const transitional = [L.csp_gfonts_style, L.csp_gfonts_font, L.csp_rsms];
+  for (const n of POLICIES) {
+    for (const h of transitional) assert.ok(!rendered[n].value.includes(h), `${n} allows ${h}`);
   }
-  for (const n of ['app_stage', 'site', 'site_preview', 'landing']) assert.ok(!rendered[n].value.includes(L.csp_rsms), n);
-  // PR-0b (#67) is live on stage: app_stage carries no transitional hosts at all.
-  assert.deepEqual(inputs.app_stage.extra_style_hosts, []);
-  assert.deepEqual(inputs.app_stage.extra_font_hosts, []);
-  // Prod app keeps the transitional hosts until JIN-112 and PR-0b are live on app.echo9.net (PR-D).
-  if (rendered.app.mode !== 'enforce') {
-    for (const h of [...gfonts, L.csp_rsms]) assert.ok(rendered.app.value.includes(h), `app needs ${h}`);
+  // JIN-112 and PR-0b (#67) are live on both app surfaces: neither carries transitional hosts.
+  for (const n of ['app_stage', 'app']) {
+    assert.deepEqual(inputs[n].extra_style_hosts, [], `${n}.extra_style_hosts`);
+    assert.deepEqual(inputs[n].extra_font_hosts, [], `${n}.extra_font_hosts`);
   }
 });
 
-test('PR-C phase: stage app, sites, /preview and landing enforce; prod app report-only', () => {
-  assert.equal(rendered.app.mode, 'report_only');
-  for (const n of ['app_stage', 'site', 'site_preview', 'landing']) assert.equal(rendered[n].mode, 'enforce', n);
+test('PR-D phase: every policy enforces', () => {
+  for (const n of POLICIES) assert.equal(rendered[n].mode, 'enforce', n);
 });
 
-// PR-C changes only the two app header modes. app_stage enforces exactly what it served as
-// Report-Only after PR-A; prod app still carries the transitional hosts until PR-D (plan §3.1).
-test('PR-C: app_stage enforces with no transitional hosts; prod app reports with them', () => {
-  const stage = directives(rendered.app_stage.value);
-  for (const d of ['style-src', 'font-src']) {
-    assert.ok(!stage[d].some((h) => /rsms\.me|fonts\.(googleapis|gstatic)\.com/.test(h)), `app_stage ${d}`);
-  }
-  assert.deepEqual(stage['script-src'], ["'self'"]);
+// PR-D changes only prod app: report-only -> enforce, and its transitional hosts go. Prod then
+// enforces the same directives as stage (enforcing since PR-C), apart from its own origin.
+test('PR-D: prod app enforces the stage app policy with its own origin', () => {
+  assert.equal(rendered.app.value, rendered.app_stage.value.replaceAll('https://stage.echo9.net', 'https://app.echo9.net'));
   const prod = directives(rendered.app.value);
-  assert.ok(prod['style-src'].includes('https://fonts.googleapis.com') && prod['style-src'].includes('https://rsms.me'));
-  assert.ok(prod['font-src'].includes('https://fonts.gstatic.com') && prod['font-src'].includes('https://rsms.me'));
+  assert.deepEqual(prod['style-src'], ["'self'", 'https://app.echo9.net', "'unsafe-inline'", L.csp_api]);
+  assert.deepEqual(prod['font-src'], ["'self'", 'https://app.echo9.net']);
+  assert.deepEqual(prod['script-src'], ["'self'"]);
 });
 
 // PR-B changes only the header mode. These are the exact values served as

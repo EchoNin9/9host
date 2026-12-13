@@ -19,8 +19,8 @@
         "type": "CallToAction",
         "props": {
           "id": "contact-email-social-1",
-          "heading": "Say hello",
-          "text": "The quickest way to reach us is email. We reply within one working day.",
+          "heading": "Prefer email?",
+          "text": "We check the inbox through the day and reply within one working day.",
           "button": {
             "label": "hello@example.com",
             "link": {

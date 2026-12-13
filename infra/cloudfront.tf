@@ -541,7 +541,8 @@ locals {
   csp_cognito  = "https://${split("/", aws_cognito_user_pool.main.endpoint)[0]}" # https://cognito-idp.<region>.amazonaws.com
   csp_media_s3 = "https://${aws_s3_bucket.media.bucket_domain_name} https://${aws_s3_bucket.media.bucket_regional_domain_name}"
   csp_embeds   = "https://www.youtube-nocookie.com https://player.vimeo.com https://www.google.com" # api/blocks/catalog.py, frontend/src/editor/blocks.tsx
-  # Transitional hosts, only while a surface's bundle still loads them:
+  # Transitional hosts, only while a surface's bundle still loads them. Since PR-D no policy uses them;
+  # infra/tests/csp-policy.test.mjs reads them to assert that no policy allows them.
   csp_gfonts_style = "https://fonts.googleapis.com" # until JIN-112 (PR #64) is live on that surface
   csp_gfonts_font  = "https://fonts.gstatic.com"
   csp_rsms         = "https://rsms.me" # until PR-0b (Puck no-external.css) is live on that surface
@@ -572,10 +573,10 @@ locals {
       extra_font_hosts  = []
     }
     app = {
-      mode              = "report_only" # PR-C; enforce in PR-D after the develop->main release (main's bundle still loads Google Fonts and rsms.me)
+      mode              = "enforce" # PR-D: only after the develop->main release is live on app.echo9.net and A1-A11 re-ran clean there (JIN-145)
       origin            = "https://app.${var.domains[0]}"
-      extra_style_hosts = [local.csp_gfonts_style, local.csp_rsms]
-      extra_font_hosts  = [local.csp_gfonts_font, local.csp_rsms]
+      extra_style_hosts = [] # JIN-112 (self-hosted fonts) and PR-0b (#67) reach prod in that release
+      extra_font_hosts  = []
     }
   }
 

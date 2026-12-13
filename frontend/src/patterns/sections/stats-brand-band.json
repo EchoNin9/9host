@@ -19,7 +19,7 @@
         "type": "Stats",
         "props": {
           "id": "stats-brand-band-1",
-          "heading": "A few numbers",
+          "heading": "Since 2014",
           "items": [
             {
               "value": "12",
@@ -27,7 +27,7 @@
             },
             {
               "value": "1,400+",
-              "label": "Happy customers"
+              "label": "Customers"
             },
             {
               "value": "6",
