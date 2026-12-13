@@ -17,7 +17,7 @@
   <meta property="og:image" content="https://echo9.net/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="9host: the drag-and-drop page editor with its block picker, beside the words Build a website that looks like yours.">
+  <meta property="og:image:alt" content="9host by Echo9: the words Build a website that looks like yours on a dark background with a mint glow, above previews of four sites made from 9host templates.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://echo9.net/og-image.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -42,7 +42,7 @@
       </ul>
 
       <details class="nav-menu">
-        <summary><span class="burger" aria-hidden="true"></span>Menu</summary>
+        <summary><span class="burger" aria-hidden="true"></span><span class="menu-label">Menu</span></summary>
         <ul class="nav-menu-list">
           <li><a href="#features">Features</a></li>
           <li><a href="#templates">Templates</a></li>
@@ -50,6 +50,7 @@
           <li><a href="#how">How it works</a></li>
           <li><a href="#faq">FAQ</a></li>
           <li class="nav-menu-signin"><a href="https://app.echo9.net">Sign in</a></li>
+          <li class="nav-menu-tools"><a href="https://tools.e9.cx" target="_blank" rel="noopener">⚡ Echo9 Tools (tools.e9.cx ↗)<span class="sr-only"> (opens in a new tab)</span></a></li>
         </ul>
       </details>
 
@@ -62,32 +63,32 @@
   </header>
 
   <main id="main">
-    <!-- 2. Hero -->
+    <!-- 2. Hero: dark band, finished sites first (landing refresh step 1) -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="wrap hero-inner">
         <div class="hero-copy">
           <p class="eyebrow">Website builder · Echo9</p>
           <h1 id="hero-title">Build a website that looks like <em>yours.</em></h1>
-          <p class="lede">Start from a template, drag in the blocks you need, choose your colours and fonts, and publish. No code, and no two sites have to look the same.</p>
+          <p class="lede">Pick a template, make it your own with drag-and-drop, and publish. No code.</p>
           <div class="hero-actions">
-            <a class="btn btn-primary btn-lg" href="https://app.echo9.net/signup">Get started</a>
-            <a class="btn btn-outline btn-lg" href="#templates">Browse templates</a>
+            <a class="btn btn-invert btn-lg" href="https://app.echo9.net/signup">Get started</a>
+            <a class="hero-link" href="#templates">Browse templates <span aria-hidden="true">→</span></a>
           </div>
-          <ul class="hero-points">
-            <li>Drag-and-drop editor</li>
-            <li>HTTPS on every site</li>
-            <li>Your own domain</li>
-          </ul>
         </div>
       </div>
-      <div class="wrap">
-        <figure class="hero-shot">
-          <div class="window">
-            <div class="window-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="window-title">Page editor</span></div>
-            <img src="/img/editor.webp" width="1600" height="1000" alt="The 9host page editor: a categorised block picker on the left with Hero, Text, FAQ, Features, Pricing table and more; the page in the middle with a hero and a selected features section; the features settings on the right, including a visual picker for 2, 3 or 4 per row." fetchpriority="high">
-          </div>
-          <figcaption class="sr-only">Screenshot of the page editor.</figcaption>
-        </figure>
+      <div class="showcase" role="region" aria-label="Sites made from 9host templates">
+        <ul class="showcase-track">
+            <li class="showcase-card"><img src="/img/template-personal-tech.webp" width="960" height="720" alt="A Personal &amp; Tech site: monospace headings, a full-width hero photo and a dark band of numbers." decoding="async" fetchpriority="high"><span class="showcase-label">Personal &amp; Tech</span></li>
+            <li class="showcase-card"><img src="/img/template-resume.webp" width="960" height="720" alt="A Résumé site: a serif name in a quiet header, an announcement strip with a button, and a four-column list of services." decoding="async"><span class="showcase-label">Résumé</span></li>
+            <li class="showcase-card"><img src="/img/template-musician.webp" width="960" height="720" alt="A Musician &amp; Band site: a black centred header with poster-style capitals, a large hero photo and a bright band of numbers." decoding="async"><span class="showcase-label">Musician &amp; Band</span></li>
+            <li class="showcase-card"><img src="/img/template-services.webp" width="960" height="720" alt="A Professional Services site: an editorial serif headline, a terracotta announcement banner and rounded buttons." decoding="async"><span class="showcase-label">Professional Services</span></li>
+            <li class="showcase-card"><img src="/img/template-business.webp" width="960" height="720" alt="A Business site: a centred serif name above the menu, a headline beside a photo with two buttons, and three reasons to choose the business." decoding="async"><span class="showcase-label">Business</span></li>
+            <li class="showcase-card" aria-hidden="true"><img src="/img/template-personal-tech.webp" width="960" height="720" alt="" decoding="async"><span class="showcase-label">Personal &amp; Tech</span></li>
+            <li class="showcase-card" aria-hidden="true"><img src="/img/template-resume.webp" width="960" height="720" alt="" decoding="async"><span class="showcase-label">Résumé</span></li>
+            <li class="showcase-card" aria-hidden="true"><img src="/img/template-musician.webp" width="960" height="720" alt="" decoding="async"><span class="showcase-label">Musician &amp; Band</span></li>
+            <li class="showcase-card" aria-hidden="true"><img src="/img/template-services.webp" width="960" height="720" alt="" decoding="async"><span class="showcase-label">Professional Services</span></li>
+            <li class="showcase-card" aria-hidden="true"><img src="/img/template-business.webp" width="960" height="720" alt="" decoding="async"><span class="showcase-label">Business</span></li>
+        </ul>
       </div>
     </section>
 
@@ -103,82 +104,57 @@
       </ul>
     </section>
 
-    <!-- 4. Templates -->
+    <!-- 4. Templates: large image gallery (landing refresh step 2) -->
     <section class="section templates" id="templates" aria-labelledby="templates-title">
       <div class="wrap">
-        <div class="section-head center">
-          <p class="eyebrow">Templates</p>
-          <h2 id="templates-title">Five templates. Endless ways to make them&nbsp;yours.</h2>
-          <p class="section-lede">Each template is a starting point, not a cage. Change its colours, fonts, header, footer and every section, or switch your site to a different template later.</p>
+        <div class="gallery-head">
+          <div>
+            <p class="eyebrow">Templates</p>
+            <h2 id="templates-title">Five templates. Endless ways to make them&nbsp;yours.</h2>
+          </div>
+          <p class="section-lede">Each one is a starting point, not a cage. Change any colour, font or section, or switch template later without losing your pages.</p>
         </div>
 
-        <ul class="template-grid">
-          <li class="template-card">
+        <ul class="gallery" role="list">
+          <li class="gallery-card gallery-feature">
             <img src="/img/template-personal-tech.webp" width="960" height="720" loading="lazy" decoding="async" alt="A Personal &amp; Tech site: monospace headings, a full-width hero photo and a dark band of numbers.">
-            <div class="template-body">
+            <div class="gallery-caption">
               <h3>Personal &amp; Tech</h3>
-              <p class="best-for">For developers, makers and technical writers</p>
-              <ul class="ticks">
-                <li>Monospace accents</li>
-                <li>Projects, blog and talks</li>
-                <li>Split header with sticky nav</li>
-              </ul>
+              <p>For developers, makers and technical writers</p>
             </div>
           </li>
-          <li class="template-card">
+          <li class="gallery-card">
             <img src="/img/template-resume.webp" width="960" height="720" loading="lazy" decoding="async" alt="A Résumé site: a serif name in a quiet header, an announcement strip with a button, and a four-column list of services.">
-            <div class="template-body">
+            <div class="gallery-caption">
               <h3>Résumé</h3>
-              <p class="best-for">For a calm, one-page CV</p>
-              <ul class="ticks">
-                <li>Literary serif type</li>
-                <li>Experience, skills and contact</li>
-                <li>Minimal header</li>
-              </ul>
+              <p>For a calm, one-page CV</p>
             </div>
           </li>
-          <li class="template-card">
+          <li class="gallery-card">
             <img src="/img/template-musician.webp" width="960" height="720" loading="lazy" decoding="async" alt="A Musician &amp; Band site: a black centred header with poster-style capitals, a large hero photo and a bright band of numbers.">
-            <div class="template-body">
+            <div class="gallery-caption">
               <h3>Musician &amp; Band</h3>
-              <p class="best-for">For bands, DJs, solo artists and venues</p>
-              <ul class="ticks">
-                <li>Poster-style headings</li>
-                <li>Shows, releases and gallery</li>
-                <li>Centred header, social footer</li>
-              </ul>
+              <p>For bands, DJs, solo artists and venues</p>
             </div>
           </li>
-          <li class="template-card">
+          <li class="gallery-card">
             <img src="/img/template-services.webp" width="960" height="720" loading="lazy" decoding="async" alt="A Professional Services site: an editorial serif headline, a terracotta announcement banner and rounded buttons.">
-            <div class="template-body">
+            <div class="gallery-caption">
               <h3>Professional Services</h3>
-              <p class="best-for">For consultants, practices and studios</p>
-              <ul class="ticks">
-                <li>Editorial serif headlines</li>
-                <li>Services, team and testimonials</li>
-                <li>Clear calls to action</li>
-              </ul>
+              <p>For consultants, practices and studios</p>
             </div>
           </li>
-          <li class="template-card">
+          <li class="gallery-card">
             <img src="/img/template-business.webp" width="960" height="720" loading="lazy" decoding="async" alt="A Business site: a centred serif name above the menu, a headline beside a photo with two buttons, and three reasons to choose the business.">
-            <div class="template-body">
+            <div class="gallery-caption">
               <h3>Business</h3>
-              <p class="best-for">For shops, trades and local businesses</p>
-              <ul class="ticks">
-                <li>Clean, friendly layout</li>
-                <li>Features, pricing table and FAQ</li>
-                <li>Sticky header</li>
-              </ul>
+              <p>For shops, trades and local businesses</p>
             </div>
           </li>
-          <li class="template-card template-card-cta">
-            <div class="template-body">
-              <h3>Not sure which to pick?</h3>
-              <p>Every template has the same 24 blocks and 37 section patterns. Pick the one closest to your style: you can switch template later without losing your pages.</p>
-              <a class="btn btn-primary" href="https://app.echo9.net/signup">Get started</a>
-            </div>
+          <li class="gallery-cta">
+            <h3>Not sure which to pick?</h3>
+            <p>Every template has the same 24 blocks and 37 section patterns. Pick the closest one and make it yours.</p>
+            <a class="btn btn-invert" href="https://app.echo9.net/signup">Get started</a>
           </li>
         </ul>
       </div>
