@@ -19,7 +19,7 @@
         "type": "LogoRow",
         "props": {
           "id": "logos-trusted-by-1",
-          "heading": "Trusted by local businesses",
+          "heading": "Some of the businesses we work for",
           "greyscale": true,
           "logos": [
             {

@@ -19,7 +19,7 @@
         "type": "FAQ",
         "props": {
           "id": "faq-with-contact-1",
-          "heading": "Good to know",
+          "heading": "Before we visit",
           "items": [
             {
               "question": "Do I need to be home?",
@@ -31,7 +31,7 @@
             },
             {
               "question": "Can I change my booking?",
-              "answer": "<p>Of course. Give us a day’s notice and we will find another time.</p>"
+              "answer": "<p>Yes. Give us a day’s notice and we’ll find another time.</p>"
             }
           ],
           "section": {

@@ -19,23 +19,23 @@
         "type": "Features",
         "props": {
           "id": "features-three-icons-1",
-          "heading": "Why people choose us",
-          "intro": "Small team, careful work, and a straight answer whenever you ask.",
+          "heading": "Why people use us",
+          "intro": "There are six of us, and the person who quotes for a job usually does it too.",
           "items": [
             {
               "icon": "clock",
-              "title": "On time, every time",
-              "text": "We agree a date up front and keep to it."
+              "title": "Dates we keep",
+              "text": "We agree a start date before you pay anything. If it has to move, we tell you a week ahead."
             },
             {
               "icon": "shield",
-              "title": "Fully insured",
-              "text": "Every job is covered, from the first visit to the final check."
+              "title": "Insured",
+              "text": "We carry $2 million of public liability cover. Ask and we’ll send the certificate."
             },
             {
               "icon": "chat",
-              "title": "Real people",
-              "text": "Call or message and you reach the person doing the work."
+              "title": "One phone number",
+              "text": "Call and you’ll speak to someone on the team."
             }
           ],
           "columns": 3

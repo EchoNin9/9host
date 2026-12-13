@@ -19,10 +19,10 @@
         "type": "CallToAction",
         "props": {
           "id": "cta-photo-background-1",
-          "heading": "Let’s make something good together",
-          "text": "Free quotes, honest advice and no pressure.",
+          "heading": "Planning a new kitchen?",
+          "text": "We'll come and measure up, then send you a written quote. The visit is free.",
           "button": {
-            "label": "Start a conversation",
+            "label": "Book a visit",
             "link": {
               "kind": "page",
               "path": "contact"

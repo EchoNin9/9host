@@ -146,7 +146,7 @@ export async function runSetup(
   const usable = todo.filter((l) => usesOnly(layoutBlocks(l), allowed))
   for (const l of todo)
     if (!usable.includes(l))
-      emit(setPage(p, l.id, { state: "skipped", error: "This template doesn't offer every block this layout uses." }))
+      emit(setPage(p, l.id, { state: "skipped", error: "This template doesn't support some of the blocks on this page." }))
   if (!usable.length) return p
 
   // Sample images, once for all pages (reusing any added by an earlier run).

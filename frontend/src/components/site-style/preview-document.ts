@@ -18,16 +18,16 @@ export function previewDocument({ cssHref, siteName, logoUrl, css }: { cssHref: 
 <body><div class="site-wrapper"><header class="site-header">${logo}<h1 class="site-title">${name}</h1>
 <nav class="site-nav"><ul><li><a href="#">About</a></li><li><a href="#">Services</a></li><li><a href="#">Blog</a></li><li><a href="#">Contact</a></li></ul></nav></header>
 <main class="main-content">
-<section class="b-hero b-hero--center"><h2 class="b-hero__heading">Good work, made with care</h2>
-<p class="b-hero__subheading">A short line about what you do and who it is for. Change a colour or a font and watch this page follow.</p>
+<section class="b-hero b-hero--center"><h2 class="b-hero__heading">Repairs and renovations in Springfield</h2>
+<p class="b-hero__subheading">This is sample text. Pick a colour or a font and this page changes to match.</p>
 <a class="b-button b-hero__cta" href="#">Get in touch</a><a class="b-button b-button--alt b-hero__cta" href="#">See our work</a></section>
-<div class="b-richtext content"><h2>About us</h2><p>Tell visitors your story in a few sentences. This is <strong>body text</strong> with a <a href="#">link</a>, so you can judge how easy it is to read.</p>
-<blockquote>“They listened, then delivered exactly what we needed.”</blockquote><h3>What we do</h3><ul><li>Design and planning</li><li>Workshops and events</li><li>Ongoing support</li></ul></div>
+<div class="b-richtext content"><h2>About us</h2><p>We started in 2014 with one van. This paragraph is <strong>body text</strong> with a <a href="#">link</a>, so you can check it is easy to read.</p>
+<blockquote>“The bill matched the quote to the penny.”</blockquote><h3>What we do</h3><ul><li>Kitchens and bathrooms</li><li>Doors, windows and floors</li><li>Small repairs</li></ul></div>
 <section class="b-postlist b-postlist--cards b-postlist--cols-3"><h2 class="b-postlist__heading">Latest news</h2><ul class="b-postlist__list">
-${card("Spring opening hours", "2026-04-02", "We are open later on Thursdays from April.")}
-${card("Meet the new team", "2026-03-18", "Two new faces joined us this month.")}
-${card("A look back at 2025", "2026-01-09", "Our favourite projects from last year.")}
+${card("Thursday late opening", "2026-04-02", "From April the workshop is open until 7pm on Thursdays.")}
+${card("Welcome, Ana", "2026-03-18", "Ana joined us this month to plan kitchen fits.")}
+${card("What we built in 2025", "2026-01-09", "Forty-one kitchens, and a treehouse we still talk about.")}
 </ul></section>
-<section class="b-cta b-cta--primary"><h2 class="b-cta__heading">Ready to start?</h2><p class="b-cta__text">We reply within one working day.</p><a class="b-button" href="#">Contact us</a></section>
+<section class="b-cta b-cta--primary"><h2 class="b-cta__heading">Need something fixed?</h2><p class="b-cta__text">We reply within one working day.</p><a class="b-button" href="#">Contact us</a></section>
 </main><footer class="site-footer">&copy; ${name} · <a href="#">Privacy</a></footer></div></body></html>`
 }

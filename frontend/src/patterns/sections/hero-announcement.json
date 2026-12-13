@@ -20,7 +20,7 @@
         "type": "Banner",
         "props": {
           "id": "hero-announcement-1",
-          "text": "Now taking bookings for spring. Weekend slots fill up quickly.",
+          "text": "Spring term bookings are open. Saturday classes usually fill first.",
           "button": {
             "label": "Book now",
             "link": {
@@ -35,8 +35,8 @@
         "type": "Hero",
         "props": {
           "id": "hero-announcement-2",
-          "heading": "Your neighbourhood studio",
-          "subheading": "Classes, workshops and one-to-one sessions for every level.",
+          "heading": "Pottery classes in Springfield",
+          "subheading": "Evening classes, weekend workshops and one-to-one sessions. You don’t need any experience.",
           "cta": {
             "label": "See the timetable",
             "link": {
