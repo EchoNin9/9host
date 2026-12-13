@@ -36,3 +36,14 @@ def test_dry_run_default_and_apply_uses_compile_inputs(dynamodb_table, monkeypat
     mod.republish("9host-main", "us-east-1", "acme", dry_run=False)
     assert published == [{"resolved_features": {"media_gallery": False}}]
     assert site["id"]
+
+
+@pytest.mark.parametrize("billing, state", [(None, "off"), ("true", "on")])
+def test_prints_resolved_billing_state_before_any_work(dynamodb_table, monkeypatch, capsys, billing, state):
+    """JIN-168: features resolve from the operator's shell, so the script says which state it used."""
+    if billing:
+        monkeypatch.setenv("BILLING_ENABLED", billing)
+    monkeypatch.setattr(mod.boto3, "resource", lambda *a, **k: type("R", (), {"Table": lambda self, n: dynamodb_table})())
+    assert mod.republish("9host-main", "us-east-1", "acme", dry_run=True) == []
+    first = capsys.readouterr().out.splitlines()[0]
+    assert first.startswith(f"BILLING_ENABLED: {state} ")

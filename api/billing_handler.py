@@ -15,6 +15,7 @@ import boto3
 from dynamodb_helpers import get_tenant_item
 from request_context import RequestContext
 from stripe_helpers import get_stripe_api_key, get_stripe_price_id, stripe_configured
+from tier_config import billing_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -29,8 +30,12 @@ def _allowed_redirect(url: str) -> bool:
     return parts.scheme == "https" and (parts.hostname or "") in {f"{p}.{d}" for d in domains for p in ("app", "stage")}
 
 def is_billing_enabled() -> bool:
-    """Check if billing is enabled via BILLING_ENABLED environment variable."""
-    return os.environ.get("BILLING_ENABLED", "").lower() in ("true", "1", "yes")
+    """Check if billing is enabled via BILLING_ENABLED environment variable.
+
+    Same rule as ``tier_config.billing_enabled`` (the single source), which also drives the
+    billing-off grant of custom_domains + media_gallery (JIN-168).
+    """
+    return billing_enabled()
 
 
 def _json_response(status: int, body: dict) -> dict:

@@ -29,6 +29,19 @@ def aws_env(monkeypatch):
     monkeypatch.setenv("CLOUDFRONT_SITES_DISTRIBUTION_ID", "EDUMMY123")
 
 
+@pytest.fixture(autouse=True)
+def billing_off_by_default(monkeypatch):
+    """JIN-168: tests never read the operator's BILLING_ENABLED. Billing is off (as in prod) unless a
+    test sets it; tests of the Pro+-only tier rules set BILLING_ENABLED=true explicitly."""
+    monkeypatch.delenv("BILLING_ENABLED", raising=False)
+
+
+@pytest.fixture
+def billing_on(monkeypatch):
+    """Billing enabled: the tier table applies with no billing-off grant."""
+    monkeypatch.setenv("BILLING_ENABLED", "true")
+
+
 @pytest.fixture
 def dynamodb_table(aws_env):
     """

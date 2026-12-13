@@ -22,8 +22,10 @@ Multi-tenant SaaS website hosting platform. Tenants get subdomains at `<slug>.ec
 - Backend middleware (`api/middleware.py`) extracts tenant from X-Tenant-Slug header, Host subdomain, or path param.
 
 ### Feature Gating
-- Wrap premium frontend components in `<FeatureGate feature="custom_domains">` or `<FeatureGate feature="advanced_analytics">` (Pro+ tier).
-- Backend uses `tier_config.py` for feature/module resolution per tier.
+- Wrap premium frontend components in `<FeatureGate feature="custom_domains">` or `<FeatureGate feature="advanced_analytics">` (Pro+ tier with billing on).
+- Backend uses `tier_config.py` for feature/module resolution per tier. While billing is off (`BILLING_ENABLED` not `true`/`1`/`yes`), every tier gets `custom_domains` and `media_gallery` (JIN-168, `BILLING_OFF_GRANTS`); `advanced_analytics` stays Pro+. Custom domains are capped per tenant by `MAX_DOMAINS`.
+- The frontend never mirrors the billing rule: it reads `resolved_features`, `tier_defaults` and `required_tier` from `GET /api/tenant` (`requiredTierFor` / `tierGrants` in `feature-flags.ts`) and falls back to the client tier table only when those fields are absent.
+- A superadmin `false` module override is not a durable kill switch (the tenant can re-enable it while the tier grants it); for domain abuse, remove the domains.
 
 ### Lambda / Backend
 - Use AWS SDK v3 (boto3). Validate inputs; return structured JSON responses.

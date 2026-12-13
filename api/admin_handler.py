@@ -4,6 +4,9 @@ GET /api/admin/tenants/{slug} (Task 1.22), PATCH /api/admin/tenants/{slug} (Task
 PUT /api/admin/tenants/{slug}/settings), DELETE /api/admin/tenants/{slug} (Task 1.36),
 GET /api/admin/edge-kvs (HostMappingKVS routing table + cross-tenant domain health).
 
+Tenant detail and PATCH responses carry ``tier_defaults_by_tier`` ({TIER: {key: bool}}, billing rule
+applied, JIN-168) so the superadmin form shows the resolved value of each module for any tier.
+
 Requires Cognito auth and superadmin group membership.
 """
 
@@ -20,7 +23,7 @@ from custom_domain_handler import remove_domain
 from reserved_slugs import is_reserved_slug, reserved_slug_error
 from request_context import RequestContext, respond
 from tenant_store import DynamoDBTenantStore, entity_keys_tenant
-from tier_config import VALID_TIERS
+from tier_config import VALID_TIERS, tier_defaults
 from dynamodb_helpers import (
     get_tenant_item,
     gsi1pk_user,
@@ -32,6 +35,11 @@ from dynamodb_helpers import (
     query_by_site_slug,
     sk_user_profile,
 )
+
+
+def _tier_defaults_by_tier() -> dict[str, dict[str, bool]]:
+    """{TIER: {key: bool}} for every tier (billing rule applied, JIN-168)."""
+    return {t: tier_defaults(t) for t in VALID_TIERS}
 
 
 def _json_response(status: int, body: dict) -> dict:
@@ -258,6 +266,7 @@ def get_tenant_by_slug_handler(ctx: RequestContext, tenant_slug: str) -> dict:
             "owner_sub": owner_sub,
             "owner_email": owner_email,
             "module_overrides": item.get("module_overrides") or {},
+            "tier_defaults_by_tier": _tier_defaults_by_tier(),
             "storage_used_bytes": int(item.get("storage_used_bytes") or 0),
             "created_at": item.get("created_at"),
             "updated_at": item.get("updated_at"),
@@ -361,6 +370,7 @@ def patch_tenant_handler(ctx: RequestContext, tenant_slug: str) -> dict:
             "owner_sub": owner_sub,
             "owner_email": _get_email_from_cognito_sub(owner_sub, os.environ.get("AWS_REGION", "us-east-1")) if owner_sub else "",
             "module_overrides": updated.get("module_overrides") or {},
+            "tier_defaults_by_tier": _tier_defaults_by_tier(),
             "updated_at": updated.get("updated_at"),
         },
     )

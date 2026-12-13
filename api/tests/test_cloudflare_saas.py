@@ -506,11 +506,67 @@ class TestDomainLifecycle:
             code, body = _call("POST", "/api/tenant/domains", "tenantb", body={"domain": d, "site_id": "site1"})
             assert code == 409 and "tenanta" not in json.dumps(body)
 
-    def test_tier_gating(self, env):
+    def test_tier_gating(self, env, billing_on):  # JIN-168: Pro+-only rule applies with billing on
         code, body = _call("POST", "/api/tenant/domains", "freebie", body={"domain": "free.com", "site_id": "site1"})
         assert code == 403 and body["upgrade_required"] is True
+        assert body["error"] == "Custom Domains requires Pro, Business, or VIP tier."
         assert _call("GET", "/api/tenant/domains", "freebie")[0] == 403
         assert env.cf.calls == []
+
+    def test_free_tier_allowed_while_billing_off(self, env):
+        """JIN-168: billing off (BILLING_ENABLED unset) grants custom_domains to FREE."""
+        code, body = _call("POST", "/api/tenant/domains", "freebie", body={"domain": "free.com", "site_id": "site1"})
+        assert code == 201, body
+        assert body["domain"]["status"] == "PENDING_VALIDATION"
+        assert _call("GET", "/api/tenant/domains", "freebie")[0] == 200
+        assert env.cf.calls == []  # still no Cloudflare call before the TXT proof (SEC-05)
+
+    @pytest.mark.parametrize("billing", [None, "true"])
+    def test_module_switched_off_message(self, env, monkeypatch, billing):
+        """JIN-168: when the tier grants the feature but the tenant switched it off, say so."""
+        if billing:
+            monkeypatch.setenv("BILLING_ENABLED", billing)
+        tenant = "freebie" if billing is None else "tenanta"  # FREE (granted) / PRO
+        env.table.update_item(Key={"pk": f"TENANT#{tenant}", "sk": "TENANT"},
+                              UpdateExpression="SET module_overrides = :mo",
+                              ExpressionAttributeValues={":mo": {"custom_domains": False}})
+        code, body = _call("POST", "/api/tenant/domains", tenant, body={"domain": "off.com", "site_id": "site1"})
+        assert code == 403
+        assert body["upgrade_required"] is False
+        assert body["error"] == "Custom Domains is switched off for this tenant. Turn it on in Modules."
+        assert _call("GET", "/api/tenant/domains", tenant)[0] == 403
+
+    @pytest.mark.parametrize("billing", [None, "true"])
+    def test_domain_cap_counts_pending_and_active(self, env, monkeypatch, billing):
+        """JIN-168: FREE may hold 3 domain rows (pending + active), billing on or off."""
+        if billing:
+            monkeypatch.setenv("BILLING_ENABLED", billing)
+            env.table.update_item(Key={"pk": "TENANT#freebie", "sk": "TENANT"},
+                                  UpdateExpression="SET module_overrides = :mo",
+                                  ExpressionAttributeValues={":mo": {"custom_domains": True}})  # superadmin grant
+        _create_verified(env, "one.com", tenant="freebie")  # ACTIVE row
+        for d in ("two.com", "three.com"):  # pending rows
+            assert _call("POST", "/api/tenant/domains", "freebie", body={"domain": d, "site_id": "site1"})[0] == 201
+        assert _row(env.table, "freebie", "two.com")["status"] == "PENDING_VALIDATION"
+        cf_calls = len(env.cf.calls)
+        code, body = _call("POST", "/api/tenant/domains", "freebie", body={"domain": "four.com", "site_id": "site1"})
+        assert code == 403
+        assert body == {"error": "Free tier allows 3 custom domains.", "upgrade_required": True}
+        assert _row(env.table, "freebie", "four.com") is None
+        assert len(env.cf.calls) == cf_calls
+        # Removing one frees a slot.
+        assert _call("DELETE", "/api/tenant/domains/two.com", "freebie")[0] == 204
+        assert _call("POST", "/api/tenant/domains", "freebie", body={"domain": "four.com", "site_id": "site1"})[0] == 201
+
+    def test_domain_cap_is_per_tier(self, env, monkeypatch):
+        import tier_config
+
+        monkeypatch.setitem(tier_config.MAX_DOMAINS, "PRO", 1)
+        assert _call("POST", "/api/tenant/domains", "tenanta", body={"domain": "a1.com", "site_id": "site1"})[0] == 201
+        code, body = _call("POST", "/api/tenant/domains", "tenanta", body={"domain": "a2.com", "site_id": "site1"})
+        assert code == 403 and body["error"] == "Pro tier allows 1 custom domains."
+        # Another tenant's rows never count against this one.
+        assert _call("POST", "/api/tenant/domains", "tenantb", body={"domain": "b1.com", "site_id": "site1"})[0] == 201
 
     def test_tenant_isolation(self, env):
         _call("POST", "/api/tenant/domains", "tenantb", body={"domain": "bband.com", "site_id": "site1"})

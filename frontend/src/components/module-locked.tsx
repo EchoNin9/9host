@@ -1,7 +1,8 @@
 /**
- * FeatureGate fallback for a module that is off for this tenant. With billing enabled it is the
- * UpgradePrompt; with billing disabled it explains where the module is switched on, with no
- * pricing or upgrade CTA (BillingFeatureFlag).
+ * FeatureGate fallback for a module that is off for this tenant. When the tier grants the module
+ * (tier_defaults from GET /api/tenant, JIN-168) it was switched off, so it points at Modules. When the
+ * tier does not grant it: with billing enabled it is the UpgradePrompt; with billing disabled it names
+ * the required tier, with no pricing or upgrade CTA (BillingFeatureFlag).
  */
 
 import { Link } from "react-router-dom"
@@ -12,19 +13,22 @@ import { EmptyState } from "@/components/page"
 import { UpgradePrompt } from "@/components/upgrade-prompt"
 import { FEATURE_LABELS } from "@/lib/feature-labels"
 import { useTenantScope } from "@/context/tenant-scope-context"
-import { getRequiredTier, hasFeature, isBillingEnabled, type FeatureKey } from "@/lib/feature-flags"
-import { useTier } from "@/hooks/use-tier"
+import { isBillingEnabled, requiredTierFor, tierGrants, type FeatureKey } from "@/lib/feature-flags"
+import { useTier, useTierFacts } from "@/hooks/use-tier"
 import { useTenantRole } from "@/hooks/use-tenant-role"
 
 export function ModuleLocked({ feature }: { feature: FeatureKey }) {
   const { basePath, embedded } = useTenantScope()
   const { canEdit } = useTenantRole()
   const tier = useTier()
-  if (isBillingEnabled()) return <UpgradePrompt feature={feature} />
+  const facts = useTierFacts()
+  // The tier grants it, so the module was switched off: no upgrade CTA, point at Modules.
+  const tierAllows = tierGrants(tier, feature, facts)
+  if (isBillingEnabled() && !tierAllows) return <UpgradePrompt feature={feature} />
   const title = FEATURE_LABELS[feature].title
-  const required = getRequiredTier(feature)
+  // Tier facts come from GET /api/tenant (JIN-168); the client table is only a fallback.
+  const required = requiredTierFor(feature, facts)
   // Tier-locked modules can't be switched on by the tenant (PATCH /api/tenant rejects them).
-  const tierAllows = tier === "vip" || hasFeature(tier, feature)
   const requiredLabel = required.charAt(0).toUpperCase() + required.slice(1)
   return (
     <EmptyState

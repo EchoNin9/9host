@@ -2,6 +2,9 @@
 Tenant metadata handler — GET /api/tenant (Task 1.26: owner_sub, 1.28: module_overrides, resolved_features).
 
 Fetches tenant from DynamoDB. Returns name, tier, owner_sub, module_overrides, resolved_features in GET.
+GET and PATCH also return ``tier_defaults`` ({key: bool}, what the tier grants with no override) and
+``required_tier`` ({key: "FREE"|"PRO"|"BUSINESS"}), both from ``tier_config`` with the billing rule
+applied (JIN-168), so the frontend does not mirror the tier table.
 """
 
 from tier_config import (
@@ -10,6 +13,8 @@ from tier_config import (
     tier_has_feature as _tier_has_feature,
     tier_has_module as _tier_has_module,
     tier_rank as _tier_rank,
+    required_tiers as _required_tiers,
+    tier_defaults as _tier_defaults,
 )
 
 import json
@@ -123,6 +128,8 @@ def get_tenant_handler(ctx: RequestContext) -> dict:
         "owner_email": owner_email,
         "module_overrides": clean_module_overrides,
         "resolved_features": resolved_features,
+        "tier_defaults": _tier_defaults(tier),
+        "required_tier": _required_tiers(),
         "storage_used_bytes": int(item.get("storage_used_bytes") or 0),
         "created_at": item.get("created_at"),
         "updated_at": item.get("updated_at"),
@@ -274,6 +281,8 @@ def patch_tenant_handler(ctx: RequestContext) -> dict:
             "tenant_slug": tenant_slug,
             "module_overrides": module_overrides,
             "resolved_features": resolved_features,
+            "tier_defaults": _tier_defaults(tier),
+            "required_tier": _required_tiers(),
         },
     )
 

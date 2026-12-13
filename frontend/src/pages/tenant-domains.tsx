@@ -24,7 +24,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { FeatureGate } from "@/components/feature-gate"
 import { DomainSetupGuideDialog } from "@/components/domain-setup-guide"
-import { useTenantMetadata } from "@/hooks/use-tenant-metadata"
 import { useTenantRole } from "@/hooks/use-tenant-role"
 import { useDomains } from "@/hooks/use-domains"
 import { useSites } from "@/hooks/use-sites"
@@ -308,19 +307,16 @@ function DomainsLocked() {
   )
 }
 
+/**
+ * Access follows the tenant API (JIN-168): resolved_features.custom_domains, else tier_defaults,
+ * else the client tier table. While billing is off the server grants custom domains to every tier.
+ */
 function TenantDomains() {
-  const { tenant } = useTenantMetadata()
-  const isVip = (tenant?.tier?.toLowerCase() ?? "") === "vip"
-
   return (
     <TenantPage>
-      {isVip ? (
+      <FeatureGate feature="custom_domains" fallback={<DomainsLocked />}>
         <DomainsContent />
-      ) : (
-        <FeatureGate feature="custom_domains" fallback={<DomainsLocked />}>
-          <DomainsContent />
-        </FeatureGate>
-      )}
+      </FeatureGate>
     </TenantPage>
   )
 }
