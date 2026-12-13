@@ -1,0 +1,1322 @@
+[
+ {
+  "name": "business-generic/template-default",
+  "template": "business-generic",
+  "style": {
+   "primary": "#2563eb",
+   "secondary": "#3b82f6",
+   "bg": "#fafbfc",
+   "text": "#1f2937"
+  },
+  "eff": {
+   "primary": "#2563eb",
+   "bg": "#fafbfc",
+   "text": "#1f2937"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "business-generic/fonts-only",
+  "template": "business-generic",
+  "style": {
+   "heading_font": "lora"
+  },
+  "eff": {
+   "primary": "#2563eb",
+   "bg": "#fafbfc",
+   "text": "#1f2937"
+  },
+  "css": ""
+ },
+ {
+  "name": "business-generic/outline-only",
+  "template": "business-generic",
+  "style": {
+   "button": "outline"
+  },
+  "eff": {
+   "primary": "#2563eb",
+   "bg": "#fafbfc",
+   "text": "#1f2937"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\n.b-button{border-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "business-generic/coastal",
+  "template": "business-generic",
+  "style": {
+   "primary": "#0e7490",
+   "secondary": "#0369a1",
+   "accent": "#f97316",
+   "bg": "#f5fbfc",
+   "text": "#0f2a33"
+  },
+  "eff": {
+   "primary": "#0e7490",
+   "bg": "#f5fbfc",
+   "text": "#0f2a33"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "business-generic/evergreen",
+  "template": "business-generic",
+  "style": {
+   "primary": "#166534",
+   "secondary": "#854d0e",
+   "accent": "#ca8a04",
+   "bg": "#fbfaf5",
+   "text": "#1c2a1f"
+  },
+  "eff": {
+   "primary": "#166534",
+   "bg": "#fbfaf5",
+   "text": "#1c2a1f"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "business-generic/harbour",
+  "template": "business-generic",
+  "style": {
+   "primary": "#1d4ed8",
+   "secondary": "#0f766e",
+   "accent": "#f59e0b",
+   "bg": "#ffffff",
+   "text": "#111827"
+  },
+  "eff": {
+   "primary": "#1d4ed8",
+   "bg": "#ffffff",
+   "text": "#111827"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "business-generic/ink",
+  "template": "business-generic",
+  "style": {
+   "primary": "#0f172a",
+   "secondary": "#334155",
+   "accent": "#f87171",
+   "bg": "#f8fafc",
+   "text": "#0f172a"
+  },
+  "eff": {
+   "primary": "#0f172a",
+   "bg": "#f8fafc",
+   "text": "#0f172a"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "business-generic/midnight",
+  "template": "business-generic",
+  "style": {
+   "primary": "#8ab4ff",
+   "secondary": "#c084fc",
+   "accent": "#fbbf24",
+   "bg": "#0b1020",
+   "text": "#e5e7eb"
+  },
+  "eff": {
+   "primary": "#8ab4ff",
+   "bg": "#0b1020",
+   "text": "#e5e7eb"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "business-generic/monochrome",
+  "template": "business-generic",
+  "style": {
+   "primary": "#171717",
+   "secondary": "#525252",
+   "accent": "#e11d48",
+   "bg": "#ffffff",
+   "text": "#171717"
+  },
+  "eff": {
+   "primary": "#171717",
+   "bg": "#ffffff",
+   "text": "#171717"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "business-generic/night-forest",
+  "template": "business-generic",
+  "style": {
+   "primary": "#4ade80",
+   "secondary": "#22d3ee",
+   "accent": "#facc15",
+   "bg": "#0c1410",
+   "text": "#e6efe9"
+  },
+  "eff": {
+   "primary": "#4ade80",
+   "bg": "#0c1410",
+   "text": "#e6efe9"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "business-generic/plum",
+  "template": "business-generic",
+  "style": {
+   "primary": "#6d28d9",
+   "secondary": "#be185d",
+   "accent": "#f472b6",
+   "bg": "#faf7ff",
+   "text": "#1e1b2e"
+  },
+  "eff": {
+   "primary": "#6d28d9",
+   "bg": "#faf7ff",
+   "text": "#1e1b2e"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "business-generic/rosewood",
+  "template": "business-generic",
+  "style": {
+   "primary": "#9f1239",
+   "secondary": "#4c0519",
+   "accent": "#fb7185",
+   "bg": "#fff7f8",
+   "text": "#2a1215"
+  },
+  "eff": {
+   "primary": "#9f1239",
+   "bg": "#fff7f8",
+   "text": "#2a1215"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "business-generic/sandstone",
+  "template": "business-generic",
+  "style": {
+   "primary": "#92400e",
+   "secondary": "#57534e",
+   "accent": "#0d9488",
+   "bg": "#faf6ef",
+   "text": "#292524"
+  },
+  "eff": {
+   "primary": "#92400e",
+   "bg": "#faf6ef",
+   "text": "#292524"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "business-generic/sunflower",
+  "template": "business-generic",
+  "style": {
+   "primary": "#facc15",
+   "secondary": "#1f2937",
+   "accent": "#ea580c",
+   "bg": "#fffdf5",
+   "text": "#1f2937"
+  },
+  "eff": {
+   "primary": "#facc15",
+   "bg": "#fffdf5",
+   "text": "#1f2937"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "business-generic/terracotta",
+  "template": "business-generic",
+  "style": {
+   "primary": "#b4441c",
+   "secondary": "#7c2d12",
+   "accent": "#e9b949",
+   "bg": "#fdf8f3",
+   "text": "#2b1d16"
+  },
+  "eff": {
+   "primary": "#b4441c",
+   "bg": "#fdf8f3",
+   "text": "#2b1d16"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "business-generic/sunflower-outline",
+  "template": "business-generic",
+  "style": {
+   "primary": "#facc15",
+   "secondary": "#1f2937",
+   "accent": "#ea580c",
+   "bg": "#fffdf5",
+   "text": "#1f2937",
+   "button": "outline"
+  },
+  "eff": {
+   "primary": "#facc15",
+   "bg": "#fffdf5",
+   "text": "#1f2937"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n.b-button{border-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "musician-band/template-default",
+  "template": "musician-band",
+  "style": {
+   "primary": "#e11d48",
+   "secondary": "#7c3aed",
+   "bg": "#0f0f0f",
+   "text": "#f5f5f5"
+  },
+  "eff": {
+   "primary": "#e11d48",
+   "bg": "#0f0f0f",
+   "text": "#f5f5f5"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.page-title,.page-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n.site-header .site-menu__toggle,.site-header .site-nav .site-nav__group > details > summary{color:#aaa}\n.site-header .site-nav > ul > li > a[aria-current=\"page\"],.site-header .site-nav > ul > li > a:hover,.site-header .site-nav .site-nav__group:has([aria-current=\"page\"]) > details > summary{color:#e8435a}\n.site-header .site-nav .site-nav__group ul a{color:var(--template-text)}\n.site-header .site-nav .site-nav__group ul a[aria-current=\"page\"],.site-header .site-nav .site-nav__group ul a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "musician-band/fonts-only",
+  "template": "musician-band",
+  "style": {
+   "heading_font": "lora"
+  },
+  "eff": {
+   "primary": "#e11d48",
+   "bg": "#0f0f0f",
+   "text": "#f5f5f5"
+  },
+  "css": ""
+ },
+ {
+  "name": "musician-band/outline-only",
+  "template": "musician-band",
+  "style": {
+   "button": "outline"
+  },
+  "eff": {
+   "primary": "#e11d48",
+   "bg": "#0f0f0f",
+   "text": "#f5f5f5"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\n.b-button{border-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "musician-band/coastal",
+  "template": "musician-band",
+  "style": {
+   "primary": "#0e7490",
+   "secondary": "#0369a1",
+   "accent": "#f97316",
+   "bg": "#f5fbfc",
+   "text": "#0f2a33"
+  },
+  "eff": {
+   "primary": "#0e7490",
+   "bg": "#f5fbfc",
+   "text": "#0f2a33"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.page-title,.page-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n.site-header .site-menu__toggle,.site-header .site-nav .site-nav__group > details > summary{color:#aaa}\n.site-header .site-nav > ul > li > a[aria-current=\"page\"],.site-header .site-nav > ul > li > a:hover,.site-header .site-nav .site-nav__group:has([aria-current=\"page\"]) > details > summary{color:#34819b}\n.site-header .site-nav .site-nav__group ul a{color:var(--template-text)}\n.site-header .site-nav .site-nav__group ul a[aria-current=\"page\"],.site-header .site-nav .site-nav__group ul a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "musician-band/evergreen",
+  "template": "musician-band",
+  "style": {
+   "primary": "#166534",
+   "secondary": "#854d0e",
+   "accent": "#ca8a04",
+   "bg": "#fbfaf5",
+   "text": "#1c2a1f"
+  },
+  "eff": {
+   "primary": "#166534",
+   "bg": "#fbfaf5",
+   "text": "#1c2a1f"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.page-title,.page-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n.site-header .site-menu__toggle,.site-header .site-nav .site-nav__group > details > summary{color:#aaa}\n.site-header .site-nav > ul > li > a[aria-current=\"page\"],.site-header .site-nav > ul > li > a:hover,.site-header .site-nav .site-nav__group:has([aria-current=\"page\"]) > details > summary{color:#4b835a}\n.site-header .site-nav .site-nav__group ul a{color:var(--template-text)}\n.site-header .site-nav .site-nav__group ul a[aria-current=\"page\"],.site-header .site-nav .site-nav__group ul a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "musician-band/harbour",
+  "template": "musician-band",
+  "style": {
+   "primary": "#1d4ed8",
+   "secondary": "#0f766e",
+   "accent": "#f59e0b",
+   "bg": "#ffffff",
+   "text": "#111827"
+  },
+  "eff": {
+   "primary": "#1d4ed8",
+   "bg": "#ffffff",
+   "text": "#111827"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.page-title,.page-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n.site-header .site-menu__toggle,.site-header .site-nav .site-nav__group > details > summary{color:#aaa}\n.site-header .site-nav > ul > li > a[aria-current=\"page\"],.site-header .site-nav > ul > li > a:hover,.site-header .site-nav .site-nav__group:has([aria-current=\"page\"]) > details > summary{color:#4876e3}\n.site-header .site-nav .site-nav__group ul a{color:var(--template-text)}\n.site-header .site-nav .site-nav__group ul a[aria-current=\"page\"],.site-header .site-nav .site-nav__group ul a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "musician-band/ink",
+  "template": "musician-band",
+  "style": {
+   "primary": "#0f172a",
+   "secondary": "#334155",
+   "accent": "#f87171",
+   "bg": "#f8fafc",
+   "text": "#0f172a"
+  },
+  "eff": {
+   "primary": "#0f172a",
+   "bg": "#f8fafc",
+   "text": "#0f172a"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.page-title,.page-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n.site-header .site-menu__toggle,.site-header .site-nav .site-nav__group > details > summary{color:#aaa}\n.site-header .site-nav > ul > li > a[aria-current=\"page\"],.site-header .site-nav > ul > li > a:hover,.site-header .site-nav .site-nav__group:has([aria-current=\"page\"]) > details > summary{color:#7c818e}\n.site-header .site-nav .site-nav__group ul a{color:var(--template-text)}\n.site-header .site-nav .site-nav__group ul a[aria-current=\"page\"],.site-header .site-nav .site-nav__group ul a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "musician-band/midnight",
+  "template": "musician-band",
+  "style": {
+   "primary": "#8ab4ff",
+   "secondary": "#c084fc",
+   "accent": "#fbbf24",
+   "bg": "#0b1020",
+   "text": "#e5e7eb"
+  },
+  "eff": {
+   "primary": "#8ab4ff",
+   "bg": "#0b1020",
+   "text": "#e5e7eb"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.page-title,.page-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n.site-header .site-menu__toggle,.site-header .site-nav .site-nav__group > details > summary{color:#aaa}\n.site-header .site-nav > ul > li > a[aria-current=\"page\"],.site-header .site-nav > ul > li > a:hover,.site-header .site-nav .site-nav__group:has([aria-current=\"page\"]) > details > summary{color:#8ab4ff}\n.site-header .site-nav .site-nav__group ul a{color:var(--template-text)}\n.site-header .site-nav .site-nav__group ul a[aria-current=\"page\"],.site-header .site-nav .site-nav__group ul a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "musician-band/monochrome",
+  "template": "musician-band",
+  "style": {
+   "primary": "#171717",
+   "secondary": "#525252",
+   "accent": "#e11d48",
+   "bg": "#ffffff",
+   "text": "#171717"
+  },
+  "eff": {
+   "primary": "#171717",
+   "bg": "#ffffff",
+   "text": "#171717"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.page-title,.page-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n.site-header .site-menu__toggle,.site-header .site-nav .site-nav__group > details > summary{color:#aaa}\n.site-header .site-nav > ul > li > a[aria-current=\"page\"],.site-header .site-nav > ul > li > a:hover,.site-header .site-nav .site-nav__group:has([aria-current=\"page\"]) > details > summary{color:#818181}\n.site-header .site-nav .site-nav__group ul a{color:var(--template-text)}\n.site-header .site-nav .site-nav__group ul a[aria-current=\"page\"],.site-header .site-nav .site-nav__group ul a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "musician-band/night-forest",
+  "template": "musician-band",
+  "style": {
+   "primary": "#4ade80",
+   "secondary": "#22d3ee",
+   "accent": "#facc15",
+   "bg": "#0c1410",
+   "text": "#e6efe9"
+  },
+  "eff": {
+   "primary": "#4ade80",
+   "bg": "#0c1410",
+   "text": "#e6efe9"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.page-title,.page-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n.site-header .site-menu__toggle,.site-header .site-nav .site-nav__group > details > summary{color:#aaa}\n.site-header .site-nav > ul > li > a[aria-current=\"page\"],.site-header .site-nav > ul > li > a:hover,.site-header .site-nav .site-nav__group:has([aria-current=\"page\"]) > details > summary{color:#4ade80}\n.site-header .site-nav .site-nav__group ul a{color:var(--template-text)}\n.site-header .site-nav .site-nav__group ul a[aria-current=\"page\"],.site-header .site-nav .site-nav__group ul a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "musician-band/plum",
+  "template": "musician-band",
+  "style": {
+   "primary": "#6d28d9",
+   "secondary": "#be185d",
+   "accent": "#f472b6",
+   "bg": "#faf7ff",
+   "text": "#1e1b2e"
+  },
+  "eff": {
+   "primary": "#6d28d9",
+   "bg": "#faf7ff",
+   "text": "#1e1b2e"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.page-title,.page-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n.site-header .site-menu__toggle,.site-header .site-nav .site-nav__group > details > summary{color:#aaa}\n.site-header .site-nav > ul > li > a[aria-current=\"page\"],.site-header .site-nav > ul > li > a:hover,.site-header .site-nav .site-nav__group:has([aria-current=\"page\"]) > details > summary{color:#855fe4}\n.site-header .site-nav .site-nav__group ul a{color:var(--template-text)}\n.site-header .site-nav .site-nav__group ul a[aria-current=\"page\"],.site-header .site-nav .site-nav__group ul a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "musician-band/rosewood",
+  "template": "musician-band",
+  "style": {
+   "primary": "#9f1239",
+   "secondary": "#4c0519",
+   "accent": "#fb7185",
+   "bg": "#fff7f8",
+   "text": "#2a1215"
+  },
+  "eff": {
+   "primary": "#9f1239",
+   "bg": "#fff7f8",
+   "text": "#2a1215"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.page-title,.page-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n.site-header .site-menu__toggle,.site-header .site-nav .site-nav__group > details > summary{color:#aaa}\n.site-header .site-nav > ul > li > a[aria-current=\"page\"],.site-header .site-nav > ul > li > a:hover,.site-header .site-nav .site-nav__group:has([aria-current=\"page\"]) > details > summary{color:#c36570}\n.site-header .site-nav .site-nav__group ul a{color:var(--template-text)}\n.site-header .site-nav .site-nav__group ul a[aria-current=\"page\"],.site-header .site-nav .site-nav__group ul a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "musician-band/sandstone",
+  "template": "musician-band",
+  "style": {
+   "primary": "#92400e",
+   "secondary": "#57534e",
+   "accent": "#0d9488",
+   "bg": "#faf6ef",
+   "text": "#292524"
+  },
+  "eff": {
+   "primary": "#92400e",
+   "bg": "#faf6ef",
+   "text": "#292524"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.page-title,.page-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n.site-header .site-menu__toggle,.site-header .site-nav .site-nav__group > details > summary{color:#aaa}\n.site-header .site-nav > ul > li > a[aria-current=\"page\"],.site-header .site-nav > ul > li > a:hover,.site-header .site-nav .site-nav__group:has([aria-current=\"page\"]) > details > summary{color:#aa6645}\n.site-header .site-nav .site-nav__group ul a{color:var(--template-text)}\n.site-header .site-nav .site-nav__group ul a[aria-current=\"page\"],.site-header .site-nav .site-nav__group ul a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "musician-band/sunflower",
+  "template": "musician-band",
+  "style": {
+   "primary": "#facc15",
+   "secondary": "#1f2937",
+   "accent": "#ea580c",
+   "bg": "#fffdf5",
+   "text": "#1f2937"
+  },
+  "eff": {
+   "primary": "#facc15",
+   "bg": "#fffdf5",
+   "text": "#1f2937"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.page-title,.page-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n.site-header .site-menu__toggle,.site-header .site-nav .site-nav__group > details > summary{color:#aaa}\n.site-header .site-nav > ul > li > a[aria-current=\"page\"],.site-header .site-nav > ul > li > a:hover,.site-header .site-nav .site-nav__group:has([aria-current=\"page\"]) > details > summary{color:#facc15}\n.site-header .site-nav .site-nav__group ul a{color:var(--template-text)}\n.site-header .site-nav .site-nav__group ul a[aria-current=\"page\"],.site-header .site-nav .site-nav__group ul a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "musician-band/terracotta",
+  "template": "musician-band",
+  "style": {
+   "primary": "#b4441c",
+   "secondary": "#7c2d12",
+   "accent": "#e9b949",
+   "bg": "#fdf8f3",
+   "text": "#2b1d16"
+  },
+  "eff": {
+   "primary": "#b4441c",
+   "bg": "#fdf8f3",
+   "text": "#2b1d16"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.page-title,.page-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n.site-header .site-menu__toggle,.site-header .site-nav .site-nav__group > details > summary{color:#aaa}\n.site-header .site-nav > ul > li > a[aria-current=\"page\"],.site-header .site-nav > ul > li > a:hover,.site-header .site-nav .site-nav__group:has([aria-current=\"page\"]) > details > summary{color:#be5837}\n.site-header .site-nav .site-nav__group ul a{color:var(--template-text)}\n.site-header .site-nav .site-nav__group ul a[aria-current=\"page\"],.site-header .site-nav .site-nav__group ul a:hover{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "musician-band/sunflower-outline",
+  "template": "musician-band",
+  "style": {
+   "primary": "#facc15",
+   "secondary": "#1f2937",
+   "accent": "#ea580c",
+   "bg": "#fffdf5",
+   "text": "#1f2937",
+   "button": "outline"
+  },
+  "eff": {
+   "primary": "#facc15",
+   "bg": "#fffdf5",
+   "text": "#1f2937"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.page-title,.page-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n.site-header .site-menu__toggle,.site-header .site-nav .site-nav__group > details > summary{color:#aaa}\n.site-header .site-nav > ul > li > a[aria-current=\"page\"],.site-header .site-nav > ul > li > a:hover,.site-header .site-nav .site-nav__group:has([aria-current=\"page\"]) > details > summary{color:#facc15}\n.site-header .site-nav .site-nav__group ul a{color:var(--template-text)}\n.site-header .site-nav .site-nav__group ul a[aria-current=\"page\"],.site-header .site-nav .site-nav__group ul a:hover{color:var(--brand-primary-ink)}\n.b-button{border-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-resume/template-default",
+  "template": "personal-resume",
+  "style": {
+   "primary": "#2563eb",
+   "secondary": "#0c4a6e",
+   "bg": "#fafafa",
+   "text": "#334155"
+  },
+  "eff": {
+   "primary": "#2563eb",
+   "bg": "#fafafa",
+   "text": "#334155"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-resume/fonts-only",
+  "template": "personal-resume",
+  "style": {
+   "heading_font": "lora"
+  },
+  "eff": {
+   "primary": "#2563eb",
+   "bg": "#fafafa",
+   "text": "#334155"
+  },
+  "css": ""
+ },
+ {
+  "name": "personal-resume/outline-only",
+  "template": "personal-resume",
+  "style": {
+   "button": "outline"
+  },
+  "eff": {
+   "primary": "#2563eb",
+   "bg": "#fafafa",
+   "text": "#334155"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\n.b-button{border-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-resume/coastal",
+  "template": "personal-resume",
+  "style": {
+   "primary": "#0e7490",
+   "secondary": "#0369a1",
+   "accent": "#f97316",
+   "bg": "#f5fbfc",
+   "text": "#0f2a33"
+  },
+  "eff": {
+   "primary": "#0e7490",
+   "bg": "#f5fbfc",
+   "text": "#0f2a33"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-resume/evergreen",
+  "template": "personal-resume",
+  "style": {
+   "primary": "#166534",
+   "secondary": "#854d0e",
+   "accent": "#ca8a04",
+   "bg": "#fbfaf5",
+   "text": "#1c2a1f"
+  },
+  "eff": {
+   "primary": "#166534",
+   "bg": "#fbfaf5",
+   "text": "#1c2a1f"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-resume/harbour",
+  "template": "personal-resume",
+  "style": {
+   "primary": "#1d4ed8",
+   "secondary": "#0f766e",
+   "accent": "#f59e0b",
+   "bg": "#ffffff",
+   "text": "#111827"
+  },
+  "eff": {
+   "primary": "#1d4ed8",
+   "bg": "#ffffff",
+   "text": "#111827"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-resume/ink",
+  "template": "personal-resume",
+  "style": {
+   "primary": "#0f172a",
+   "secondary": "#334155",
+   "accent": "#f87171",
+   "bg": "#f8fafc",
+   "text": "#0f172a"
+  },
+  "eff": {
+   "primary": "#0f172a",
+   "bg": "#f8fafc",
+   "text": "#0f172a"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-resume/midnight",
+  "template": "personal-resume",
+  "style": {
+   "primary": "#8ab4ff",
+   "secondary": "#c084fc",
+   "accent": "#fbbf24",
+   "bg": "#0b1020",
+   "text": "#e5e7eb"
+  },
+  "eff": {
+   "primary": "#8ab4ff",
+   "bg": "#0b1020",
+   "text": "#e5e7eb"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-resume/monochrome",
+  "template": "personal-resume",
+  "style": {
+   "primary": "#171717",
+   "secondary": "#525252",
+   "accent": "#e11d48",
+   "bg": "#ffffff",
+   "text": "#171717"
+  },
+  "eff": {
+   "primary": "#171717",
+   "bg": "#ffffff",
+   "text": "#171717"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-resume/night-forest",
+  "template": "personal-resume",
+  "style": {
+   "primary": "#4ade80",
+   "secondary": "#22d3ee",
+   "accent": "#facc15",
+   "bg": "#0c1410",
+   "text": "#e6efe9"
+  },
+  "eff": {
+   "primary": "#4ade80",
+   "bg": "#0c1410",
+   "text": "#e6efe9"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-resume/plum",
+  "template": "personal-resume",
+  "style": {
+   "primary": "#6d28d9",
+   "secondary": "#be185d",
+   "accent": "#f472b6",
+   "bg": "#faf7ff",
+   "text": "#1e1b2e"
+  },
+  "eff": {
+   "primary": "#6d28d9",
+   "bg": "#faf7ff",
+   "text": "#1e1b2e"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-resume/rosewood",
+  "template": "personal-resume",
+  "style": {
+   "primary": "#9f1239",
+   "secondary": "#4c0519",
+   "accent": "#fb7185",
+   "bg": "#fff7f8",
+   "text": "#2a1215"
+  },
+  "eff": {
+   "primary": "#9f1239",
+   "bg": "#fff7f8",
+   "text": "#2a1215"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-resume/sandstone",
+  "template": "personal-resume",
+  "style": {
+   "primary": "#92400e",
+   "secondary": "#57534e",
+   "accent": "#0d9488",
+   "bg": "#faf6ef",
+   "text": "#292524"
+  },
+  "eff": {
+   "primary": "#92400e",
+   "bg": "#faf6ef",
+   "text": "#292524"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-resume/sunflower",
+  "template": "personal-resume",
+  "style": {
+   "primary": "#facc15",
+   "secondary": "#1f2937",
+   "accent": "#ea580c",
+   "bg": "#fffdf5",
+   "text": "#1f2937"
+  },
+  "eff": {
+   "primary": "#facc15",
+   "bg": "#fffdf5",
+   "text": "#1f2937"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-resume/terracotta",
+  "template": "personal-resume",
+  "style": {
+   "primary": "#b4441c",
+   "secondary": "#7c2d12",
+   "accent": "#e9b949",
+   "bg": "#fdf8f3",
+   "text": "#2b1d16"
+  },
+  "eff": {
+   "primary": "#b4441c",
+   "bg": "#fdf8f3",
+   "text": "#2b1d16"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-resume/sunflower-outline",
+  "template": "personal-resume",
+  "style": {
+   "primary": "#facc15",
+   "secondary": "#1f2937",
+   "accent": "#ea580c",
+   "bg": "#fffdf5",
+   "text": "#1f2937",
+   "button": "outline"
+  },
+  "eff": {
+   "primary": "#facc15",
+   "bg": "#fffdf5",
+   "text": "#1f2937"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.posts-list a{color:var(--brand-primary-ink)}\n.b-button{border-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-tech/template-default",
+  "template": "personal-tech",
+  "style": {
+   "primary": "#58a6ff",
+   "secondary": "#3fb950",
+   "bg": "#0e1117",
+   "text": "#c9d1d9"
+  },
+  "eff": {
+   "primary": "#58a6ff",
+   "bg": "#0e1117",
+   "text": "#c9d1d9"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-title,.site-nav a:hover,.page-title::before,.page-nav li a::before,.posts-list a{color:var(--brand-primary-ink)}\n.content a:not(:where(.b-button)){border-bottom-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-tech/fonts-only",
+  "template": "personal-tech",
+  "style": {
+   "heading_font": "lora"
+  },
+  "eff": {
+   "primary": "#58a6ff",
+   "bg": "#0e1117",
+   "text": "#c9d1d9"
+  },
+  "css": ""
+ },
+ {
+  "name": "personal-tech/outline-only",
+  "template": "personal-tech",
+  "style": {
+   "button": "outline"
+  },
+  "eff": {
+   "primary": "#58a6ff",
+   "bg": "#0e1117",
+   "text": "#c9d1d9"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\n.b-button{border-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-tech/coastal",
+  "template": "personal-tech",
+  "style": {
+   "primary": "#0e7490",
+   "secondary": "#0369a1",
+   "accent": "#f97316",
+   "bg": "#f5fbfc",
+   "text": "#0f2a33"
+  },
+  "eff": {
+   "primary": "#0e7490",
+   "bg": "#f5fbfc",
+   "text": "#0f2a33"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-title,.site-nav a:hover,.page-title::before,.page-nav li a::before,.posts-list a{color:var(--brand-primary-ink)}\n.content a:not(:where(.b-button)){border-bottom-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-tech/evergreen",
+  "template": "personal-tech",
+  "style": {
+   "primary": "#166534",
+   "secondary": "#854d0e",
+   "accent": "#ca8a04",
+   "bg": "#fbfaf5",
+   "text": "#1c2a1f"
+  },
+  "eff": {
+   "primary": "#166534",
+   "bg": "#fbfaf5",
+   "text": "#1c2a1f"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-title,.site-nav a:hover,.page-title::before,.page-nav li a::before,.posts-list a{color:var(--brand-primary-ink)}\n.content a:not(:where(.b-button)){border-bottom-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-tech/harbour",
+  "template": "personal-tech",
+  "style": {
+   "primary": "#1d4ed8",
+   "secondary": "#0f766e",
+   "accent": "#f59e0b",
+   "bg": "#ffffff",
+   "text": "#111827"
+  },
+  "eff": {
+   "primary": "#1d4ed8",
+   "bg": "#ffffff",
+   "text": "#111827"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-title,.site-nav a:hover,.page-title::before,.page-nav li a::before,.posts-list a{color:var(--brand-primary-ink)}\n.content a:not(:where(.b-button)){border-bottom-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-tech/ink",
+  "template": "personal-tech",
+  "style": {
+   "primary": "#0f172a",
+   "secondary": "#334155",
+   "accent": "#f87171",
+   "bg": "#f8fafc",
+   "text": "#0f172a"
+  },
+  "eff": {
+   "primary": "#0f172a",
+   "bg": "#f8fafc",
+   "text": "#0f172a"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-title,.site-nav a:hover,.page-title::before,.page-nav li a::before,.posts-list a{color:var(--brand-primary-ink)}\n.content a:not(:where(.b-button)){border-bottom-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-tech/midnight",
+  "template": "personal-tech",
+  "style": {
+   "primary": "#8ab4ff",
+   "secondary": "#c084fc",
+   "accent": "#fbbf24",
+   "bg": "#0b1020",
+   "text": "#e5e7eb"
+  },
+  "eff": {
+   "primary": "#8ab4ff",
+   "bg": "#0b1020",
+   "text": "#e5e7eb"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-title,.site-nav a:hover,.page-title::before,.page-nav li a::before,.posts-list a{color:var(--brand-primary-ink)}\n.content a:not(:where(.b-button)){border-bottom-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-tech/monochrome",
+  "template": "personal-tech",
+  "style": {
+   "primary": "#171717",
+   "secondary": "#525252",
+   "accent": "#e11d48",
+   "bg": "#ffffff",
+   "text": "#171717"
+  },
+  "eff": {
+   "primary": "#171717",
+   "bg": "#ffffff",
+   "text": "#171717"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-title,.site-nav a:hover,.page-title::before,.page-nav li a::before,.posts-list a{color:var(--brand-primary-ink)}\n.content a:not(:where(.b-button)){border-bottom-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-tech/night-forest",
+  "template": "personal-tech",
+  "style": {
+   "primary": "#4ade80",
+   "secondary": "#22d3ee",
+   "accent": "#facc15",
+   "bg": "#0c1410",
+   "text": "#e6efe9"
+  },
+  "eff": {
+   "primary": "#4ade80",
+   "bg": "#0c1410",
+   "text": "#e6efe9"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-title,.site-nav a:hover,.page-title::before,.page-nav li a::before,.posts-list a{color:var(--brand-primary-ink)}\n.content a:not(:where(.b-button)){border-bottom-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-tech/plum",
+  "template": "personal-tech",
+  "style": {
+   "primary": "#6d28d9",
+   "secondary": "#be185d",
+   "accent": "#f472b6",
+   "bg": "#faf7ff",
+   "text": "#1e1b2e"
+  },
+  "eff": {
+   "primary": "#6d28d9",
+   "bg": "#faf7ff",
+   "text": "#1e1b2e"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-title,.site-nav a:hover,.page-title::before,.page-nav li a::before,.posts-list a{color:var(--brand-primary-ink)}\n.content a:not(:where(.b-button)){border-bottom-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-tech/rosewood",
+  "template": "personal-tech",
+  "style": {
+   "primary": "#9f1239",
+   "secondary": "#4c0519",
+   "accent": "#fb7185",
+   "bg": "#fff7f8",
+   "text": "#2a1215"
+  },
+  "eff": {
+   "primary": "#9f1239",
+   "bg": "#fff7f8",
+   "text": "#2a1215"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-title,.site-nav a:hover,.page-title::before,.page-nav li a::before,.posts-list a{color:var(--brand-primary-ink)}\n.content a:not(:where(.b-button)){border-bottom-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-tech/sandstone",
+  "template": "personal-tech",
+  "style": {
+   "primary": "#92400e",
+   "secondary": "#57534e",
+   "accent": "#0d9488",
+   "bg": "#faf6ef",
+   "text": "#292524"
+  },
+  "eff": {
+   "primary": "#92400e",
+   "bg": "#faf6ef",
+   "text": "#292524"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-title,.site-nav a:hover,.page-title::before,.page-nav li a::before,.posts-list a{color:var(--brand-primary-ink)}\n.content a:not(:where(.b-button)){border-bottom-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-tech/sunflower",
+  "template": "personal-tech",
+  "style": {
+   "primary": "#facc15",
+   "secondary": "#1f2937",
+   "accent": "#ea580c",
+   "bg": "#fffdf5",
+   "text": "#1f2937"
+  },
+  "eff": {
+   "primary": "#facc15",
+   "bg": "#fffdf5",
+   "text": "#1f2937"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-title,.site-nav a:hover,.page-title::before,.page-nav li a::before,.posts-list a{color:var(--brand-primary-ink)}\n.content a:not(:where(.b-button)){border-bottom-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-tech/terracotta",
+  "template": "personal-tech",
+  "style": {
+   "primary": "#b4441c",
+   "secondary": "#7c2d12",
+   "accent": "#e9b949",
+   "bg": "#fdf8f3",
+   "text": "#2b1d16"
+  },
+  "eff": {
+   "primary": "#b4441c",
+   "bg": "#fdf8f3",
+   "text": "#2b1d16"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-title,.site-nav a:hover,.page-title::before,.page-nav li a::before,.posts-list a{color:var(--brand-primary-ink)}\n.content a:not(:where(.b-button)){border-bottom-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "personal-tech/sunflower-outline",
+  "template": "personal-tech",
+  "style": {
+   "primary": "#facc15",
+   "secondary": "#1f2937",
+   "accent": "#ea580c",
+   "bg": "#fffdf5",
+   "text": "#1f2937",
+   "button": "outline"
+  },
+  "eff": {
+   "primary": "#facc15",
+   "bg": "#fffdf5",
+   "text": "#1f2937"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-title,.site-nav a:hover,.page-title::before,.page-nav li a::before,.posts-list a{color:var(--brand-primary-ink)}\n.content a:not(:where(.b-button)){border-bottom-color:var(--brand-primary-ink)}\n.b-button{border-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "professional-services/template-default",
+  "template": "professional-services",
+  "style": {
+   "primary": "#0d9488",
+   "secondary": "#0f766e",
+   "bg": "#f8fafc",
+   "text": "#475569"
+  },
+  "eff": {
+   "primary": "#0d9488",
+   "bg": "#f8fafc",
+   "text": "#475569"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "professional-services/fonts-only",
+  "template": "professional-services",
+  "style": {
+   "heading_font": "lora"
+  },
+  "eff": {
+   "primary": "#0d9488",
+   "bg": "#f8fafc",
+   "text": "#475569"
+  },
+  "css": ""
+ },
+ {
+  "name": "professional-services/outline-only",
+  "template": "professional-services",
+  "style": {
+   "button": "outline"
+  },
+  "eff": {
+   "primary": "#0d9488",
+   "bg": "#f8fafc",
+   "text": "#475569"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\n.b-button{border-color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "professional-services/coastal",
+  "template": "professional-services",
+  "style": {
+   "primary": "#0e7490",
+   "secondary": "#0369a1",
+   "accent": "#f97316",
+   "bg": "#f5fbfc",
+   "text": "#0f2a33"
+  },
+  "eff": {
+   "primary": "#0e7490",
+   "bg": "#f5fbfc",
+   "text": "#0f2a33"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "professional-services/evergreen",
+  "template": "professional-services",
+  "style": {
+   "primary": "#166534",
+   "secondary": "#854d0e",
+   "accent": "#ca8a04",
+   "bg": "#fbfaf5",
+   "text": "#1c2a1f"
+  },
+  "eff": {
+   "primary": "#166534",
+   "bg": "#fbfaf5",
+   "text": "#1c2a1f"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "professional-services/harbour",
+  "template": "professional-services",
+  "style": {
+   "primary": "#1d4ed8",
+   "secondary": "#0f766e",
+   "accent": "#f59e0b",
+   "bg": "#ffffff",
+   "text": "#111827"
+  },
+  "eff": {
+   "primary": "#1d4ed8",
+   "bg": "#ffffff",
+   "text": "#111827"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "professional-services/ink",
+  "template": "professional-services",
+  "style": {
+   "primary": "#0f172a",
+   "secondary": "#334155",
+   "accent": "#f87171",
+   "bg": "#f8fafc",
+   "text": "#0f172a"
+  },
+  "eff": {
+   "primary": "#0f172a",
+   "bg": "#f8fafc",
+   "text": "#0f172a"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "professional-services/midnight",
+  "template": "professional-services",
+  "style": {
+   "primary": "#8ab4ff",
+   "secondary": "#c084fc",
+   "accent": "#fbbf24",
+   "bg": "#0b1020",
+   "text": "#e5e7eb"
+  },
+  "eff": {
+   "primary": "#8ab4ff",
+   "bg": "#0b1020",
+   "text": "#e5e7eb"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "professional-services/monochrome",
+  "template": "professional-services",
+  "style": {
+   "primary": "#171717",
+   "secondary": "#525252",
+   "accent": "#e11d48",
+   "bg": "#ffffff",
+   "text": "#171717"
+  },
+  "eff": {
+   "primary": "#171717",
+   "bg": "#ffffff",
+   "text": "#171717"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "professional-services/night-forest",
+  "template": "professional-services",
+  "style": {
+   "primary": "#4ade80",
+   "secondary": "#22d3ee",
+   "accent": "#facc15",
+   "bg": "#0c1410",
+   "text": "#e6efe9"
+  },
+  "eff": {
+   "primary": "#4ade80",
+   "bg": "#0c1410",
+   "text": "#e6efe9"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "professional-services/plum",
+  "template": "professional-services",
+  "style": {
+   "primary": "#6d28d9",
+   "secondary": "#be185d",
+   "accent": "#f472b6",
+   "bg": "#faf7ff",
+   "text": "#1e1b2e"
+  },
+  "eff": {
+   "primary": "#6d28d9",
+   "bg": "#faf7ff",
+   "text": "#1e1b2e"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "professional-services/rosewood",
+  "template": "professional-services",
+  "style": {
+   "primary": "#9f1239",
+   "secondary": "#4c0519",
+   "accent": "#fb7185",
+   "bg": "#fff7f8",
+   "text": "#2a1215"
+  },
+  "eff": {
+   "primary": "#9f1239",
+   "bg": "#fff7f8",
+   "text": "#2a1215"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "professional-services/sandstone",
+  "template": "professional-services",
+  "style": {
+   "primary": "#92400e",
+   "secondary": "#57534e",
+   "accent": "#0d9488",
+   "bg": "#faf6ef",
+   "text": "#292524"
+  },
+  "eff": {
+   "primary": "#92400e",
+   "bg": "#faf6ef",
+   "text": "#292524"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "professional-services/sunflower",
+  "template": "professional-services",
+  "style": {
+   "primary": "#facc15",
+   "secondary": "#1f2937",
+   "accent": "#ea580c",
+   "bg": "#fffdf5",
+   "text": "#1f2937"
+  },
+  "eff": {
+   "primary": "#facc15",
+   "bg": "#fffdf5",
+   "text": "#1f2937"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "professional-services/terracotta",
+  "template": "professional-services",
+  "style": {
+   "primary": "#b4441c",
+   "secondary": "#7c2d12",
+   "accent": "#e9b949",
+   "bg": "#fdf8f3",
+   "text": "#2b1d16"
+  },
+  "eff": {
+   "primary": "#b4441c",
+   "bg": "#fdf8f3",
+   "text": "#2b1d16"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n"
+ },
+ {
+  "name": "professional-services/sunflower-outline",
+  "template": "professional-services",
+  "style": {
+   "primary": "#facc15",
+   "secondary": "#1f2937",
+   "accent": "#ea580c",
+   "bg": "#fffdf5",
+   "text": "#1f2937",
+   "button": "outline"
+  },
+  "eff": {
+   "primary": "#facc15",
+   "bg": "#fffdf5",
+   "text": "#1f2937"
+  },
+  "css": "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\na,.content a:not(:where(.b-button)),.b-postlist a,.b-linklist a,.b-button--alt{color:var(--brand-primary-ink)}\n.site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n.b-button{border-color:var(--brand-primary-ink)}\n"
+ }
+]

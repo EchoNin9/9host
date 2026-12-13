@@ -1,0 +1,22 @@
+{
+  "id": "home-studio",
+  "name": "Studio home",
+  "category": "home",
+  "tags": [
+    "home",
+    "classes",
+    "events",
+    "blog",
+    "community"
+  ],
+  "description": "An announcement, what you offer, what is coming up and the latest news.",
+  "title": "Home",
+  "meta_description": "Classes, workshops and one-to-one sessions for every level.",
+  "sections": [
+    "hero-announcement",
+    "features-four-tinted",
+    "events-upcoming",
+    "blog-latest-cards",
+    "cta-boxed-accent"
+  ]
+}

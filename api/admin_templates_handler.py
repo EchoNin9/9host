@@ -17,10 +17,13 @@ POST   /api/admin/templates/{slug}/upgrade-sites     pin every site on {slug} be
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 
 from blocks import DocValidationError
 from request_context import RequestContext, respond
+from site_chrome import pinned_chrome
+from templates.tokens_v2 import is_schema2, pinned_tokens
 from site_compiler import _DRAFT_TOKEN_SCRIPT, SiteSnapshot, compile_site
 from template_schema import (
     VERSION_FIELDS,
@@ -62,6 +65,7 @@ def _version_out(v: dict) -> dict:
         "version": v["version"],
         "schema": v.get("schema"),
         "tokens": v.get("tokens") or {},
+        "tokens_schema": 2 if is_schema2(v.get("tokens_schema")) else 1,
         "allowed_blocks": v.get("allowed_blocks") or {},
         "page_presets": presets_from_store(v.get("page_presets")),
         "header": v.get("header") or {},
@@ -224,7 +228,10 @@ def _sample_snapshot(head: dict, version: dict | None) -> SiteSnapshot:
         tenant_slug="_preview", site_id="sample",
         site={"name": "Sample Site", "slug": "sample", "editor": "blocks"},
         template={"slug": head["slug"], "base_renderer": head.get("base_renderer") or head["slug"],
-                  "tokens": (version or {}).get("tokens") or {}},
+                  **pinned_tokens(version),  # tokens, plus tokens_schema 2 when the version has it
+                  # the sample site is a blocks site, so it gets the version's header/footer and
+                  # the §3.2 trigger exactly as a pinned site does at publish (ADR-0004 §3.1)
+                  **pinned_chrome(version)},
         pages=pages, posts=list(_SAMPLE_POSTS), events=list(_SAMPLE_EVENTS), media=[],
         generated_at=_SAMPLE_GENERATED_AT,
     )
@@ -285,7 +292,8 @@ def admin_templates_handler(ctx: RequestContext) -> dict:
             return _delete(store, head)
         return respond(405, {"error": "Method not allowed."})
     if len(parts) == 3 and parts[1] == "versions" and method == "GET":
-        version = store.get_template_version(slug, int(parts[2])) if parts[2].isdigit() else None
+        ascii_n = re.fullmatch(r"[0-9]{1,9}", parts[2])  # T-59a F-3: "²".isdigit() is True, int("²") raises
+        version = store.get_template_version(slug, int(parts[2])) if ascii_n else None
         return respond(200, _version_out(version)) if version else respond(404, {"error": "Version not found."})
     action = _SLUG_ACTIONS.get((method, parts[1])) if len(parts) == 2 else None
     if action is None:

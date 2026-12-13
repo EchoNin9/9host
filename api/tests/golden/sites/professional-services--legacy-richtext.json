@@ -1,0 +1,80 @@
+{
+ "description": "Legacy rich-text site (no editor field): docs ignored, logo only.",
+ "snapshot": {
+  "tenant_slug": "acme",
+  "site_id": "s1",
+  "site": {
+   "id": "s1",
+   "name": "Acme Band",
+   "slug": "acme-band",
+   "template_id": "professional-services",
+   "status": "published",
+   "branding": {
+    "logo_s3_key": "acme/s1/logo.png"
+   }
+  },
+  "template": {
+   "slug": "professional-services",
+   "name": "Professional Services",
+   "base_renderer": "professional-services",
+   "latest_version": 1,
+   "status": "published"
+  },
+  "pages": [
+   {
+    "path": "about",
+    "title": "About <us>",
+    "body": "<h2>Our story</h2><p>Hello <strong>world</strong> — <em>café</em> &amp; <a href=\"/contact/\">contact</a>, <a href=\"https://example.com/\" target=\"_blank\">ext</a></p><ul><li>One</li><li>Two</li></ul><blockquote>Quote</blockquote><pre><code>x = 1</code></pre><img src=\"https://bucket.s3.amazonaws.com/acme/s1/photo.jpg?X-Amz=1\" alt=\"p\"><script>alert(\"xss\")</script>"
+   },
+   {
+    "path": "contact",
+    "title": "Contact",
+    "body": "<p>Contact <a href=\"mailto:hi@example.com\">us</a></p>"
+   }
+  ],
+  "posts": [
+   {
+    "slug": "hello",
+    "title": "Hello <world>",
+    "body": "<p>First <strong>post</strong> &amp; more</p>",
+    "excerpt": "Ex & cerpt",
+    "featured_image_s3_key": "acme/s1/photo.jpg"
+   },
+   {
+    "slug": "older",
+    "title": "Older",
+    "body": "<p>Older post</p>",
+    "excerpt": "",
+    "featured_image_s3_key": ""
+   }
+  ],
+  "events": [
+   {
+    "title": "Gig <live>",
+    "event_date": "2026-12-01",
+    "venue": "Hall"
+   },
+   {
+    "title": "Early bird",
+    "event_date": "2026-11-20",
+    "venue": ""
+   }
+  ],
+  "media": [
+   {
+    "id": "m1",
+    "s3_key": "acme/s1/photo.jpg",
+    "caption": "Stage <photo> & co"
+   },
+   {
+    "id": "m2",
+    "s3_key": "acme/s1/b.png",
+    "caption": ""
+   }
+  ],
+  "generated_at": "2026-12-08T00:00:00+00:00",
+  "media_base": "/media/",
+  "base_domain": "echo9.net",
+  "gallery": true
+ }
+}

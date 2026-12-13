@@ -1,0 +1,115 @@
+{
+ "mode": "draft",
+ "context": {
+  "tenant_slug": "acme",
+  "site_id": "s1",
+  "media_base": "/media/",
+  "media": [
+   {
+    "id": "m1",
+    "s3_key": "acme/s1/photo.jpg",
+    "caption": "Photo <1>"
+   },
+   {
+    "id": "m2",
+    "s3_key": "acme/s1/b.png",
+    "caption": ""
+   },
+   {
+    "id": "m3",
+    "s3_key": "acme/s1/ann.jpg",
+    "caption": "Ann's face"
+   }
+  ],
+  "pages": [
+   {
+    "path": "about",
+    "title": "About"
+   },
+   {
+    "path": "contact",
+    "title": "Contact"
+   }
+  ],
+  "posts": [
+   {
+    "slug": "older",
+    "title": "Older",
+    "published_at": "2026-01-01T00:00:00Z"
+   },
+   {
+    "slug": "hello",
+    "title": "Hello <w>",
+    "excerpt": "Ex & cerpt",
+    "published_at": "2026-10-01T00:00:00Z"
+   }
+  ],
+  "events": [
+   {
+    "title": "Gig",
+    "event_date": "2026-12-01",
+    "venue": "Hall"
+   },
+   {
+    "title": "Early <bird>",
+    "event_date": "2026-11-20"
+   }
+  ]
+ },
+ "doc": {
+  "schema": 1,
+  "root": {
+   "props": {
+    "title": "logo_row"
+   }
+  },
+  "content": [
+   {
+    "type": "LogoRow",
+    "props": {
+     "id": "b1",
+     "heading": "Trusted by",
+     "logos": [
+      {
+       "image": {
+        "media_id": "m1"
+       },
+       "alt": "Acme <Corp>",
+       "link": {
+        "kind": "page",
+        "path": "about"
+       }
+      },
+      {
+       "image": {
+        "media_id": "m2"
+       },
+       "alt": "Partner",
+       "link": {
+        "kind": "external",
+        "url": "https://example.com/partner?a=1&b=2",
+        "new_tab": true
+       }
+      },
+      {
+       "image": {
+        "media_id": "missing"
+       },
+       "alt": "Gone"
+      },
+      {
+       "image": {
+        "media_id": "m3"
+       },
+       "alt": "Ann's label",
+       "link": {
+        "kind": "page",
+        "path": "deleted"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "hero-left-minimal",
+  "name": "Simple headline, left aligned",
+  "category": "hero",
+  "tags": [
+    "header",
+    "intro",
+    "minimal",
+    "text"
+  ],
+  "description": "A quiet, left-aligned headline with plenty of space. Good for service pages.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "Hero",
+        "props": {
+          "id": "hero-left-minimal-1",
+          "heading": "Services",
+          "subheading": "Everything we offer, what it costs, and how long it usually takes.",
+          "align": "left"
+        }
+      }
+    ]
+  }
+}

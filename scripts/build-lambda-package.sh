@@ -19,6 +19,7 @@ python3 -m pip install -r "$ROOT/api/requirements.txt" --target "$OUT" \
 cp "$ROOT"/api/*.py "$OUT"/
 cp -R "$ROOT/api/templates" "$OUT/templates"
 cp -R "$ROOT/api/blocks" "$OUT/blocks"
-find "$OUT/templates" "$OUT/blocks" -name __pycache__ -type d -prune -exec rm -rf {} +
+cp -R "$ROOT/api/fonts" "$OUT/fonts"  # catalogue + woff2 files for ensure_fonts (ADR-0004 §2.2)
+find "$OUT/templates" "$OUT/blocks" "$OUT/fonts" -name __pycache__ -type d -prune -exec rm -rf {} +
 
 echo "Built $OUT ($(du -sh "$OUT" | cut -f1))"

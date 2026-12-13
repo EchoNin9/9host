@@ -1,0 +1,22 @@
+{
+  "id": "home-bold",
+  "name": "Bold home",
+  "category": "home",
+  "tags": [
+    "home",
+    "bold",
+    "brand",
+    "photos"
+  ],
+  "description": "A big photo headline, key numbers, photo cards and a strong finish.",
+  "title": "Home",
+  "meta_description": "Hand-finished work for homes and small businesses.",
+  "sections": [
+    "hero-photo-background",
+    "stats-brand-band",
+    "features-photo-cards",
+    "testimonials-single-brand",
+    "logos-trusted-by",
+    "cta-photo-background"
+  ]
+}

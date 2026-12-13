@@ -27,6 +27,7 @@ from dynamodb_helpers import (
     gsi1sk_tenant_profile,
     gsi3pk_entity_user,
     gsi3sk_user,
+    is_site_slug_entry,
     pk_tenant,
     query_by_site_slug,
     sk_user_profile,
@@ -131,7 +132,7 @@ def create_tenant_handler(ctx: RequestContext) -> dict:
 
     # Reserve tenant slugs from site slugs: reject if slug is taken by a site
     slug_resp = table.query(**query_by_site_slug(slug))
-    if slug_resp.get("Items"):
+    if any(is_site_slug_entry(i) for i in slug_resp.get("Items", [])):
         return _json_response(409, {"error": f"Slug '{slug}' is already in use by a site."})
 
     now = datetime.now(timezone.utc).isoformat()
@@ -140,14 +141,15 @@ def create_tenant_handler(ctx: RequestContext) -> dict:
 
     # Create tenant (Task 1.88: storage_used_bytes default 0)
     store = DynamoDBTenantStore(table)
-    store.put_tenant(slug, {  # byEntity GSI keys included (T-17)
+    if not store.create_tenant(slug, {  # byEntity GSI keys included (T-17); conditional (SEC-15)
         "name": name,
         "tier": tier,
         "owner_sub": sub,
         "storage_used_bytes": 0,
         "created_at": now,
         "updated_at": now,
-    })
+    }):
+        return _json_response(409, {"error": f"Tenant already exists: {slug}"})
     store.mark_site_meta_migrated(slug)  # no legacy SITE# rows to backfill
 
     # Create user profile (creator as admin) and membership
@@ -376,12 +378,13 @@ def delete_tenant_handler(ctx: RequestContext, tenant_slug: str) -> dict:
     for row in store.list_domains(tenant_slug):
         try:
             remove_domain(store.table, row)
-        except CloudflareAPIError:
-            site_storage.delete_host_mapping(row["sk"][len("DOMAIN#"):])
+        except CloudflareAPIError as e:  # SEC-21: stop; nothing orphaned, the delete is retryable
+            return _json_response(e.http_status, e.to_response_body())
     for site in store.list_sites(tenant_slug):
         if site.get("slug"):
             site_storage.delete_host_mapping(f"{site['slug']}.{_base_domain()}")
     site_storage.default_storage().delete_files(tenant_slug)  # before rows: a failure stays retryable
+    site_storage.media_storage().delete_files(tenant_slug)  # SEC-28: uploads go with the tenant
     store.delete_tenant_cascade(tenant_slug)
     return respond(204)
 

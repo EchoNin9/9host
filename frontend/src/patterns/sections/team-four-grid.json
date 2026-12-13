@@ -1,0 +1,60 @@
+{
+  "id": "team-four-grid",
+  "name": "Team of four",
+  "category": "team",
+  "tags": [
+    "people",
+    "staff",
+    "about",
+    "photos"
+  ],
+  "description": "Four team members with photos and roles.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "Team",
+        "props": {
+          "id": "team-four-grid-1",
+          "heading": "Meet the team",
+          "members": [
+            {
+              "photo": {
+                "media_id": "placeholder-person-1"
+              },
+              "name": "Priya Shah",
+              "role": "Founder"
+            },
+            {
+              "photo": {
+                "media_id": "placeholder-person-2"
+              },
+              "name": "Tom Becker",
+              "role": "Operations"
+            },
+            {
+              "photo": {
+                "media_id": "placeholder-person-3"
+              },
+              "name": "Ana Morales",
+              "role": "Lead designer"
+            },
+            {
+              "photo": {
+                "media_id": "placeholder-person-4"
+              },
+              "name": "Daniel Okafor",
+              "role": "Customer care"
+            }
+          ],
+          "section": {
+            "width": "wide"
+          }
+        }
+      }
+    ]
+  }
+}

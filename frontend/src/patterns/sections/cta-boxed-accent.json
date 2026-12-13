@@ -1,0 +1,37 @@
+{
+  "id": "cta-boxed-accent",
+  "name": "Boxed call to action",
+  "category": "cta",
+  "tags": [
+    "contact",
+    "button",
+    "box",
+    "offer"
+  ],
+  "description": "A boxed prompt in your accent colour. Works well between other sections.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "CallToAction",
+        "props": {
+          "id": "cta-boxed-accent-1",
+          "heading": "First visit free",
+          "text": "Book before the end of the month and the first visit is on us.",
+          "button": {
+            "label": "Claim your visit",
+            "link": {
+              "kind": "page",
+              "path": "contact"
+            }
+          },
+          "layout": "boxed",
+          "tone": "accent"
+        }
+      }
+    ]
+  }
+}

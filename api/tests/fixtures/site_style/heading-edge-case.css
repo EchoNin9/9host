@@ -1,0 +1,4 @@
+
+/* Site style (ADR-0004 §1.2) */
+:root{--brand-font:"Lora", Georgia, Cambria, "Times New Roman", Times, serif}
+h1,h2,h3,h4{font-family:var(--template-heading-font)}

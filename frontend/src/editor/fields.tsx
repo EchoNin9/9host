@@ -3,14 +3,16 @@
  * call-to-action and rich text. Values are the stored shapes ({kind, path?|url?},
  * {media_id}); users only see pickers, never JSON.
  */
-import { useContext, type ComponentType } from "react"
+import { createContext, useContext, type ComponentType } from "react"
 import { Check } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
 import { EditorDataContext } from "@/editor/editor-data"
 import { BlockEnvContext, type BlockLink, type LinkKind, type MediaRef } from "@/editor/block-env"
-import { renderBlock } from "@/editor/blocks"
+import { renderBlock, wrapSection } from "@/editor/blocks"
+import { checkNewBlock, isNewBlock } from "@/editor/new-block-spec"
+import { blockLabel } from "@/editor/block-labels"
 
 type P = Record<string, unknown>
 
@@ -212,21 +214,53 @@ const HINTS: Record<string, string> = {
   Gallery: "Gallery — choose images (or show all site media)",
   LinkList: "Links — add links to pages or web addresses",
   Embed: "Embed — enter a valid video or map id",
+  ImageText: "Image and text — choose an image",
+  LogoRow: "Logo row — add at least two logos with images and alt text",
+  ButtonGroup: "Buttons — give a button a label and a link that exists",
 }
 
-/** Puck render for a block: the shared React block, or an editor-only placeholder when it renders nothing. */
+/** "items[1].title" -> "item 2 › title" (the field a new block is missing, for its placeholder). */
+function describeProp(path: string) {
+  return path
+    .replace(/\[(\d+)\]/g, (_, n) => ` ${Number(n) + 1}`)
+    .split(".")
+    .map((part) => part.replace(/_/g, " ").replace(/s (\d+)$/, " $1"))
+    .join(" › ")
+}
+
+/** Why a block renders nothing: a new block's first invalid prop, else the block's hint. */
+function emptyHint(type: string, props: P) {
+  if (isNewBlock(type)) {
+    const c = checkNewBlock(type, props)
+    if (!c.ok) return `${blockLabel(type)} — ${describeProp(c.path)}: ${c.reason}`
+  }
+  return HINTS[type] ?? type
+}
+
+/** Nesting depth of the block being rendered on the canvas (1 = page, 2 = inside Columns). */
+const BlockDepthContext = createContext(1)
+
+/**
+ * Puck render for a block: the shared React block in its section wrapper (ADR-0004 §5.2), or an
+ * editor-only placeholder when it renders nothing.
+ */
 export function BlockCanvas({ type, props }: { type: string; props: P }) {
   const env = useContext(BlockEnvContext)
+  const depth = useContext(BlockDepthContext)
   const el = renderBlock(type, props, env, (s) => {
     const Slot = props[s] as ComponentType<{ className?: string }> | undefined
-    return Slot ? <Slot key={s} className="b-columns__col" /> : <div key={s} className="b-columns__col" />
+    return (
+      <BlockDepthContext.Provider key={s} value={depth + 1}>
+        {Slot ? <Slot className="b-columns__col" /> : <div className="b-columns__col" />}
+      </BlockDepthContext.Provider>
+    )
   })
-  if (el) return el
+  if (el) return wrapSection(el, props.section, env, depth)
   return env.editing ? (
     <div
       style={{ padding: "1rem", border: "1px dashed #9ca3af", borderRadius: 6, color: "#6b7280", fontSize: 14 }}
     >
-      {HINTS[type] ?? type}
+      {emptyHint(type, props)}
     </div>
   ) : (
     <></>

@@ -43,6 +43,7 @@ import {
   type ContentPost,
 } from "@/lib/api"
 import { useTenant } from "@/hooks/use-tenant"
+import { useDiscardGuard } from "@/hooks/use-unsaved-changes-guard"
 import { useTenantScope } from "@/context/tenant-scope-context"
 
 export function PostsEditor({ siteId }: { siteId: string }) {
@@ -242,12 +243,9 @@ function PostFormSheet({
     }
   }, [open, post, setError])
 
-  useEffect(() => {
-    if (!isDirty) return
-    const handler = (e: BeforeUnloadEvent) => { e.preventDefault() }
-    window.addEventListener("beforeunload", handler)
-    return () => window.removeEventListener("beforeunload", handler)
-  }, [isDirty])
+  // Closing the sheet or leaving the page with edits asks first (T-58: ConfirmDialog, not confirm()).
+  const closeSheet = useCallback(() => onOpenChange(false), [onOpenChange])
+  const { requestClose, dialog: discardDialog } = useDiscardGuard(open && isDirty, closeSheet)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -284,10 +282,9 @@ function PostFormSheet({
   }
 
   return (
-    <Sheet open={open} onOpenChange={(v) => {
-      if (!v && isDirty && !confirm("You have unsaved changes. Discard?")) return
-      onOpenChange(v)
-    }}>
+    <>
+    {discardDialog}
+    <Sheet open={open} onOpenChange={(v) => (v ? onOpenChange(true) : requestClose())}>
       <SheetContent aria-describedby={undefined} className="sm:max-w-2xl">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
@@ -348,7 +345,7 @@ function PostFormSheet({
           </div>
           {error && <Notice tone="danger">{error}</Notice>}
           <SheetFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={requestClose}>
               Cancel
             </Button>
             <Button type="submit" disabled={saving}>
@@ -358,5 +355,6 @@ function PostFormSheet({
         </form>
       </SheetContent>
     </Sheet>
+    </>
   )
 }

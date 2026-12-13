@@ -5,25 +5,32 @@
  * Lazy-loaded by the template editor page so Puck stays out of the admin chunk when unused.
  */
 import { Puck, type Config, type Data } from "@puckeditor/core"
-import "@puckeditor/core/puck.css"
+import "@puckeditor/core/no-external.css"
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import type { BlockDoc } from "@/editor/block-env"
 import { makeBlockConfig, PUCK_UI, PUCK_VIEWPORTS, toDoc, toPuckData } from "@/editor/puck-config"
+import { BlockPicker } from "@/editor/block-picker"
+import { CANVAS_RESET_CSS, CANVAS_WRAPPER_CSS } from "@/editor/canvas-css"
 
 const TokensCssContext = createContext("")
 
-function CanvasStyles({ doc, href, children }: { doc?: Document; href: string; children: ReactNode }) {
+export function CanvasStyles({ doc, href, children }: { doc?: Document; href: string; children: ReactNode }) {
   const tokensCss = useContext(TokensCssContext)
   const styleRef = useRef<HTMLStyleElement | null>(null)
   useEffect(() => {
     if (!doc) return
+    // Same reset as the page editor canvas, so the admin stylesheet Puck copies in can't restyle blocks.
+    const reset = doc.createElement("style")
+    reset.setAttribute("data-canvas-reset", "")
+    reset.textContent = CANVAS_RESET_CSS + CANVAS_WRAPPER_CSS
     const link = doc.createElement("link")
     link.rel = "stylesheet"
     link.href = href
     const s = doc.createElement("style")
-    doc.head.append(link, s)
+    doc.head.append(reset, link, s)
     styleRef.current = s
     return () => {
+      reset.remove()
       link.remove()
       s.remove()
       styleRef.current = null
@@ -56,12 +63,9 @@ export default function TemplatePresetEditor({
   // Puck owns the data after mount; the parent remounts it (key) per preset/version.
   const [initial] = useState<Data>(() => toPuckData(doc))
   const allowedKey = allowedBlocks.join(",")
-  const config = useMemo(() => {
-    const c = makeBlockConfig()
-    // Only allowed blocks are offered; blocks already in the preset still render.
-    c.categories = { allowed: { title: "Blocks", components: allowedKey ? allowedKey.split(",") : [] }, other: { visible: false } }
-    return c as Config
-  }, [allowedKey])
+  const config = useMemo(() => makeBlockConfig() as Config, [])
+  // Only allowed blocks are offered (the categorised picker); blocks already in the preset still render.
+  const allowed = useMemo(() => (allowedKey ? allowedKey.split(",") : []), [allowedKey])
   const overrides = useMemo(
     () => ({
       iframe: ({ children, document }: { children: ReactNode; document?: Document }) => (
@@ -70,8 +74,9 @@ export default function TemplatePresetEditor({
         </CanvasStyles>
       ),
       headerActions: () => <></>,
+      drawer: () => <BlockPicker allowed={allowed} />,
     }),
-    [cssHref]
+    [cssHref, allowed]
   )
   return (
     <TokensCssContext.Provider value={tokensCss}>

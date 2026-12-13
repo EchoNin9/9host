@@ -1,0 +1,56 @@
+{
+  "description": "T-56: richtext (legacy) site with a page order and a home pointer: / renders the about page's rich text instead of the hero and page list; legacy nav follows the order.",
+  "snapshot": {
+    "tenant_slug": "acme",
+    "site_id": "s1",
+    "posts": [
+      {
+        "slug": "hello",
+        "title": "Hello",
+        "body": "<p>Hi</p>"
+      }
+    ],
+    "events": [],
+    "generated_at": "2026-01-01T00:00:00+00:00",
+    "media_base": "/media/",
+    "base_domain": "echo9.net",
+    "gallery": true,
+    "site": {
+      "id": "s1",
+      "name": "Acme",
+      "slug": "acme",
+      "status": "published",
+      "page_order": [
+        "services",
+        "about"
+      ],
+      "home_page": "about"
+    },
+    "template": {
+      "slug": "professional-services",
+      "name": "Professional Services",
+      "base_renderer": "professional-services",
+      "latest_version": 1,
+      "status": "published",
+      "tokens": {}
+    },
+    "pages": [
+      {
+        "path": "about",
+        "title": "About",
+        "body": "<p>About <a href=\"/services/\">services</a></p>"
+      },
+      {
+        "path": "contact",
+        "title": "Contact",
+        "body": "<p>Contact</p>"
+      },
+      {
+        "path": "services",
+        "title": "Services",
+        "body": "<p>Services</p>"
+      }
+    ],
+    "media": []
+  }
+}

@@ -7,10 +7,13 @@
  */
 
 import type { BlockDoc, BlockLink } from "@/editor/block-env"
+import type { NavPreviewEntry } from "@/editor/site-nav"
+import type { PageSeo } from "@/lib/page-manager"
 import {
   apiClient,
   readSiteToken,
   writeSiteToken,
+  type ApiResult,
   type RequestOptions,
   type TenantApi,
   type Transport,
@@ -513,9 +516,30 @@ export interface Site {
   slug: string
   status: string
   template_id?: string
+  /**
+   * T-46b: read-only Python renderer the site compiles with (resolved like publish: tenant fork,
+   * data-only, deprecated and above-tier templates included). Only on single-site responses;
+   * absent when the site has no template. Ignored by the API if sent.
+   */
+  base_renderer?: string | null
+  /**
+   * T-52: `allowed_blocks` of the site's pinned template version (block -> true | tier), read-only,
+   * single-site responses only. The page editor's block picker offers these; when the API does not
+   * send it, the picker falls back to the V1 blocks.
+   */
+  allowed_blocks?: Record<string, true | string> | null
   /** Page editor for this site (ADR-0003 §4); absent = "richtext". */
   editor?: "blocks" | "richtext"
   branding?: SiteBranding
+  /** Site style (ADR-0004 §1.2); only on single-site responses (GET/PUT/POST /api/tenant/sites/{id}). */
+  style?: Record<string, unknown>
+  /** T-43 sparse per-site header / footer overrides and T-48 menu; single-site responses, only when set. */
+  header?: Record<string, unknown> | null
+  footer?: Record<string, unknown> | null
+  nav?: Record<string, unknown> | null
+  /** T-56 page manager, single-site responses, only when set: stored page paths in order, and the home page. */
+  page_order?: string[] | null
+  home_page?: string | null
   published_at?: string | null
   published_version?: number | null
   created_at: string
@@ -532,6 +556,16 @@ export interface SiteResponse {
 
 export async function fetchSites(api: TenantApi, accessToken: string | null): Promise<Site[]> {
   return (await call<SitesResponse>(api, "/api/tenant/sites", accessToken))?.sites ?? []
+}
+
+/** One site with its detail fields (style, chrome); null on any error. */
+export async function fetchSite(api: TenantApi, accessToken: string | null, siteId: string): Promise<Site | null> {
+  return (await call<SiteResponse>(api, `/api/tenant/sites/${enc(siteId)}`, accessToken))?.site ?? null
+}
+
+/** One site as an ApiResult, so callers can tell "not found" (404) from any other failure. */
+export function fetchSiteResult(api: TenantApi, accessToken: string | null, siteId: string): Promise<ApiResult<SiteResponse>> {
+  return api.request<SiteResponse>(`/api/tenant/sites/${enc(siteId)}`, { token: accessToken })
 }
 
 export async function createSite(
@@ -555,6 +589,8 @@ export async function updateSite(
     status?: string
     template_id?: string | null
     branding?: SiteBranding | null
+    /** Site style (ADR-0004 §1.1): replaces the whole object; null removes it. */
+    style?: Record<string, string> | null
   }
 ): Promise<Site | null> {
   const data = await call<SiteResponse>(api, `/api/tenant/sites/${enc(siteId)}`, accessToken, {
@@ -562,6 +598,43 @@ export async function updateSite(
     body,
   })
   return data?.site ?? null
+}
+
+/** Body of a header / footer / menu save or preview (ADR-0004 §3.1, §4): an object replaces, null inherits. */
+export interface SiteChromeBody {
+  header?: object | null
+  footer?: object | null
+  nav?: object | null
+}
+
+/** PUT only the header / footer / nav keys given. The result keeps the API's `{error, path}` on a 400. */
+export async function saveSiteChrome(
+  api: TenantApi,
+  accessToken: string | null,
+  siteId: string,
+  body: SiteChromeBody
+): Promise<ApiResult<SiteResponse>> {
+  return api.request<SiteResponse>(`/api/tenant/sites/${enc(siteId)}`, { method: "PUT", body, token: accessToken })
+}
+
+/** POST .../chrome-preview: Python-rendered header and footer for unsaved settings. Nothing is stored. */
+export interface ChromePreviewResponse {
+  header_html: string
+  footer_html: string
+  nav: NavPreviewEntry[]
+}
+
+export async function fetchChromePreview(
+  api: TenantApi,
+  accessToken: string | null,
+  siteId: string,
+  body: SiteChromeBody
+): Promise<ApiResult<ChromePreviewResponse>> {
+  return api.request<ChromePreviewResponse>(`/api/tenant/sites/${enc(siteId)}/chrome-preview`, {
+    method: "POST",
+    body,
+    token: accessToken,
+  })
 }
 
 export const deleteSite = (api: TenantApi, accessToken: string | null, siteId: string) =>
@@ -684,11 +757,18 @@ export interface Domain {
   ssl_status?: string
   validation_records?: DomainValidationRecord[]
   verification_errors?: string[]
+  /** www.<domain>, provisioned alongside the apex (absent on older single-host domains) */
+  www_domain?: string
+  www_status?: DomainStatus
   /** Always "proxy.echonin9.com" (kept by the backend for compatibility) */
   verification_cname_target?: string
   created_at?: string
   updated_at?: string
 }
+
+/** Still provisioning: apex not active yet, or its www twin isn't. */
+export const isDomainPending = (d: Domain) =>
+  d.status?.toUpperCase() === "PENDING_VALIDATION" || (!!d.www_domain && d.www_status !== "ACTIVE")
 
 export interface DomainsResponse {
   domains: Domain[]
@@ -933,6 +1013,10 @@ export interface ContentPage {
   /** Block document (ADR-0003 §1); only on single-page GET/POST/PUT responses. */
   doc?: BlockDoc
   status: string
+  /** T-56 per-page SEO, only when set. */
+  seo?: PageSeo
+  /** T-56: a demoted `_home`'s URL path, only when set. */
+  public_path?: string
   published_at?: string | null
   created_at: string
   updated_at: string
@@ -971,24 +1055,47 @@ export async function updateContentPage(
 export const fetchContentPage = (api: TenantApi, siteId: string, pagePath: string) =>
   api.request<{ page: ContentPage }>(contentPath(siteId, `pages/${enc(pagePath)}`))
 
-/** Save a block page: PUT an existing page or POST a new one. 400s carry the doc `path`. */
+/**
+ * Save a block page: PUT an existing page or POST a new one. 400s carry the doc `path`.
+ * `ifUpdatedAt` (T-55) is the page's `updated_at` as this editor last saw it: the API refuses
+ * the PUT with 409 `code: "conflict"` when someone else saved in between.
+ */
 export const saveContentPageDoc = (
   api: TenantApi,
   siteId: string,
   pagePath: string,
   body: { title?: string; status?: string; doc: BlockDoc },
-  isNew: boolean
+  isNew: boolean,
+  ifUpdatedAt?: string | null
 ) =>
   isNew
     ? api.request<{ page: ContentPage }>(contentPath(siteId, "pages"), {
         method: "POST",
         body: { path: pagePath, ...body },
       })
-    : api.request<{ page: ContentPage }>(contentPath(siteId, `pages/${enc(pagePath)}`), { method: "PUT", body })
+    : api.request<{ page: ContentPage }>(contentPath(siteId, `pages/${enc(pagePath)}`), {
+        method: "PUT",
+        body: ifUpdatedAt ? { ...body, if_updated_at: ifUpdatedAt } : body,
+      })
+
+/** True for the API's "someone else saved this page first" refusal (T-55). */
+export const isSaveConflict = (r: { ok: boolean; status: number; code?: string }) =>
+  !r.ok && r.status === 409 && r.code === "conflict"
 
 /** Switch a site between the block and rich-text page editors. */
 export const setSiteEditor = (api: TenantApi, siteId: string, editor: "blocks" | "richtext") =>
   api.request<SiteResponse>(`/api/tenant/sites/${enc(siteId)}`, { method: "PATCH", body: { editor } })
+
+/** T-56: PUT the page order and/or home page (site PUT; an omitted key is left alone, null removes it). */
+export const saveSitePages = (
+  api: TenantApi,
+  siteId: string,
+  body: { page_order?: string[] | null; home_page?: string | null }
+) => api.request<SiteResponse>(`/api/tenant/sites/${enc(siteId)}`, { method: "PUT", body })
+
+/** T-56: PUT a page's `seo` only (an object replaces it, null removes it). 400s carry `path`. */
+export const savePageSeo = (api: TenantApi, siteId: string, pagePath: string, seo: PageSeo | null) =>
+  api.request<{ page: ContentPage }>(contentPath(siteId, `pages/${enc(pagePath)}`), { method: "PUT", body: { seo } })
 
 export const deleteContentPage = (api: TenantApi, accessToken: string | null, siteId: string, pagePath: string) =>
   succeeded(api, contentPath(siteId, `pages/${enc(pagePath)}`), accessToken, { method: "DELETE" })

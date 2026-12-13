@@ -161,6 +161,12 @@ class TestCognitoLocalJwks:
         rc.authenticate(make_event(tok))
         assert seams["jwks"] == 2
 
+    def test_client_id_must_match_configured_app_client(self, rsa_key, seams, monkeypatch):
+        """SEC-17: with COGNITO_CLIENT_ID set, tokens from other app clients are rejected."""
+        monkeypatch.setenv("COGNITO_CLIENT_ID", "client-abc")
+        assert rc.authenticate(make_event(cognito_token(rsa_key))) is not None
+        assert rc.authenticate(make_event(cognito_token(rsa_key, client_id="other-client"))) is None
+
     def test_superadmin_group_claim(self, rsa_key):
         p = rc.authenticate(make_event(cognito_token(rsa_key, groups=["SuperAdmin"])))
         assert p.is_superadmin is True
@@ -221,13 +227,37 @@ class TestTenantUser:
     def test_wrong_secret_rejected(self):
         assert rc.authenticate(make_event(tuser_token(secret="nope"))) is None
 
-    def test_role_from_token_in_own_tenant(self):
-        ctx = rc.build_request_context(make_event(tuser_token(), {"x-tenant-slug": "acme"}))
-        assert ctx.require_tenant_member(("manager",)) == ("acme", "manager")
+    @staticmethod
+    def _row(table, role="manager", **extra):
+        table.put_item(Item={"pk": "TENANT#acme", "sk": "TUSER#alice", "username": "alice", "role": role, **extra})
 
-    def test_legacy_editor_token_role_resolves_to_member(self):
-        ctx = rc.build_request_context(make_event(tuser_token(role="editor"), {"x-tenant-slug": "acme"}))
-        assert ctx.effective_role == "member"
+    def _ctx(self, table, tok=None):
+        return rc.build_request_context(make_event(tok or tuser_token(), {"x-tenant-slug": "acme"}), table=table)
+
+    def test_role_in_own_tenant(self, dynamodb_table):
+        self._row(dynamodb_table)
+        assert self._ctx(dynamodb_table).require_tenant_member(("manager",)) == ("acme", "manager")
+
+    def test_legacy_editor_role_resolves_to_member(self, dynamodb_table):
+        self._row(dynamodb_table, role="editor")
+        assert self._ctx(dynamodb_table, tuser_token(role="editor")).effective_role == "member"
+
+    # SEC-04: the TUSER row, not the token, is authoritative.
+    def test_deleted_tuser_token_has_no_role(self, dynamodb_table):
+        assert self._ctx(dynamodb_table).effective_role is None
+
+    def test_demoted_tuser_gets_row_role_not_token_role(self, dynamodb_table):
+        self._row(dynamodb_table, role="member")
+        assert self._ctx(dynamodb_table).effective_role == "member"
+
+    def test_token_minted_before_reset_or_recreate_is_revoked(self, dynamodb_table):
+        self._row(dynamodb_table, token_version="rotated")
+        assert self._ctx(dynamodb_table).effective_role is None
+
+    def test_token_without_iat_rejected(self):
+        tok = jwt.encode({"username": "alice", "tenant_slug": "acme", "role": "manager", "user_type": "tenant_user",
+                          "exp": int(time.time()) + 3600}, JWT_SECRET, algorithm="HS256")
+        assert rc.authenticate(make_event(tok)) is None
 
     def test_locked_to_own_tenant(self):
         ctx = rc.build_request_context(make_event(tuser_token(), {"x-tenant-slug": "other"}))
@@ -277,6 +307,15 @@ class TestImpersonation:
         )
         assert resp["statusCode"] == 404
         assert json.loads(resp["body"]) == {"error": "Tenant not found"}
+
+    def test_impersonation_is_audit_logged(self, rsa_key, dynamodb_table, caplog):
+        """SEC-18: one structured line per impersonated request."""
+        dynamodb_table.put_item(Item={"pk": "TENANT#acme", "sk": "TENANT", "tier": "PRO"})
+        tok = cognito_token(rsa_key, sub="super-1", groups=["superadmin"])
+        rc.build_request_context(make_event(tok, {"x-impersonate-tenant": "acme"}), table=dynamodb_table)
+        line = next(r.getMessage() for r in caplog.records if "superadmin_impersonation" in r.getMessage())
+        rec = json.loads(line[len("audit: "):])
+        assert rec["sub"] == "super-1" and rec["tenant"] == "acme"
 
     def test_impersonation_reuses_loaded_tenant_item(self, rsa_key, dynamodb_table):
         dynamodb_table.put_item(Item={"pk": "TENANT#acme", "sk": "TENANT", "tier": "PRO"})

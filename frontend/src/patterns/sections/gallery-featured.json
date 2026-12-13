@@ -1,0 +1,60 @@
+{
+  "id": "gallery-featured",
+  "name": "Featured photo and grid",
+  "category": "gallery",
+  "tags": [
+    "portfolio",
+    "photos",
+    "featured",
+    "image"
+  ],
+  "description": "One large photo with a caption, then four more below it.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "Image",
+        "props": {
+          "id": "gallery-featured-1",
+          "image": {
+            "media_id": "placeholder-scene-5"
+          },
+          "alt": "A finished project, photographed in the evening light",
+          "caption": "Our favourite project this year.",
+          "size": "full",
+          "section": {
+            "width": "wide"
+          }
+        }
+      },
+      {
+        "type": "Gallery",
+        "props": {
+          "id": "gallery-featured-2",
+          "items": [
+            {
+              "media_id": "placeholder-scene-1"
+            },
+            {
+              "media_id": "placeholder-scene-2"
+            },
+            {
+              "media_id": "placeholder-scene-3"
+            },
+            {
+              "media_id": "placeholder-scene-4"
+            }
+          ],
+          "columns": 4,
+          "aspect": "landscape",
+          "section": {
+            "width": "wide"
+          }
+        }
+      }
+    ]
+  }
+}

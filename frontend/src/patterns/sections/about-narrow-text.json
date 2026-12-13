@@ -1,0 +1,30 @@
+{
+  "id": "about-narrow-text",
+  "name": "Short story, centred",
+  "category": "about",
+  "tags": [
+    "story",
+    "text",
+    "mission",
+    "simple"
+  ],
+  "description": "A few paragraphs in a narrow, easy-to-read column.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "RichText",
+        "props": {
+          "id": "about-narrow-text-1",
+          "html": "<h2>About us</h2><p>We are a small, independent business run by people who live locally. We care about doing a job well more than doing it fast, and most of our work comes from people who have used us before.</p><p>If you have a question, just ask. We are happy to help, even if it turns out you do not need us.</p>",
+          "section": {
+            "width": "narrow"
+          }
+        }
+      }
+    ]
+  }
+}

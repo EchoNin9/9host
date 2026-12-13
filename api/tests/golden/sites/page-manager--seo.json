@@ -1,0 +1,148 @@
+{
+  "description": "T-56: per-page SEO. A blocks page with every SEO field (quotes and angle brackets escaped, image, noindex: out of the sitemap), _home with an SEO title (og:image falls back to the logo), a page with only a description, and a page with none (today's head).",
+  "snapshot": {
+    "tenant_slug": "acme",
+    "site_id": "s1",
+    "posts": [
+      {
+        "slug": "hello",
+        "title": "Hello",
+        "body": "<p>Hi</p>"
+      }
+    ],
+    "events": [],
+    "generated_at": "2026-01-01T00:00:00+00:00",
+    "media_base": "/media/",
+    "base_domain": "echo9.net",
+    "gallery": true,
+    "site": {
+      "id": "s1",
+      "name": "Taco \"Hut\"",
+      "slug": "tacos",
+      "editor": "blocks",
+      "status": "published",
+      "branding": {
+        "logo_s3_key": "acme/s1/logo.png"
+      }
+    },
+    "template": {
+      "slug": "personal-tech",
+      "name": "Personal Tech",
+      "base_renderer": "personal-tech",
+      "latest_version": 1,
+      "status": "published",
+      "tokens": {}
+    },
+    "pages": [
+      {
+        "path": "_home",
+        "title": "Home",
+        "body": "<p>Home</p>",
+        "seo": {
+          "title": "Tacos <daily> & \"fresh\""
+        },
+        "doc": {
+          "schema": 1,
+          "root": {
+            "props": {
+              "title": "Home"
+            }
+          },
+          "content": [
+            {
+              "type": "RichText",
+              "props": {
+                "id": "b1",
+                "html": "<p>Home</p>"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "path": "menu",
+        "title": "Menu",
+        "body": "<p>Menu</p>",
+        "seo": {
+          "title": "Our 'menu' <2026>",
+          "description": "Al pastor, \"carnitas\" & <more>",
+          "image": {
+            "media_id": "m1"
+          },
+          "noindex": true
+        },
+        "doc": {
+          "schema": 1,
+          "root": {
+            "props": {
+              "title": "Menu"
+            }
+          },
+          "content": [
+            {
+              "type": "RichText",
+              "props": {
+                "id": "b1",
+                "html": "<p>Menu</p>"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "path": "visit",
+        "title": "Visit",
+        "body": "<p>Visit</p>",
+        "seo": {
+          "description": "Find us downtown."
+        },
+        "doc": {
+          "schema": 1,
+          "root": {
+            "props": {
+              "title": "Visit"
+            }
+          },
+          "content": [
+            {
+              "type": "RichText",
+              "props": {
+                "id": "b1",
+                "html": "<p>Visit</p>"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "path": "plain",
+        "title": "Plain",
+        "body": "<p>Plain</p>",
+        "doc": {
+          "schema": 1,
+          "root": {
+            "props": {
+              "title": "Plain"
+            }
+          },
+          "content": [
+            {
+              "type": "RichText",
+              "props": {
+                "id": "b1",
+                "html": "<p>Plain</p>"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "media": [
+      {
+        "id": "m1",
+        "s3_key": "acme/s1/card.png",
+        "caption": "Card"
+      }
+    ]
+  }
+}

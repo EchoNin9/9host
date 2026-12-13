@@ -35,11 +35,16 @@ class RenderContext:
     posts: tuple = ()                   # post rows (with non-empty slug)
     events: tuple = ()
     tokens: Mapping[str, str] = field(default_factory=dict)  # template tokens (T-32)
+    # compile_site writes gallery/index.html (media and the media_gallery module, SEC-08). The site
+    # menu uses it (ADR-0004 §4); block links keep checking ``media`` only (§0, separate follow-up).
+    gallery: bool = False
 
     @classmethod
     def build(cls, *, base_path="", media_base="/media/", tenant_slug="", site_id="",
-              media=(), pages=(), posts=(), events=(), tokens=None) -> "RenderContext":
-        """Index snapshot lists (same path/slug normalization as compile_site)."""
+              media=(), pages=(), posts=(), events=(), tokens=None, gallery=False) -> "RenderContext":
+        """Index snapshot lists (same path/slug normalization as compile_site). Rows go through
+        ``row_text_safe`` first (T-59a F-4): a stored non-string title or caption renders as ""."""
+        media, pages, posts, events = (rows_text_safe(r) for r in (media, pages, posts, events))
         page_index = {}
         for p in pages:
             path = (p.get("path") or "").strip().strip("/")
@@ -55,13 +60,38 @@ class RenderContext:
             posts=tuple({**p, "slug": p["slug"].strip()} for p in posts if (p.get("slug") or "").strip()),
             events=tuple(events),
             tokens=MappingProxyType(dict(tokens or {})),
+            gallery=bool(gallery),
         )
+
+
+# Free-text fields of page, post, event and media rows that the renderers interpolate (T-59a F-4).
+ROW_TEXT_FIELDS = ("title", "caption", "body", "venue", "location", "event_date")
+
+
+def row_text_safe(row):
+    """``row`` with any non-string ``ROW_TEXT_FIELDS`` value replaced by "" (pure). Rows saved before
+    the content handler checked types can hold a dict or a number; the renderers expect strings.
+    A row needing no change is returned as is; missing keys are not added."""
+    if not isinstance(row, Mapping):
+        return row
+    bad = [k for k in ROW_TEXT_FIELDS if k in row and not isinstance(row[k], str)]
+    return {**row, **dict.fromkeys(bad, "")} if bad else row
+
+
+def rows_text_safe(rows) -> list:
+    return [row_text_safe(r) for r in rows]
 
 
 # --- links -----------------------------------------------------------------------------------
 
+# C1 controls and the bidi embedding/override/isolate controls (T-59a F-6): stripped from block text,
+# rejected in URLs, SEO text and saved menus. Not U+200E/U+200F/U+061C, ZWJ, ZWNJ, the soft hyphen or
+# U+FEFF, which ordinary Hebrew, Arabic and emoji text uses. A regex character-class fragment.
+BIDI_C1 = "\x80-\x9f\u202a-\u202e\u2066-\u2069"
+BIDI_C1_RE = re.compile(f"[{BIDI_C1}]")
+
 LINK_KINDS = ("home", "page", "post", "blog", "events", "gallery", "external")
-_PATH_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,99}$")
+_PATH_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,99}\Z")  # \Z: "$" also matches before a final "\n"
 _EXTERNAL_SCHEMES = ("http://", "https://", "mailto:")
 
 
@@ -69,7 +99,7 @@ def _external_ok(url: str) -> bool:
     return (
         url.lower().startswith(_EXTERNAL_SCHEMES)
         and not _is_dangerous_url(url)
-        and not re.search(r"[\s\x00-\x1f\x7f<>\"'`\\]", url)
+        and not re.search(r"[\s\x00-\x1f\x7f<>\"'`\\" + BIDI_C1 + "]", url)
         and len(url) <= 2048
     )
 
@@ -159,7 +189,7 @@ def media_src(ref: Mapping | None, rctx: RenderContext) -> tuple[str, dict | Non
 # Each type is a validator ``(value, path) -> normalized``; missing / None -> default.
 
 Validator = Callable[[Any, str], Any]
-_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f" + BIDI_C1 + "]")  # stripped, never rejected
 
 
 def _fail(path: str, msg: str):
@@ -195,6 +225,13 @@ def boolean(value, path):
     return value
 
 
+def flag(default: bool) -> Validator:
+    """A boolean prop with an explicit default (``boolean`` itself defaults to False)."""
+    def v(value, path):
+        return default if value is None else boolean(value, path)
+    return v
+
+
 def enum(*choices: str) -> Validator:
     def v(value, path):
         if value is None:
@@ -228,15 +265,38 @@ def obj(fields: dict[str, Validator], nullable: bool = True) -> Validator:
     return v
 
 
-def list_of(item: Validator, max_items: int) -> Validator:
+def list_of(item: Validator, max_items: int, min_items: int = 0) -> Validator:
     def v(value, path):
         if value is None:
-            return []
+            value = []
         if not isinstance(value, list):
             _fail(path, "must be a list")
         if len(value) > max_items:
             _fail(path, f"more than {max_items} items")
+        if len(value) < min_items:
+            _fail(path, f"needs at least {min_items} item{'s' if min_items > 1 else ''}")
         return [item(x, f"{path}[{i}]") for i, x in enumerate(value)]
+    return v
+
+
+def required(inner: Validator) -> Validator:
+    """``inner``, but a missing value fails with ``required``: None, a blank string or a None result
+    (an empty ``media`` / ``obj``). Used by the T-50 blocks, whose content is meaningless without it."""
+    def v(value, path):
+        out = inner(value, path)
+        if out is None or (isinstance(out, str) and not out.strip()):
+            _fail(path, "required")
+        return out
+    return v
+
+
+def bounded_richtext(max_len: int) -> Validator:
+    """``richtext`` with a length cap (the caller's ``post`` sanitizes, as for RichText)."""
+    def v(value, path):
+        out = richtext(value, path)
+        if len(out) > max_len:
+            _fail(path, f"longer than {max_len} characters")
+        return out
     return v
 
 

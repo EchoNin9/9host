@@ -10,14 +10,19 @@ rich text) -> SiteStoragePort (site_storage.py: v{N}/ + current/ + current.json)
 Site metadata is read and written only through TenantStore (Bug #3).
 """
 
+import logging
 import os
 from datetime import datetime, timezone
 
 from request_context import HttpError, RequestContext, respond
-from site_compiler import SiteSnapshot, compile_site
-from site_storage import S3SiteStorageAdapter, SiteStoragePort
+from site_chrome import pinned_chrome  # noqa: F401 (re-exported for callers and tests)
+from templates.tokens_v2 import pinned_tokens
+from site_compiler import CompiledSiteBundle, SiteSnapshot, compile_site
+from site_storage import S3_MEDIA_BUCKET, FontStoragePort, S3SiteStorageAdapter, SiteStoragePort
 from tenant_store import DynamoDBTenantStore
 from tier_config import CONTENT_MODULE_KEYS, FEATURE_KEYS, tier_has_feature, tier_has_module
+
+logger = logging.getLogger(__name__)
 
 MANAGE_ROLES = ("admin", "manager")
 CONTENT_ROLES = ("admin", "manager")
@@ -41,7 +46,9 @@ def _collect_content(table, tenant_slug: str, site_id: str, published_only: bool
     status = "PUBLISHED" if published_only else None
     pages = [
         {"path": i.get("path", ""), "title": i.get("title", ""), "body": i.get("body", ""),
-         **({"doc": i["doc"]} if i.get("doc") else {})}  # block doc (ADR-0003); used when site.editor == "blocks"
+         **({"doc": i["doc"]} if i.get("doc") else {}),  # block doc (ADR-0003); used when site.editor == "blocks"
+         # T-56 (page_manager): per-page SEO, and a demoted _home's public path. Only when set.
+         **{k: i[k] for k in ("seo", "public_path") if i.get(k)}}
         for i in store.list_content(tenant_slug, site_id, "PAGE", status)
     ]
     posts = [
@@ -51,6 +58,8 @@ def _collect_content(table, tenant_slug: str, site_id: str, published_only: bool
             "body": i.get("body", ""),
             "excerpt": i.get("excerpt", ""),
             "featured_image_s3_key": i.get("featured_image_s3_key", ""),
+            # Shown only by PostList show_date (T-53). A separate key, so post order is unchanged.
+            "date": i.get("published_at") or i.get("created_at") or "",
         }
         for i in store.list_content(tenant_slug, site_id, "POST", status)
     ]
@@ -93,6 +102,8 @@ def _build_snapshot(
     site = dict(site_item)
     if not features.get("branding", True) or not isinstance(site.get("branding"), dict):
         site["branding"] = {}
+    if not features.get("branding", True):
+        site.pop("style", None)  # ADR-0004 §1.1: site style is gated with the branding module
     content = _collect_content(table, tenant_slug, site_id, published_only=published_only)
     return SiteSnapshot(
         tenant_slug=tenant_slug,
@@ -102,8 +113,8 @@ def _build_snapshot(
         pages=content["pages"],
         posts=content["posts"] if features.get("updates_blog", True) else [],
         events=content["events"] if features.get("events_shows", True) else [],
-        # Media: tier gating is enforced at upload, not at publish
         media=content["media"],
+        gallery=features.get("media_gallery", True),  # SEC-08: gallery page is PRO; media stays for blocks/branding
         generated_at=generated_at,
         media_base=media_base,
         base_domain=_base_domain(),
@@ -111,12 +122,27 @@ def _build_snapshot(
 
 
 def _active_custom_domains(store, tenant_slug: str, site_id: str) -> list[str]:
-    """ACTIVE custom domains (TENANT#{slug} / DOMAIN#{domain}) bound to this site, for HostMappingKVS."""
-    return [
-        row["sk"][len("DOMAIN#"):]
-        for row in store.list_domains(tenant_slug)
-        if row.get("site_id") == site_id and (row.get("status") or "").upper() == "ACTIVE"
-    ]
+    """ACTIVE custom domains (+ their www. twin once active) bound to this site, for HostMappingKVS."""
+    out = []
+    for row in store.list_domains(tenant_slug):
+        if row.get("site_id") == site_id and (row.get("status") or "").upper() == "ACTIVE":
+            out.append(row["sk"][len("DOMAIN#"):])
+            if row.get("www_status") == "ACTIVE":
+                out.append(f"www.{out[-1]}")
+    return out
+
+
+def _ensure_fonts(fonts: FontStoragePort | None, s3_client, tenant_slug: str, bundle: CompiledSiteBundle) -> None:
+    """Copy the catalogue fonts the bundle references into the media bucket before the bundle is
+    written (ADR-0004 §2.3). A site with no catalogue fonts makes no font calls at all."""
+    if not bundle.font_files:
+        return
+    fonts = fonts or S3SiteStorageAdapter(s3_client, S3_MEDIA_BUCKET)
+    try:
+        fonts.ensure_fonts(tenant_slug, bundle.font_files)
+    except Exception:
+        logger.exception("ensure_fonts failed for tenant %s", tenant_slug)
+        raise HttpError(502, "Font upload failed; try again.")
 
 
 def _update_site(store, tenant_slug: str, site_id: str, **fields) -> None:
@@ -126,6 +152,18 @@ def _update_site(store, tenant_slug: str, site_id: str, **fields) -> None:
         store.update_site(tenant_slug, site_id, fields)
     except KeyError:
         pass
+
+
+def _compile_live(table, tenant_slug: str, site_id: str, site_item: dict, template_item: dict, media_base: str,
+                  resolved_features: dict | None, generated_at: str) -> tuple[SiteSnapshot, CompiledSiteBundle]:
+    """The live compile of a publish, with no writes: snapshot (published content, tier gating) and
+    bundle. ``_publish_site`` and the republish script's dry run share it, so both see the pinned
+    tokens, header/footer and site style that ``_compile_inputs`` / the site item carry."""
+    snapshot = _build_snapshot(
+        table, tenant_slug, site_id, site_item, template_item, media_base, resolved_features,
+        published_only=True, generated_at=generated_at,
+    )
+    return snapshot, compile_site(snapshot, mode="live")
 
 
 def _publish_site(
@@ -138,21 +176,22 @@ def _publish_site(
     media_base: str,
     resolved_features: dict | None = None,
     storage: SiteStoragePort | None = None,
+    fonts: FontStoragePort | None = None,
 ) -> dict:
     """Compile (live) + versioned upload + Site record update."""
     now = _now()
-    snapshot = _build_snapshot(
-        table, tenant_slug, site_id, site_item, template_item, media_base, resolved_features,
-        published_only=True, generated_at=now,
+    snapshot, bundle = _compile_live(
+        table, tenant_slug, site_id, site_item, template_item, media_base, resolved_features, now,
     )
-    bundle = compile_site(snapshot, mode="live")
+    _ensure_fonts(fonts, s3_client, tenant_slug, bundle)
     storage = storage or S3SiteStorageAdapter(s3_client)
     result = storage.publish(tenant_slug, site_id, bundle, published_at=now)
 
     site_slug = (site_item.get("slug") or "").strip()
     hostnames = [f"{site_slug}.{snapshot.base_domain}"] if site_slug else []
     store = DynamoDBTenantStore(table)
-    hostnames += _active_custom_domains(store, tenant_slug, site_id)
+    if (resolved_features or {}).get("custom_domains", True):  # SEC-07: no custom domains after downgrade
+        hostnames += _active_custom_domains(store, tenant_slug, site_id)
     if hostnames:
         storage.sync_host_mapping(tenant_slug, site_id, hostnames)  # best-effort: never fails a publish
     _update_site(
@@ -172,6 +211,7 @@ def _draft_publish_site(
     media_base: str,
     resolved_features: dict | None = None,
     storage: SiteStoragePort | None = None,
+    fonts: FontStoragePort | None = None,
 ) -> dict:
     """Compile (draft, all statuses) and upload to draft/. No versioning."""
     snapshot = _build_snapshot(
@@ -179,6 +219,7 @@ def _draft_publish_site(
         published_only=False, generated_at=_now(),
     )
     bundle = compile_site(snapshot, mode="draft")
+    _ensure_fonts(fonts, s3_client, tenant_slug, bundle)
     storage = storage or S3SiteStorageAdapter(s3_client)
     return storage.publish_draft(tenant_slug, site_id, bundle)
 
@@ -232,7 +273,7 @@ def _compile_inputs(store, tenant_slug: str, site: dict) -> tuple[dict, dict, st
         # (pre-T-32a) sites render with V0001, the seeded migration of the old template.
         version = store.get_template_version(template_id, int(site.get("template_version") or 1))
         if version:
-            template = {**template, "tokens": dict(version.get("tokens") or {})}
+            template = {**template, **pinned_tokens(version), **pinned_chrome(version)}
     features = _resolve_features(store.get_tenant(tenant_slug) or {})
     return template, features, os.environ.get("CLOUDFRONT_MEDIA_URL", "/media/")
 

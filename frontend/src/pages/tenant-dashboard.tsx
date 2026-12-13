@@ -2,6 +2,7 @@ import { Link } from "react-router-dom"
 import { ArrowUpRight, Check, Globe, Plus } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { EmptyState, LoadingState } from "@/components/page"
 import { TenantPage, TenantPageHeader } from "@/components/tenant-page"
@@ -15,11 +16,25 @@ import { useDomains } from "@/hooks/use-domains"
 import { useTenantMetadata } from "@/hooks/use-tenant-metadata"
 import { cn } from "@/lib/utils"
 
-function Stat({ label, value, detail, to }: { label: string; value: number | string; detail?: string; to?: string }) {
+function Stat({ label, value, detail, to, loading }: {
+  label: string
+  value: number | string
+  detail?: string
+  to?: string
+  /** Value not known yet: a skeleton instead of a placeholder value (T-58). */
+  loading?: boolean
+}) {
   const body = (
     <>
       <p className="eyebrow">{label}</p>
-      <p className="tabular mt-2 text-3xl font-light tracking-tight text-foreground">{value}</p>
+      {loading ? (
+        <p role="status" className="mt-2 flex h-9 items-center">
+          <Skeleton aria-hidden className="h-7 w-16" />
+          <span className="sr-only">Loading {label.toLowerCase()}</span>
+        </p>
+      ) : (
+        <p className="tabular mt-2 text-3xl font-light tracking-tight text-foreground">{value}</p>
+      )}
       {detail && <p className="mt-1 text-xs text-muted-foreground">{detail}</p>}
     </>
   )
@@ -59,7 +74,7 @@ function TenantDashboard() {
   const { tenantSlug, tenantBasePath } = useTenant()
   const base = tenantBasePath || `/${tenantSlug}`
   const { tenants } = useTenants()
-  const { tenant } = useTenantMetadata()
+  const { tenant, loading: tenantLoading } = useTenantMetadata()
   const { canEdit } = useTenantRole()
   const { sites, loading: sitesLoading } = useSites()
   const { domains } = useDomains()
@@ -75,7 +90,7 @@ function TenantDashboard() {
       <TenantPageHeader
         eyebrow="Overview"
         title={name}
-        meta={<TierBadge tier={tenant?.tier} />}
+        meta={<TierBadge tier={tenant?.tier} loading={tenantLoading} />}
         description={
           <>
             Default address <span className="font-mono text-foreground">{tenantSlug}.echo9.net</span>
@@ -102,7 +117,7 @@ function TenantDashboard() {
           detail={domains.length ? `${activeDomains} active` : "none connected"}
           to={`${base}/domains`}
         />
-        <Stat label="Plan" value={tierLabel(tenant?.tier)} detail="tier" to={`${base}/modules`} />
+        <Stat label="Plan" value={tierLabel(tenant?.tier)} loading={tenantLoading} detail="tier" to={`${base}/modules`} />
       </div>
 
       <div className={cn("grid gap-6", showChecklist && "lg:grid-cols-[1fr_20rem]")}>

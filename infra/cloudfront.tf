@@ -46,12 +46,13 @@ resource "aws_cloudfront_distribution" "staging" {
 
   # Task 8.1: Media — /media/{tenant}/{site}/{filename} → 9host-media (staging)
   ordered_cache_behavior {
-    path_pattern           = "/media/*"
-    target_origin_id       = "S3-9host-media-staging"
-    allowed_methods        = ["GET", "HEAD", "OPTIONS"]
-    cached_methods         = ["GET", "HEAD"]
-    compress               = true
-    viewer_protocol_policy = "redirect-to-https"
+    path_pattern               = "/media/*"
+    target_origin_id           = "S3-9host-media-staging"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    viewer_protocol_policy     = "redirect-to-https"
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.media.id # SEC-26
 
     forwarded_values {
       query_string = false
@@ -71,11 +72,12 @@ resource "aws_cloudfront_distribution" "staging" {
   }
 
   default_cache_behavior {
-    allowed_methods        = ["GET", "HEAD", "OPTIONS"]
-    cached_methods         = ["GET", "HEAD"]
-    target_origin_id       = "S3-9host-frontend-staging"
-    compress               = true
-    viewer_protocol_policy = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS"]
+    cached_methods             = ["GET", "HEAD"]
+    target_origin_id           = "S3-9host-frontend-staging"
+    compress                   = true
+    viewer_protocol_policy     = "redirect-to-https"
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.app_stage.id # SEC-26, JIN-135
 
     forwarded_values {
       query_string = false
@@ -171,12 +173,13 @@ resource "aws_cloudfront_distribution" "production" {
 
   # T-22: Media — /media/{tenant}/{site}/{filename} → 9host-media (production)
   ordered_cache_behavior {
-    path_pattern           = "/media/*"
-    target_origin_id       = "S3-9host-media-production"
-    allowed_methods        = ["GET", "HEAD", "OPTIONS"]
-    cached_methods         = ["GET", "HEAD"]
-    compress               = true
-    viewer_protocol_policy = "redirect-to-https"
+    path_pattern               = "/media/*"
+    target_origin_id           = "S3-9host-media-production"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    viewer_protocol_policy     = "redirect-to-https"
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.media.id # SEC-26
 
     forwarded_values {
       query_string = false
@@ -196,11 +199,12 @@ resource "aws_cloudfront_distribution" "production" {
   }
 
   default_cache_behavior {
-    allowed_methods        = ["GET", "HEAD", "OPTIONS"]
-    cached_methods         = ["GET", "HEAD"]
-    target_origin_id       = "S3-9host-frontend-production"
-    compress               = true
-    viewer_protocol_policy = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS"]
+    cached_methods             = ["GET", "HEAD"]
+    target_origin_id           = "S3-9host-frontend-production"
+    compress                   = true
+    viewer_protocol_policy     = "redirect-to-https"
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.app.id # SEC-26
 
     forwarded_values {
       query_string = false
@@ -384,14 +388,16 @@ resource "aws_cloudfront_distribution" "sites" {
     origin_access_control_id = aws_cloudfront_origin_access_control.frontend.id
   }
 
-  # Task 1.110: Media — /media/{tenant}/{site}/{filename} → 9host-media
+  # Task 1.110: Media — /media/{tenant}/{site}/{filename} → 9host-media.
+  # SEC-12: site_content (not media_content) so the host must map to {tenant} (KVS).
   ordered_cache_behavior {
-    path_pattern           = "/media/*"
-    target_origin_id       = "S3-9host-media"
-    allowed_methods        = ["GET", "HEAD", "OPTIONS"]
-    cached_methods         = ["GET", "HEAD"]
-    compress               = true
-    viewer_protocol_policy = "redirect-to-https"
+    path_pattern               = "/media/*"
+    target_origin_id           = "S3-9host-media"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    viewer_protocol_policy     = "redirect-to-https"
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.media.id # SEC-26
 
     forwarded_values {
       query_string = false
@@ -402,7 +408,7 @@ resource "aws_cloudfront_distribution" "sites" {
 
     function_association {
       event_type   = "viewer-request"
-      function_arn = aws_cloudfront_function.media_content.arn
+      function_arn = aws_cloudfront_function.site_content.arn
     }
 
     min_ttl     = 0
@@ -412,12 +418,13 @@ resource "aws_cloudfront_distribution" "sites" {
 
   # Task 1.118: Draft preview — /preview*?token=jwt → 9host-sites draft/
   ordered_cache_behavior {
-    path_pattern           = "/preview*"
-    target_origin_id       = "S3-9host-sites"
-    allowed_methods        = ["GET", "HEAD", "OPTIONS"]
-    cached_methods         = ["GET", "HEAD"]
-    compress               = true
-    viewer_protocol_policy = "redirect-to-https"
+    path_pattern               = "/preview*"
+    target_origin_id           = "S3-9host-sites"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    viewer_protocol_policy     = "redirect-to-https"
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.site_preview.id # SEC-26, JIN-135
 
     forwarded_values {
       query_string = true
@@ -438,12 +445,13 @@ resource "aws_cloudfront_distribution" "sites" {
 
   # Task 1.97: Legacy site content — /site/{tenant}/{site_id}/* → 9host-sites
   ordered_cache_behavior {
-    path_pattern           = "/site/*"
-    target_origin_id       = "S3-9host-sites"
-    allowed_methods        = ["GET", "HEAD", "OPTIONS"]
-    cached_methods         = ["GET", "HEAD"]
-    compress               = true
-    viewer_protocol_policy = "redirect-to-https"
+    path_pattern               = "/site/*"
+    target_origin_id           = "S3-9host-sites"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    viewer_protocol_policy     = "redirect-to-https"
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id # SEC-26
 
     forwarded_values {
       query_string = false
@@ -464,11 +472,12 @@ resource "aws_cloudfront_distribution" "sites" {
 
   # T-08 (US-01/US-02): Host-routed published site — /* → 9host-sites published/current/
   default_cache_behavior {
-    allowed_methods        = ["GET", "HEAD", "OPTIONS"]
-    cached_methods         = ["GET", "HEAD"]
-    target_origin_id       = "S3-9host-sites"
-    compress               = true
-    viewer_protocol_policy = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS"]
+    cached_methods             = ["GET", "HEAD"]
+    target_origin_id           = "S3-9host-sites"
+    compress                   = true
+    viewer_protocol_policy     = "redirect-to-https"
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id # SEC-26
 
     # No headers forwarded: Host stays the S3 origin host (required for OAC/S3).
     forwarded_values {
@@ -508,3 +517,307 @@ resource "aws_cloudfront_distribution" "sites" {
   }
 }
 
+
+# ------------------------------------------------------------------------------
+# SEC-26: security response headers.
+#   app_stage — admin SPA on stage.: HSTS, nosniff, no framing, referrer policy, CSP.
+#   app       — admin SPA on app. (prod): the same headers; its CSP lags app_stage by one phase.
+#   site      — public sites (default, /site/*): nosniff + referrer policy + CSP. No HSTS: the same
+#               responses reach tenant custom domains via Cloudflare, and a pinned HSTS would outlive them.
+#   site_preview — /preview*: as site, but script-src allows the hashed draft-token script.
+#   landing   — echo9.net, www., preview.: nosniff + referrer policy + CSP.
+#   media     — /media/* uploads: nosniff + CSP sandbox, so an upload opened directly can't run script.
+#
+# JIN-135 / T-59 F-1: Content-Security-Policy, per the CSP rollout plan rev 3 (JIN-130).
+# Each policy has its own mode: "off" (no CSP header), "report_only" (a
+# Content-Security-Policy-Report-Only custom header) or "enforce" (security_headers_config).
+# No report-uri / report-to (owner decision, JIN-126). infra/tests/csp-policy.test.mjs pins the
+# directives; scripts/check_csp_headers.sh checks the live headers after a deploy.
+# ------------------------------------------------------------------------------
+
+locals {
+  # Origins come from tofu references, never hard-coded hosts.
+  csp_api      = aws_apigatewayv2_api.main.api_endpoint                          # https://<id>.execute-api.<region>.amazonaws.com
+  csp_cognito  = "https://${split("/", aws_cognito_user_pool.main.endpoint)[0]}" # https://cognito-idp.<region>.amazonaws.com
+  csp_media_s3 = "https://${aws_s3_bucket.media.bucket_domain_name} https://${aws_s3_bucket.media.bucket_regional_domain_name}"
+  csp_embeds   = "https://www.youtube-nocookie.com https://player.vimeo.com https://www.google.com" # api/blocks/catalog.py, frontend/src/editor/blocks.tsx
+  # Transitional hosts, only while a surface's bundle still loads them:
+  csp_gfonts_style = "https://fonts.googleapis.com" # until JIN-112 (PR #64) is live on that surface
+  csp_gfonts_font  = "https://fonts.gstatic.com"
+  csp_rsms         = "https://rsms.me" # until PR-0b (Puck no-external.css) is live on that surface
+
+  # App directive template (plan §3.1), shared by app_stage and app. ORIGIN, EXTRA_STYLE_HOSTS and
+  # EXTRA_FONT_HOSTS are filled from each policy's own inputs, so an edit to this text reaches BOTH
+  # app policies in the same apply: treat it as a change to both surfaces.
+  csp_app_template = [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' ORIGIN 'unsafe-inline' ${local.csp_api} EXTRA_STYLE_HOSTS",
+    "font-src 'self' ORIGIN EXTRA_FONT_HOSTS",
+    "img-src 'self' data: https:",
+    "connect-src 'self' ${local.csp_api} ${local.csp_cognito} ${local.csp_media_s3}",
+    "frame-src 'self' ${local.csp_embeds}",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ]
+
+  # Per-policy app inputs (plan §2 condition): a mode or host change here reaches one surface only.
+  csp_app_inputs = {
+    app_stage = {
+      mode              = "enforce" # PR-C: A1-A11 clean on stage in 3 engines, no rsms.me (JIN-135, JIN-142)
+      origin            = "https://stage.${var.domains[0]}"
+      extra_style_hosts = [] # PR-0b (#67) is live on stage, so no transitional hosts
+      extra_font_hosts  = []
+    }
+    app = {
+      mode              = "report_only" # PR-C; enforce in PR-D after the develop->main release (main's bundle still loads Google Fonts and rsms.me)
+      origin            = "https://app.${var.domains[0]}"
+      extra_style_hosts = [local.csp_gfonts_style, local.csp_rsms]
+      extra_font_hosts  = [local.csp_gfonts_font, local.csp_rsms]
+    }
+  }
+
+  # Sites (plan §3.2, §3.3). SCRIPT_SRC is 'none' on live sites and the draft-token script hash on /preview*.
+  csp_site_template = [
+    "default-src 'self'",
+    "script-src SCRIPT_SRC",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: https:",
+    "font-src 'self'",
+    "media-src 'self'",
+    "frame-src ${local.csp_embeds}",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+  ]
+  # base64(sha256(text between <script> and </script> in api/site_compiler.py _DRAFT_TOKEN_SCRIPT,
+  # including the leading and trailing newline)). Pinned by api/tests/test_csp_pins.py.
+  csp_preview_script_hash = "'sha256-Tes8tuCbHAdoo8BVSo8mXrCoxfHDKA6qAGeSAP/lqxE='"
+
+  # Landing (plan §3.4).
+  csp_landing_template = [
+    "default-src 'self'",
+    "script-src 'none'",
+    "style-src 'self'",
+    "font-src 'self'",
+    "img-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ]
+
+  csp_policies = merge(
+    { for name, p in local.csp_app_inputs : name => {
+      mode = p.mode
+      value = join("; ", [for d in local.csp_app_template : trimspace(replace(replace(replace(d,
+        "ORIGIN", p.origin),
+        "EXTRA_STYLE_HOSTS", join(" ", p.extra_style_hosts)),
+      "EXTRA_FONT_HOSTS", join(" ", p.extra_font_hosts)))])
+    } },
+    # PR-B (JIN-141, plan §4 Phase 2): sites, /preview* and landing enforce the same values they
+    # served as Report-Only after PR-A. Break-glass: docs/runbooks/csp-break-glass.md.
+    {
+      site = {
+        mode  = "enforce"
+        value = join("; ", [for d in local.csp_site_template : replace(d, "SCRIPT_SRC", "'none'")])
+      }
+      site_preview = {
+        mode  = "enforce"
+        value = join("; ", [for d in local.csp_site_template : replace(d, "SCRIPT_SRC", local.csp_preview_script_hash)])
+      }
+      landing = {
+        mode  = "enforce"
+        value = join("; ", local.csp_landing_template)
+      }
+    },
+  )
+}
+
+resource "aws_cloudfront_response_headers_policy" "app_stage" {
+  name = "9host-app-stage-security-headers"
+  security_headers_config {
+    strict_transport_security {
+      access_control_max_age_sec = 31536000
+      include_subdomains         = false
+      override                   = true
+    }
+    content_type_options {
+      override = true
+    }
+    frame_options {
+      frame_option = "DENY"
+      override     = true
+    }
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+    dynamic "content_security_policy" {
+      for_each = local.csp_policies["app_stage"].mode == "enforce" ? [local.csp_policies["app_stage"].value] : []
+      content {
+        content_security_policy = content_security_policy.value
+        override                = true
+      }
+    }
+  }
+  dynamic "custom_headers_config" {
+    for_each = local.csp_policies["app_stage"].mode == "report_only" ? [local.csp_policies["app_stage"].value] : []
+    content {
+      items {
+        header   = "Content-Security-Policy-Report-Only"
+        value    = custom_headers_config.value
+        override = true
+      }
+    }
+  }
+}
+
+resource "aws_cloudfront_response_headers_policy" "app" {
+  name = "9host-app-security-headers"
+  security_headers_config {
+    strict_transport_security {
+      access_control_max_age_sec = 31536000
+      include_subdomains         = false
+      override                   = true
+    }
+    content_type_options {
+      override = true
+    }
+    frame_options {
+      frame_option = "DENY"
+      override     = true
+    }
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+    dynamic "content_security_policy" {
+      for_each = local.csp_policies["app"].mode == "enforce" ? [local.csp_policies["app"].value] : []
+      content {
+        content_security_policy = content_security_policy.value
+        override                = true
+      }
+    }
+  }
+  dynamic "custom_headers_config" {
+    for_each = local.csp_policies["app"].mode == "report_only" ? [local.csp_policies["app"].value] : []
+    content {
+      items {
+        header   = "Content-Security-Policy-Report-Only"
+        value    = custom_headers_config.value
+        override = true
+      }
+    }
+  }
+}
+
+resource "aws_cloudfront_response_headers_policy" "site" {
+  name = "9host-site-security-headers"
+  security_headers_config {
+    content_type_options {
+      override = true
+    }
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+    dynamic "content_security_policy" {
+      for_each = local.csp_policies["site"].mode == "enforce" ? [local.csp_policies["site"].value] : []
+      content {
+        content_security_policy = content_security_policy.value
+        override                = true
+      }
+    }
+  }
+  dynamic "custom_headers_config" {
+    for_each = local.csp_policies["site"].mode == "report_only" ? [local.csp_policies["site"].value] : []
+    content {
+      items {
+        header   = "Content-Security-Policy-Report-Only"
+        value    = custom_headers_config.value
+        override = true
+      }
+    }
+  }
+}
+
+resource "aws_cloudfront_response_headers_policy" "site_preview" {
+  name = "9host-site-preview-security-headers"
+  security_headers_config {
+    content_type_options {
+      override = true
+    }
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+    dynamic "content_security_policy" {
+      for_each = local.csp_policies["site_preview"].mode == "enforce" ? [local.csp_policies["site_preview"].value] : []
+      content {
+        content_security_policy = content_security_policy.value
+        override                = true
+      }
+    }
+  }
+  dynamic "custom_headers_config" {
+    for_each = local.csp_policies["site_preview"].mode == "report_only" ? [local.csp_policies["site_preview"].value] : []
+    content {
+      items {
+        header   = "Content-Security-Policy-Report-Only"
+        value    = custom_headers_config.value
+        override = true
+      }
+    }
+  }
+}
+
+resource "aws_cloudfront_response_headers_policy" "landing" {
+  name = "9host-landing-security-headers"
+  security_headers_config {
+    content_type_options {
+      override = true
+    }
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+    dynamic "content_security_policy" {
+      for_each = local.csp_policies["landing"].mode == "enforce" ? [local.csp_policies["landing"].value] : []
+      content {
+        content_security_policy = content_security_policy.value
+        override                = true
+      }
+    }
+  }
+  dynamic "custom_headers_config" {
+    for_each = local.csp_policies["landing"].mode == "report_only" ? [local.csp_policies["landing"].value] : []
+    content {
+      items {
+        header   = "Content-Security-Policy-Report-Only"
+        value    = custom_headers_config.value
+        override = true
+      }
+    }
+  }
+}
+
+resource "aws_cloudfront_response_headers_policy" "media" {
+  name = "9host-media-security-headers"
+  security_headers_config {
+    content_type_options {
+      override = true
+    }
+    content_security_policy {
+      content_security_policy = "sandbox; default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'"
+      override                = true
+    }
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+  }
+}

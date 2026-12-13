@@ -112,7 +112,7 @@ function TenantModules() {
       <TenantPageHeader
         title="Modules"
         description="Turn site features on or off for this tenant. Some modules are part of a higher tier."
-        meta={<TierBadge tier={tenant?.tier} />}
+        meta={<TierBadge tier={tenant?.tier} loading={loading} />}
       />
 
       {loading ? (

@@ -1,0 +1,396 @@
+{
+ "description": "T-41 part 2: dark palette; palette_css pins the heading-painted hero and footer.",
+ "snapshot": {
+  "tenant_slug": "acme",
+  "site_id": "s1",
+  "site": {
+   "id": "s1",
+   "name": "Acme Band",
+   "slug": "acme-band",
+   "template_id": "professional-services",
+   "status": "published",
+   "editor": "blocks",
+   "branding": {
+    "logo_s3_key": "acme/s1/logo.png",
+    "primary_color": "#ff8800"
+   },
+   "style": {
+    "bg": "#111827",
+    "text": "#e5e7eb"
+   }
+  },
+  "template": {
+   "slug": "professional-services",
+   "name": "Professional Services",
+   "base_renderer": "professional-services",
+   "latest_version": 1,
+   "status": "published",
+   "tokens": {}
+  },
+  "pages": [
+   {
+    "path": "_home",
+    "title": "Home",
+    "body": "",
+    "doc": {
+     "schema": 1,
+     "root": {
+      "props": {
+       "title": "Home",
+       "meta_description": "Acme home page"
+      }
+     },
+     "content": [
+      {
+       "type": "Hero",
+       "props": {
+        "id": "h1",
+        "heading": "We are <Acme>",
+        "subheading": "Since 1999",
+        "image": {
+         "media_id": "m1"
+        },
+        "cta": {
+         "label": "Contact us",
+         "link": {
+          "kind": "page",
+          "path": "contact"
+         }
+        },
+        "align": "center"
+       }
+      },
+      {
+       "type": "RichText",
+       "props": {
+        "id": "h2",
+        "html": "<p>Welcome to <strong>Acme</strong>. <a href=\"/about/\">About</a></p>"
+       }
+      },
+      {
+       "type": "PostList",
+       "props": {
+        "id": "h3",
+        "heading": "Latest posts",
+        "count": 5
+       }
+      },
+      {
+       "type": "EventList",
+       "props": {
+        "id": "h4",
+        "heading": "Upcoming",
+        "count": 5
+       }
+      },
+      {
+       "type": "CallToAction",
+       "props": {
+        "id": "h5",
+        "heading": "Book us",
+        "text": "Weddings & parties",
+        "button": {
+         "label": "Get in touch",
+         "link": {
+          "kind": "page",
+          "path": "contact"
+         }
+        },
+        "variant": "primary"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "path": "about",
+    "title": "About <us>",
+    "body": "<p>legacy body unused</p>",
+    "doc": {
+     "schema": 1,
+     "root": {
+      "props": {
+       "title": "About"
+      }
+     },
+     "content": [
+      {
+       "type": "Hero",
+       "props": {
+        "id": "a1",
+        "heading": "About",
+        "subheading": "",
+        "align": "left"
+       }
+      },
+      {
+       "type": "Image",
+       "props": {
+        "id": "a2",
+        "image": {
+         "media_id": "m1"
+        },
+        "alt": "The band",
+        "caption": "Live",
+        "size": "medium"
+       }
+      },
+      {
+       "type": "Gallery",
+       "props": {
+        "id": "a3",
+        "source": "selected",
+        "items": [
+         {
+          "media_id": "m1"
+         },
+         {
+          "media_id": "m2"
+         }
+        ],
+        "columns": 2
+       }
+      },
+      {
+       "type": "Gallery",
+       "props": {
+        "id": "a4",
+        "source": "all",
+        "columns": 4
+       }
+      },
+      {
+       "type": "Columns",
+       "props": {
+        "id": "a5",
+        "count": 2,
+        "col_0": [
+         {
+          "type": "RichText",
+          "props": {
+           "id": "a6",
+           "html": "<p>Left</p>"
+          }
+         }
+        ],
+        "col_1": [
+         {
+          "type": "Columns",
+          "props": {
+           "id": "a7",
+           "count": 3,
+           "col_0": [
+            {
+             "type": "Divider",
+             "props": {
+              "id": "a8"
+             }
+            }
+           ],
+           "col_1": [
+            {
+             "type": "Image",
+             "props": {
+              "id": "a9",
+              "image": {
+               "media_id": "m2"
+              },
+              "alt": "x",
+              "size": "small"
+             }
+            }
+           ],
+           "col_2": []
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "Divider",
+       "props": {
+        "id": "a10"
+       }
+      },
+      {
+       "type": "Spacer",
+       "props": {
+        "id": "a11",
+        "size": "lg"
+       }
+      },
+      {
+       "type": "CallToAction",
+       "props": {
+        "id": "a12",
+        "heading": "Secondary",
+        "text": "",
+        "button": {
+         "label": "Blog",
+         "link": {
+          "kind": "blog"
+         }
+        },
+        "variant": "secondary"
+       }
+      },
+      {
+       "type": "LinkList",
+       "props": {
+        "id": "a13",
+        "heading": "Links",
+        "items": [
+         {
+          "label": "Home",
+          "link": {
+           "kind": "home"
+          }
+         },
+         {
+          "label": "Post",
+          "link": {
+           "kind": "post",
+           "path": "hello"
+          }
+         },
+         {
+          "label": "Events",
+          "link": {
+           "kind": "events"
+          }
+         },
+         {
+          "label": "Gallery",
+          "link": {
+           "kind": "gallery"
+          }
+         },
+         {
+          "label": "Shop",
+          "link": {
+           "kind": "external",
+           "url": "https://shop.example.com/",
+           "new_tab": true
+          }
+         },
+         {
+          "label": "Deleted page",
+          "link": {
+           "kind": "page",
+           "path": "gone"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "Embed",
+       "props": {
+        "id": "a14",
+        "provider": "youtube",
+        "embed_id": "dQw4w9WgXcQ",
+        "title": "Video"
+       }
+      },
+      {
+       "type": "Embed",
+       "props": {
+        "id": "a15",
+        "provider": "vimeo",
+        "embed_id": "123456",
+        "title": ""
+       }
+      },
+      {
+       "type": "Embed",
+       "props": {
+        "id": "a16",
+        "provider": "google_maps",
+        "embed_id": "Vancouver, BC",
+        "title": "Map"
+       }
+      },
+      {
+       "type": "Spacer",
+       "props": {
+        "id": "a17",
+        "size": "sm"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "path": "contact",
+    "title": "Contact",
+    "body": "",
+    "doc": {
+     "schema": 1,
+     "root": {
+      "props": {
+       "title": "Contact"
+      }
+     },
+     "content": [
+      {
+       "type": "RichText",
+       "props": {
+        "id": "c1",
+        "html": "<p>Email us at <a href=\"mailto:hi@example.com\">hi</a></p>"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "path": "no-doc",
+    "title": "Old page",
+    "body": "<h2>Our story</h2><p>Hello <strong>world</strong> — <em>café</em> &amp; <a href=\"/contact/\">contact</a>, <a href=\"https://example.com/\" target=\"_blank\">ext</a></p><ul><li>One</li><li>Two</li></ul><blockquote>Quote</blockquote><pre><code>x = 1</code></pre><img src=\"https://bucket.s3.amazonaws.com/acme/s1/photo.jpg?X-Amz=1\" alt=\"p\"><script>alert(\"xss\")</script>"
+   }
+  ],
+  "posts": [
+   {
+    "slug": "hello",
+    "title": "Hello <world>",
+    "body": "<p>First <strong>post</strong> &amp; more</p>",
+    "excerpt": "Ex & cerpt",
+    "featured_image_s3_key": "acme/s1/photo.jpg"
+   },
+   {
+    "slug": "older",
+    "title": "Older",
+    "body": "<p>Older post</p>",
+    "excerpt": "",
+    "featured_image_s3_key": ""
+   }
+  ],
+  "events": [
+   {
+    "title": "Gig <live>",
+    "event_date": "2026-12-01",
+    "venue": "Hall"
+   },
+   {
+    "title": "Early bird",
+    "event_date": "2026-11-20",
+    "venue": ""
+   }
+  ],
+  "media": [
+   {
+    "id": "m1",
+    "s3_key": "acme/s1/photo.jpg",
+    "caption": "Stage <photo> & co"
+   },
+   {
+    "id": "m2",
+    "s3_key": "acme/s1/b.png",
+    "caption": ""
+   }
+  ],
+  "generated_at": "2026-12-08T00:00:00+00:00",
+  "media_base": "/media/",
+  "base_domain": "echo9.net",
+  "gallery": true
+ }
+}

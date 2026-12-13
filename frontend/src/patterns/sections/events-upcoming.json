@@ -1,0 +1,49 @@
+{
+  "id": "events-upcoming",
+  "name": "Upcoming events",
+  "category": "blog",
+  "tags": [
+    "events",
+    "calendar",
+    "dates",
+    "whats on"
+  ],
+  "description": "Your next events as cards, with a link to the full calendar.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "EventList",
+        "props": {
+          "id": "events-upcoming-1",
+          "heading": "Coming up",
+          "count": 3,
+          "display": "cards",
+          "per_row": 3,
+          "section": {
+            "width": "wide"
+          }
+        }
+      },
+      {
+        "type": "ButtonGroup",
+        "props": {
+          "id": "events-upcoming-2",
+          "buttons": [
+            {
+              "label": "See all events",
+              "link": {
+                "kind": "events"
+              },
+              "style": "outline"
+            }
+          ],
+          "align": "center"
+        }
+      }
+    ]
+  }
+}

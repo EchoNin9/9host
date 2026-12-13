@@ -1,0 +1,42 @@
+{
+  "id": "testimonials-single-brand",
+  "name": "One big quote on brand colour",
+  "category": "testimonials",
+  "tags": [
+    "review",
+    "quote",
+    "featured",
+    "bold"
+  ],
+  "description": "A single featured review on your brand colour.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "Testimonials",
+        "props": {
+          "id": "testimonials-single-brand-1",
+          "layout": "single",
+          "items": [
+            {
+              "quote": "From the first phone call to the final check, everything was calm, clear and on schedule. I would recommend them to anyone.",
+              "name": "Daniel Okafor",
+              "role": "Restaurant owner",
+              "avatar": {
+                "media_id": "placeholder-person-4"
+              }
+            }
+          ],
+          "section": {
+            "bg": "brand",
+            "width": "full",
+            "padding": "xl"
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "contact-page",
+  "name": "Contact",
+  "category": "contact",
+  "tags": [
+    "contact",
+    "map",
+    "hours",
+    "email"
+  ],
+  "description": "Every way to reach you, your hours and where to find you.",
+  "title": "Contact",
+  "meta_description": "Address, opening hours, phone and email.",
+  "sections": [
+    "hero-contact-intro",
+    "contact-details-map",
+    "contact-hours-strip",
+    "contact-email-social"
+  ]
+}

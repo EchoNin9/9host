@@ -28,18 +28,46 @@ vi.mock("@/hooks/use-admin-tenants", () => ({
 vi.mock("@/hooks/use-tenants", () => ({
   useTenants: () => ({ tenants: [], loading: false, refetch: vi.fn() }),
 }))
-// Puck is not exercised in jsdom: the stub shows the preset blocks and the offered components.
-vi.mock("@puckeditor/core", () => ({
-  Puck: ({ data, config }: { data: { content: { type: string }[] }; config: { categories: { allowed: { components: string[] } } } }) => (
-    <div data-testid="puck">
-      {data.content.map((b) => b.type).join(",")}|{config.categories.allowed.components.join(",")}
-    </div>
-  ),
-}))
+// Puck is not exercised in jsdom: the stub shows the preset blocks and our block picker (the drawer override).
+vi.mock("@puckeditor/core", () => {
+  let config: unknown = null
+  const Drawer = ({ children }: { children: React.ReactNode }) => <>{children}</>
+  Drawer.Item = ({ children, name }: { children?: (p: { name: string; children: null }) => React.ReactNode; name: string }) => (
+    <>{children ? children({ name, children: null }) : name}</>
+  )
+  return {
+    Drawer,
+    usePuck: () => ({ config, appState: { ui: {}, data: { content: [] } }, dispatch: () => {}, resolveDataBySelector: () => {} }),
+    Puck: ({ data, config: c, overrides }: { data: { content: { type: string }[] }; config: unknown; overrides: { drawer: React.FC } }) => {
+      config = c
+      const Picker = overrides.drawer
+      return (
+        <div data-testid="puck">
+          <span data-testid="puck-blocks">{data.content.map((b) => b.type).join(",")}</span>
+          <Picker />
+        </div>
+      )
+    },
+  }
+})
+const offered = () =>
+  within(screen.getByTestId("block-picker"))
+    .getAllByRole("button", { name: /^Add / })
+    .map((b) => b.getAttribute("aria-label"))
 
 import App from "@/App"
-import { presetPathError, templateTokensCss, toColorInput, tokenError, tokenErrors } from "@/lib/template-tokens"
+import {
+  presetPathError,
+  templateTokensCss,
+  toColorInput,
+  tokenError,
+  tokenErrors,
+  TOKENS,
+  type Tokens,
+} from "@/lib/template-tokens"
+import tokensCssFixture from "../../../api/tests/fixtures/template_tokens_css.json"
 import { describeTemplatePath, emptyDraft } from "@/editor/template-data"
+import { templateCssUrl } from "@/lib/api-client"
 
 const HEAD = {
   slug: "bold",
@@ -115,9 +143,16 @@ describe("token validation (mirrors base_layout TEMPLATE_TOKENS)", () => {
     expect(tokenError("primary", "red")).toMatch(/hex/)
     expect(tokenError("primary", "#12")).toMatch(/hex/)
     expect(tokenError("text", "#123456789")).toMatch(/hex/)
-    expect(tokenError("body_font", "Georgia, 'Times New Roman', serif")).toBeNull()
+    // Schema-2 font tokens (ADR-0004 §1.5, T-47): catalogue keys with the right role.
+    expect(tokenError("body_font", "system-sans")).toBeNull()
+    expect(tokenError("heading_font", "playfair-display")).toBeNull()
+    expect(tokenError("heading_font", "oswald")).toBeNull()
+    expect(tokenError("body_font", "oswald")).toMatch(/heading-only/)
+    expect(tokenError("body_font", "Georgia, 'Times New Roman', serif")).toMatch(/from the list/)
     expect(tokenError("body_font", 'Georgia; } body { color: red')).not.toBeNull()
     expect(tokenError("heading_font", "x".repeat(101))).not.toBeNull()
+    expect(tokenError("accent", "#0d9488")).toBeNull()
+    expect(tokenError("accent", "teal")).toMatch(/hex/)
     expect(tokenError("radius", "8px")).toBeNull()
     expect(tokenError("spacing", "1.25rem")).toBeNull()
     expect(tokenError("radius", "100px")).not.toBeNull()
@@ -127,12 +162,36 @@ describe("token validation (mirrors base_layout TEMPLATE_TOKENS)", () => {
     expect(Object.keys(tokenErrors({ primary: "nope", radius: "8px" }))).toEqual(["primary"])
   })
 
-  it("emits the same CSS as template_tokens_css and skips invalid values", () => {
+  it("emits template_tokens_css for colours and lengths and resolves catalogue font tokens", () => {
     expect(templateTokensCss({})).toBe("")
-    expect(templateTokensCss({ primary: "#f00", radius: "8px", body_font: "Georgia, serif", bg: "bad" })).toBe(
-      "\n/* Template tokens (ADR-0003 §5) */\n:root {\n  --template-primary: #f00;\n  --template-body-font: Georgia, serif;\n" +
-        "  --template-radius: 8px;\n}\nbody { font-family: var(--brand-font, var(--template-body-font)); }\n"
+    expect(templateTokensCss({ primary: "#f00", radius: "8px", accent: "#0f0", body_font: "Georgia, serif", bg: "bad" })).toBe(
+      "\n/* Template tokens (ADR-0003 §5) */\n:root {\n  --template-primary: #f00;\n" +
+        "  --template-radius: 8px;\n  --template-accent: #0f0;\n}\n"
     )
+    const css = templateTokensCss({ heading_font: "lora", body_font: "system-sans" })
+    expect(css).toContain(':root{--template-heading-font:"Lora", Georgia')
+    expect(css).toContain(";--template-body-font:system-ui, -apple-system")
+    expect(css).toContain('@font-face{font-family:"Lora"')
+    expect(css).not.toContain("System sans")
+  })
+
+  it("matches template_tokens_css and the TEMPLATE_TOKENS order on the shared fixture (T-60b)", () => {
+    expect(TOKENS.map((t) => t.key)).toEqual(tokensCssFixture.keys)
+    for (const c of tokensCssFixture.cases) expect(templateTokensCss(c.tokens as Tokens), c.name).toBe(c.css)
+  })
+
+  it("validates the T-60b muted and on_primary colour tokens", () => {
+    expect(tokenError("muted", "#4b5563")).toBeNull()
+    expect(tokenError("on_primary", "#0e1117")).toBeNull()
+    expect(tokenError("muted", "grey")).toMatch(/hex/)
+    expect(tokenError("on_primary", "#fff;}")).toMatch(/hex/)
+  })
+
+  it("asks the canvas CSS endpoint for the pinned version's tokens above V0001", () => {
+    expect(templateCssUrl("musician-band")).toMatch(/\/api\/templates\/musician-band\/css$/)
+    expect(templateCssUrl("musician-band", 1)).toMatch(/\/css$/)
+    expect(templateCssUrl("musician-band", null)).toMatch(/\/css$/)
+    expect(templateCssUrl("musician-band", 2)).toMatch(/\/css\?version=2$/)
   })
 
   it("normalizes colours for the native colour input and validates preset paths", () => {
@@ -255,9 +314,11 @@ describe("template editor", () => {
   it("edits presets with the shared Puck config limited to allowed blocks (flag on)", async () => {
     vi.stubEnv("VITE_ENABLE_BLOCK_EDITOR", "true")
     renderAt("/admin/templates/bold/edit")
-    expect((await screen.findByTestId("puck")).textContent).toBe("Hero|Hero,RichText")
+    expect((await screen.findByTestId("puck-blocks")).textContent).toBe("Hero")
+    expect(offered()).toEqual(["Add Hero block", "Add Text block"])
     fireEvent.click(screen.getByRole("tab", { name: "About" }))
-    expect((await screen.findByTestId("puck")).textContent).toBe("|Hero,RichText")
+    expect((await screen.findByTestId("puck-blocks")).textContent).toBe("")
+    expect(offered()).toEqual(["Add Hero block", "Add Text block"])
   })
 
   it("hides the preset editor when the block editor flag is off", async () => {
@@ -265,5 +326,59 @@ describe("template editor", () => {
     expect(await screen.findByText(/turned off here/)).toBeTruthy()
     expect(screen.queryByTestId("puck")).toBeNull()
     expect(screen.queryByRole("button", { name: /Add page/ })).toBeNull()
+  })
+})
+
+/** The editor's own "← Templates" link (the sidebar and breadcrumb have one too). */
+const backLink = () => within(screen.getByRole("heading", { level: 1, name: "Bold" }).closest("header")!).getByRole("link", { name: "Templates" })
+
+describe("template editor layout and leave guard (T-58)", () => {
+  it("below the dock breakpoint the side panels are drawers: closed on load, Escape closes, focus returns", async () => {
+    renderAt("/admin/templates/bold/edit")
+    const toggle = await screen.findByRole("button", { name: "Show details and theme panel" })
+    expect(toggle.getAttribute("aria-expanded")).toBe("false")
+    const panel = document.getElementById("tpl-panel-left")!
+    expect(panel.dataset.mode).toBe("drawer")
+    expect(panel.dataset.state).toBe("closed")
+
+    fireEvent.click(toggle)
+    expect(panel.dataset.state).toBe("open")
+    await waitFor(() => expect(document.activeElement).toBe(panel))
+    // Opening the other drawer closes this one.
+    fireEvent.click(screen.getByRole("button", { name: "Show versions and blocks panel" }))
+    expect(panel.dataset.state).toBe("closed")
+    expect(document.getElementById("tpl-panel-right")!.dataset.state).toBe("open")
+    fireEvent.click(screen.getByRole("button", { name: "Show details and theme panel" }))
+
+    fireEvent.keyDown(screen.getByLabelText("Primary"), { key: "Escape" })
+    expect(panel.dataset.state).toBe("closed")
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Show details and theme panel" }))
+  })
+
+  it("asks before leaving with an unsaved draft and stays on cancel", async () => {
+    renderAt("/admin/templates/bold/edit")
+    fireEvent.change(await screen.findByLabelText("Footer text"), { target: { value: "changed" } })
+    fireEvent.click(backLink())
+    const dialog = await screen.findByRole("alertdialog")
+    expect(within(dialog).getByText("Leave without saving?")).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep editing" }))
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    expect(window.location.pathname).toBe("/admin/templates/bold/edit")
+  })
+
+  it("asks before leaving with unsaved details too, and leaves on confirm", async () => {
+    renderAt("/admin/templates/bold/edit")
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Bolder" } })
+    fireEvent.click(backLink())
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Leave without saving" }))
+    await waitFor(() => expect(window.location.pathname).toBe("/admin/templates"))
+  })
+
+  it("leaves without asking when nothing changed", async () => {
+    renderAt("/admin/templates/bold/edit")
+    await screen.findByLabelText("Footer text")
+    fireEvent.click(backLink())
+    await waitFor(() => expect(window.location.pathname).toBe("/admin/templates"))
+    expect(screen.queryByRole("alertdialog")).toBeNull()
   })
 })

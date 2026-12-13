@@ -9,6 +9,7 @@ the admin/tenant CRUD unification, host-mapping hygiene, /api/admin/edge-kvs and
 sanitized 500 boundary (Bug #8).
 """
 
+import base64
 import json
 import time
 
@@ -45,7 +46,7 @@ def api(dynamodb_table, rsa_key, monkeypatch):
     monkeypatch.delenv("SITE_HOSTS_KVS_ARN", raising=False)
 
     removed: list[str] = []
-    monkeypatch.setattr(site_storage, "delete_host_mapping", removed.append)
+    monkeypatch.setattr(site_storage, "delete_host_mapping", lambda h: removed.append(h) or True)
     storage = site_storage.InMemorySiteStorage()
     monkeypatch.setattr(site_storage, "default_storage", lambda: storage)
 
@@ -66,9 +67,18 @@ def cognito(key, sub, groups=None):
 
 
 def tuser(username="ed", role="member", tenant="acme"):
+    """Mint a site token; also create the TUSER row (if absent) since tokens are re-checked (SEC-04)."""
     now = int(time.time())
+    try:
+        boto3.resource("dynamodb", region_name="us-east-1").Table("9host-main").put_item(
+            Item={"pk": f"TENANT#{tenant}", "sk": f"TUSER#{username}", "username": username, "role": role},
+            ConditionExpression="attribute_not_exists(pk)",
+        )
+    except boto3.client("dynamodb", region_name="us-east-1").exceptions.ConditionalCheckFailedException:
+        pass
     return jwt.encode(
-        {"username": username, "tenant_slug": tenant, "role": role, "user_type": "tenant_user", "exp": now + 3600},
+        {"username": username, "tenant_slug": tenant, "role": role, "user_type": "tenant_user",
+         "iat": now, "exp": now + 3600},
         JWT_SECRET, algorithm="HS256",
     )
 
@@ -316,9 +326,11 @@ def test_media_storage_accounting_floor_at_zero(api):
     tok = owner(api)
     site_id = create_site(api)
     s3 = boto3.client("s3", region_name="us-east-1")
-    s3.put_object(Bucket="9host-media", Key=f"acme/{site_id}/big.jpg", Body=b"x" * 500)
-    code, body = call("POST", f"/api/tenant/sites/{site_id}/media", tok, body={"s3_key": f"acme/{site_id}/big.jpg"})
-    assert code == 201 and _storage(api) == 500
+    code, up = call("POST", f"/api/tenant/sites/{site_id}/upload-url", tok, body={"content_length": 500, "filename": "big.jpg"})
+    assert code == 200 and _storage(api) == 500  # reserved at issuance (SEC-09)
+    s3.put_object(Bucket="9host-media", Key=up["key"], Body=b"x" * 500)
+    code, body = call("POST", f"/api/tenant/sites/{site_id}/media", tok, body={"s3_key": up["key"]})
+    assert code == 201 and _storage(api) == 500  # not counted twice
     media_id = body["media"]["id"]
 
     api.table.update_item(
@@ -328,6 +340,25 @@ def test_media_storage_accounting_floor_at_zero(api):
     assert call("DELETE", f"/api/tenant/sites/{site_id}/media/{media_id}", tok) == (204, None)
     assert _storage(api) == 0
     assert "Contents" not in s3.list_objects_v2(Bucket="9host-media")
+
+
+def test_upload_url_enforces_storage_quota(api):
+    """SEC-09: claimed bytes are reserved against the tier quota; the POST is capped at the claim."""
+    from tier_config import storage_quota_bytes
+
+    tok = owner(api)
+    site_id = create_site(api)
+    tier = api.table.get_item(Key={"pk": "TENANT#acme", "sk": "TENANT"})["Item"].get("tier", "FREE")
+    quota = storage_quota_bytes(tier)
+    api.table.update_item(Key={"pk": "TENANT#acme", "sk": "TENANT"}, UpdateExpression="SET storage_used_bytes = :v",
+                          ExpressionAttributeValues={":v": quota - 1000})
+    code, up = call("POST", f"/api/tenant/sites/{site_id}/upload-url", tok, body={"content_length": 1000, "filename": "a.png"})
+    assert code == 200 and _storage(api) == quota
+    policy = json.loads(base64.b64decode(up["fields"]["policy"]))
+    assert ["content-length-range", 0, 1000] in policy["conditions"]
+    code, body = call("POST", f"/api/tenant/sites/{site_id}/upload-url", tok, body={"content_length": 1, "filename": "b.png"})
+    assert code == 413 and "quota" in body["error"]
+    assert _storage(api) == quota
 
 
 def test_media_rejects_foreign_s3_key(api):
@@ -564,7 +595,7 @@ def test_tuser_member_forbidden_on_manager_routes(api, monkeypatch, method, path
 
 def test_tuser_manager_passes_role_gate(api):
     code, body = call("PATCH", "/api/tenant", tuser(role="manager"), body={"module_overrides": {"branding": True}})
-    assert code == 200 and body["module_overrides"] == {"branding": True}
+    assert code == 200 and body["resolved_features"]["branding"] is True  # tier default; nothing stored (SEC-07)
     code, body = call("PUT", "/api/tenant", tuser(role="manager"), body={"owner_sub": "owner-1"})
     assert code == 403 and "Cognito" in body["error"]  # ownership transfer stays Cognito-owner only
 
@@ -712,3 +743,291 @@ def test_tenant_create_rejects_reserved_slug(api, slug):
     code, body = call("POST", "/api/admin/tenants", superadmin(api), tenant=None, body={"slug": slug})
     assert code == 400 and body["code"] == "slug_reserved", body
     assert api.table.get_item(Key={"pk": f"TENANT#{slug}", "sk": "TENANT"}).get("Item") is None
+
+
+# ---------------------------------------------------------------------------
+# SEC-04: TUSER site tokens are revoked by delete / demote / reset / tenant re-create
+# ---------------------------------------------------------------------------
+
+
+def _site_login(username, password, site="acme"):
+    return call("POST", "/api/auth/site-login", body={"username": username, "password": password, "site": site},
+                tenant=None)
+
+
+def test_sec04_old_tuser_token_revoked_by_demote_reset_and_delete(api):
+    assert call("POST", "/api/tenant/tusers", owner(api),
+                body={"username": "mgr", "password": "password1", "role": "manager"})[0] == 201
+    tok = _site_login("mgr", "password1")[1]["token"]
+    assert call("GET", "/api/tenant/tusers", tok)[0] == 200
+    # demote only: old token now carries the row's role (member), not the token's
+    assert call("PUT", "/api/tenant/tusers/mgr", owner(api), body={"role": "member"})[0] == 200
+    assert call("GET", "/api/tenant/tusers", tok)[0] == 403
+    # password reset: every session minted before it dies
+    assert call("PUT", "/api/tenant/tusers/mgr", owner(api), body={"role": "manager", "password": "newpassword9"})[0] == 200
+    assert call("GET", "/api/tenant/sites", tok)[0] == 403
+    fresh = _site_login("mgr", "newpassword9")[1]["token"]
+    assert call("GET", "/api/tenant/tusers", fresh)[0] == 200
+    # delete: no backdoor via the old token
+    assert call("DELETE", "/api/tenant/tusers/mgr", owner(api))[0] == 204
+    assert call("POST", "/api/tenant/tusers", fresh,
+                body={"username": "backdoor", "password": "backdoor1", "role": "manager"})[0] == 403
+
+
+def test_sec04_old_tuser_token_dead_in_recreated_tenant(api):
+    assert call("POST", "/api/tenant/tusers", owner(api),
+                body={"username": "oldmgr", "password": "password1", "role": "manager"})[0] == 201
+    tok = _site_login("oldmgr", "password1")[1]["token"]
+    assert call("DELETE", "/api/admin/tenants/acme", superadmin(api), tenant=None)[0] == 204
+    newowner = cognito(api.key, "new-owner")
+    assert call("POST", "/api/tenants", newowner, tenant=None, body={"slug": "acme"})[0] == 201
+    assert call("GET", "/api/tenant/sites", tok)[0] == 403
+    # even if the new owner happens to create a TUSER with the same name, the old token stays dead
+    assert call("POST", "/api/tenant/tusers", newowner,
+                body={"username": "oldmgr", "password": "different1", "role": "manager"})[0] == 201
+    assert call("GET", "/api/tenant/sites", tok)[0] == 403
+
+
+# ---------------------------------------------------------------------------
+# SEC-07 / SEC-08: tier gating survives downgrades; media gallery page is PRO-only
+# ---------------------------------------------------------------------------
+
+
+def _tenant_row(api):
+    return api.table.get_item(Key={"pk": "TENANT#acme", "sk": "TENANT"})["Item"]
+
+
+def test_sec07_self_enabled_features_do_not_survive_downgrade(api):
+    tok = owner(api)  # acme is PRO
+    code, _ = call("PATCH", "/api/tenant", tok, body={"module_overrides": {
+        "custom_domains": True, "advanced_analytics": True, "media_gallery": True}})
+    assert code == 200
+    assert not any(_tenant_row(api).get("module_overrides", {}).values())  # no stored self-grants
+    assert call("PATCH", "/api/admin/tenants/acme", superadmin(api), body={"tier": "FREE"})[0] == 200
+    assert call("GET", "/api/tenant/analytics", tok)[0] == 403
+    assert call("GET", "/api/tenant/domains", tok)[0] == 403
+    feats = call("GET", "/api/tenant", tok)[1]["resolved_features"]
+    assert (feats["custom_domains"], feats["advanced_analytics"], feats["media_gallery"]) == (False, False, False)
+
+
+def test_sec07_tenant_can_disable_and_keeps_superadmin_grant(api):
+    api.table.update_item(Key={"pk": "TENANT#acme", "sk": "TENANT"},
+                          UpdateExpression="SET tier = :t, module_overrides = :mo",
+                          ExpressionAttributeValues={":t": "FREE", ":mo": {"advanced_analytics": True}})
+    tok = owner(api)
+    # unrelated toggles keep the superadmin grant; re-sending True for it is fine
+    assert call("PATCH", "/api/tenant", tok, body={"module_overrides": {
+        "branding": False, "advanced_analytics": True}})[0] == 200
+    assert _tenant_row(api)["module_overrides"] == {"advanced_analytics": True, "branding": False}
+    assert call("GET", "/api/tenant/analytics", tok)[0] == 200
+    assert call("PATCH", "/api/tenant", tok, body={"module_overrides": {"custom_domains": True}})[0] == 403
+
+
+def test_sec08_free_tier_publishes_no_gallery_page(api):
+    import publish_handler as ph
+    from site_compiler import compile_site
+    from tenant_store import DynamoDBTenantStore as Store
+
+    api.table.update_item(Key={"pk": "TENANT#acme", "sk": "TENANT"},
+                          UpdateExpression="SET tier = :t", ExpressionAttributeValues={":t": "FREE"})
+    site_id = create_site(api, owner(api))
+    store = Store(api.table)
+    store.put_content("acme", site_id, "MEDIA", {"s3_key": f"acme/{site_id}/a.png", "caption": "c"})
+    feats = ph._resolve_features(_tenant_row(api))
+    snap = ph._build_snapshot(api.table, "acme", site_id, store.get_site("acme", site_id), {"slug": "basic"},
+                              "/media/", feats, published_only=True, generated_at="2026-11-15T00:00:00Z")
+    files = compile_site(snap, mode="live").files
+    assert len(snap.media) == 1 and "gallery/index.html" not in files
+    feats["media_gallery"] = True
+    snap = ph._build_snapshot(api.table, "acme", site_id, store.get_site("acme", site_id), {"slug": "basic"},
+                              "/media/", feats, published_only=True, generated_at="2026-11-15T00:00:00Z")
+    assert "gallery/index.html" in compile_site(snap, mode="live").files
+
+
+# ---------------------------------------------------------------------------
+# SEC-06 / SEC-16 / SEC-31: site-login lockout, miss-path timing, bcrypt length cap
+# ---------------------------------------------------------------------------
+
+
+def test_sec06_site_login_locks_after_repeated_failures_and_reset_unlocks(api):
+    assert call("POST", "/api/tenant/tusers", owner(api),
+                body={"username": "victim", "password": "aaaaaaaa", "role": "member"})[0] == 201
+    codes = [_site_login("victim", f"wrong{i:04d}")[0] for i in range(5)]
+    assert codes == [401] * 5
+    assert _site_login("victim", "aaaaaaaa")[0] == 429  # locked even with the right password
+    assert call("PUT", "/api/tenant/tusers/victim", owner(api), body={"password": "bbbbbbbb"})[0] == 200
+    assert _site_login("victim", "bbbbbbbb")[0] == 200
+
+
+def test_sec06_success_resets_failure_count(api):
+    assert call("POST", "/api/tenant/tusers", owner(api),
+                body={"username": "u1", "password": "aaaaaaaa", "role": "member"})[0] == 201
+    for _ in range(4):
+        assert _site_login("u1", "nope-nope")[0] == 401
+    assert _site_login("u1", "aaaaaaaa")[0] == 200
+    for _ in range(4):
+        assert _site_login("u1", "nope-nope")[0] == 401
+    assert _site_login("u1", "aaaaaaaa")[0] == 200
+
+
+def test_sec16_unknown_user_still_runs_bcrypt(api, monkeypatch):
+    import bcrypt as _bcrypt
+    import site_auth_handler
+
+    seen = []
+    real = _bcrypt.checkpw
+    monkeypatch.setattr(site_auth_handler.bcrypt, "checkpw", lambda p, h: seen.append(h) or real(p, h))
+    assert _site_login("ghost", "whatever1")[0] == 401
+    assert _site_login("ghost", "whatever1", site="no-such-tenant")[0] == 401
+    assert seen == [site_auth_handler._DUMMY_HASH.encode()] * 2
+
+
+def test_sec31_password_over_72_bytes_rejected(api):
+    code, _ = call("POST", "/api/tenant/tusers", owner(api),
+                   body={"username": "long", "password": "x" * 73, "role": "member"})
+    assert code == 400
+
+
+# ---------------------------------------------------------------------------
+# SEC-11 / SEC-15: creation caps, conditional tenant create, ClouDNS only on slug change
+# ---------------------------------------------------------------------------
+
+
+def test_site_cap_per_tier(api):
+    from tier_config import max_sites
+
+    api.table.update_item(Key={"pk": "TENANT#acme", "sk": "TENANT"}, UpdateExpression="SET tier = :t",
+                          ExpressionAttributeValues={":t": "FREE"})
+    for i in range(max_sites("FREE")):
+        create_site(api, slug=f"cap{i}")
+    code, body = call("POST", "/api/tenant/sites", owner(api), body={"name": "One more", "slug": "capx"})
+    assert code == 403 and body["upgrade_required"] is True
+
+
+def test_tenant_cap_per_user(api):
+    from tenants_handler import MAX_TENANTS_PER_USER
+
+    tok = cognito(api.key, "serial-founder")
+    for i in range(MAX_TENANTS_PER_USER):
+        assert call("POST", "/api/tenants", tok, tenant=None, body={"slug": f"serial{i}"})[0] == 201
+    code, body = call("POST", "/api/tenants", tok, tenant=None, body={"slug": "serialx"})
+    assert code == 403 and "at most" in body["error"]
+
+
+def test_tenant_create_race_loses_cleanly(api, monkeypatch):
+    """SEC-15: a racer that passed the existence check can't overwrite the winner's tenant row."""
+    import tenants_handler
+
+    assert call("POST", "/api/tenants", cognito(api.key, "winner"), tenant=None, body={"slug": "raced"})[0] == 201
+    # Simulate the race: the pre-check looks at a row that doesn't exist.
+    monkeypatch.setattr(tenants_handler, "get_tenant_item", lambda slug: {"pk": "TENANT#nobody-zz", "sk": "TENANT"})
+    code, _ = call("POST", "/api/tenants", cognito(api.key, "loser"), tenant=None, body={"slug": "raced"})
+    assert code == 409
+    assert api.table.get_item(Key={"pk": "TENANT#raced", "sk": "TENANT"})["Item"]["owner_sub"] == "winner"
+    assert "Item" not in api.table.get_item(Key={"pk": "TENANT#raced", "sk": "USER#loser#PROFILE"})
+
+
+def test_site_update_calls_cloudns_only_on_slug_change(api, monkeypatch):
+    import sites_handler
+
+    calls = []
+    monkeypatch.setattr(sites_handler, "add_site_cname", lambda slug: calls.append(slug))
+    site_id = create_site(api, slug="dnsy")
+    calls.clear()
+    assert call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"name": "Renamed"})[0] == 200
+    assert calls == []
+    assert call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"slug": "dnsy2"})[0] == 200
+    assert calls == ["dnsy2"]
+
+
+def test_site_delete_removes_its_media_only(api):
+    """SEC-28: uploads under {tenant}/{site}/ in 9host-media go with the site."""
+    s3 = boto3.client("s3", region_name="us-east-1")
+    gone, kept = create_site(api, slug="gone"), create_site(api, slug="kept")
+    s3.put_object(Bucket="9host-media", Key=f"acme/{gone}/a.png", Body=b"x")
+    s3.put_object(Bucket="9host-media", Key=f"acme/{kept}/b.png", Body=b"x")
+    assert call("DELETE", f"/api/tenant/sites/{gone}", owner(api))[0] == 204
+    keys = [o["Key"] for o in s3.list_objects_v2(Bucket="9host-media").get("Contents", [])]
+    assert keys == [f"acme/{kept}/b.png"]
+
+
+# ---------------------------------------------------------------------------
+# T-41: site style (ADR-0004 §1.1, §1.4, §7)
+# ---------------------------------------------------------------------------
+
+
+def test_site_style_put_get_normalizes_and_lists_omit_it(api):
+    site_id = create_site(api, slug="styled")
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"style": {
+        "primary": "#ABC", "bg": "#FFFFFF", "body_font": "inter", "radius": "default", "button": "pill", "accent": ""}})
+    assert code == 200, body
+    assert body["site"]["style"] == {"primary": "#aabbcc", "bg": "#ffffff", "body_font": "inter", "button": "pill"}
+    code, body = call("GET", f"/api/tenant/sites/{site_id}", owner(api))
+    assert body["site"]["style"]["primary"] == "#aabbcc"
+    code, body = call("GET", "/api/tenant/sites", owner(api))
+    assert all("style" not in s for s in body["sites"])
+    # PUT replaces the whole object; {} is valid; null removes the attribute.
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"style": {"radius": "lg"}})
+    assert body["site"]["style"] == {"radius": "lg"}
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"style": {}})
+    assert body["site"]["style"] == {}
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"style": None})
+    assert code == 200 and "style" not in body["site"]
+    assert "style" not in api.table.get_item(Key={"pk": "TENANT#acme", "sk": f"SITE_META#{site_id}"})["Item"]
+    # A PUT without `style` leaves it alone.
+    call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"style": {"spacing": "compact"}})
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"name": "Renamed"})
+    assert body["site"]["style"] == {"spacing": "compact"}
+
+
+@pytest.mark.parametrize("style,path", [
+    ({"primary": "#12"}, "style.primary"),
+    ({"primary": "url(x)"}, "style.primary"),
+    ({"bg": "#fff;}"}, "style.bg"),
+    ({"text": "</style>"}, "style.text"),
+    ({"accent": "expression(1)"}, "style.accent"),
+    ({"body_font": "x" * 100}, "style.body_font"),
+    ({"body_font": "caveat"}, "style.body_font"),
+    ({"radius": "huge"}, "style.radius"),
+    ({"colour": "#fff"}, "style.colour"),
+    ("blue", "style"),
+])
+def test_site_style_rejects_invalid_with_path(api, style, path):
+    site_id = create_site(api, slug="bad-style")
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"style": style, "name": "Nope"})
+    assert code == 400 and body["path"] == path, body
+    row = api.table.get_item(Key={"pk": "TENANT#acme", "sk": f"SITE_META#{site_id}"})["Item"]
+    assert "style" not in row and row["name"] == "Band"  # nothing written
+
+
+def test_site_style_write_strips_legacy_branding_and_refuses_legacy_colours(api):
+    site_id = create_site(api, slug="brandy")
+    call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"branding": {
+        "logo_s3_key": "acme/x/logo.png", "primary_color": "#ff0000", "font_family": "Arial"}})
+    api.table.update_item(Key={"pk": "TENANT#acme", "sk": f"SITE_META#{site_id}"},  # older data
+                          UpdateExpression="SET branding.text_color = :t", ExpressionAttributeValues={":t": "#000"})
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"style": {"primary": "#123456"}})
+    assert code == 200 and body["site"]["branding"] == {"logo_s3_key": "acme/x/logo.png"}
+    # Legacy colour/font on a styled site: 400 with the field path.
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"branding": {"primary_color": "#ff0000"}})
+    assert code == 400 and body == {"error": "This site uses Site style; edit colours and fonts there.",
+                                    "path": "branding.primary_color"}
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"branding": {"font_family": "Lato"}})
+    assert code == 400 and body["path"] == "branding.font_family"
+    # A logo-only save (the card omits empty values) keeps working.
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api),
+                      body={"branding": {"logo_s3_key": "acme/x/new.png", "primary_color": ""}})
+    assert code == 200 and body["site"]["branding"] == {"logo_s3_key": "acme/x/new.png"}
+
+
+def test_site_style_and_legacy_colour_in_one_put_fails(api):
+    site_id = create_site(api, slug="both")
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api),
+                      body={"style": {"primary": "#123456"}, "branding": {"primary_color": "#ff0000"}})
+    assert code == 400 and body["path"] == "branding.primary_color"
+    assert "style" not in api.table.get_item(Key={"pk": "TENANT#acme", "sk": f"SITE_META#{site_id}"})["Item"]
+    # Removing style returns the site to legacy branding: the legacy writer works again.
+    call("PUT", f"/api/tenant/sites/{site_id}", owner(api), body={"style": {}})
+    code, body = call("PUT", f"/api/tenant/sites/{site_id}", owner(api),
+                      body={"style": None, "branding": {"primary_color": "#ff0000"}})
+    assert code == 200 and body["site"]["branding"] == {"primary_color": "#ff0000"}

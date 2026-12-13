@@ -1,0 +1,60 @@
+{
+  "id": "contact-email-social",
+  "name": "Email and social links",
+  "category": "contact",
+  "tags": [
+    "email",
+    "social",
+    "follow",
+    "contact"
+  ],
+  "description": "A simple prompt to email you, and links to your social profiles.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "CallToAction",
+        "props": {
+          "id": "contact-email-social-1",
+          "heading": "Say hello",
+          "text": "The quickest way to reach us is email. We reply within one working day.",
+          "button": {
+            "label": "hello@example.com",
+            "link": {
+              "kind": "external",
+              "url": "mailto:hello@example.com"
+            }
+          },
+          "tone": "plain"
+        }
+      },
+      {
+        "type": "SocialLinks",
+        "props": {
+          "id": "contact-email-social-2",
+          "links": [
+            {
+              "network": "instagram",
+              "url": "https://www.instagram.com/"
+            },
+            {
+              "network": "facebook",
+              "url": "https://www.facebook.com/"
+            },
+            {
+              "network": "linkedin",
+              "url": "https://www.linkedin.com/"
+            }
+          ],
+          "style": "icons_labels",
+          "section": {
+            "align": "center"
+          }
+        }
+      }
+    ]
+  }
+}

@@ -2,6 +2,8 @@
 
 For a fresh Commander agent. Read this file, `AGENTS.md`, `CLAUDE.md` and `GLOSSARY.md` first. `docs/UNATTENDED_ORCHESTRATION.md` §6–§7 hold the history and the full ticket specs for `T-13`–`T-19`. This file overrides them where they conflict.
 
+> **Releasing `develop` to `main` (PR #74, Dec 2026): §11.** It has the owner's pre-checks, the required bundle backup, what the merge does, the rollback rules (never revert `main`) and the infra approval table.
+
 ---
 
 ## 1. Current state (verified 2026-11-12)
@@ -343,7 +345,7 @@ Read first: `AGENTS.md`, `CLAUDE.md`, `GLOSSARY.md`, this file §1, §2 and §9 
   - draft mode: every HTML file changes, because draft inlines the CSS into each page. That is expected, not a regression.
   - Anything else in the live diff is a bug: stop.
 - A `_home` page doc replaces `index.html` only on blocks sites, and only when it exists. No site has one yet.
-- Templates: all 5 are at `V0001` with empty tokens, so the `--template-*` CSS is empty. `republish_all_sites.py` does not load pinned tokens (`T-38`).
+- Templates: all 5 are at `V0001` with empty tokens, so the `--template-*` CSS is empty. From `T-47`, the seed adds each template's design tokens as an unpublished `V0002`; V0001-pinned sites are unaffected. `republish_all_sites.py` loads pinned tokens, header/footer and site style through `_compile_inputs`, and its dry run compiles every site without writing.
 - In this environment the session's permission check blocked an ad-hoc boto3 read of `9host-main`. `aws dynamodb create-backup` / `describe-backup` were allowed. Do DynamoDB reads and writes through repo scripts. If a step is blocked, ask the owner to run it with `! <command>` instead of working around it.
 - `jinks` sites are not visible on stage in the owner's superadmin session without impersonation, and agents must never start impersonation. Visual checks of the tenant page editor are the owner's.
 - Last backup: `arn:aws:dynamodb:us-east-1:452644920012:table/9host-main/backup/01794699789463-25f6dd1c` (pre-T-32a). Take a new one; don't reuse it.
@@ -390,3 +392,228 @@ Done; owner approved steps 5 and 7. Every push green in develop CI and all 8 smo
 | 8 | New sites get `editor="blocks"`. Fix found during rollout: a rich-text page save (prod `app`, flag off) kept the stale `doc`, which wins on blocks sites; a body-only PUT now re-wraps `legacy_doc(body)`. | `96ed354` |
 
 Notes: scripts need `AWS_DEFAULT_REGION=us-east-1` (`AWS_REGION` alone raises `NoRegionError` with this botocore). New follow-up: `T-39` (drop dual-write/legacy branch; bulk-set `editor` on old sites). Rollback per site: `editor=richtext`, republish, invalidate.
+
+## 11. Release `develop` (SEC-03…31 + T-40–T-62) to production
+
+**Owner-run. Agents never merge to `main` and never run these steps.** Written 12 Dec 2026 against `develop` `68c49f0` and `main` `9e4b270`. The release PR is **EchoNin9/9host#74** (`develop` → `main`).
+
+### 11.0 What this release actually changes
+
+`dev.yml` and `main.yml` apply **the same OpenTofu state, the same `9host-api` Lambda and the same `9host-main` table**. Everything on `develop` except the admin bundle is therefore **already live in production**: the API, the site compiler, the edge functions, the security headers and CSP, and the template versions. Merging #74 changes one thing that users see: **the admin app at app.echo9.net** gets the new bundle (`frontend/dist/`, including `/fonts/`). The Lambda is re-applied with the same code (a `source_code_hash`-only change).
+
+What is in the range (`git log --first-parent origin/main..origin/develop`; ticket status and merge hashes in `TASKS.md`):
+- the November security fixes SEC-03…SEC-31 (direct commits, 15–19 Nov), several with infra;
+- the T-40–T-62 site builder (PRs #23–#55), T-59/T-59a/T-59b, T-60 and T-60a–h (#56–#65, #73);
+- the CSP rollout PR-0 to PR-C (#66–#71). The prod app stays **Report-Only** until PR-D (#72), which merges only after this release and the JIN-148 gate.
+
+Already changed for published sites when these merged to `develop` (not at release): SEC-08 gallery page PRO-only (on each site's next publish), SEC-12 cross-tenant `/site/…` and `/media/…` paths return 404, SEC-19 legacy RichText sanitized on save, SEC-26 security headers with enforcing CSP on sites, `/preview` and landing.
+
+### 11.1 Pre-checks (all must pass; stop on any failure)
+
+Run every step from the repo root of a checkout, in one terminal. Set `RELEASE_HEAD` to the full hash the final report on JIN-37 recommends (`68c49f0` plus docs-only merges):
+```bash
+RELEASE_HEAD=<full hash from the JIN-37 report>
+```
+
+1. **#74's head is the recommended hash.** #74 follows the `develop` branch, not a commit:
+   ```bash
+   gh pr view 74 --repo EchoNin9/9host --json headRefOid --jq .headRefOid   # must equal $RELEASE_HEAD
+   git fetch origin && git diff --stat 68c49f0.."$RELEASE_HEAD"               # only *.md files (or empty)
+   ```
+   Until you decide, only markdown-only PRs may merge to `develop`; anything else moves #74 and deploys to the shared stack.
+2. **The four suites pass on `RELEASE_HEAD`.** In a clean checkout, create `.venv` first (steps 5–7 use it too); skip that line if `.venv` already exists:
+   ```bash
+   git switch --detach "$RELEASE_HEAD"
+   test -x .venv/bin/python || { python3.12 -m venv .venv && .venv/bin/pip install -q -r api/requirements-dev.txt; }
+   cd api && ../.venv/bin/pytest -q && cd ..
+   npm --prefix frontend ci && npm --prefix frontend test -- --run
+   npm --prefix frontend run build
+   node --test infra/tests/*.test.mjs
+   ```
+   "CI green" for this release means: these four pass, `git diff --stat 68c49f0..RELEASE_HEAD` is markdown only, and Deploy Staging run 49025453422 succeeded on `68c49f0`. Docs PRs and #74 show **no checks**: both workflows are push-only and ignore `**/*.md`.
+3. **No deploy is running:**
+   ```bash
+   gh run list --repo EchoNin9/9host --workflow dev.yml --limit 5
+   gh run list --repo EchoNin9/9host --workflow main.yml --limit 5
+   ```
+   All `completed`. Both workflows share the `9host-tofu-deploy` concurrency group, but don't stack them.
+4. **`tofu plan` shows only the Lambda hash. This is the only gate.** `main.yml` runs `tofu plan` and then `tofu apply -auto-approve` with no pause, so nothing in the workflow can stop on a bad plan. Run it yourself first, from `RELEASE_HEAD` (step 2 already switched to it); the last line returns to the repo root for steps 5–7:
+   ```bash
+   git rev-parse HEAD                                # must equal $RELEASE_HEAD
+   scripts/build-lambda-package.sh
+   cd infra
+   AWS_PROFILE=echo9 tofu init -reconfigure -backend-config="bucket=9host-tofu-state-452644920012" \
+     -backend-config="key=9host/terraform.tfstate" -backend-config="region=us-east-1" \
+     -backend-config="dynamodb_table=9host-tofu-state-lock"
+   AWS_PROFILE=echo9 tofu plan -no-color -lock=false \
+     -var="github_org_repo=EchoNin9/9host" -var='domains=["echo9.net"]' > release-plan.txt
+   cd ..
+   ```
+   **Expected:** `Plan: 0 to add, 1 to change, 0 to destroy`, and the one change is `aws_lambda_function.api` with only `source_code_hash` (and the computed `last_modified`) changing. Anything else: **stop**, don't merge.
+   - A local build always hashes differently from CI's, so that one Lambda change is expected here and carries no information. In the `main.yml` log the plan will most likely say **"No changes"** for the Lambda instead: CI's build hash has been stable since 11 Dec 07:52 UTC (six later Deploy Staging runs left the function alone). Both are fine.
+   - `api/requirements.txt` leaves `cryptography`, `awscrt` and `dnspython` unpinned and the package build uses `--upgrade`. On 12 Dec the deployed versions (51.0.1, 0.38.3, 2.9.2) were the latest on PyPI, so a merge ships nothing new. On merge day, `.venv/bin/pip index versions cryptography` (and the same for `awscrt`, `dnspython`) should still show those as the latest; if one has moved, the release deploys it to the shared Lambda untested. Decide whether to accept that or pin first.
+5. **The three data scripts `main.yml` runs write nothing** (all dry runs, read-only):
+   ```bash
+   AWS_PROFILE=echo9 AWS_DEFAULT_REGION=us-east-1 .venv/bin/python scripts/seed_templates.py --table 9host-main --dry-run
+   AWS_PROFILE=echo9 AWS_DEFAULT_REGION=us-east-1 .venv/bin/python scripts/backfill_gsi4_sites.py --table 9host-main --dry-run
+   AWS_PROFILE=echo9 AWS_DEFAULT_REGION=us-east-1 .venv/bin/python scripts/backfill_by_entity.py --table 9host-main --dry-run
+   ```
+   Expected (as on 12 Dec): `seed_templates` prints `Seeding 5 templates in table 9host-main (dry run)...` and then `Done.` with every count 0, and no `[dry-run]` lines in between; `backfill_gsi4_sites` prints `No SITE items need gsi4 backfill.`; `backfill_by_entity` prints `Would index 0 tenant row(s) and 0 domain row(s) in 9host-main.` `dev.yml` has already run all three against the shared table, so `main.yml`'s writing runs should find nothing to do.
+6. **SEC-14 child-row check (read-only):**
+   ```bash
+   AWS_PROFILE=echo9 AWS_DEFAULT_REGION=us-east-1 .venv/bin/python scripts/backfill_gsi4_sites.py --table 9host-main --cleanup-child-rows
+   ```
+   Never add `--apply` here. On 12 Dec it reported `5 child row(s) would be cleaned`: the SEC-14 cleanup has never been applied. That's harmless (slug checks ignore child rows) and doesn't block the release; applying it is a separate owner decision (`TASKS.md`, "Deferred"). Record the count.
+7. **Published-site baselines (read-only).** The first records what the compiler would produce from the table; the second records the files actually live in `9host-sites`:
+   ```bash
+   AWS_PROFILE=echo9 AWS_DEFAULT_REGION=us-east-1 .venv/bin/python scripts/golden_sites.py \
+     --from-table 9host-main --out golden-before.json
+   aws s3api list-objects-v2 --bucket 9host-sites --profile echo9 \
+     --query 'Contents[].[Key,ETag]' --output text | sort > sites-before.txt
+   ```
+   No `{"error": …}` entries. Keep both files for 11.5.
+
+Script flags and what writes: `docs/BATCH_JOBS.md`.
+
+### 11.2 Back up the prod admin bundle (required)
+
+`9host-frontend-production` has **versioning disabled** (`infra/s3.tf`) and `main.yml` syncs with `--delete`. After the merge, no copy of today's bundle exists anywhere unless you take one now. This copy is the **only** rollback for the admin app.
+
+Take the copy **outside the repo checkout**, in a directory that holds nothing else, and write down its full path:
+
+```bash
+B="$HOME/9host-rollback/prod-frontend-$(date -u +%Y%m%dT%H%MZ)"
+mkdir -p "$B"
+aws s3 sync s3://9host-frontend-production/ "$B/" --profile echo9
+aws s3 ls s3://9host-frontend-production/ --recursive --summarize --profile echo9 > "$B.listing.txt"
+find "$B" -type f | wc -l     # expect 19
+echo "$B"                      # record this literal path; 11.6 needs it, and B won't exist in a new terminal
+```
+
+On 12 Dec the bucket held **19 objects, 2,336,094 bytes**, and `fonts/` was empty. The `find` count must match the `Total Objects` line at the end of `$B.listing.txt` (the listing sits next to the directory, not inside it, so a restore doesn't upload it). Keep the copy until 11.5 passes and you are happy with the release.
+
+### 11.3 Merge #74
+
+Merge it in the GitHub UI (a merge commit). `main.yml` ("Deploy Production"; expect about as long as Deploy Staging, which took 8m26s on `68c49f0`) then runs automatically:
+
+1. pytest, vitest, the frontend build and the edge-function tests (any failure stops it before AWS);
+2. `tofu plan` (log only, not a gate), then `tofu apply` of the deploy policy, the `cloudfront test-function` smoke test of the sites function, and the full `tofu apply -auto-approve` on the **shared** state;
+3. `seed_templates.py`, `backfill_gsi4_sites.py` and `backfill_by_entity.py` against `9host-main` (all writing, all idempotent);
+4. the frontend build synced to **both** buckets, `9host-frontend-production` **and** `9host-frontend-staging`, with `--delete`; `fonts/` synced with `font/woff2` and a one-year immutable cache; `index.html` re-uploaded with `no-cache`;
+5. invalidations of the prod app (`E26B25DDJUH6YE`), stage app (`E1NLQ7KZ99HQJ5`) and sites (`E1P9K5ZO6DTDWR`) distributions;
+6. the landing sync and invalidation (the same `landing/` that `develop` already deployed).
+
+Watch it: `gh run watch <id> --repo EchoNin9/9host --exit-status`. Stage gets the same bundle it already serves.
+
+If the vitest step fails only with the known flaky teardown error (`TASKS.md`, "Flaky vitest teardown": every test passes but vitest reports an unhandled `dispatchEvent` error and exits 1), the job has stopped before AWS and nothing is deployed. Re-running **that same new run** (`gh run rerun <id> --repo EchoNin9/9host`) is safe: it runs from the same `main` commit. This is different from re-running an old Deploy Production run, which 11.6 forbids.
+
+### 11.4 What you don't need to do
+
+- **Republish: not required, and no published site changes because of the release.** Publishing runs in the shared Lambda, which already runs `develop`'s compiler. Published sites are static files in `9host-sites`; `main.yml` doesn't touch them, it only invalidates the sites distribution. Evidence: Capper's same-render baseline (the `verification` document on JIN-59, 12 Dec). It ran `golden_sites.py --from-table 9host-main` read-only twice, once with `main`'s `api/` and once with `develop`'s:
+  - 10 published sites covered, 0 errors under either compiler;
+  - 2 compile byte-identically;
+  - the other 8 differ only because each was opted in through the stage editor: the six `t60-check` test sites; `jinks` `80e9d9b4…` (a section font on its About page); and `jinks` `8e19335e…` (section props and musician-band template v5, already republished through the shared Lambda on 12 Dec). In every case the HTML diff is only the `style.css?v=<hash>` link, plus additive CSS in `style.css`.
+  - **SEC-08 exception:** no site in the table loses its gallery page today. A future site below PRO that has media and no gallery module will lose `/gallery/` on its **next** publish; that has been true since 15 Nov.
+- **Fonts: no separate step.** `main.yml` syncs `frontend/dist/fonts/` (136 woff2 files) to the prod bucket. Sites already get their fonts from `/media/{tenant}/_fonts/v1/`, copied there by publish.
+- **Feature flags: nothing to set.** Both workflows build the frontend with the same values: `VITE_API_URL` (from `tofu output`), `VITE_COGNITO_USER_POOL_ID` and `VITE_COGNITO_CLIENT_ID` (repo variables), `VITE_COGNITO_REGION` (variable, default `us-east-1`) and `VITE_ENABLE_BLOCK_EDITOR: "true"`. The frontend also reads `VITE_ENABLE_BILLING`, which neither workflow sets, so billing stays off on both.
+
+### 11.5 After the release
+
+1. **Reload every open admin tab** (yours and anyone else's), on app.echo9.net and stage. A tab opened before the release keeps running the old bundle until it is reloaded; there is no version check. An old page editor that is already open keeps saving, and drops content (11.7).
+2. **Smoke checks** (all 200):
+   ```bash
+   for u in https://app.echo9.net/ https://stage.echo9.net/ https://jinks4.echo9.net/ https://oliverjinks.com/ \
+            https://www.oliverjinks.com/ https://jinks.ca/ https://echo9.net/ https://www.echo9.net/ \
+            https://preview.echo9.net/ https://t60-business.echo9.net/ https://t60-co.echo9.net/; do
+     printf '%s %s\n' "$(curl -s -o /dev/null -w '%{http_code}' "$u")" "$u"; done
+   ```
+   Then check that the prod app serves the new bundle, the same as stage:
+   `diff <(curl -s https://app.echo9.net/ | grep -o 'assets/index-[^"]*') <(curl -s https://stage.echo9.net/ | grep -o 'assets/index-[^"]*')` prints nothing. Sign in on app.echo9.net and open a page in the editor: the block picker lists Features, Testimonials, PricingTable and FAQ.
+3. **CSP headers:** `scripts/check_csp_headers.sh pr-c` prints `PASS (pr-c)`. The phase stays `pr-c` until PR-D merges.
+4. **Published sites unchanged:** list the live files again and compare with the 11.1 step 7 listing:
+   ```bash
+   aws s3api list-objects-v2 --bucket 9host-sites --profile echo9 \
+     --query 'Contents[].[Key,ETag]' --output text | sort > sites-after.txt
+   diff sites-before.txt sites-after.txt
+   ```
+   Expected: no difference. A site published in between is the only acceptable reason for one. This is the check that reads the live files. Running `golden_sites.py` again with `--out golden-after.json` and diffing it with `golden-before.json` only shows whether the **table** changed (any saved edit counts, published or not), so use it to explain a difference, not as the check.
+5. **Then the CSP PR-D gate, JIN-148:** A1–A11 on app.echo9.net in three engines, against the new bundle, under Report-Only. PR-D (#72) is posted for your `tofu plan` approval only if that is clean.
+
+### 11.6 Rollback
+
+**Fix-forward is the default.** Restoring the old admin bundle is the last resort, because it brings back data loss (11.7).
+
+**The only rollback is the admin bundle, from the 11.2 copy, to the production bucket only.** `--delete` replaces everything in the bucket with whatever the source directory holds, so set the source explicitly and check it before anything writes:
+
+1. **Set `B` to the literal path you recorded in 11.2 and check it.** Don't rely on a `B` left over from an earlier shell.
+   ```bash
+   B=/path/recorded/in/11.2          # e.g. /home/<you>/9host-rollback/prod-frontend-20261213T0900Z
+   test -s "$B/index.html" && test -d "$B/assets" && echo "backup OK: $(find "$B" -type f | wc -l) files" \
+     || echo "STOP: backup not found"
+   ```
+   Continue only on `backup OK: 19 files`.
+2. **Dry run.** The output must show only uploads of files from `$B` (19 of them) and deletes of the new bundle's files, nothing else:
+   ```bash
+   aws s3 sync "${B:?}/" s3://9host-frontend-production/ --delete --dryrun --profile echo9
+   ```
+3. **Restore, fix `index.html` caching, invalidate:**
+   ```bash
+   aws s3 sync "${B:?}/" s3://9host-frontend-production/ --delete --profile echo9
+   aws s3 cp s3://9host-frontend-production/index.html s3://9host-frontend-production/index.html \
+     --metadata-directive REPLACE --cache-control "no-cache, no-store, must-revalidate" \
+     --content-type "text/html; charset=utf-8" --profile echo9
+   aws cloudfront create-invalidation --distribution-id E26B25DDJUH6YE --paths "/*" --profile echo9
+   ```
+Don't touch `9host-frontend-staging`: stage keeps the new bundle.
+
+**This restore works only while the prod app's CSP is Report-Only**, which is the state until PR-D (#72) merges. PR-D enforces CSP on app.echo9.net without the transitional Google Fonts and `rsms.me` hosts (`infra/cloudfront.tf`, `app` entry), and the old bundle loads both, so after PR-D its styles and fonts would be blocked. After PR-D, put the `app` policy back to Report-Only first (`docs/runbooks/csp-break-glass.md`, the app.echo9.net row), then restore.
+
+**Never revert the merge on `main`, and never run `main.yml` from an older ref** (no `workflow_dispatch` on an old commit, no re-run of an old Deploy Production run). Either one runs `main.yml` in full from the 15 Nov tree against the **shared** stack:
+- `tofu apply` with `main`'s old config, which has none of the response-headers policies: CSP and the SEC-26 security headers come off every site, `/preview`, landing and both apps. The SEC-12 edge functions, SEC-06 throttling and SEC-17's `COGNITO_CLIENT_ID` revert too.
+- The 15 Nov Lambda goes onto the one shared function, so stage also loses every T-59 fix and every new endpoint, while the data keeps the new shapes.
+- The old bundle is synced to **both** buckets, stage included.
+- The old `backfill_gsi4_sites.py` has no SEC-14 child-row check and puts gsi4 keys back on post and page rows.
+- It probably fails part-way: `main`'s deploy policy has no permission to delete the response-headers policies it would then try to remove, so the run could stop with the stack half reverted (suspected, not tested; JIN-154 review).
+
+**Infra, the Lambda and the data have no rollback through this release.** They were applied by `dev.yml` when each change merged to `develop` (11.8), and the release only re-applies them. For CSP, use its own break-glass, `docs/runbooks/csp-break-glass.md`. Anything else is a fix-forward PR to `develop`.
+
+### 11.7 What the old admin bundle drops (JIN-155)
+
+Source: Pixel's result on JIN-155, 12 Dec 2026. It is an **offline replay**, not a live browser run: `main`'s real page-editor save code (`toPuckData` → edit → `toDoc`) against `develop`'s real API handlers on a local table. The test login needed for the live run had been deleted on 11 Dec. Pixel also confirmed that the bundle deployed on app.echo9.net is that code. The replay doesn't cover the Puck runtime between load and save, or the real Lambda and table.
+
+- **Only page content is at risk.** One save in the old page editor returns `200` with no warning, and:
+  - deletes every T-50/T-51 block (Features, Testimonials, PricingTable, FAQ, Stats, ImageText, Team, LogoRow, SocialLinks, ButtonGroup, CardGrid, Banner);
+  - removes every block's `section` settings (background, width, padding, align) and section fonts;
+  - resets every T-53 variant to its default and removes Hero `cta2`. The variant props (`VARIANT_KEYS` in `frontend/src/editor/variants.ts`) are Hero `layout`, `height`; Gallery `layout`, `captions`, `aspect`; CallToAction `layout`, `tone`; PostList `display`, `per_row`, `show_image`, `show_date`, `show_excerpt`; EventList `display`, `per_row`, `show_date`, `show_venue`.
+  Until that save, the old editor shows each new block as a "No configuration for {type}" placeholder, so it looks as if it's still there.
+- **What survives:** per-page SEO, page title and description; site style, nav, header/footer, page order, home page and logo. The old Branding tab saves fine unchanged on a styled site; changing a colour or font there is refused with a `400`, so nothing is lost.
+- **Tabs left open across the release:** an old page editor that is already open keeps saving and dropping content. One that hasn't opened the editor yet usually fails to load the editor chunk (the release deletes the old files) and shows an error. It **can still lose content**: the old chunk (`assets/page-editor-*.js`) is served with no `Cache-Control`, so the browser may load it from its own cache, and that editor then drops content on save as above. Reloading every tab (11.5 step 1) is the fix in both cases.
+- **A rollback to the old bundle** makes every admin session the old editor: any page with new blocks, section settings or variants loses them the first time it is saved there. This is the same loss as the JIN-145 incident, where a test page had to be restored from a snapshot (JIN-147).
+
+### 11.8 Infra, edge, IAM and workflow commits in the release
+
+Every `.tf`, edge-function, IAM and workflow commit in `main..develop` (`git log 9e4b270..68c49f0 -- infra .github`). **Stage and production are one stack**, so "applied" means applied to production by the `dev.yml` (Deploy Staging) run on that date; #74 re-applies the same state. All the runs listed succeeded.
+
+| Commit | PR / merge | Change | Owner approval | Applied (Deploy Staging run) |
+|---|---|---|---|---|
+| `4ea1e51` SEC-06/16/31 | direct push | `infra/api_gateway.tf`: `$default` stage throttling, 100 rps / burst 200 | no approval link found | run 43759119824, 15 Nov 2026 20:37 UTC |
+| `bdd282f` SEC-12 | direct push | `infra/cf-site-content.js`, `infra/cf-preview-content.js`: bind `/site/` and draft previews to their own host | no approval link found | run 43787521830, 16 Nov 2026 01:39 UTC |
+| `ad7ceae` SEC-12 | direct push | `infra/cf-site-content.js`, `infra/cloudfront.tf`: `/media/` on site hosts serves only the host's tenant | no approval link found | run 43788187503, 16 Nov 2026 01:46 UTC |
+| `de99f3c` SEC-17 | direct push | `infra/lambda.tf`: Lambda env `COGNITO_CLIENT_ID` | no approval link found | run 44606804554 (push ending `76df55a`), 19 Nov 2026 20:15 UTC |
+| `76df55a` SEC-26 | direct push | `infra/iam.tf`: CI deploy role may manage CloudFront response-headers policies | no approval link found | run 44606804554, 19 Nov 2026 20:15 UTC |
+| `0a417f0` SEC-26 | direct push | `infra/cloudfront.tf`, `infra/landing.tf`: security response-headers policies on every distribution | no approval link found | run 44607978806, 19 Nov 2026 20:22 UTC |
+| `47c0f89` T-42 | #26 → `63d05a7` | `.github/workflows/dev.yml`, `main.yml`: sync `fonts/` separately as `font/woff2`, immutable | no approval link found | `dev.yml` part: run 48174164866, 8 Dec 2026 22:14 UTC. The `main.yml` part takes effect at this release. |
+| `8fb3693` JIN-135 PR-A, `c6be0ad` JIN-138 | #68 → `eb0d521` | `infra/cloudfront.tf`, `infra/landing.tf`: CSP Report-Only on stage app, sites, `/preview` and landing; no `rsms.me` on `app_stage` | Plan run and approved by an agent at the owner's request (owner-created JIN-139, "run tofu plan on #68 … say whether you approve"): https://github.com/EchoNin9/9host/pull/68#issuecomment-7629233741 | run 48843763910, 11 Dec 2026 18:07 UTC |
+| `7cc230a` JIN-141 PR-B | #70 → `7867f4c` | `infra/cloudfront.tf`: enforce CSP on sites, `/preview` and landing | Owner: JIN-135 card "CSP PR-B (#70): please run tofu plan and approve on the PR", answered "Plan matches and is approved" 11 Dec 21:38 UTC; plan record https://github.com/EchoNin9/9host/pull/70#issuecomment-7635780797 | run 48881479274, 11 Dec 2026 21:40 UTC |
+| `6010180` JIN-135 PR-C | #71 → `7615526` | `infra/cloudfront.tf`: enforce CSP on `app_stage`; prod `app` Report-Only | Owner: JIN-135 card "CSP PR-C (#71): the plan matches. Approve the merge?", answered "Approve" 11 Dec 21:56 UTC; plan https://github.com/EchoNin9/9host/pull/71#issuecomment-7636106464 | run 48884926234, 11 Dec 2026 22:01 UTC |
+
+For the six November SEC commits (pushed straight to `develop` before the build started on 8 Dec) and the T-42 workflow change, Paperclip tickets, commit messages and the PR comments were searched and no owner approval was found.
+
+### 11.9 Cost
+
+Measured read-only on 12 Dec 2026.
+- **SPA fonts:** `9host-frontend-staging/fonts/` holds 136 objects, 2,805,376 bytes (2.8 MB). `9host-frontend-production/fonts/` is empty today and will match stage after the release.
+- **Per-tenant font copies:** 90 objects, 1,805,568 bytes (1.8 MB) in `9host-media` under `{tenant}/_fonts/`. Publishing copies only the files a site uses, once per tenant.
+- **Lambda package:** `api/fonts` adds 3.2 MB (136 files). It has been in the shared Lambda since T-42 merged to `develop`; the release doesn't change it.
+- **Whole prod admin bucket today:** 19 objects, 2.3 MB (what 11.2 backs up).
+- About 7.8 MB of new storage in total: at S3 Standard's $0.023 per GB-month that is well under $0.01 a month. Egress: fonts are served same-origin through CloudFront with a one-year immutable cache, so each browser fetches a file once. Nothing is requested from Google Fonts or any other third party.

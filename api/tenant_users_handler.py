@@ -8,6 +8,7 @@ DELETE /api/tenant/tusers/{username}   delete
 """
 
 import re
+import uuid
 from datetime import datetime, timezone
 from urllib.parse import unquote
 
@@ -48,8 +49,8 @@ def create_tuser(store, tenant_slug: str, body: dict) -> tuple[int, dict]:
     role = (body.get("role") or "member").lower()
     if not username:
         return 400, {"error": "username is required."}
-    if len(password) < 8:
-        return 400, {"error": "password is required and must be at least 8 characters."}
+    if len(password) < 8 or len(password.encode("utf-8")) > 72:  # bcrypt limit (SEC-31)
+        return 400, {"error": "password is required and must be 8-72 characters."}
     if not USERNAME_PATTERN.match(username):
         return 400, {"error": "username must be alphanumeric, dots, underscores, hyphens."}
     if not _valid_role(store, tenant_slug, role):
@@ -64,6 +65,7 @@ def create_tuser(store, tenant_slug: str, body: dict) -> tuple[int, dict]:
         "role": role,
         "created_at": now,
         "updated_at": now,
+        "token_version": uuid.uuid4().hex,  # SEC-04: tokens of a deleted same-name user stay dead
     })
     return 201, tuser
 
@@ -89,6 +91,11 @@ def tenant_users_handler(ctx: RequestContext) -> dict:
     tuser = store.get_tuser(tenant_slug, username)
     if not tuser:
         return respond(404, {"error": "User not found."})
+    # SEC-03: custom-role callers may only edit/delete users they could have created, or edit themselves.
+    p = ctx.principal
+    is_self = method == "PUT" and p is not None and p.kind == "tuser" and p.identifier == username
+    if caller_role not in MANAGE_ROLES and not is_self and tuser.get("role", "member") not in CUSTOM_ASSIGNABLE:
+        return respond(403, {"error": "Custom roles may only manage: member."})
     if method == "DELETE":
         store.delete_tuser(tenant_slug, username)
         return respond(204)
@@ -101,8 +108,11 @@ def tenant_users_handler(ctx: RequestContext) -> dict:
     if "display_name" in body:
         tuser["display_name"] = str(body["display_name"]).strip()
     if body.get("password"):
-        if len(body["password"]) < 8:
-            return respond(400, {"error": "password must be at least 8 characters."})
+        if len(body["password"]) < 8 or len(str(body["password"]).encode("utf-8")) > 72:  # SEC-31
+            return respond(400, {"error": "password must be 8-72 characters."})
         tuser["password_hash"] = _hash(body["password"])
+        tuser["token_version"] = uuid.uuid4().hex  # SEC-04: revoke existing sessions
+        tuser.pop("failed_logins", None)  # SEC-06: a reset also unlocks
+        tuser.pop("locked_until", None)
     tuser["updated_at"] = datetime.now(timezone.utc).isoformat()
     return respond(200, {"user": _tuser_out(store.put_tuser(tenant_slug, tuser))})

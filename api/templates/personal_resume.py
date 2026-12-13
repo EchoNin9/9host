@@ -4,11 +4,71 @@ Personal Resume template (Task 1.113).
 Single-page feel, timeline, skills bars. For resume/CV sites.
 """
 
-from .base_layout import TemplateRenderer, rich_text_content_css
+from .base_layout import ACCENT, TemplateRenderer, radius_css, rich_text_content_css, space_css
+
+
+_R = "4px"
+
+
+def _r(k: str = "1") -> str:
+    return radius_css(_R, k)
 
 
 class PersonalResumeRenderer(TemplateRenderer):
     """Professional resume style with timeline and section dividers."""
+
+    # V0002 tokens (ADR-0004 §1.5). --template-font-serif (Georgia, Cambria, Times New Roman) ->
+    # system-serif; --template-font-sans ('Segoe UI', system-ui) -> system-sans. Radius 4px: the
+    # template's own card radius.
+    DEFAULT_TOKENS = {
+        "primary": "#2563eb", "secondary": "#0c4a6e", "accent": "#2563eb", "bg": "#fafafa", "text": "#334155",
+        "heading_font": "system-serif", "body_font": "system-sans", "radius": _R, "spacing": "1rem",
+    }
+    RADIUS_BASE = _R
+    # T-60b K5 (same defect, found by the T-60 matrix): #64748b muted was 4.11:1 on the section tint
+    # and 3.9:1 on the #dbeafe blockquote.
+    # T-60f R3: the hero alt button (primary text) was 4.46:1 on the section tint. #1d4ed8 reads 5.8:1
+    # there, 6.4:1 on the page and carries white button text at 6.7:1. accent keeps #2563eb (borders).
+    CONTRAST_TOKENS = {"muted": "#566375", "primary": "#1d4ed8"}
+
+    def tokens_v2_css(self) -> str:
+        """The two font variables, corner radii, hero/main padding and the accent rules. The print
+        rules that these override are re-asserted after them."""
+        return (
+            ":root{--template-font-serif:var(--template-heading-font, 'Georgia', 'Cambria', 'Times New Roman', "
+            "serif);--template-font-sans:var(--template-body-font, 'Segoe UI', system-ui, -apple-system, "
+            "sans-serif)}\n"
+            f".site-header{{border-bottom-color:{ACCENT}}}\n"
+            f".site-nav a,.content img,.posts-list a,.events-list li,.media-gallery figure{{border-radius:{_r()}}}\n"
+            f".page-nav li a{{border-radius:{_r()};border-left-color:{ACCENT}}}\n"
+            f".content blockquote{{border-radius:0 {_r('1.5')} {_r('1.5')} 0}}\n"
+            f".hero{{padding:{space_css('3.5')} {space_css('2')}}}\n"
+            f".main-content{{padding:{space_css('2.5')} {space_css('2')}}}\n"
+            "@media print{.site-header{border-bottom-color:#000}.main-content{padding:0}"
+            ".page-nav li a{border-color:#999}}\n"
+            f"@media (max-width: 768px){{.hero{{padding:{space_css('2')} {space_css()}}}"
+            f".main-content{{padding:{space_css('1.5')} {space_css()}}}}}\n"
+        )
+
+    DEFAULT_COLORS = {
+        "primary": "#2563eb",
+        "secondary": "#0c4a6e",
+        "bg": "#fafafa",
+        "text": "#334155",
+        "surface": "#ffffff",
+        "border": "#e2e8f0",
+        "muted": "#64748b",
+        "heading": "#0f172a",
+    }
+
+    def primary_ink_css(self, eff: dict) -> str:
+        """T-60a: the nav hover (on the tint) and the posts list links."""
+        return ".site-nav a:hover,.posts-list a{color:var(--brand-primary-ink)}\n"
+
+    def palette_css(self) -> str:
+        """ADR-0004 §1.2 audit: the --template-accent-light nav-hover and blockquote background
+        becomes the derived tint. Kept: the black-on-white @media print rules and a shadow."""
+        return ":root{--template-accent-light:var(--brand-tint)}\n"
 
     def render_css(self) -> str:
         return """

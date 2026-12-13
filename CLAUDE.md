@@ -82,12 +82,14 @@ agent1 task 1.11, 1.12: CloudNS provider + DNS records for echo9.net
 | `GLOSSARY.md` | Ubiquitous language & deep-module definitions |
 | `docs/SPEC.md` | Technical specification for the 5 deep modules & 9 bug fixes |
 | `docs/UNATTENDED_ORCHESTRATION.md` | Unattended Opus 4.6 runbook & dependency-graphed tickets (`T-01`–`T-12`) |
-| `docs/adr/` | Architectural Decision Records (`ADR-0001`, `ADR-0002`) |
+| `docs/adr/` | Architectural Decision Records (`ADR-0001`, `ADR-0002`, `ADR-0003` block editor + templates, `ADR-0004` site style, fonts, header/footer, nav, section props) |
 | `api/` | Lambda handler code (Python) |
-| `api/templates/` | Template renderers for static site publish |
+| `api/blocks/` | Block registry for the page editor (ADR-0003/0004): `catalog.py` (24 blocks, `validate_doc`, section props and section fonts, doc limits) and `core.py` (field validators, links, `render_doc`). Pure: no boto3. The React mirror and parity fixtures live in `frontend/src/editor/` |
+| `api/fonts/` | Self-hosted font catalogue (`catalog.py`, version `v1`, 27 families), the woff2 files (`files/`, copied into the Lambda package and the SPA `/fonts/v1/`) and `LICENSES/` |
+| `api/templates/` | Template renderers for static site publish, plus `site_style.py` (style vocabulary), `tokens_v2.py` (`tokens_schema: 2`), `chrome.py` (header/footer/nav markup) and `css_modules.py` |
 | `frontend/src/` | React SPA source |
 | `infra/` | OpenTofu config + CloudFront Functions + Cloudflare Worker. The Lambda bundle is built by `scripts/build-lambda-package.sh` into `infra/.build/api_lambda/` — run it before `tofu validate/plan` |
-| `docs/` | Architecture docs, schema, plans |
+| `docs/` | Architecture docs, schema, plans. Field shapes: `docs/SCHEMA.md`; endpoints: `docs/API.md`; scripts: `docs/BATCH_JOBS.md`; release and rollback: `docs/RUNBOOK_POST_CUTOVER.md` §11; ticket status: `TASKS.md` |
 
 ## Important Patterns
 

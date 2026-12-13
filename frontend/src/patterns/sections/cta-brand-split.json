@@ -1,0 +1,40 @@
+{
+  "id": "cta-brand-split",
+  "name": "Call to action on brand colour",
+  "category": "cta",
+  "tags": [
+    "contact",
+    "button",
+    "sign up",
+    "bold"
+  ],
+  "description": "A strong band in your brand colour with the button on the right.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "CallToAction",
+        "props": {
+          "id": "cta-brand-split-1",
+          "heading": "Ready when you are",
+          "text": "Tell us a little about what you need. We will get back to you within one working day.",
+          "button": {
+            "label": "Get in touch",
+            "link": {
+              "kind": "page",
+              "path": "contact"
+            }
+          },
+          "layout": "split",
+          "tone": "brand",
+          "section": {
+            "width": "full"
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+
+/* Site style (ADR-0004 §1.2) */
+:root{--brand-radius:16px;--brand-space:1rem}
+.b-button,.b-cta,.b-hero__image,.b-image img,.b-gallery__img,.b-embed__frame{border-radius:var(--brand-radius, var(--template-radius))}
+.b-hero{padding:calc(var(--brand-space, var(--template-spacing)) * 3) 1.5rem;margin-bottom:calc(var(--brand-space, var(--template-spacing)) * 2)}
+.b-cta{padding:calc(var(--brand-space, var(--template-spacing)) * 2) 1.5rem;margin-bottom:calc(var(--brand-space, var(--template-spacing)) * 1.5)}
+.b-richtext,.b-image,.b-gallery,.b-columns,.b-postlist,.b-eventlist,.b-linklist,.b-embed{margin-bottom:calc(var(--brand-space, var(--template-spacing)) * 1.5)}
+.b-columns{gap:calc(var(--brand-space, var(--template-spacing)) * 1.5)}
+.b-gallery{gap:var(--brand-space, var(--template-spacing))}
+.b-divider{margin:calc(var(--brand-space, var(--template-spacing)) * 2) 0}
+.b-button{border-radius:999px}

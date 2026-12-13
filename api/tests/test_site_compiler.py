@@ -199,7 +199,8 @@ def test_in_memory_publish_draft_rollback_round_trip():
     manifest = json.loads(storage.read("acme/s1/published/v2/manifest.json"))
     assert manifest["version"] == 2 and {f["path"] for f in manifest["files"]} == set(v2.files)
     body, ctype, cache = storage.objects["acme/s1/published/v2/style.css"]
-    assert ctype.startswith("text/css") and "immutable" in cache
+    # style.css changes in place on republish, so it revalidates like HTML (T-42).
+    assert ctype.startswith("text/css") and cache == "max-age=60, s-maxage=300"
 
     rb = storage.rollback("acme", "s1", 1, now="t3")
     assert rb == {"version": 1, "rolled_back_at": "t3"}

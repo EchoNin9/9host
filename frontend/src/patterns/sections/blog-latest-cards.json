@@ -1,0 +1,52 @@
+{
+  "id": "blog-latest-cards",
+  "name": "Latest posts as cards",
+  "category": "blog",
+  "tags": [
+    "blog",
+    "news",
+    "posts",
+    "articles",
+    "cards"
+  ],
+  "description": "Your three newest posts as cards with images and dates.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "PostList",
+        "props": {
+          "id": "blog-latest-cards-1",
+          "heading": "From the blog",
+          "count": 3,
+          "display": "cards",
+          "per_row": 3,
+          "show_image": true,
+          "show_date": true,
+          "section": {
+            "width": "wide"
+          }
+        }
+      },
+      {
+        "type": "ButtonGroup",
+        "props": {
+          "id": "blog-latest-cards-2",
+          "buttons": [
+            {
+              "label": "Read all posts",
+              "link": {
+                "kind": "blog"
+              },
+              "style": "outline"
+            }
+          ],
+          "align": "center"
+        }
+      }
+    ]
+  }
+}

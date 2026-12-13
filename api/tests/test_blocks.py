@@ -60,10 +60,14 @@ def test_goldens_cover_every_block_in_both_modes():
         assert (FIXTURES / f"{stem}.live.json").exists() and (FIXTURES / f"{stem}.draft.json").exists()
 
 
+# Fixtures of docs the save path rejects but render_doc must still handle (lenient render).
+RENDER_ONLY = ("unknown_block_skipped", "section_invalid_unwrapped", "section_nested_width_coerced")
+
+
 def test_goldens_are_valid_docs_except_skip_fixture():
     for path in GOLDENS:
         doc = json.loads(path.read_text())["doc"]
-        if path.name.startswith("unknown_block_skipped"):
+        if path.name.startswith(RENDER_ONLY):
             with pytest.raises(DocValidationError):
                 validate_doc(doc)
         else:
@@ -218,7 +222,7 @@ def test_validation_error_paths():
     assert _err({"schema": 1, "content": [], "extra": 1}).path == "extra"
     assert _err(_doc({"type": "Marquee", "props": {}})).path == "content[0].type"
     assert _err(_doc({"type": "Divider", "props": {}}, {"type": "Hero", "props": {"bogus": 1}})).path == "content[1].props.bogus"
-    assert _err(_doc({"type": "Hero", "props": {"align": "right"}})).path == "content[0].props.align"
+    assert _err(_doc({"type": "Hero", "props": {"align": "justify"}})).path == "content[0].props.align"  # "right": T-53
     assert _err(_doc({"type": "Hero", "props": {"heading": 5}})).path == "content[0].props.heading"
     assert _err(_doc({"type": "PostList", "props": {"count": 99}})).path == "content[0].props.count"
     assert _err(_doc({"type": "Hero", "props": {"cta": {"label": "x", "link": {"kind": "page", "path": "../x"}}}})).path == (

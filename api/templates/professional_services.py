@@ -4,11 +4,81 @@ Professional Services template (Task 1.113).
 Corporate, case study cards. For consultant/agency sites.
 """
 
-from .base_layout import TemplateRenderer, rich_text_content_css
+from .base_layout import ACCENT, TemplateRenderer, radius_css, rich_text_content_css, space_css
+
+
+_R = "8px"
+_BODY = "'Segoe UI', system-ui, -apple-system, sans-serif"
+
+
+def _r(k: str = "1") -> str:
+    return radius_css(_R, k)
 
 
 class ProfessionalServicesRenderer(TemplateRenderer):
     """Corporate style with case study cards and professional typography."""
+
+    # V0002 tokens (ADR-0004 §1.5). 'Segoe UI', system-ui body -> system-sans. No heading_font:
+    # headings use the body face, so tokens_v2_css falls back to it.
+    DEFAULT_TOKENS = {
+        "primary": "#0d9488", "secondary": "#0f766e", "accent": "#0d9488", "bg": "#f8fafc", "text": "#475569",
+        "body_font": "system-sans", "radius": _R, "spacing": "1rem",
+    }
+    RADIUS_BASE = _R
+    # T-60b K5/K6: #94a3b8 muted was 2.45:1 on the page; #0d9488 carried white text (CTA buttons) and
+    # was the current-nav colour on white at 3.74:1. Teal 700 for the primary (white on it 5.47:1),
+    # teal 800 for its hover (secondary); the accent decorations keep #0d9488 (non-text, 3:1).
+    CONTRAST_TOKENS = {"primary": "#0f766e", "secondary": "#115e59", "muted": "#566375"}
+
+    def muted_token_css(self) -> str:
+        """The footer is dark (#0f172a): it keeps its own light grey, as palette_css() pins it."""
+        return ".site-footer{color:#94a3b8}\n.site-footer a{color:#94a3b8}\n"
+
+    def tokens_v2_css(self) -> str:
+        """Fonts (headings fall back to the body face, as today), corner radii, hero/main padding
+        and the accent arrows on the index cards."""
+        body = f"var(--brand-font, var(--template-body-font, {_BODY}))"
+        return (
+            f"body{{font-family:{body}}}\n"
+            ".site-title,.hero-title,.page-title,.content h1,.content h2,.content h3,.content h4"
+            f"{{font-family:var(--template-heading-font, {body})}}\n"
+            f".page-nav li a::before{{color:{ACCENT}}}\n"
+            f".site-nav a{{border-radius:{_r('0.75')}}}\n"
+            f".page-nav li a,.posts-list li,.media-gallery figure{{border-radius:{_r('1.25')}}}\n"
+            f".content img,.events-list li{{border-radius:{_r()}}}\n"
+            f".content blockquote{{border-radius:0 {_r()} {_r()} 0}}\n"
+            '.content a[href*="contact"],.content a[href*="consult"],.content a[href*="book"]'
+            f"{{border-radius:{_r()}}}\n"
+            f".hero{{padding:{space_css('4.5')} {space_css('2')}}}\n"
+            f".main-content{{padding:{space_css('2.5')} {space_css('2')}}}\n"
+            f"@media (max-width: 768px){{.hero{{padding:{space_css('3')} {space_css()}}}"
+            f".main-content{{padding:{space_css('1.5')} {space_css()}}}}}\n"
+        )
+
+    DEFAULT_COLORS = {
+        "primary": "#0d9488",
+        "secondary": "#0f766e",
+        "bg": "#f8fafc",
+        "text": "#475569",
+        "surface": "#ffffff",
+        "border": "#e2e8f0",
+        "muted": "#94a3b8",
+        "heading": "#0f172a",
+    }
+
+    def primary_ink_css(self, eff: dict) -> str:
+        """T-60a: the nav hover (on the tint) and the page-nav arrows."""
+        return ".site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n"
+
+    def palette_css(self) -> str:
+        """ADR-0004 §1.2 audit: --template-accent-light becomes the derived tint. The hero and
+        footer paint var(--template-heading) as a background, which site style re-points to the
+        text colour, so they are pinned to the template's dark corporate values instead. Kept:
+        the #fff/#cbd5e1 hero text, #fff CTA text on primary (primary, not bg/text) and shadows."""
+        return (":root{--template-accent-light:var(--brand-tint)}\n"
+                ".hero{background:linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%)}\n"
+                ".site-footer{background:#0f172a;color:#94a3b8}\n"
+                ".site-footer a{color:#94a3b8}\n")
 
     def render_css(self) -> str:
         return """

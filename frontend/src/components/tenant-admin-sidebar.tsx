@@ -2,6 +2,7 @@
 
 import { Link, useNavigate } from "react-router-dom"
 import { signOut } from "aws-amplify/auth"
+import { impersonationStorageSet } from "@/contexts/impersonation-context"
 import {
   BarChart3,
   Globe,
@@ -26,7 +27,7 @@ import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarRail } fr
 function TenantAdminSidebar() {
   const { tenantSlug, tenantBasePath } = useTenant()
   const { isSuperadmin } = useAdminTenants()
-  const { isSiteUser, userDisplay } = useAuth()
+  const { isSiteUser, userDisplay, loading: authLoading } = useAuth()
   const navigate = useNavigate()
   const base = tenantBasePath || `/${tenantSlug}`
 
@@ -36,6 +37,7 @@ function TenantAdminSidebar() {
         clearSiteToken()
       } else {
         await signOut()
+        impersonationStorageSet(null) // SEC-20
       }
       navigate("/login")
     } catch (error) {
@@ -69,6 +71,7 @@ function TenantAdminSidebar() {
       <SidebarFooter>
         <UserMenu
           userDisplay={userDisplay}
+          loading={authLoading}
           subtitle={isSiteUser ? "Site login" : undefined}
           onSignOut={handleSignOut}
         >

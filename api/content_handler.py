@@ -5,7 +5,16 @@ Content CRUD API (Task 1.95) — GET/POST/PUT/DELETE
 Reads require tenant membership; writes require admin/manager or a custom role with
 the 'sites' permission (T-15; an impersonating
 superadmin is "admin", Bug #5). All rows go through TenantStore. MEDIA create/delete adjusts
-tenant storage via TenantStore.adjust_storage_bytes (floor at 0, Bug #4).
+tenant storage via TenantStore.adjust_storage_bytes (floor at 0, Bug #4); bytes are added when
+the upload URL is issued (SEC-09, upload_handler), not when the media row is created.
+
+Page PUT takes an optional ``if_updated_at`` (T-55b): when set, the write is a conditional put on
+the stored ``updated_at`` and a mismatch returns 409 ``code: "conflict"`` with the current page.
+
+Pages (T-56, page_manager): POST/PUT take an optional ``seo`` (an object replaces it, ``null`` or an
+empty object removes it); responses carry ``seo`` and a demoted ``_home``'s ``public_path`` when set. A
+new page can't take a demoted ``_home``'s public path. Deleting a page drops it from the site's
+``page_order`` and clears ``home_page`` when it named it.
 """
 
 import json
@@ -19,10 +28,11 @@ from botocore.exceptions import ClientError
 from blocks import DocValidationError, RenderContext, legacy_doc, normalize_own_links, render_doc, validate_doc
 from html_sanitizer import sanitize_html
 from middleware import validate_content_status, validate_slug_format
+from page_manager import public_page_paths, public_slug, validate_seo
 from publish_handler import _collect_content
 from request_context import RequestContext, respond
 from reserved_slugs import HOME_PAGE_PATH, RESERVED_PAGE_PATHS
-from tenant_store import DynamoDBTenantStore
+from tenant_store import DynamoDBTenantStore, StaleWriteError
 
 S3_MEDIA_BUCKET = "9host-media"
 CONTENT_ROLES = ("admin", "manager")
@@ -44,6 +54,16 @@ ENTITIES = {
     ),
 }
 _DEFAULTS = {"status": "DRAFT", "published_at": None, "sort_order": None}
+PAGE_EXTRAS = ("seo", "public_path")  # T-56: only in page responses when set
+
+# Free-text fields (T-59a F-4) -> cap in characters (None: no cap). One check for POST and PUT: a
+# non-string is a 400 with a ``path``, ``null`` stores "".
+TEXT_CAPS = {"title": 200, "body": None, "caption": 500, "venue": 200, "location": 200, "event_date": 40}
+_CREATE_TEXT = {
+    "pages": ("title", "body"), "posts": ("title", "body"),
+    "events": ("title", "event_date", "venue", "location"), "media": ("caption",),
+}
+_CREATE_KEYS = {"pages": ("path",), "posts": ("slug",), "events": (), "media": ("s3_key",)}
 
 
 def _out(item: dict, fields: tuple[str, ...]) -> dict:
@@ -54,8 +74,33 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _text_field(field: str, value) -> str:
+    """A ``TEXT_CAPS`` field from a request body: "" for ``null``; DocValidationError (path = field)
+    for a non-string or a value over its cap."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise DocValidationError(field, "must be a string")
+    cap = TEXT_CAPS[field]
+    if cap is not None and len(value) > cap:
+        raise DocValidationError(field, f"longer than {cap} characters")
+    return value
+
+
+def _key_field(body: dict, field: str) -> str:
+    """``path`` / ``slug`` / ``s3_key``, stripped; "" when missing or ``null``; DocValidationError for a
+    non-string (``.strip()`` on it used to raise, a 500)."""
+    value = body.get(field)
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise DocValidationError(field, "must be a string")
+    return value.strip()
+
+
 def _apply_fields(item: dict, body: dict, fields: tuple[str, ...]) -> None:
-    """Apply body fields with status normalization (Task 1.145)."""
+    """Apply body fields with status normalization (Task 1.145). Text fields go through
+    ``_text_field`` (DocValidationError on a bad value)."""
     for field in fields:
         if field not in body:
             continue
@@ -70,12 +115,19 @@ def _apply_fields(item: dict, body: dict, fields: tuple[str, ...]) -> None:
             except (TypeError, ValueError):
                 pass
         else:
-            item[field] = val if isinstance(val, str) else str(val)
+            item[field] = _text_field(field, val)
+
+
+def _page_summary(item: dict) -> dict:
+    """Page list entry: the standard fields plus ``seo`` / ``public_path`` when set (T-56)."""
+    out = _out(item, ENTITIES["pages"][3])
+    out.update({k: item[k] for k in PAGE_EXTRAS if item.get(k)})
+    return out
 
 
 def _page_out(item: dict) -> dict:
-    """Page response: the standard fields plus the parsed block ``doc`` when present."""
-    out = _out(item, ENTITIES["pages"][3])
+    """Page response: the list entry plus the parsed block ``doc`` when present."""
+    out = _page_summary(item)
     if item.get("doc"):
         try:
             out["doc"] = json.loads(item["doc"])
@@ -84,14 +136,21 @@ def _page_out(item: dict) -> dict:
     return out
 
 
+def _page_conflict(current: dict) -> dict:
+    """409 for a stale ``if_updated_at``, carrying the page as stored now (T-55b)."""
+    return respond(409, {"error": "Page was changed elsewhere.", "code": "conflict", "page": _page_out(current)})
+
+
 def _own_hosts(store, tenant_slug: str, site_id: str) -> set[str]:
     """The site's own hostnames: {site_slug}.{each DOMAINS entry} + its custom domains."""
     site = store.get_site(tenant_slug, site_id) or {}
     slug = (site.get("slug") or "").strip().lower()
     domains = [d.strip().lower() for d in (os.environ.get("DOMAINS") or "echo9.net").split(",") if d.strip()]
     hosts = {f"{slug}.{d}" for d in domains} if slug else set()
-    hosts.update(r["sk"][len("DOMAIN#"):].lower() for r in store.list_domains(tenant_slug)
-                 if r.get("site_id") == site_id and r.get("sk", "").startswith("DOMAIN#"))
+    from custom_domain_handler import domain_hosts
+
+    hosts.update(h.lower() for r in store.list_domains(tenant_slug)
+                 if r.get("site_id") == site_id and r.get("sk", "").startswith("DOMAIN#") for h in domain_hosts(r))
     return hosts
 
 
@@ -102,7 +161,7 @@ def _apply_doc(store, tenant_slug: str, site_id: str, item: dict, raw_doc, expli
         doc = validate_doc(raw_doc)
     except DocValidationError as e:
         return respond(400, {"error": e.message, "path": e.path})
-    page_paths = {p.get("path") for p in store.list_content(tenant_slug, site_id, "PAGE")} | {item["path"]}
+    page_paths = public_page_paths(store.list_content(tenant_slug, site_id, "PAGE")) | {item["path"]}
     doc = normalize_own_links(doc, _own_hosts(store, tenant_slug, site_id), page_paths)
     item["doc"] = json.dumps(doc, separators=(",", ":"), ensure_ascii=False, sort_keys=True)
     content = _collect_content(store.table, tenant_slug, site_id, published_only=True)
@@ -113,6 +172,42 @@ def _apply_doc(store, tenant_slug: str, site_id: str, item: dict, raw_doc, expli
     return None
 
 
+def _apply_seo(store, tenant_slug: str, site_id: str, item: dict, body: dict) -> dict | None:
+    """Apply a page POST/PUT body's ``seo`` to ``item`` (T-56): validated, or removed when ``null`` or
+    empty. Returns a 400 response or None. The media list is read only when an image is sent."""
+    if "seo" not in body:
+        return None
+    raw = body["seo"]
+    wants_media = isinstance(raw, dict) and raw.get("image") is not None
+    media_ids = {m.get("id") for m in store.list_content(tenant_slug, site_id, "MEDIA")} if wants_media else set()
+    try:
+        seo = validate_seo(raw, media_ids)
+    except DocValidationError as e:
+        return respond(400, {"error": e.message, "path": e.path})
+    if seo:
+        item["seo"] = seo
+    else:
+        item.pop("seo", None)
+    return None
+
+
+def _forget_page(store, tenant_slug: str, site_id: str, path: str) -> None:
+    """After a page delete (T-56): drop it from the site's ``page_order`` and clear ``home_page`` if it
+    named it, so the page manager never shows a deleted page. Render ignores both anyway."""
+    site = store.get_site(tenant_slug, site_id) or {}
+    order = site.get("page_order")
+    in_order = isinstance(order, list) and path in order
+    if not in_order and site.get("home_page") != path:
+        return
+    site = dict(site)
+    if in_order:
+        site["page_order"] = [p for p in order if p != path]
+    if site.get("home_page") == path:
+        site.pop("home_page")
+    site["updated_at"] = _now()
+    store.put_site(tenant_slug, site)
+
+
 def _validate_slug(value: str, field: str, reserved: frozenset) -> str | None:
     err = validate_slug_format(value, field)
     if err:
@@ -120,40 +215,54 @@ def _validate_slug(value: str, field: str, reserved: frozenset) -> str | None:
     return f"Reserved {field}: {value}" if value in reserved else None
 
 
-def _new_item(store, tenant_slug: str, site_id: str, entity: str, body: dict, s3) -> tuple[dict | None, dict | None]:
+def _new_item(store, tenant_slug: str, site_id: str, entity: str, body: dict, s3,
+              site: dict | None = None) -> tuple[dict | None, dict | None]:
     """Build a new content row for POST. Returns (item, None) or (None, error response)."""
+    try:
+        texts = {f: _text_field(f, body.get(f)) for f in _CREATE_TEXT[entity]}
+        keys = {f: _key_field(body, f) for f in _CREATE_KEYS[entity]}
+    except DocValidationError as e:
+        return None, respond(400, {"error": e.message, "path": e.path})
     now = _now()
     item = {"status": validate_content_status(body.get("status")), "created_at": now, "updated_at": now}
     if item["status"] == "PUBLISHED":
         item["published_at"] = now
 
     if entity == "pages":
-        path = (body.get("path") or "").strip().lower()
+        path = keys["path"].lower()
         has_doc = body.get("doc") is not None
         err = None if (path == HOME_PAGE_PATH and has_doc) else _validate_slug(path, "path", RESERVED_PAGE_PATHS)
         if err:
             return None, respond(400, {"error": err})
         if store.get_content(tenant_slug, site_id, "PAGE", path):
             return None, respond(409, {"error": "Page path already exists."})
-        item.update(path=path, title=body.get("title", ""), body=body.get("body", ""))
+        stored_home = store.get_content(tenant_slug, site_id, "PAGE", HOME_PAGE_PATH) if path != HOME_PAGE_PATH else None
+        if stored_home and stored_home.get("public_path") == path:  # a demoted _home is served there (T-56)
+            return None, respond(409, {"error": "Page path already exists."})
+        item.update(path=path, title=texts["title"], body=texts["body"])
         if has_doc:
             err = _apply_doc(store, tenant_slug, site_id, item, body["doc"], "title" in body)
             if err:
                 return None, err
+        err = _apply_seo(store, tenant_slug, site_id, item, body)
+        if err:
+            return None, err
+        site = site or {}
+        if path == HOME_PAGE_PATH and site.get("editor") == "blocks" and site.get("home_page"):
+            # Another page is already home, so this _home is created demoted: give it its slug now.
+            taken = {p.get("path") for p in store.list_content(tenant_slug, site_id, "PAGE")}
+            item["public_path"] = public_slug(item.get("title") or "", taken)
     elif entity == "posts":
-        slug = (body.get("slug") or "").strip().lower() or str(uuid.uuid4())[:8]
+        slug = keys["slug"].lower() or str(uuid.uuid4())[:8]
         err = _validate_slug(slug, "slug", RESERVED_POST_SLUGS)
         if err:
             return None, respond(400, {"error": err})
-        item.update(id=str(uuid.uuid4()), slug=slug, title=body.get("title", ""),
-                    body=sanitize_html(str(body.get("body") or "")))  # sanitize-on-save (ADR-0003 §3)
+        item.update(id=str(uuid.uuid4()), slug=slug, title=texts["title"],
+                    body=sanitize_html(texts["body"]))  # sanitize-on-save (ADR-0003 §3)
     elif entity == "events":
-        item.update(
-            id=str(uuid.uuid4()), title=body.get("title", ""), event_date=body.get("event_date", ""),
-            venue=body.get("venue", ""), location=body.get("location", ""),
-        )
+        item.update(id=str(uuid.uuid4()), **texts)
     else:  # media
-        s3_key = (body.get("s3_key") or "").strip()
+        s3_key = keys["s3_key"]
         if not s3_key:
             return None, respond(400, {"error": "s3_key is required. Upload via POST /upload-url first."})
         if not s3_key.startswith(f"{tenant_slug}/{site_id}/"):
@@ -162,7 +271,7 @@ def _new_item(store, tenant_slug: str, site_id: str, entity: str, body: dict, s3
             size = s3.head_object(Bucket=S3_MEDIA_BUCKET, Key=s3_key).get("ContentLength", 0) or 0
         except ClientError:
             return None, respond(404, {"error": "S3 object not found. Upload via POST /upload-url first."})
-        item.update(id=str(uuid.uuid4()), s3_key=s3_key, caption=body.get("caption", ""), size_bytes=int(size))
+        item.update(id=str(uuid.uuid4()), s3_key=s3_key, caption=texts["caption"], size_bytes=int(size))
         _apply_fields(item, body, ("sort_order",))
     return item, None
 
@@ -195,7 +304,8 @@ def content_handler(ctx: RequestContext) -> dict:
         return respond(400, {"error": "Missing site_id."})
 
     store = DynamoDBTenantStore()
-    if not store.get_site(tenant_slug, site_id):
+    site = store.get_site(tenant_slug, site_id)
+    if not site:
         return respond(404, {"error": "Site not found."})
     if method in ("POST", "PUT", "DELETE"):
         ctx.require_permission("sites", CONTENT_ROLES)
@@ -209,15 +319,14 @@ def content_handler(ctx: RequestContext) -> dict:
         return respond(405, {"error": "Method not allowed."})
 
     out = _page_out if entity == "pages" else (lambda i: _out(i, fields))
+    summary = _page_summary if entity == "pages" else (lambda i: _out(i, fields))
     if method == "GET" and not item_id:
-        return respond(200, {entity: [_out(i, fields) for i in store.list_content(tenant_slug, site_id, ctype)]})
+        return respond(200, {entity: [summary(i) for i in store.list_content(tenant_slug, site_id, ctype)]})
     if method == "POST" and not item_id:
-        item, err = _new_item(store, tenant_slug, site_id, entity, ctx.json_body(), s3)
+        item, err = _new_item(store, tenant_slug, site_id, entity, ctx.json_body(), s3, site)
         if err:
             return err
-        item = store.put_content(tenant_slug, site_id, ctype, item)
-        if entity == "media" and item.get("size_bytes"):
-            store.adjust_storage_bytes(tenant_slug, item["size_bytes"])
+        item = store.put_content(tenant_slug, site_id, ctype, item)  # media bytes were reserved at upload-url (SEC-09)
         return respond(201, {key: out(item)})
     if not item_id or method not in ("GET", "PUT", "DELETE"):
         return respond(405, {"error": "Method not allowed."})
@@ -241,16 +350,32 @@ def content_handler(ctx: RequestContext) -> dict:
             _delete_media(store, s3, tenant_slug, site_id, item)
         else:
             store.delete_content(tenant_slug, site_id, ctype, item_id)
+            if entity == "pages":
+                _forget_page(store, tenant_slug, site_id, item_id)
         return respond(204)
 
     body = ctx.json_body()  # PUT
-    if entity == "posts" and "slug" in body:
-        slug = (body["slug"] or "").strip().lower()
-        err = _validate_slug(slug, "slug", RESERVED_POST_SLUGS)
+    expected = body.get("if_updated_at") if entity == "pages" else None
+    if expected is not None and not isinstance(expected, str):
+        return respond(400, {"error": "if_updated_at must be a string."})
+    expected = expected or None  # "" means "no precondition", like absent
+    if expected is not None and expected != item.get("updated_at"):
+        # Fast path; the conditional write below is what makes this safe under a race.
+        return _page_conflict(item)
+    try:
+        if entity == "posts" and "slug" in body:
+            slug = _key_field(body, "slug").lower()
+            err = _validate_slug(slug, "slug", RESERVED_POST_SLUGS)
+            if err:
+                return respond(400, {"error": err})
+            item["slug"] = slug
+        _apply_fields(item, body, updatable)
+    except DocValidationError as e:  # T-59a F-4
+        return respond(400, {"error": e.message, "path": e.path})
+    if entity == "pages":
+        err = _apply_seo(store, tenant_slug, site_id, item, body)
         if err:
-            return respond(400, {"error": err})
-        item["slug"] = slug
-    _apply_fields(item, body, updatable)
+            return err
     if entity == "posts" and "body" in body:
         item["body"] = sanitize_html(item["body"])  # sanitize-on-save (ADR-0003 §3)
     if entity == "pages" and body.get("doc") is not None:
@@ -260,8 +385,15 @@ def content_handler(ctx: RequestContext) -> dict:
     elif entity == "pages" and "body" in body and "doc" in item:
         # Rich-text save on a page with a doc: re-wrap the new body, or a blocks site would
         # keep publishing the stale doc (T-31f).
-        item["doc"] = json.dumps(legacy_doc(item.get("body") or ""), separators=(",", ":"),
+        item["doc"] = json.dumps(legacy_doc(sanitize_html(item.get("body") or "")), separators=(",", ":"),  # SEC-19
                                  ensure_ascii=False, sort_keys=True)
     item["updated_at"] = _now()
-    store.put_content(tenant_slug, site_id, ctype, item)
+    try:
+        store.put_content(tenant_slug, site_id, ctype, item, expected_updated_at=expected)
+    except StaleWriteError:  # lost the race after our read: answer with the winner's page
+        current = store.get_content(tenant_slug, site_id, ctype, item_id)
+        if not current:
+            return respond(404, {"error": f"{label} not found."})
+        current.setdefault("path", item_id)
+        return _page_conflict(current)
     return respond(200, {key: out(item)})

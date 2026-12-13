@@ -1,0 +1,44 @@
+{
+  "id": "cta-photo-background",
+  "name": "Call to action over a photo",
+  "category": "cta",
+  "tags": [
+    "contact",
+    "button",
+    "image",
+    "background"
+  ],
+  "description": "A centred call to action on a full-width photo.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "CallToAction",
+        "props": {
+          "id": "cta-photo-background-1",
+          "heading": "Let’s make something good together",
+          "text": "Free quotes, honest advice and no pressure.",
+          "button": {
+            "label": "Start a conversation",
+            "link": {
+              "kind": "page",
+              "path": "contact"
+            }
+          },
+          "tone": "plain",
+          "section": {
+            "bg": "image",
+            "bg_image": {
+              "media_id": "placeholder-scene-4"
+            },
+            "width": "full",
+            "padding": "xl"
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "id": "hero-contact-intro",
+  "name": "Contact page header",
+  "category": "hero",
+  "tags": [
+    "header",
+    "contact",
+    "intro",
+    "minimal"
+  ],
+  "description": "A short, left-aligned header that tells people the best way to reach you.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "Hero",
+        "props": {
+          "id": "hero-contact-intro-1",
+          "heading": "Get in touch",
+          "subheading": "Call, email or drop by. We reply to every message within one working day.",
+          "cta": {
+            "label": "Email us",
+            "link": {
+              "kind": "external",
+              "url": "mailto:hello@example.com"
+            }
+          },
+          "align": "left"
+        }
+      }
+    ]
+  }
+}

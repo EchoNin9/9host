@@ -1,0 +1,50 @@
+{
+  "id": "stats-brand-band",
+  "name": "Key numbers",
+  "category": "stats",
+  "tags": [
+    "numbers",
+    "facts",
+    "proof",
+    "bold"
+  ],
+  "description": "Four key numbers on your brand colour.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "Stats",
+        "props": {
+          "id": "stats-brand-band-1",
+          "heading": "A few numbers",
+          "items": [
+            {
+              "value": "12",
+              "label": "Years in business"
+            },
+            {
+              "value": "1,400+",
+              "label": "Happy customers"
+            },
+            {
+              "value": "6",
+              "label": "People on the team"
+            },
+            {
+              "value": "24h",
+              "label": "Typical reply time"
+            }
+          ],
+          "section": {
+            "bg": "brand",
+            "width": "full",
+            "padding": "lg"
+          }
+        }
+      }
+    ]
+  }
+}

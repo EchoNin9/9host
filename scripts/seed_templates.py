@@ -10,7 +10,31 @@ For each template below, in the TENANT#_platform partition only:
                                      name/description/tier are never overwritten
   - version TEMPLATE#{slug}#V#0001 missing -> write it (conditional put; never overwritten).
     Presets come from components.pages: one placeholder RichText block per section
-    ("home" -> "_home"; compiler-generated paths like "blog" are skipped).
+    ("home" -> "_home"; compiler-generated paths like "blog" are skipped). V0001 allows exactly
+    the 12 v1 blocks, the same as the V0001 that stage and prod already store.
+  - version TEMPLATE#{slug}#V#0002 (T-47, ADR-0004 §1.5): the template's real design tokens
+    (renderer DEFAULT_TOKENS, tokens_schema 2), same presets, the same 12 v1 blocks and the same
+    legacy header/footer as V0001, so a site that updates to it changes only by the token CSS.
+    Written only when the head's latest_version is 1 (no superadmin-authored versions yet);
+    latest_version then becomes 2. published_version is never touched: publishing V0002, and
+    updating sites to it, stay a superadmin decision in the admin UI. Sites pinned to V0001 are
+    unaffected.
+  - block releases (BLOCK_RELEASES: T-50, then T-51), after V0002, one version per release in
+    order: when no version of the template allows any block of a release yet, append one new
+    version (V{latest+1}) that copies the latest version's stored data unchanged (tokens,
+    tokens_schema, presets, chrome) and adds the release's blocks as `true` to allowed_blocks. Nothing else is re-validated or reinterpreted (a legacy
+    header/footer stays legacy, ADR-0004 §0), existing versions are never edited, and the new
+    version is not published: a superadmin publishes it. A template whose latest allowed_blocks is
+    empty or missing is skipped (its meaning is kept).
+  - token releases (TOKEN_RELEASES: T-60b, then T-60f), after the block releases: for each template a
+    release lists, when the release is not in any of its versions yet (a marker token is set, or for a
+    release without markers every one of its token values is), append one new version that copies the
+    latest version's stored data and layers the release's token values over its tokens. A latest
+    version without tokens_schema 2 and without tokens (personal-tech on stage/prod: a superadmin V0002
+    from before T-47) becomes tokens_schema 2 with the renderer's DEFAULT_TOKENS under the release's,
+    as the seed's own V0002 would have been; one with schema-1 tokens is skipped (never reinterpreted,
+    ADR-0004 §0). Not published; existing versions are never edited, so sites pinned to them are
+    unaffected until their owner updates.
 Idempotent: a second run performs no writes.
 
 Usage:
@@ -26,7 +50,30 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
 
 from datetime import datetime, timezone  # noqa: E402
 
+from blocks.catalog import T50_BLOCKS, T51_BLOCKS, V1_BLOCKS  # noqa: E402
 from template_schema import GENERATED_PATHS, presets_to_store, validate_version  # noqa: E402
+from templates import TEMPLATE_RENDERERS  # noqa: E402
+from templates.tokens_v2 import TOKENS_SCHEMA, is_schema2  # noqa: E402
+
+# (release name, blocks it adds to every platform template's allowed_blocks), oldest first.
+BLOCK_RELEASES = (("T-50", T50_BLOCKS), ("T-51", T51_BLOCKS))
+# (release name, {slug: token values}, marker token keys or None), oldest first, after the block
+# releases. Together they layer each renderer's CONTRAST_TOKENS over its DEFAULT_TOKENS (template
+# defaults to WCAG AA, JIN-58); the values are frozen here as released, so a later release never
+# changes an earlier one. Done for a template once any of its versions has a marker key (no version
+# could before T-60b), or, without markers, all of the release's values.
+TOKEN_RELEASES = (
+    ("T-60b", {  # JIN-58 K5/K6
+        "business-generic": {"muted": "#4b5563"},
+        "personal-resume": {"muted": "#566375"},
+        "personal-tech": {"on_primary": "#0e1117"},
+        "professional-services": {"primary": "#0f766e", "secondary": "#115e59", "muted": "#566375"},
+    }, ("muted", "on_primary")),
+    ("T-60f", {  # JIN-125 R2/R3: musician-band links, buttons and footer; personal-resume hero alt button
+        "musician-band": {"primary": "#f43f5e", "on_primary": "#0f0f0f", "muted": "#a3a3a3"},
+        "personal-resume": {"primary": "#1d4ed8"},
+    }, None),
+)
 
 TEMPLATES = [
     {
@@ -137,9 +184,33 @@ def v1_presets(components: dict) -> dict:
     return presets
 
 
+V0001_HEADER = {"show_logo": True, "nav_style": "default"}  # what validate_version stored before T-43
+V0001_FOOTER = {"text": "", "links": []}
+
+
 def v1_version(t: dict, now: str) -> dict:
-    version = validate_version({"page_presets": v1_presets(t["components"])})
+    version = validate_version({"page_presets": v1_presets(t["components"]), "allowed_blocks": list(V1_BLOCKS)})
     version["page_presets"] = presets_to_store(version["page_presets"])
+    # V0001 is the migration of the pre-versioning template, so it keeps the pre-T-43 header/footer
+    # shape everywhere: a fresh environment seeds the same legacy-chrome V0001 that stage and prod
+    # already store (ADR-0004 §3.2: only versions written from T-43 on switch to chrome v2).
+    version["header"] = dict(V0001_HEADER)
+    version["footer"] = {**V0001_FOOTER, "links": []}
+    # ...and no tokens_schema: V0001 stores exactly what it stored before T-47 (ADR-0004 §0, §1.5).
+    version.pop("tokens_schema", None)
+    version["created_at"] = now
+    return version
+
+
+def v2_version(t: dict, now: str) -> dict:
+    """V0002: the renderer's DEFAULT_TOKENS as a tokens_schema 2 version (ADR-0004 §1.5). Chrome
+    stays V0001's legacy header/footer, so updating a site to V0002 changes only its token CSS."""
+    renderer = TEMPLATE_RENDERERS[t["slug"]]
+    version = validate_version({"tokens": dict(renderer.DEFAULT_TOKENS), "page_presets": v1_presets(t["components"]),
+                                "allowed_blocks": list(V1_BLOCKS)})
+    version["page_presets"] = presets_to_store(version["page_presets"])
+    version["header"] = dict(V0001_HEADER)
+    version["footer"] = {**V0001_FOOTER, "links": []}
     version["created_at"] = now
     return version
 
@@ -147,7 +218,8 @@ def v1_version(t: dict, now: str) -> dict:
 def seed(store, dry_run: bool = False, now: str | None = None) -> dict:
     """Migrate/seed every template through TenantStore. Returns write counts (planned on dry run)."""
     now = now or datetime.now(timezone.utc).isoformat()
-    counts = {"heads_created": 0, "heads_updated": 0, "versions_created": 0}
+    counts = {"heads_created": 0, "heads_updated": 0, "versions_created": 0, "token_versions_created": 0,
+              "release_versions_created": 0, "token_release_versions_created": 0}
     tag = "[dry-run] " if dry_run else ""
     for t in TEMPLATES:
         slug = t["slug"]
@@ -174,12 +246,111 @@ def seed(store, dry_run: bool = False, now: str | None = None) -> dict:
                 counts["heads_updated"] += 1
                 if not dry_run:
                     store.update_template_head(slug, missing)
+        planned = []  # dry run: versions planned for this template but not written
         if store.get_template_version(slug, 1) is None:
             print(f"  {tag}write {slug} V0001")
             counts["versions_created"] += 1
             if not dry_run:
                 store.put_template_version(slug, v1_version(t, now), n=1)
+            else:
+                planned.append({**v1_version(t, now), "version": 1})
+        planned_v2 = counts["token_versions_created"]
+        _seed_v2(store, t, head, now, dry_run, tag, counts)
+        if dry_run and counts["token_versions_created"] > planned_v2:
+            planned.append({**v2_version(t, now), "version": 2})
+        for release, blocks in BLOCK_RELEASES:
+            version = _add_release(store, slug, release, blocks, now, dry_run, tag, planned)
+            if version is not None:
+                counts["release_versions_created"] += 1
+                if dry_run:
+                    planned.append(version)
+        for release, by_slug, markers in TOKEN_RELEASES:
+            if slug not in by_slug:
+                continue
+            version = _add_token_release(store, slug, release, by_slug[slug], markers, now, dry_run, tag, planned)
+            if version is not None:
+                counts["token_release_versions_created"] += 1
+                if dry_run:
+                    planned.append(version)
     return counts
+
+
+def _seed_v2(store, t: dict, head: dict | None, now: str, dry_run: bool, tag: str, counts: dict) -> None:
+    slug = t["slug"]
+    if store.get_template_version(slug, 2) is not None:
+        return
+    latest = int((head or {}).get("latest_version") or 1)
+    if latest > 1:  # a superadmin already authored V0002+: never guess, report it
+        print(f"  {tag}skip {slug} V0002 tokens: head is at V{latest:04d} without a V0002")
+        return
+    print(f"  {tag}write {slug} V0002 (design tokens, tokens_schema 2)")
+    counts["token_versions_created"] += 1
+    if not dry_run:
+        store.put_template_version(slug, v2_version(t, now), n=2)
+        store.update_template_head(slug, {"latest_version": 2})
+
+
+def _add_release(store, slug: str, release: str, blocks, now: str, dry_run: bool, tag: str,
+                 planned: list | None = None) -> dict | None:
+    """Append V{latest+1} = the latest version's stored data + `blocks` allowed (see module doc).
+    Returns the new version (with its number), or None when nothing is written. ``planned`` holds the
+    versions this dry run planned but did not write (V0001, V0002, earlier releases), so a later
+    release stacks on top of them."""
+    versions = store.list_template_versions(slug) + list(planned or [])
+    if any(b in (v.get("allowed_blocks") or {}) for v in versions for b in blocks):
+        return None  # already released (or a superadmin added them): never re-added
+    latest = max(versions, key=lambda v: v["version"], default=None)
+    if not latest or not latest.get("allowed_blocks"):
+        print(f"  {tag}skip {release} blocks for {slug}: latest allowed_blocks is empty")
+        return None
+    version = {k: v for k, v in latest.items() if k not in ("version", "slug", "created_at")}
+    version["allowed_blocks"] = {**latest["allowed_blocks"], **{b: True for b in blocks}}
+    version["created_at"] = now
+    # Explicit n from the highest *stored* version, not head + 1: after a partial earlier run the
+    # head can lag behind (e.g. V0002 written, head still at 1), and head + 1 would collide.
+    n = latest["version"] + 1
+    print(f"  {tag}write {slug} V{n:04d} (V{latest['version']:04d} + {release} blocks)")
+    if not dry_run:
+        store.put_template_version(slug, version, n=n)
+        store.update_template_head(slug, {"latest_version": n})
+    return {**version, "version": n}
+
+
+def _add_token_release(store, slug: str, release: str, tokens: dict, markers, now: str, dry_run: bool,
+                       tag: str, planned: list | None = None) -> dict | None:
+    """Append V{latest+1} = the latest version's stored data with ``tokens`` layered over its tokens
+    (see module doc). None when nothing is written: the release is already in a version, or the
+    latest version has schema-1 tokens (they are never reinterpreted)."""
+    versions = store.list_template_versions(slug) + list(planned or [])
+    if any(_has_release(v.get("tokens") or {}, tokens, markers) for v in versions):
+        return None  # already released (or a superadmin set them): never re-applied
+    latest = max(versions, key=lambda v: v["version"], default=None)
+    if not latest:
+        return None
+    base, note = latest.get("tokens") or {}, ""
+    if not is_schema2(latest.get("tokens_schema")):
+        if base:
+            print(f"  {tag}skip {release} tokens for {slug}: V{latest['version']:04d} has tokens_schema 1 tokens")
+            return None
+        # No tokens to reinterpret: the template's own V0002 tokens, as the seed's V0002 would be.
+        base, note = dict(TEMPLATE_RENDERERS[slug].DEFAULT_TOKENS), ", tokens_schema 2 from the template defaults"
+    version = {k: v for k, v in latest.items() if k not in ("version", "slug", "created_at")}
+    version["tokens"] = {**base, **tokens}
+    if note:
+        version["tokens_schema"] = TOKENS_SCHEMA
+    version["created_at"] = now
+    n = latest["version"] + 1  # from the highest stored version, as in _add_release
+    print(f"  {tag}write {slug} V{n:04d} (V{latest['version']:04d} + {release} tokens{note})")
+    if not dry_run:
+        store.put_template_version(slug, version, n=n)
+        store.update_template_head(slug, {"latest_version": n})
+    return {**version, "version": n}
+
+
+def _has_release(stored: dict, tokens: dict, markers) -> bool:
+    if markers is not None:
+        return any(k in stored for k in markers)
+    return all(stored.get(k) == v for k, v in tokens.items())
 
 
 def main(argv=None) -> int:

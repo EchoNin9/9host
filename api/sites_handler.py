@@ -3,6 +3,16 @@ Sites API — GET/POST/PUT/DELETE /api/tenant/sites (also serves /api/admin/tena
 
 GET /api/tenant/sites/{id}/preview — merge site + template for live preview (Task 1.79).
 Query param template={slug} overrides site.template_id.
+POST /api/tenant/sites/{id}/chrome-preview — chrome v2 header/footer HTML and the resolved menu for
+unsaved settings (T-43, T-48).
+
+Site ``header`` / ``footer`` (ADR-0004 §3.1) are sparse overrides of the pinned template version:
+a PUT with an object replaces the stored object, ``null`` removes it (the site inherits again).
+Site ``nav`` (ADR-0004 §4) is the menu: a PUT with an object replaces it, ``null`` removes it (back to
+the auto-nav).
+Site ``page_order`` / ``home_page`` (T-56, page_manager): a PUT with a list / page path replaces it,
+``null`` removes it. Making another page home on a blocks site gives its ``_home`` page a
+``public_path`` (once), in the same request.
 
 Site metadata goes exclusively through TenantStore (Bug #3: list_sites never reads content
 rows). Host-mapping hygiene: a slug change or delete removes the old {slug}.{domain} KVS key;
@@ -10,6 +20,7 @@ delete also tears down the site's custom domains (Cloudflare + KVS + row).
 """
 
 import json
+import os
 import re
 import uuid
 from datetime import datetime, timezone
@@ -18,18 +29,31 @@ import site_storage
 from cloudflare_saas import CloudflareAPIError
 from cloudns_helpers import add_site_cname, delete_site_cname
 from custom_domain_handler import remove_domain
-from blocks import RenderContext, render_doc
-from publish_handler import MANAGE_ROLES as PUBLISH_ROLES, _base_domain, load_site
+from blocks import DocValidationError, RenderContext, normalize_own_links, render_doc
+from content_handler import _own_hosts
+from page_manager import public_page_paths, public_slug, validate_home_page, validate_page_order
+from reserved_slugs import HOME_PAGE_PATH
+from publish_handler import (
+    MANAGE_ROLES as PUBLISH_ROLES, _base_domain, _build_snapshot, _compile_inputs, _resolve_features, load_site,
+)
 from request_context import RequestContext, respond
+from site_chrome import MAX_SITE_SETTINGS_BYTES, settings_size, validate_site_footer, validate_site_header
+from site_nav import reject_save_controls, validate_nav
+from site_compiler import chrome_preview, renderer_slug
 from reserved_slugs import is_reserved_slug, reserved_slug_error
+from site_style import validate_style
 from template_schema import presets_from_store
 from tenant_store import DynamoDBTenantStore
-from tier_config import tier_rank
+from tier_config import max_sites, tier_rank
 
 SITE_SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]$")
 BASE_PATH = "/api/tenant/sites"
 MANAGE_ROLES = ("admin", "manager")
 EDITORS = ("blocks", "richtext")  # site.editor (ADR-0003 §4); absent = "richtext"
+# Legacy branding colour/font keys: ignored at render once a site has `style`, removed on a style write
+# (ADR-0004 §1.4). logo_s3_key stays in branding (identity, not style).
+LEGACY_STYLE_KEYS = ("primary_color", "secondary_color", "background_color", "text_color", "font_family")
+SITE_STYLE_ERROR = "This site uses Site style; edit colours and fonts there."
 
 
 def pinned_template_version(site: dict) -> int | None:
@@ -40,7 +64,9 @@ def pinned_template_version(site: dict) -> int | None:
     return int(site.get("template_version") or 1)
 
 
-def _site_to_response(site: dict, head: dict | None = None) -> dict:
+def _site_to_response(site: dict, head: dict | None = None, detail: bool = False) -> dict:
+    """Site JSON. ``detail`` (single-site GET/PUT/POST) adds the raw site settings (style,
+    header, footer, nav); the list endpoint leaves them out (ADR-0004 §1.1)."""
     pinned = pinned_template_version(site)
     published = (head or {}).get("published_version") or 0
     out = {
@@ -59,7 +85,118 @@ def _site_to_response(site: dict, head: dict | None = None) -> dict:
     }
     if isinstance(site.get("branding"), dict):
         out["branding"] = site["branding"]
+    if detail:
+        for key in ("style", *CHROME_FIELDS):
+            if isinstance(site.get(key), dict):
+                out[key] = site[key]
+        if isinstance(site.get("page_order"), list):
+            out["page_order"] = site["page_order"]
+        if site.get("home_page"):
+            out["home_page"] = site["home_page"]
     return out
+
+
+def _site_detail(store, tenant_slug: str, site: dict, head: dict | None) -> dict:
+    """Single-site JSON (GET/PUT/POST): _site_to_response(detail=True) plus the read-only
+    ``base_renderer`` (T-46b): the Python renderer the site compiles with, which supplies the Site
+    style preview's default colours and palette_css. Resolved like publish (_compile_inputs ->
+    site_compiler.renderer_slug), so deprecated, data-only and above-tier templates resolve too.
+    Never stored on the site; left out when the site has no template.
+
+    ``allowed_blocks`` (T-52b): the block types the page editor offers, ``{block_type: true | TIER}``
+    as stored on the template version the site is pinned to (template_schema.validate_allowed_blocks).
+    Resolved like publish (_compile_inputs): the head tenant fork row first, then the platform
+    template; the version row is the platform version pinned_template_version() names. Rule, the
+    same as the admin template API (admin_templates_handler._version_out) and the seed: a version's
+    allowlist is explicit, so a stored empty or missing one is ``{}`` (no blocks), never the whole
+    catalog. ``null`` when the site has no template, its head is missing (publish 404s) or the pinned
+    version doesn't exist (e.g. a legacy fork slug with no versions); the editor then offers the v1
+    blocks. Read-only: a client-sent value is ignored and it is never stored on the site."""
+    out = _site_to_response(site, head, detail=True)
+    out["allowed_blocks"] = None
+    tid = site.get("template_id")
+    if tid:
+        # Tenant fork row first, as publish does (get_template's tenant_slug); base_renderer lives on
+        # the head only (versions don't carry it), so the pinned version doesn't change it.
+        resolved = store.get_template(tid, tenant_slug)
+        out["base_renderer"] = renderer_slug(resolved or {"slug": tid})
+        version = store.get_template_version(tid, pinned_template_version(site)) if resolved else None
+        if version is not None:
+            out["allowed_blocks"] = version.get("allowed_blocks") or {}
+    return out
+
+
+_CHROME_VALIDATORS = {"header": validate_site_header, "footer": validate_site_footer, "nav": validate_nav}
+CHROME_FIELDS = tuple(_CHROME_VALIDATORS)
+
+
+def _validated_chrome(store, tenant_slug: str, site_id: str, key: str, value) -> dict:
+    """Sparse header/footer or the menu from a request (DocValidationError on bad input). Footer and
+    menu links to the site's own host become internal links, as for page docs (ADR-0004 §3.1, §4)."""
+    out = _CHROME_VALIDATORS[key](value, key)
+    if key == "nav":  # save-only (T-59a F-6); validate_nav itself runs again at render
+        reject_save_controls(value, key)
+    if (key == "footer" and (out.get("links") or out.get("columns"))) or (key == "nav" and out["items"]):
+        page_paths = public_page_paths(store.list_content(tenant_slug, site_id, "PAGE"))
+        out = normalize_own_links(out, _own_hosts(store, tenant_slug, site_id), page_paths)
+    return out
+
+
+def _apply_chrome(store, tenant_slug: str, site_id: str, site: dict, body: dict,
+                  check_size: bool = True) -> dict | None:
+    """Apply header/footer/nav from a PUT body to ``site`` in place. Returns a 400 response or None.
+    ``check_size=False`` leaves the §7 32 KB check to the caller, which runs it once every field of
+    the request (e.g. ``style``) is applied, never on a mixed old/new state."""
+    try:
+        for key in CHROME_FIELDS:
+            if key not in body:
+                continue
+            if body[key] is None:
+                site.pop(key, None)
+            else:
+                site[key] = _validated_chrome(store, tenant_slug, site_id, key, body[key])
+    except DocValidationError as e:
+        return respond(400, {"error": e.message, "path": e.path})
+    if check_size and settings_size(site) > MAX_SITE_SETTINGS_BYTES:
+        return respond(400, {"error": "Site settings larger than 32 KB", "path": ""})
+    return None
+
+
+def _apply_pages(store, tenant_slug: str, site_id: str, site: dict, body: dict):
+    """Apply ``page_order`` / ``home_page`` from a PUT body to ``site`` in place (T-56).
+
+    Returns ``(error response, None)`` or ``(None, page rows by path)`` (``None`` rows when the body sets
+    neither). Nothing is written here."""
+    if "page_order" not in body and "home_page" not in body:
+        return None, None
+    rows = {p.get("path"): p for p in store.list_content(tenant_slug, site_id, "PAGE")}
+    try:
+        if "page_order" in body:
+            order = None if body["page_order"] is None else validate_page_order(body["page_order"], rows)
+            if order is None:
+                site.pop("page_order", None)
+            else:
+                site["page_order"] = order
+        if "home_page" in body:
+            home = validate_home_page(body["home_page"], rows)
+            if home is None:
+                site.pop("home_page", None)
+            else:
+                site["home_page"] = home
+    except DocValidationError as e:
+        return respond(400, {"error": e.message, "path": e.path}), None
+    return None, rows
+
+
+def _demoted_home(rows: dict | None, site: dict) -> dict | None:
+    """The ``_home`` page row to write with a new ``public_path`` (lead decision, T-56), or None: when
+    another page is now home on a blocks site and ``_home`` has no public path yet. The slug comes from
+    its title, unique against the other page paths, and is never recomputed afterwards."""
+    stored_home = (rows or {}).get(HOME_PAGE_PATH)
+    if not (stored_home and site.get("home_page") and site.get("editor") == "blocks") or stored_home.get("public_path"):
+        return None
+    slug = public_slug(stored_home.get("title") or "", set(rows) - {HOME_PAGE_PATH})
+    return {**stored_home, "public_path": slug, "updated_at": datetime.now(timezone.utc).isoformat()}
 
 
 def _slug_taken(store, slug: str, site_id: str | None = None) -> bool:
@@ -119,6 +256,10 @@ def _create_site(store, tenant_slug: str, body: dict) -> dict:
         return respond(400, reserved_slug_error(slug))
     if _slug_taken(store, slug):
         return respond(409, {"error": "Slug is already taken.", "slug": slug})
+    tier = ((store.get_tenant(tenant_slug) or {}).get("tier") or "FREE").upper()
+    cap = max_sites(tier)
+    if cap is not None and len(store.list_sites(tenant_slug)) >= cap:  # SEC-11
+        return respond(403, {"error": f"{tier.title()} tier allows {cap} sites.", "upgrade_required": True})
     template = None
     if template_id:
         template, err = _template_or_error(store, tenant_slug, template_id, allow_deprecated=False)
@@ -134,15 +275,21 @@ def _create_site(store, tenant_slug: str, body: dict) -> dict:
             site["template_version"] = template["published_version"]
     site = store.put_site(tenant_slug, site)
     add_site_cname(slug)
-    return respond(201, {"site": _site_to_response(site, template)})
+    return respond(201, {"site": _site_detail(store, tenant_slug, site, template)})
 
 
-def _seed_preset_pages(store, tenant_slug: str, site_id: str, template_id: str, n: int | None) -> list[str]:
+def _seed_preset_pages(store, tenant_slug: str, site_id: str, template_id: str, n: int | None,
+                       site: dict | None = None) -> list[str]:
     """Create DRAFT pages from the template version's page_presets for paths the site doesn't
-    have yet. Tenant pages are never overwritten. Returns the seeded paths."""
+    have yet. Tenant pages are never overwritten. Returns the seeded paths.
+
+    T-56: a preset at a demoted ``_home``'s ``public_path`` is skipped (that path is taken, as for a
+    page POST). A ``_home`` seeded while another page is home (``site.home_page``) is created demoted,
+    with a ``public_path`` unique against every page, the presets seeded here included."""
     version = store.get_template_version(template_id, n) if n else None
     presets = presets_from_store((version or {}).get("page_presets"))
-    existing = {p.get("path") for p in store.list_content(tenant_slug, site_id, "PAGE")}
+    existing = public_page_paths(store.list_content(tenant_slug, site_id, "PAGE"))
+    demote = bool((site or {}).get("home_page")) and (site or {}).get("editor") == "blocks"
     rctx = RenderContext.build(tenant_slug=tenant_slug, site_id=site_id)
     now = datetime.now(timezone.utc).isoformat()
     seeded = []
@@ -150,12 +297,15 @@ def _seed_preset_pages(store, tenant_slug: str, site_id: str, template_id: str, 
         if path in existing:
             continue
         title = ((doc.get("root") or {}).get("props") or {}).get("title") or path.replace("-", " ").title()
-        store.put_content(tenant_slug, site_id, "PAGE", {
+        page = {
             "path": path, "title": title, "status": "DRAFT", "published_at": None,
             "doc": json.dumps(doc, separators=(",", ":"), ensure_ascii=False, sort_keys=True),
             "body": render_doc(doc, rctx),  # dual-write (ADR-0003 §4)
             "created_at": now, "updated_at": now,
-        })
+        }
+        if path == HOME_PAGE_PATH and demote:
+            page["public_path"] = public_slug(title, (existing | set(presets)) - {HOME_PAGE_PATH})
+        store.put_content(tenant_slug, site_id, "PAGE", page)
         seeded.append(path)
     return seeded
 
@@ -165,6 +315,20 @@ def _update_site(store, tenant_slug: str, site_id: str, body: dict) -> dict:
     if not site:
         return respond(404, {"error": "Site not found."})
     old_slug = site.get("slug", "")
+    if not isinstance(body, dict):
+        return respond(400, {"error": "Body must be a JSON object."})
+    style_written = "style" in body
+    if style_written:
+        try:
+            style = validate_style(body["style"])
+        except DocValidationError as e:
+            return respond(400, {"error": e.message, "path": e.path})
+    err = _apply_chrome(store, tenant_slug, site_id, site, body, check_size=False)  # size: after style
+    if err:
+        return err
+    err, page_rows = _apply_pages(store, tenant_slug, site_id, site, body)
+    if err:
+        return err
 
     if body.get("name") is not None:
         site["name"] = str(body["name"]).strip()
@@ -209,22 +373,53 @@ def _update_site(store, tenant_slug: str, site_id: str, body: dict) -> dict:
             site["branding"] = clean
         else:
             site.pop("branding", None)
+    if style_written:
+        if style is None:
+            site.pop("style", None)  # back to legacy branding
+        else:
+            site["style"] = style
+    if isinstance(site.get("style"), dict):
+        # ADR-0004 §1.4: a legacy colour/font written to a styled site (in this request) is refused;
+        # stale legacy values are removed, so they can never resurface.
+        sent = body.get("branding") if isinstance(body.get("branding"), dict) else {}
+        for key in ("primary_color", "font_family"):
+            if sent.get(key) not in (None, ""):
+                return respond(400, {"error": SITE_STYLE_ERROR, "path": f"branding.{key}"})
+        old = site.get("branding") if isinstance(site.get("branding"), dict) else {}
+        branding = {k: v for k, v in old.items() if k not in LEGACY_STYLE_KEYS}
+        if branding:
+            site["branding"] = branding
+        else:
+            site.pop("branding", None)
+    if settings_size(site) > MAX_SITE_SETTINGS_BYTES:
+        return respond(400, {"error": "Site settings larger than 32 KB", "path": ""})
 
+    demoted_home = None
+    if site.get("home_page") and site.get("editor") == "blocks":
+        # Any request that leaves another page home on a blocks site (a pointer change, or an editor
+        # switch with a stored pointer) demotes a _home that has no public path yet.
+        if page_rows is None:
+            page_rows = {p.get("path"): p for p in store.list_content(tenant_slug, site_id, "PAGE")}
+        demoted_home = _demoted_home(page_rows, site)
+    if demoted_home is not None:
+        # Before the site row: if this write fails nothing changed; if the site write then fails, the
+        # _home page is only also reachable at its new slug while it is still home.
+        store.put_content(tenant_slug, site_id, "PAGE", demoted_home)
     site["updated_at"] = datetime.now(timezone.utc).isoformat()
     site = store.put_site(tenant_slug, site)
     seeded = []
     if applied and site.get("editor") == "blocks":
-        seeded = _seed_preset_pages(store, tenant_slug, site_id, site["template_id"], site.get("template_version"))
+        seeded = _seed_preset_pages(store, tenant_slug, site_id, site["template_id"], site.get("template_version"), site)
     new_slug = site.get("slug", "")
     if old_slug and old_slug != new_slug:
         delete_site_cname(old_slug)
         site_storage.delete_host_mapping(f"{old_slug}.{_base_domain()}")
         if new_slug and site.get("published_version") is not None:
             site_storage.put_host_mapping(f"{new_slug}.{_base_domain()}", tenant_slug, site_id)
-    if new_slug:
+    if new_slug and new_slug != old_slug:  # SEC-11: ClouDNS only on an actual slug change
         add_site_cname(new_slug)
     head = applied or (store.get_template(site["template_id"]) if site.get("template_id") else None)
-    out = {"site": _site_to_response(site, head)}
+    out = {"site": _site_detail(store, tenant_slug, site, head)}
     if seeded:
         out["seeded_pages"] = seeded
     return respond(200, out)
@@ -239,9 +434,10 @@ def _delete_site(store, tenant_slug: str, site_id: str) -> dict:
             continue
         try:
             remove_domain(store.table, row)  # Cloudflare hostname + KVS key + row
-        except CloudflareAPIError:
-            site_storage.delete_host_mapping(row["sk"][len("DOMAIN#"):])  # row kept for retry
+        except CloudflareAPIError as e:  # SEC-21: stop; nothing orphaned, the delete is retryable
+            return respond(e.http_status, e.to_response_body())
     site_storage.default_storage().delete_files(tenant_slug, site_id)  # before rows: a failure stays retryable
+    site_storage.media_storage().delete_files(tenant_slug, site_id)  # SEC-28: uploads go with the site
     store.delete_site_cascade(tenant_slug, site_id)
     slug = site.get("slug", "")
     if slug:
@@ -290,7 +486,8 @@ def sites_handler(ctx: RequestContext) -> dict:
         if len(parts) == 2 and parts[1] == "preview":
             return _preview_site(store, tenant_slug, site_id, ctx.query("template") or ctx.query("template_id"))
         site = store.get_site(tenant_slug, site_id) if len(parts) == 1 else None
-        return respond(200, {"site": _site_to_response(site, head(site))}) if site else respond(404, {"error": "Site not found."})
+        return (respond(200, {"site": _site_detail(store, tenant_slug, site, head(site))}) if site
+                else respond(404, {"error": "Site not found."}))
 
     if method not in ("POST", "PUT", "PATCH", "DELETE"):
         return respond(405, {"error": "Method not allowed."})
@@ -315,4 +512,33 @@ def site_template_update_handler(ctx: RequestContext) -> dict:
         "template_version": template["published_version"],
         "updated_at": datetime.now(timezone.utc).isoformat(),
     })
-    return respond(200, {"site": _site_to_response(site, template)})
+    return respond(200, {"site": _site_detail(store, tenant_slug, site, template)})
+
+
+def site_chrome_preview_handler(ctx: RequestContext) -> dict:
+    """POST /api/tenant/sites/{id}/chrome-preview — {header, footer, nav} (unsaved) ->
+    {header_html, footer_html, nav[]} (ADR-0004 §3.2). Same validators, limits and roles as the
+    site PUT. A key left out of the body uses the saved value; ``null`` means "inherit" (for ``nav``:
+    the auto-nav). The HTML is platform output for the editor canvas only and is never stored.
+    ``nav[]`` lists the listed items index-aligned with ``nav.items`` (hidden and unresolved
+    included), then the ``auto_add`` entries."""
+    store, tenant_slug, site_id, site = load_site(ctx, "chrome-preview", MANAGE_ROLES)
+    body = ctx.json_body()
+    if not isinstance(body, dict):
+        return respond(400, {"error": "must be an object", "path": ""})
+    unknown = sorted(set(body) - {"header", "footer", "nav"})
+    if unknown:
+        return respond(400, {"error": "unknown field", "path": unknown[0]})
+    site = dict(site)
+    err = _apply_chrome(store, tenant_slug, site_id, site, body)
+    if err:
+        return err
+    if site.get("template_id"):
+        template, features, media_base = _compile_inputs(store, tenant_slug, site)
+    else:
+        template, media_base = {}, os.environ.get("CLOUDFRONT_MEDIA_URL", "/media/")
+        features = _resolve_features(store.get_tenant(tenant_slug) or {})
+    now = datetime.now(timezone.utc).isoformat()
+    snapshot = _build_snapshot(store.table, tenant_slug, site_id, site, template, media_base, features,
+                               published_only=False, generated_at=now)
+    return respond(200, chrome_preview(snapshot))

@@ -4,6 +4,10 @@ Platform template data validation (ADR-0003 §5, T-32a). Pure: no boto3, clock o
 A template is a head (metadata + version pointers) plus immutable versions. Superadmins author
 data only: tokens (regex-allowlisted, the same patterns as branding_styles), the allowed block
 subset, preset block docs, and limited header/footer config. Never HTML or CSS.
+
+Header/footer are stored dense (ADR-0004 §3.1, site_chrome): every field resolved, ``layout`` from
+the raw ``layout`` or the deprecated ``nav_style`` alias. A dense version always has ``layout``, so
+sites pinned to a version written from T-43 on render chrome v2 (§3.2).
 """
 
 from __future__ import annotations
@@ -11,32 +15,22 @@ from __future__ import annotations
 import json
 
 from blocks import BLOCKS, DocValidationError, validate_doc
-from blocks.core import enum, link, list_of, obj, text
 from middleware import validate_slug_format
 from reserved_slugs import HOME_PAGE_PATH, RESERVED_PAGE_PATHS
+from site_chrome import NAV_STYLES, validate_version_footer, validate_version_header  # noqa: F401 (NAV_STYLES re-exported)
 from templates import TEMPLATE_RENDERERS
-from templates.base_layout import TEMPLATE_TOKENS
+from fonts.catalog import validate_font_key
+from templates.base_layout import SCHEMA2_ONLY_TOKENS, TEMPLATE_TOKENS
+from templates.site_style import FONT_KEYS
+from templates.tokens_v2 import TOKENS_SCHEMA
 from tier_config import is_valid_tier
 
 TEMPLATE_SCHEMA = 1
-NAV_STYLES = ("default", "centered", "minimal")
 VERSION_FIELDS = ("tokens", "allowed_blocks", "page_presets", "header", "footer")
 MAX_PRESETS = 20
 # Paths the compiler generates itself (blog/index.html, posts/*, events/, gallery/): a page there
 # would collide, so presets may not use them.
 GENERATED_PATHS = frozenset({"blog", "posts", "events", "gallery"})
-
-_header = obj({"show_logo": lambda v, p: True if v is None else _bool(v, p), "nav_style": enum(*NAV_STYLES)},
-              nullable=False)
-_footer = obj({"text": text(500),
-               "links": list_of(obj({"label": text(100), "link": link}, nullable=False), 20)}, nullable=False)
-
-
-def _bool(value, path):
-    if not isinstance(value, bool):
-        raise DocValidationError(path, "must be a boolean")
-    return value
-
 
 def validate_template_slug(slug) -> str | None:
     """Error message for an invalid template slug (lowercase alnum + hyphen; never '#'), else None."""
@@ -51,17 +45,26 @@ def validate_base_renderer(name) -> str:
     return name
 
 
-def validate_tokens(tokens) -> dict:
-    """{primary, secondary, bg, text, heading_font, body_font, radius, spacing}; all optional."""
+def validate_tokens(tokens, schema: int = TOKENS_SCHEMA) -> dict:
+    """{primary, secondary, accent, bg, text, heading_font, body_font, radius, spacing, muted,
+    on_primary}; all optional.
+
+    ``schema`` 2 (every version written from T-47 on, ADR-0004 §1.5): ``heading_font`` /
+    ``body_font`` are font-catalogue keys with the right role, and ``accent``, ``muted`` and
+    ``on_primary`` (T-60b) are allowed. ``schema`` 1 is the pre-T-47 rule (free-text fonts, none of
+    those three), kept for reference only: validate_version never writes it again."""
     if tokens is None:
         return {}
     if not isinstance(tokens, dict):
         raise DocValidationError("tokens", "must be an object")
     out = {}
     for key, value in tokens.items():
-        if key not in TEMPLATE_TOKENS:
+        if key not in TEMPLATE_TOKENS or (key in SCHEMA2_ONLY_TOKENS and schema != TOKENS_SCHEMA):
             raise DocValidationError(f"tokens.{key}", "unknown token")
         if value in (None, ""):
+            continue
+        if schema == TOKENS_SCHEMA and key in FONT_KEYS:
+            out[key] = validate_font_key(value, FONT_KEYS[key], f"tokens.{key}")
             continue
         if not isinstance(value, str) or not TEMPLATE_TOKENS[key][0].match(value):
             raise DocValidationError(f"tokens.{key}", "invalid value")
@@ -118,11 +121,12 @@ def validate_version(body: dict) -> dict:
         raise DocValidationError(sorted(unknown)[0], "unknown field")
     return {
         "schema": TEMPLATE_SCHEMA,
+        "tokens_schema": TOKENS_SCHEMA,  # ADR-0004 §1.5: new token behaviour is keyed on this marker
         "tokens": validate_tokens(body.get("tokens")),
         "allowed_blocks": validate_allowed_blocks(body.get("allowed_blocks")),
         "page_presets": validate_page_presets(body.get("page_presets")),
-        "header": _header(body.get("header") or {}, "header"),
-        "footer": _footer(body.get("footer") or {}, "footer"),
+        "header": validate_version_header(body.get("header") or None, "header"),
+        "footer": validate_version_footer(body.get("footer") or None, "footer"),
     }
 
 

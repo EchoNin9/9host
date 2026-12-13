@@ -22,6 +22,9 @@ T-17: tenant (sk=TENANT) and custom-domain (sk=DOMAIN#{d}) rows carry byEntity G
 by backfill_by_entity: run by scripts/backfill_by_entity.py in CI and, as a safety net, lazily on
 the first superadmin list when the MIGRATION#BY_ENTITY marker (platform partition) is absent.
 That one-off backfill is the only Scan left in this module.
+
+T-55b: put_content(..., expected_updated_at=...) is a conditional write (DynamoDB
+ConditionExpression "updated_at = :expected"); a lost race raises StaleWriteError and writes nothing.
 """
 
 from __future__ import annotations
@@ -45,6 +48,7 @@ from dynamodb_helpers import (
     gsi3sk_user,
     gsi4pk_slug,
     gsi4sk_site,
+    is_site_slug_entry,
     pk_tenant,
     query_by_site_slug,
     sk_domain,
@@ -68,11 +72,16 @@ _KEY_ATTRS = frozenset(
 )
 
 
+class StaleWriteError(Exception):
+    """A conditional content write found the row changed (or gone) since the caller read it."""
+
+
 class TenantStore(Protocol):
     # Tenant metadata & storage quota
     def get_tenant(self, tenant_slug: str) -> dict | None: ...
     def update_tenant(self, tenant_slug: str, updates: dict) -> dict: ...
     def adjust_storage_bytes(self, tenant_slug: str, delta_bytes: int) -> int: ...
+    def reserve_storage_bytes(self, tenant_slug: str, n: int, quota: int) -> bool: ...
 
     # Sites (fixes Bug #3: never scans PAGE/POST/EVENT/MEDIA items)
     def list_sites(self, tenant_slug: str) -> list[dict]: ...
@@ -86,7 +95,8 @@ class TenantStore(Protocol):
     # Content (PAGE, POST, EVENT, MEDIA)
     def list_content(self, tenant_slug: str, site_id: str, content_type: str, status: str | None = None) -> list[dict]: ...
     def get_content(self, tenant_slug: str, site_id: str, content_type: str, item_id: str) -> dict | None: ...
-    def put_content(self, tenant_slug: str, site_id: str, content_type: str, item: dict) -> dict: ...
+    def put_content(self, tenant_slug: str, site_id: str, content_type: str, item: dict,
+                    expected_updated_at: str | None = None) -> dict: ...
     def delete_content(self, tenant_slug: str, site_id: str, content_type: str, item_id: str) -> dict | None: ...
 
     # Hybrid Auth Entities (USER, TUSER, ROLE, PERMISSIONS)
@@ -107,6 +117,11 @@ class TenantStore(Protocol):
 def entity_keys_tenant(tenant_slug: str) -> dict:
     """byEntity GSI attributes for a tenant metadata row (sk=TENANT)."""
     return {"gsi3pk": ENTITY_TENANT, "gsi3sk": pk_tenant(tenant_slug)}
+
+
+def is_domain_owner_row(item: dict) -> bool:
+    """A DOMAIN# row that owns its domain: DNS ownership proven, or ACTIVE from before SEC-05."""
+    return bool(item.get("ownership_verified")) or (item.get("status") or "").upper() == "ACTIVE"
 
 
 def entity_keys_domain(tenant_slug: str, domain: str) -> dict:
@@ -209,6 +224,11 @@ class _StoreBase:
         """Conditional create. False (nothing written) if the row already exists."""
         raise NotImplementedError
 
+    def _put_if_updated_at(self, item: dict, expected: str) -> bool:
+        """Conditional replace: write only if the stored row exists and its updated_at equals
+        `expected`. False (nothing written) otherwise."""
+        raise NotImplementedError
+
     def _query_prefix(self, pk: str, sk_prefix: str) -> list[dict]:
         raise NotImplementedError
 
@@ -238,6 +258,11 @@ class _StoreBase:
         body = {k: v for k, v in _strip(tenant).items() if k != "slug"}
         self._put({**body, "pk": pk_tenant(tenant_slug), "sk": sk_tenant(), **entity_keys_tenant(tenant_slug)})
         return {**body, "slug": tenant_slug}
+
+    def create_tenant(self, tenant_slug: str, tenant: dict) -> bool:
+        """SEC-15: like put_tenant, but False (nothing written) if the slug was taken meanwhile."""
+        body = {k: v for k, v in _strip(tenant).items() if k != "slug"}
+        return self._put_if_absent({**body, "pk": pk_tenant(tenant_slug), "sk": sk_tenant(), **entity_keys_tenant(tenant_slug)})
 
     # Superadmin cross-tenant lists (explicit bypass; byEntity GSI, no Scan once backfilled)
     def backfill_by_entity(self, dry_run: bool = False) -> dict:
@@ -346,7 +371,11 @@ class _StoreBase:
         item = self._get(pk_tenant(tenant_slug), _content_sk(site_id, _content_type(content_type), item_id))
         return _strip(item) if item else None
 
-    def put_content(self, tenant_slug: str, site_id: str, content_type: str, item: dict) -> dict:
+    def put_content(self, tenant_slug: str, site_id: str, content_type: str, item: dict,
+                    expected_updated_at: str | None = None) -> dict:
+        """Write a content row. With `expected_updated_at`, the write is atomic compare-and-set on
+        the stored row's updated_at and raises StaleWriteError (nothing written) on a mismatch or
+        a missing row."""
         ct = _content_type(content_type)
         body = _strip(item)
         if ct == "PAGE":
@@ -355,7 +384,11 @@ class _StoreBase:
             item_id = body["path"]
         else:
             item_id = body.setdefault("id", str(uuid.uuid4()))
-        self._put({**body, "pk": pk_tenant(tenant_slug), "sk": _content_sk(site_id, ct, item_id)})
+        row = {**body, "pk": pk_tenant(tenant_slug), "sk": _content_sk(site_id, ct, item_id)}
+        if expected_updated_at is None:
+            self._put(row)
+        elif not self._put_if_updated_at(row, expected_updated_at):
+            raise StaleWriteError(f"{ct} {item_id} changed since {expected_updated_at}")
         return body
 
     def delete_content(self, tenant_slug: str, site_id: str, content_type: str, item_id: str) -> dict | None:
@@ -560,6 +593,18 @@ class DynamoDBTenantStore(_StoreBase):
             raise
         return True
 
+    def _put_if_updated_at(self, item: dict, expected: str) -> bool:
+        assert item["pk"].startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        try:
+            # A missing row has no updated_at, so the condition also fails for a deleted page.
+            self.table.put_item(Item=item, ConditionExpression="updated_at = :expected",
+                                ExpressionAttributeValues={":expected": expected})
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+                return False
+            raise
+        return True
+
     def _delete(self, pk: str, sk: str) -> dict | None:
         return self.table.delete_item(Key={"pk": pk, "sk": sk}, ReturnValues="ALL_OLD").get("Attributes")
 
@@ -650,6 +695,21 @@ class DynamoDBTenantStore(_StoreBase):
             raise
         return {**_strip(resp["Attributes"]), "slug": tenant_slug}
 
+    def reserve_storage_bytes(self, tenant_slug: str, n: int, quota: int) -> bool:
+        """SEC-09: atomically add ``n`` to storage_used_bytes unless that would exceed ``quota``."""
+        try:
+            self.table.update_item(
+                Key={"pk": pk_tenant(tenant_slug), "sk": sk_tenant()},
+                UpdateExpression="ADD storage_used_bytes :n",
+                ConditionExpression="attribute_exists(pk) AND (attribute_not_exists(storage_used_bytes) OR storage_used_bytes <= :max)",
+                ExpressionAttributeValues={":n": int(n), ":max": int(quota) - int(n)},
+            )
+            return True
+        except ClientError as e:
+            if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise
+
     def adjust_storage_bytes(self, tenant_slug: str, delta_bytes: int) -> int:
         key = {"pk": pk_tenant(tenant_slug), "sk": sk_tenant()}
         delta = int(delta_bytes)
@@ -686,18 +746,21 @@ class DynamoDBTenantStore(_StoreBase):
             return None
         for item in self._query(**query_by_site_slug(slug)):
             pk, gsk = item.get("pk", ""), item.get("gsi4sk", "")
-            if pk.startswith("TENANT#") and gsk.startswith("SITE#"):
+            if pk.startswith("TENANT#") and is_site_slug_entry(item):
                 return {"tenant_slug": pk[len("TENANT#"):], "site_id": gsk[len("SITE#"):]}
         return None
 
 
     def domain_owner(self, domain: str) -> str | None:
-        """Global custom-domain uniqueness via the byDomain GSI. Returns the owning tenant."""
-        resp = self.table.query(
-            IndexName="byDomain", KeyConditionExpression=Key("gsi2pk").eq(gsi2pk_domain(domain)), Limit=1,
-        )
-        items = resp.get("Items", [])
-        return items[0]["pk"][len("TENANT#"):] if items else None
+        """Global custom-domain uniqueness via the byDomain GSI. Returns the owning tenant.
+
+        SEC-05: only a row whose DNS ownership is proven (or ACTIVE, pre-proof) owns the
+        domain, so an unverified claim can't squat it."""
+        resp = self.table.query(IndexName="byDomain", KeyConditionExpression=Key("gsi2pk").eq(gsi2pk_domain(domain)))
+        for item in resp.get("Items", []):
+            if is_domain_owner_row(item):
+                return item["pk"][len("TENANT#"):]
+        return None
 
     def delete_tenant_cascade(self, tenant_slug: str) -> None:
         """Delete every row in the TENANT#{slug} partition (superadmin tenant delete)."""
@@ -726,6 +789,14 @@ class InMemoryTenantStore(_StoreBase):
     def _put_if_absent(self, item: dict) -> bool:
         assert item["pk"].startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
         if (item["pk"], item["sk"]) in self.items:
+            return False
+        self._put(item)
+        return True
+
+    def _put_if_updated_at(self, item: dict, expected: str) -> bool:
+        assert item["pk"].startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        current = self.items.get((item["pk"], item["sk"]))
+        if current is None or current.get("updated_at") != expected:
             return False
         self._put(item)
         return True
@@ -767,6 +838,13 @@ class InMemoryTenantStore(_StoreBase):
             item.update({**updates, **entity_keys_tenant(tenant_slug)})  # mirror DynamoDB self-heal
         return {**_strip(item), "slug": tenant_slug}
 
+    def reserve_storage_bytes(self, tenant_slug: str, n: int, quota: int) -> bool:
+        item = self.items.get((pk_tenant(tenant_slug), sk_tenant()))
+        if not item or int(item.get("storage_used_bytes") or 0) + n > quota:
+            return False
+        item["storage_used_bytes"] = int(item.get("storage_used_bytes") or 0) + n
+        return True
+
     def adjust_storage_bytes(self, tenant_slug: str, delta_bytes: int) -> int:
         pk, sk = pk_tenant(tenant_slug), sk_tenant()
         item = self.items.setdefault((pk, sk), {"pk": pk, "sk": sk})  # ADD upserts, like DynamoDB
@@ -784,7 +862,7 @@ class InMemoryTenantStore(_StoreBase):
 
     def domain_owner(self, domain: str) -> str | None:
         for (pk, _), item in sorted(self.items.items()):
-            if item.get("gsi2pk") == gsi2pk_domain(domain):
+            if item.get("gsi2pk") == gsi2pk_domain(domain) and is_domain_owner_row(item):
                 return pk[len("TENANT#"):]
         return None
 

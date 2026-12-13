@@ -5,7 +5,7 @@
 
 import { Fragment, type ReactNode } from "react"
 import { Link, useLocation } from "react-router-dom"
-import { ChevronsUpDown, LogOut, Monitor, Moon, Sun, UserCog, type LucideIcon } from "lucide-react"
+import { ChevronsUpDown, LogOut, Monitor, Moon, Sun, UserCog, UserRound, type LucideIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Separator } from "@/components/ui/separator"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -129,48 +130,72 @@ export function NavGroup({ label, items }: { label: string; items: NavItem[] }) 
 }
 
 function initials(name: string | null): string {
-  if (!name) return "?"
+  if (!name) return ""
   const base = name.includes("@") ? name.split("@")[0] : name
   const parts = base.split(/[\s._-]+/).filter(Boolean)
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || base.slice(0, 2).toUpperCase()
 }
 
-/** Footer account menu: who is signed in, theme choice, extra links, sign out. */
+/**
+ * Footer account menu: who is signed in, theme choice, extra links, sign out.
+ * While `loading` it shows skeletons (never "Signed in" / "?" before the user is known, T-58).
+ */
 export function UserMenu({
   userDisplay,
+  loading = false,
   subtitle,
   onSignOut,
   children,
 }: {
   userDisplay: string | null
+  loading?: boolean
   subtitle?: string
   onSignOut: () => void
   /** Extra DropdownMenuItems rendered above the theme options. */
   children?: ReactNode
 }) {
   const { theme, setTheme } = useTheme()
+  const label = userDisplay ?? "Signed in"
+  const mark = initials(userDisplay)
   return (
     <SidebarMenu>
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:p-0!">
-              <span
-                aria-hidden
-                className="flex size-8 shrink-0 items-center justify-center rounded-full border bg-card font-mono text-xs font-semibold text-foreground"
-              >
-                {initials(userDisplay)}
-              </span>
-              <span className="grid min-w-0 flex-1 text-left leading-tight">
-                <span className="truncate text-sm font-medium">{userDisplay ?? "Signed in"}</span>
-                {subtitle && <span className="truncate text-xs text-muted-foreground">{subtitle}</span>}
-              </span>
+            <SidebarMenuButton
+              size="lg"
+              aria-busy={loading || undefined}
+              className="data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:p-0!"
+            >
+              {loading ? (
+                <>
+                  <Skeleton aria-hidden className="size-8 shrink-0 rounded-full" />
+                  <span className="grid min-w-0 flex-1 gap-1.5">
+                    <Skeleton aria-hidden className="h-3.5 w-24" />
+                    {subtitle && <Skeleton aria-hidden className="h-3 w-16" />}
+                    <span className="sr-only">Loading account</span>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span
+                    aria-hidden
+                    className="flex size-8 shrink-0 items-center justify-center rounded-full border bg-card font-mono text-xs font-semibold text-foreground"
+                  >
+                    {mark || <UserRound className="size-4 text-muted-foreground" />}
+                  </span>
+                  <span className="grid min-w-0 flex-1 text-left leading-tight">
+                    <span className="truncate text-sm font-medium">{label}</span>
+                    {subtitle && <span className="truncate text-xs text-muted-foreground">{subtitle}</span>}
+                  </span>
+                </>
+              )}
               <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-56">
             <DropdownMenuLabel className="truncate font-normal text-muted-foreground">
-              {userDisplay ?? "Signed in"}
+              {loading ? "Loading account…" : label}
             </DropdownMenuLabel>
             {children && (
               <>

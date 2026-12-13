@@ -9,13 +9,13 @@ import { useTenantMetadata } from "@/hooks/use-tenant-metadata"
  * When in tenant context, FeatureGate uses resolved_features from GET /api/tenant.
  */
 export function TenantTierProvider({ children }: { children: ReactNode }) {
-  const { tenant } = useTenantMetadata()
+  const { tenant, loading } = useTenantMetadata()
 
   const tier = (tenant?.tier?.toLowerCase() ?? "free") as "free" | "pro" | "business" | "vip"
   const resolved_features = tenant?.resolved_features
 
   return (
-    <TierProvider tier={tier} resolved_features={resolved_features}>
+    <TierProvider tier={tier} resolved_features={resolved_features} loading={loading}>
       {children}
     </TierProvider>
   )

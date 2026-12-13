@@ -1,0 +1,72 @@
+{
+  "id": "features-photo-cards",
+  "name": "Services as photo cards",
+  "category": "features",
+  "tags": [
+    "services",
+    "cards",
+    "images",
+    "grid"
+  ],
+  "description": "Three cards with a photo, a short description and a link.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "CardGrid",
+        "props": {
+          "id": "features-photo-cards-1",
+          "heading": "Our services",
+          "cards": [
+            {
+              "image": {
+                "media_id": "placeholder-scene-1"
+              },
+              "alt": "",
+              "title": "Design and planning",
+              "text": "We listen first, then sketch a plan you can actually afford.",
+              "link": {
+                "kind": "page",
+                "path": "services"
+              },
+              "link_label": "Learn more"
+            },
+            {
+              "image": {
+                "media_id": "placeholder-scene-3"
+              },
+              "alt": "",
+              "title": "Installation",
+              "text": "Tidy, careful work by the same small team from start to finish.",
+              "link": {
+                "kind": "page",
+                "path": "services"
+              },
+              "link_label": "Learn more"
+            },
+            {
+              "image": {
+                "media_id": "placeholder-scene-5"
+              },
+              "alt": "",
+              "title": "Aftercare",
+              "text": "A check-in after a month, and help whenever you need it.",
+              "link": {
+                "kind": "page",
+                "path": "services"
+              },
+              "link_label": "Learn more"
+            }
+          ],
+          "columns": 3,
+          "section": {
+            "width": "wide"
+          }
+        }
+      }
+    ]
+  }
+}

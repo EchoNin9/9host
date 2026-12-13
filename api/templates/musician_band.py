@@ -4,11 +4,105 @@ Musician/Band template (Task 1.113).
 Dark theme, hero image, tour dates grid. For band/artist sites.
 """
 
-from .base_layout import TemplateRenderer, rich_text_content_css
+from .base_layout import ACCENT, TemplateRenderer, radius_css, rich_text_content_css, space_css
+from .colors import WHITE, step
+
+_R = "8px"
+
+
+def _r(k: str = "1") -> str:
+    return radius_css(_R, k)
 
 
 class MusicianBandRenderer(TemplateRenderer):
     """Dark theme with accent colors, sidebar-style nav, tour dates grid."""
+
+    # V0002 tokens (ADR-0004 §1.5). Georgia headings -> system-serif (Georgia first). No body_font:
+    # the 'Helvetica Neue', Helvetica, Arial stack has no catalogue equivalent, so tokens_v2_css keeps
+    # it as the fallback (a later version or the site style can still set one).
+    DEFAULT_TOKENS = {
+        "primary": "#e11d48", "secondary": "#7c3aed", "accent": "#e11d48", "bg": "#0f0f0f", "text": "#f5f5f5",
+        "heading_font": "system-serif", "radius": _R, "spacing": "1rem",
+    }
+    RADIUS_BASE = _R
+    # T-60f R2. Links, the page title and the hero alt button were #e11d48 on #0f0f0f (4.08:1): #f43f5e
+    # reads 5.2:1 (4.7:1 on the #1a1a1a cards). White on it would be 3.7:1, so button text is the page's
+    # own #0f0f0f (5.2:1). accent keeps #e11d48 (the header underline and tour-date borders). The muted
+    # token keeps today's #a3a3a3 and brings the footer onto it (muted_token_css): #555 on #0a0a0a was
+    # 2.65:1. The legacy (non-blocks) footer is unchanged: item 4 is blocks sites only.
+    CONTRAST_TOKENS = {"primary": "#f43f5e", "on_primary": "#0f0f0f", "muted": "#a3a3a3"}
+
+    def muted_token_css(self) -> str:
+        """The footer's #555 text and links read the muted token (8:1 on #0a0a0a), as palette_css()
+        already has them for a site with style colours."""
+        return ".site-footer{color:var(--template-muted)}\n.site-footer a{color:var(--template-muted)}\n"
+
+    def tokens_v2_css(self) -> str:
+        """Fonts, corner radii (not the round logo), the hero/main padding and the accent rules."""
+        return (
+            "body{font-family:var(--brand-font, var(--template-body-font, 'Helvetica Neue', Helvetica, Arial, "
+            "sans-serif))}\n"
+            ".site-title,.hero-title,.page-title{font-family:var(--template-heading-font, 'Georgia', serif)}\n"
+            f".site-header{{border-bottom-color:{ACCENT}}}\n"
+            f".content img,.media-gallery figure{{border-radius:{_r('0.75')}}}\n"
+            f".posts-list li{{border-radius:{_r()}}}\n"
+            f".events-list li{{border-radius:{_r('0.5')};border-left-color:{ACCENT}}}\n"
+            f".hero{{padding:{space_css('5')} {space_css('2')}}}\n"
+            f".main-content{{padding:{space_css('2.5')} {space_css('2')}}}\n"
+            f"@media (max-width: 768px){{.hero{{padding:{space_css('3')} {space_css()}}}"
+            f".main-content{{padding:{space_css('1.5')} {space_css()}}}}}\n"
+        )
+
+    # :root has no --template-heading; headings inherit text.
+    DEFAULT_COLORS = {
+        "primary": "#e11d48",
+        "secondary": "#7c3aed",
+        "bg": "#0f0f0f",
+        "text": "#f5f5f5",
+        "surface": "#1a1a1a",
+        "border": "#333333",
+        "muted": "#a3a3a3",
+        "heading": "#f5f5f5",
+    }
+
+    # The header bar keeps its frozen #000 under every palette (palette_css), with #aaa nav links.
+    HEADER_BG = "#000000"
+    HEADER_LINK = "#aaa"
+
+    def primary_ink_css(self, eff: dict) -> str:
+        """T-60a (fix-list K1, K2). Page: the primary page title and hovers read --brand-primary-ink.
+
+        Header: --brand-primary-ink is derived for the page background, so on the #000 bar a light
+        palette's ink (and its dark text, which the dropdown summary and the mobile Menu toggle inherit)
+        would vanish. Colours on the bar come from the bar instead, as ``.site-nav a`` already does:
+        resting text is #aaa, and the current item (and hover) is the primary stepped toward white until
+        it reads on #000 (colors.step). The dropdown panels sit on the page background (chrome module),
+        so their links take the page text colour and the current one keeps the page ink."""
+        bar = step(eff["primary"], [self.HEADER_BG], WHITE)
+        desktop = ".site-header .site-nav"
+        return (
+            ".page-title,.page-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n"
+            f".site-header .site-menu__toggle,{desktop} .site-nav__group > details > summary"
+            f"{{color:{self.HEADER_LINK}}}\n"
+            f'{desktop} > ul > li > a[aria-current="page"],{desktop} > ul > li > a:hover,'
+            f'{desktop} .site-nav__group:has([aria-current="page"]) > details > summary{{color:{bar}}}\n'
+            f"{desktop} .site-nav__group ul a{{color:var(--template-text)}}\n"
+            f'{desktop} .site-nav__group ul a[aria-current="page"],{desktop} .site-nav__group ul a:hover'
+            "{color:var(--brand-primary-ink)}\n"
+        )
+
+    def palette_css(self) -> str:
+        """ADR-0004 §1.2 audit: text on the page background and on surfaces, the gallery caption
+        strip and the footer follow the site palette. Kept: the #000 header bar and the hero
+        gradient with their own #fff/#aaa/#bbb text (self-contained), and translucent shadows."""
+        return (".content{color:var(--template-text)}\n"
+                ".content h1,.content h2,.content h3,.content h4,.posts-list a,.events-list li strong"
+                "{color:var(--template-heading)}\n"
+                ".content blockquote{color:var(--template-muted)}\n"
+                ".media-gallery figcaption{color:var(--template-muted);background:var(--template-surface)}\n"
+                ".site-footer{color:var(--template-muted);border-top-color:var(--template-border);"
+                "background:var(--template-surface)}\n"
+                ".site-footer a{color:var(--template-muted)}\n")
 
     def render_css(self) -> str:
         return """

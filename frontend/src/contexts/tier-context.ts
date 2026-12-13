@@ -12,6 +12,8 @@ export interface TierContextValue {
   tier: FeatureTier;
   /** Resolved features (tier + module_overrides). When present, use instead of tier for FeatureGate. */
   resolved_features?: ResolvedFeatures
+  /** True until the tenant's real tier is known; show a skeleton, not "Free" (T-58). */
+  loading?: boolean
 }
 
 export const TierContext = createContext<TierContextValue | null>(null);

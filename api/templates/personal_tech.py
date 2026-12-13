@@ -4,11 +4,83 @@ Personal Tech template (Task 1.113).
 Clean, code-friendly, project cards. For developer/tech portfolios.
 """
 
-from .base_layout import TemplateRenderer, rich_text_content_css
+from .base_layout import ACCENT, TemplateRenderer, radius_css, rich_text_content_css, space_css
+from .css_modules import A11Y_PROSE_LINKS_CSS
+
+
+_R = "8px"
+
+
+def _r(k: str = "1") -> str:
+    return radius_css(_R, k)
 
 
 class PersonalTechRenderer(TemplateRenderer):
     """Light theme, monospace accents, clean typography."""
+
+    # V0002 tokens (ADR-0004 §1.5). 'Segoe UI', system-ui body -> system-sans (the same face on
+    # Windows, macOS, Linux and Android). No heading_font: the 'SF Mono', 'Fira Code', 'Cascadia
+    # Code' stack has no catalogue equivalent, so --template-mono stays the fallback.
+    DEFAULT_TOKENS = {
+        "primary": "#58a6ff", "secondary": "#3fb950", "accent": "#58a6ff", "bg": "#0e1117", "text": "#c9d1d9",
+        "body_font": "system-sans", "radius": _R, "spacing": "1rem",
+    }
+    RADIUS_BASE = _R
+    # T-60b K6: block buttons were white on #58a6ff (2.52:1). The template's own dark bg reads 7.48:1.
+    # The primary stays: it is also link text on the dark page, where a darker blue would fail.
+    CONTRAST_TOKENS = {"on_primary": "#0e1117"}
+
+    def tokens_v2_css(self) -> str:
+        """Body and heading fonts (code, nav and captions stay monospace), corner radii, hero/main
+        padding and the accent prompt glyphs."""
+        return (
+            "body{font-family:var(--brand-font, var(--template-body-font, 'Segoe UI', system-ui, -apple-system, "
+            "sans-serif))}\n"
+            ".site-title,.hero-title,.page-title,.content h1,.content h2,.content h3,.content h4"
+            "{font-family:var(--template-heading-font, var(--template-mono))}\n"
+            f".page-title::before,.page-nav li a::before{{color:{ACCENT}}}\n"
+            f".site-logo,.content code{{border-radius:{_r('0.5')}}}\n"
+            f".site-nav a,.content img{{border-radius:{_r('0.75')}}}\n"
+            f".content blockquote{{border-radius:0 {_r('0.75')} {_r('0.75')} 0}}\n"
+            f".page-nav li a,.content pre,.posts-list li,.events-list li,.media-gallery figure"
+            f"{{border-radius:{_r()}}}\n"
+            f".hero{{padding:{space_css('4')} {space_css('2')}}}\n"
+            f".main-content{{padding:{space_css('2.5')} {space_css('1.5')}}}\n"
+            f"@media (max-width: 768px){{.hero{{padding:{space_css('2.5')} {space_css()}}}"
+            f".main-content{{padding:{space_css('1.5')} {space_css()}}}}}\n"
+        )
+
+    # :root has no --template-heading; headings inherit text.
+    DEFAULT_COLORS = {
+        "primary": "#58a6ff",
+        "secondary": "#3fb950",
+        "bg": "#0e1117",
+        "text": "#c9d1d9",
+        "surface": "#161b22",
+        "border": "#30363d",
+        "muted": "#8b949e",
+        "heading": "#c9d1d9",
+    }
+
+    def primary_ink_css(self, eff: dict) -> str:
+        """T-60a: the primary site title, nav hover, ``##`` / ``~/`` prefixes and posts list links, and the
+        dashed underline of prose links (a thin border in the link colour)."""
+        return (".site-title,.site-nav a:hover,.page-title::before,.page-nav li a::before,.posts-list a"
+                "{color:var(--brand-primary-ink)}\n"
+                ".content a:not(:where(.b-button)){border-bottom-color:var(--brand-primary-ink)}\n")
+
+    def palette_css(self) -> str:
+        """ADR-0004 §1.2 audit: the #e6edf3 headings and the --template-surface-hover code,
+        pre and blockquote backgrounds follow the site palette. Kept: a translucent shadow."""
+        return (":root{--template-surface-hover:var(--template-surface)}\n"
+                ".hero-title,.page-title,.content h1,.content h2,.content h3,.content h4,"
+                ".events-list li strong{color:var(--template-heading)}\n")
+
+    def module_css(self, key: str) -> str:
+        """T-60d K3: prose links here already carry a non-colour cue (the dashed ``.content a`` border in
+        render_css()), so the ``a11y`` module skips its underline rather than draw a second line."""
+        css = super().module_css(key)
+        return css.replace(A11Y_PROSE_LINKS_CSS, "", 1) if key == "a11y" else css
 
     def render_css(self) -> str:
         return """

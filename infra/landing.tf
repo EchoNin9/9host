@@ -62,12 +62,13 @@ resource "aws_cloudfront_distribution" "landing" {
   }
 
   default_cache_behavior {
-    allowed_methods        = ["GET", "HEAD"]
-    cached_methods         = ["GET", "HEAD"]
-    target_origin_id       = "S3-9host-landing"
-    compress               = true
-    viewer_protocol_policy = "redirect-to-https"
-    cache_policy_id        = local.managed_caching_optimized_policy_id
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    target_origin_id           = "S3-9host-landing"
+    compress                   = true
+    viewer_protocol_policy     = "redirect-to-https"
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.landing.id # SEC-26, JIN-135
+    cache_policy_id            = local.managed_caching_optimized_policy_id
   }
 
   # The OAC grant is s3:GetObject only (no ListBucket), so S3 answers 403 for a

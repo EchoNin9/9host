@@ -32,6 +32,10 @@ export interface PostRow {
   excerpt?: string
   published_at?: string | null
   created_at?: string
+  /** T-53 PostList show_date reads `date` first, like Python _post_date. */
+  date?: string | null
+  /** T-53 PostList show_image: shown only when it is one of the site's media rows. */
+  featured_image_s3_key?: string | null
 }
 export interface EventRow {
   title?: string
@@ -109,7 +113,10 @@ function unescapeEntities(s: string): string {
 
 export function isDangerousUrl(url: string): boolean {
   if (!url) return false
-  let cleaned = url
+  // The <textarea> decoder turns a raw NUL into U+FFFD (HTML parser rule), which the control-char
+  // strip below would then miss. Python's html.unescape leaves it as NUL, so drop it first (T-59b).
+  // eslint-disable-next-line no-control-regex
+  let cleaned = url.replace(/\x00/g, "")
   for (let i = 0; i < 3; i++) {
     const next = unescapeEntities(cleaned)
     if (next === cleaned) break
@@ -130,8 +137,9 @@ export function externalOk(url: string): boolean {
   return (
     /^(https?:\/\/|mailto:)/i.test(url) &&
     !isDangerousUrl(url) &&
+    // core._external_ok, with core.BIDI_C1 (T-59a F-6)
     // eslint-disable-next-line no-control-regex
-    !/[\s\x00-\x1f\x7f<>"'`\\]/.test(url) &&
+    !/[\s\x00-\x1f\x7f\x80-\x9f\u202a-\u202e\u2066-\u2069<>"'`\\]/.test(url) &&
     url.length <= 2048
   )
 }

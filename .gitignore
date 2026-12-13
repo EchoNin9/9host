@@ -42,3 +42,6 @@ api/.venv/
 # Local secrets (never commit)
 .env
 .env.*
+
+# Paperclip runner attachment staging (runner-managed, never commit)
+.paperclip-inbound/

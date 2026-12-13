@@ -1,0 +1,20 @@
+{
+  "id": "portfolio-work",
+  "name": "Portfolio",
+  "category": "portfolio",
+  "tags": [
+    "portfolio",
+    "gallery",
+    "work",
+    "photos"
+  ],
+  "description": "Show your best work with a featured photo, a photo wall and reviews.",
+  "title": "Our work",
+  "meta_description": "A selection of recent projects.",
+  "sections": [
+    "gallery-featured",
+    "gallery-masonry",
+    "testimonials-three-grid",
+    "cta-photo-background"
+  ]
+}

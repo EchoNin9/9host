@@ -1,0 +1,47 @@
+{
+  "id": "hero-brand-centred",
+  "name": "Headline on brand colour",
+  "category": "hero",
+  "tags": [
+    "header",
+    "intro",
+    "banner",
+    "bold"
+  ],
+  "description": "A large centred headline on your brand colour with two buttons.",
+  "doc": {
+    "schema": 1,
+    "root": {
+      "props": {}
+    },
+    "content": [
+      {
+        "type": "Hero",
+        "props": {
+          "id": "hero-brand-centred-1",
+          "heading": "Good work, done properly, close to home",
+          "subheading": "We are a small, local team. Tell us what you need and we will give you a straight answer and a fair price.",
+          "cta": {
+            "label": "Get a quote",
+            "link": {
+              "kind": "page",
+              "path": "contact"
+            }
+          },
+          "cta2": {
+            "label": "See our services",
+            "link": {
+              "kind": "page",
+              "path": "services"
+            }
+          },
+          "section": {
+            "bg": "brand",
+            "width": "full",
+            "padding": "xl"
+          }
+        }
+      }
+    ]
+  }
+}
