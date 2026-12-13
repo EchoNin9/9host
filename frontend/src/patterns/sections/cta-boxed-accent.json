@@ -20,9 +20,9 @@
         "props": {
           "id": "cta-boxed-accent-1",
           "heading": "First visit free",
-          "text": "Book before the end of the month and the first visit is on us.",
+          "text": "Book before the end of April and we won't charge for the first visit.",
           "button": {
-            "label": "Claim your visit",
+            "label": "Book a visit",
             "link": {
               "kind": "page",
               "path": "contact"

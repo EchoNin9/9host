@@ -27,7 +27,7 @@
               },
               "alt": "",
               "title": "Design and planning",
-              "text": "We listen first, then sketch a plan you can actually afford.",
+              "text": "We measure up, draw a plan and price it before any work starts.",
               "link": {
                 "kind": "page",
                 "path": "services"
@@ -40,7 +40,7 @@
               },
               "alt": "",
               "title": "Installation",
-              "text": "Tidy, careful work by the same small team from start to finish.",
+              "text": "The same two or three people work on your job from the first day to the last.",
               "link": {
                 "kind": "page",
                 "path": "services"
@@ -53,7 +53,7 @@
               },
               "alt": "",
               "title": "Aftercare",
-              "text": "A check-in after a month, and help whenever you need it.",
+              "text": "We call a month later to check everything still works.",
               "link": {
                 "kind": "page",
                 "path": "services"

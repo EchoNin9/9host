@@ -44,7 +44,7 @@
             {
               "icon": "calendar",
               "title": "Regular care",
-              "text": "A simple plan so nothing gets missed.",
+              "text": "Gutters, locks and seals checked once a year.",
               "link": {
                 "kind": "page",
                 "path": "services"
@@ -54,7 +54,7 @@
             {
               "icon": "lightbulb",
               "title": "Advice",
-              "text": "Not sure what you need? Ask us first, free.",
+              "text": "Ask us before you buy anything. Advice is free.",
               "link": {
                 "kind": "page",
                 "path": "contact"

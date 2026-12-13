@@ -283,7 +283,7 @@ describe("guided new-site flow", () => {
     const { router } = renderFlow(api)
     await walkToReview()
     fireEvent.click(screen.getByRole("button", { name: "Create site" }))
-    expect(await screen.findByRole("heading", { name: "Your site is created, but some parts are missing" })).toBeTruthy()
+    expect(await screen.findByRole("heading", { name: "Your site was created, but some parts weren’t set up" })).toBeTruthy()
     const steps = screen.getByRole("list", { name: "Setup steps" })
     expect(within(steps).getByText("Style save failed.")).toBeTruthy()
     expect(within(steps).getByText("Internal error")).toBeTruthy()
@@ -378,8 +378,8 @@ describe("T-60: result screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create site" }))
     expect(await screen.findByRole("button", { name: "Open the editor" })).toBeTruthy()
     expect(router.state.location.pathname).toBe("/acme/sites")
-    expect(screen.getByRole("heading", { name: "Your site is ready, without some starter pages" })).toBeTruthy()
-    expect(screen.getByText(/doesn.t include every block those pages use/)).toBeTruthy()
+    expect(screen.getByRole("heading", { name: "Your site is ready, but some starter pages weren’t added" })).toBeTruthy()
+    expect(screen.getByText(/doesn.t support some of the blocks on those pages/)).toBeTruthy()
   })
 
   it("says it is still setting up while pages are being created", async () => {

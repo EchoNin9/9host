@@ -20,10 +20,10 @@
         "type": "Hero",
         "props": {
           "id": "hero-photo-background-1",
-          "heading": "Made with care, built to last",
-          "subheading": "Hand-finished work for homes and small businesses across the area.",
+          "heading": "Kitchens, cabinets and joinery",
+          "subheading": "Made to measure in our Springfield workshop and fitted by the people who built it.",
           "cta": {
-            "label": "Start a project",
+            "label": "Ask for a quote",
             "link": {
               "kind": "page",
               "path": "contact"
