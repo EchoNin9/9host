@@ -442,7 +442,7 @@ The owner approved F-1 on JIN-126. Every `.tf` PR here had an owner plan approva
 
 | ID | Agent | Task | Status | Notes |
 |----|-------|------|--------|-------|
-| JIN-168 | agent1 | While billing is off, every tier gets `custom_domains` + `media_gallery`; per-tenant domain cap (FREE 3, PRO 10, BUSINESS 50); `GET /api/tenant` returns `tier_defaults` / `required_tier` and the frontend reads them | IN REVIEW (PR to `develop`) | Owner decision 13 Dec (JIN-164). Merging to `develop` releases the prod API. Rollback: revert on `develop`, never `BILLING_ENABLED=true`. Adam to confirm the FREE domain cap (3) before release to `main`. |
+| JIN-168 | agent1 | While billing is off, every tier gets `custom_domains` + `media_gallery`; per-tenant domain cap (FREE 3, PRO 10, BUSINESS 50); `GET /api/tenant` returns `tier_defaults` / `required_tier` and the frontend reads them | IN REVIEW (#80) | Owner decision 13 Dec (JIN-164). Merging to `develop` releases the prod API. Rollback: revert on `develop`, never `BILLING_ENABLED=true`. Adam to confirm the FREE domain cap (3) before release to `main`. |
 
 #### November security fixes `SEC-03`–`SEC-31` (15–19 Nov 2026, agent1)
 
