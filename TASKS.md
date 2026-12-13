@@ -323,34 +323,201 @@
 | 2.97 | agent2 | Superadmin quota UI: edit storage quota override in Administer Tenant | DEFERRED | Post-MVP. Depends on 1.103. |
 | 1.95b | agent1 | Orphan cleanup: scheduled Lambda to sweep 9host-media for unreferenced objects | DEFERRED | Post-MVP. DELETE hook in 1.95 handles cleanup. Manual sweep quarterly. |
 
-### Customization Build — `T-40`–`T-61` (2026-12, ADR-0004)
+### Overhaul and follow-on tickets — `T-01`–`T-39` (Nov 2026)
 
-> Plan approved on JIN-36; kickoff JIN-37. Contract: [docs/adr/0004-site-style-chrome-and-sections.md](docs/adr/0004-site-style-chrome-and-sections.md). Lead/reviewer: Capper. agent1 = Kotter (backend), agent2 = Pixel (frontend/design). PRs to `develop`; existing sites stay byte-identical (golden hash corpus, ADR-0004 §6).
+> Moved here from `AGENTS.md` (T-61), which now only points to this file. Specs: `docs/UNATTENDED_ORCHESTRATION.md` (`T-01`–`T-12`, and §7 for `T-13`–`T-19`); outcomes and rollout commands: `docs/RUNBOOK_POST_CUTOVER.md` §5–§10. Hashes are as recorded at the time.
+
+**Overhaul (`T-01`–`T-12`).** Deployed 2026-11-12: `develop` and `main` both live (PR #16, merge `f3f7741`); the §6 cutover is complete. Pushes to `develop`/`main` run `tofu apply` + frontend deploy via CI.
 
 | ID | Agent | Task | Status | Notes |
 |----|-------|------|--------|-------|
-| T-40 | lead | ADR-0004: site style, fonts, header/footer, nav model, section props, schema back-compat | DONE | Wave 0. No infra change needed (fonts via existing `/media/*` + SPA `/fonts/`). |
-| T-41 | agent1 | A1 Per-site `style` (colours, fonts, radius, spacing, button); validation, storage, CSS vars, derived palette colours, precedence; golden corpus + read-only `--from-table` check (part 0) | IN PROGRESS | Wave 1. Depends T-40. Part 1 merged (#28). Part 2: per-renderer `palette_css()` audit + `--template-bg`/`--template-text` in the bg/text block. Part 0: `api/tests/golden/sites/` (32 fixtures), `sites.sha256.json` generated on `develop` `922cb9e`, `scripts/golden_sites.py` (check / `--write` / read-only `--from-table`). |
-| T-42 | agent1 | A2 Self-hosted font catalogue (24 fonts), `@font-face` for used fonts only, `ensure_fonts`, `/fonts/{version}/` for the editor | TODO | Wave 1. Depends T-40. |
-| T-43 | agent1 | B1 Render header/footer config (layouts, sticky, columns, social); per-site override; chrome v2; `chrome-preview` endpoint | TODO | Wave 1. Depends T-40. |
-| T-44 | agent1 | C1 Common `section` props on every block (bg, width, padding, align); CSS modules | TODO | Wave 1. Depends T-40. |
-| T-45 | agent2 | C1 React mirror of section props, visual pickers, parity tests | TODO | Wave 1. Depends T-44. |
-| T-46 | agent2 | A3 "Site style" panel with live preview, palettes, font pairings | TODO | Wave 2. Depends T-41, T-42. |
-| T-47 | agent1 | A4 Real tokens for the five templates (`V0002`); republish script + canvas CSS load tokens and site style | IN REVIEW | Wave 2. Depends T-41. `tokens_schema: 2`, `accent`, catalogue font tokens, `tokens_v2_css()` per renderer, seeded `V0002`; canvas CSS `?version=N`; republish dry run compiles via `_compile_live`. See docs/TEMPLATES.md "Design tokens". |
-| T-48 | agent1 | B2 Site `nav` model: order, labels, hide, external links, one dropdown level, no-JS mobile menu; nav part of `chrome-preview` | TODO | Wave 2. Depends T-43. |
-| T-49 | agent2 | B2/B3 Menu editor and header/footer settings page with previews | TODO | Wave 2. Depends T-43, T-48. |
-| T-50 | agent1 | C2a New blocks: Features, Testimonials, Pricing, FAQ, Stats, Image + text | TODO | Wave 2. Depends T-44. |
-| T-51 | agent1 | C2b New blocks: Team, Logo row, Social links, Button group, Card grid, Banner | TODO | Wave 2. Depends T-44. |
-| T-52 | agent2 | C2 React mirrors, Puck fields, parity tests for T-50/T-51; categorised block picker | TODO | Wave 2. Depends T-45, T-50, T-51. |
-| T-53 | agent1 → agent2 | C3 Variants on Hero, Gallery, CallToAction, PostList/EventList | TODO | Wave 2. Depends T-44, T-45. Backend first. |
-| T-54 | agent2 (+agent1 storage) | D1 Section patterns library (~30 sections, 8–10 page layouts) | TODO | Wave 3. Depends T-52, T-53. |
-| T-55 | agent2 | D2 Autosave with save state and conflict-safe writes; duplicate page | TODO | Wave 3. Depends T-45. |
-| T-56 | agent1 → agent2 | D3 Page manager: reorder, set as home, per-page SEO with preview; any path change rewrites nav/footer page links (ADR-0004 §4) | TODO | Wave 3. Depends T-48. Backend first. |
-| T-57 | agent2 | D4 Guided new-site flow: template → palette/fonts → starter pages → editor | TODO | Wave 3. Depends T-46, T-54. |
-| T-58 | agent2 | D5 Editor fixes: cramped canvas < ~1600px, unsaved-changes ConfirmDialog, loading flashes | TODO | Wave 3. No blockers. |
-| T-59 | lead | Security review of every new input surface (style, fonts, nav, section props, blocks, patterns) | TODO | Wave 4 gate. |
-| T-60 | agent2 + lead | Visual, responsive and accessibility pass on stage across all five templates | TODO | Wave 4 gate. |
-| T-61 | lead | Docs, final report, `develop` → `main` recommendation (owner merges) | TODO | Wave 4. Depends T-59, T-60. |
+| T-01 | agent1/agent2 | Pytest + Vitest harness & HTML sanitizer | DONE | |
+| T-02 | agent1 | Deep `RequestContext` & auth/secret caching | DONE | |
+| T-03 | agent1 | Deep `TenantStore`; fix `SITE#` scan + media delete crash | DONE | |
+| T-04 | agent1 | Pure `SiteCompiler` (root `/` links + XSS clean) & `SiteStoragePort` | DONE | |
+| T-05 | agent3/agent2 | Fix Stripe billing bugs + `VITE_ENABLE_BILLING` feature flag | DONE | |
+| T-06 | agent1 | CloudFront KVS + `cf-site-content.js` + preview HMAC verify | DONE | |
+| T-07 | agent1 | `CloudflareSaaSAdapter`; delete AWS ACM custom-domain infra | DONE | |
+| T-08 | agent1 | Split admin SPA (`app`/`stage`) vs public sites (`*.echo9.net`) + S3 lifecycle | DONE | Code only; see runbook §6 before pushing. |
+| T-09 | agent1 | Migrate API handlers to `RequestContext`/`TenantStore`; drop duplicate admin CRUD | DONE | |
+| T-10 | agent2 | Frontend deep `ApiClient`; delete `RootRoute`; unify admin/tenant views | DONE | |
+| T-11 | agent1 | Clean vendored wheels from `api/` into a build-artifact step | DONE | |
+| T-12 | all | Full regression suite, OpenTofu validate, spec/standards review gate | DONE | |
+
+**Follow-on tickets (`T-13`–`T-39`).** Full scope in runbook §7 and later sections.
+
+| ID | Agent | Task | Status | Notes |
+|----|-------|------|--------|-------|
+| T-13 | agent1 | Migrate remaining legacy-auth handlers to `RequestContext`; delete `auth_helpers`/`middleware` auth path | DONE `9033b46` | |
+| T-14 | agent1 | Atomic site-metadata writes, S3 cleanup on site delete, migration marker on tenant create | DONE `e61f57b` | |
+| T-15 | agent1 | Verify & enforce custom `ROLE` permissions server-side | DONE `519e416` | |
+| T-16 | agent1 | CI test gate, deploy-role KVS scoping, untrack `infra/api.zip`, `tofu fmt` drift | DONE `e549b3d`, `ce1e516`, `1398c06` | ClouDNS provider bug → T-24. |
+| T-17 | agent1 | `byEntity` index entries for tenants/domains to replace superadmin scans | DONE `f26969b` | |
+| T-18 | agent1/agent2 | Small hardening (sanitizer `rel`, `X-Forwarded-Host` trust, Cloudflare poll throttle, admin console polish) | DONE `53a27b4` | Edge-function part reverted in `3394394`/`aa3ad44` (sites 503 for ~15 min) → T-21; prod `/media/*` → T-22. |
+| T-19 | all | Post-deploy runtime verification (edge functions, Lambda bundle, Cloudflare, browser) | DONE `d8c90e2` | Browser checks need the owner. |
+| T-20 | agent1/agent2 | Superadmin users console: platform admins (Cognito `superadmin` group) in their own section | DONE `7d2c0d4` | Owner request 2026-11-12. |
+| T-21 | agent1 | Re-land the `X-Forwarded-Host` proxy-secret edge check; CI `test-function` step | DONE `5f088e4` | **Enforcement rolled out 2026-11-12:** Worker version `2a231778`, `PROXY_SECRET` set, `__proxy_secret__` KVS key written; forged `X-Forwarded-Host` → 404. Rollback: delete the KVS key (runbook §7 status). |
+| T-22 | agent1 | `/media/*` cache behaviour on the production admin SPA distribution | DONE `55de689` | |
+| T-23 | agent1 | Enforce remaining CustomRole permission keys (domains, analytics, settings, users) | DONE `f068e73` | |
+| T-24 | agent1 | ClouDNS provider read bug: move `echo9.net` edge records to an API script | DONE `b9b544f` | `infra/cloudns/scripts/edge_records.py`. |
+| T-25 | owner | Expired cert on non-9host distribution `E164B9WJ8ALT9F` | Superseded 2026-11-12 | Distribution **disabled**; aliases `echonin9.com`/`echo9.tech` (+www) removed; `echo9.ca`/`www.echo9.ca` left attached until T-36. |
+| T-26 | — | Align the admin SPA with `docs/ui-mockups.html` | Superseded by T-30 | 2026-11-12. |
+| T-27 | agent1/agent2 | Drop the built-in `editor` role; stored `editor` reads as `member` | DONE `ca81513` | Owner decision 2026-11-12. |
+| T-28 | agent1 | CI `test-function` gate depends on `jinks4.echo9.net` staying mapped | OPEN (noted) | Change `--mapped-host` in `infra/tests/cf_test_function.py` if that site is ever removed. |
+| T-29 | agent2 | Showcase redesign of the landing page (`landing/`) | DONE `c04f424` | Live on echo9.net via `develop`, owner-approved. |
+| T-30 | agent2 | Redesign the admin SPA (app/stage); supersedes T-26 | DONE `00a560b` | Audit `docs/T-30-ux-audit.md`. On app.echo9.net after owner merge (PR #20). |
+| T-31 | agent1/agent2 | WYSIWYG site templates (block editor) | DONE | ADR-0003 accepted (`0e575f7`); T-31a–e `9dedac2`, `d04fb49`, `9662205`, `0c6d55d`; T-31f `58c045f`, `96ed354` (2026-11-15: all 3 live sites on blocks, new sites default to blocks; runbook §10). Block editor on `app` too (`VITE_ENABLE_BLOCK_EDITOR` in `main.yml`, PR #22). |
+| T-32 | agent1/agent2 | WYSIWYG template admin | OPEN | T-32a `ae07655`, T-32b `6d70bb3` DONE (full page, no side sheet). |
+| T-33 | agent1 | Split landing preview from production: `develop` deploys only to `preview.echo9.net`, prod `echo9.net`/`www` only from `main` | TODO | Needs `.tf` (separate bucket/distribution or path). Today `develop` CI syncs `landing/` to the shared prod bucket. |
+| T-34 | agent1/agent2 | Template/block tier gating (Pro+ blocks via `tier_config.py` + `FeatureGate`) | TODO | `allowed_blocks` tier values are stored but not enforced. |
+| T-35 | agent1/agent2 | T-30 follow-ups | OPEN (partly closed) | Item list below. |
+| T-36 | owner | Delete disabled `E164B9WJ8ALT9F` after observation, its expired cert `0c9db415-7a99-4933-864b-eb3967ffc397`, and old origins (API Gateway `uc61iphvod`, S3 `e9lbp-blog.echon9ne.com`, `www.echon9ne.com`) | TODO (owner sign-off) | No access logs existed, so confirm nothing broke first. `get-distribution-config` backup taken 2026-11-12. Frees `echo9.ca`/`www.echo9.ca`. |
+| T-37 | owner | `echo9.ca` / `echo9.tech` business site (own distribution, certs, DNS) | Not 9host scope | Other project. |
+| T-38 | agent1/agent2 | WYSIWYG follow-ups from the §9 run | OPEN (mostly closed) | Item list below. |
+| T-39 | agent1 | Drop the page `body` dual-write and the legacy (no-doc) compile branch after observation (ADR-0003 §4); decide whether to bulk-set `editor=blocks` on sites with no `editor` | TODO | |
+
+Landing production cutover done 2026-11-12 (`echo9.net`/`www.echo9.net` → `9host-landing`); see runbook §6 DONE.
+
+### Customization Build — `T-40`–`T-62` (2026-12, ADR-0004)
+
+> Plan approved on JIN-36; kickoff JIN-37. Contract: [docs/adr/0004-site-style-chrome-and-sections.md](docs/adr/0004-site-style-chrome-and-sections.md). Lead/reviewer: Capper. agent1 = Kotter (backend), agent2 = Pixel (frontend/design), agent3 = Capper's own commits. PRs to `develop`; existing sites stay byte-identical (golden hash corpus, ADR-0004 §6).
+>
+> **This file is the single home for ticket status and merge hashes.** Hashes are the merge commits on `develop` from `git log --first-parent origin/main..origin/develop` (`develop` = `68c49f0`, `main` = `9e4b270`, 12 Dec 2026). None of these is on `main` yet: the release is PR #74, and the steps are in [docs/RUNBOOK_POST_CUTOVER.md](docs/RUNBOOK_POST_CUTOVER.md) §11. Field shapes are in [docs/SCHEMA.md](docs/SCHEMA.md), endpoints in [docs/API.md](docs/API.md).
+
+| ID | Agent | Task | Status | Notes |
+|----|-------|------|--------|-------|
+| T-40 | lead | ADR-0004: site style, fonts, header/footer, nav model, section props, schema back-compat | DONE `922cb9e` (#23) | Wave 0. No infra change needed (fonts via existing `/media/*` + SPA `/fonts/`). |
+| T-41 | agent1 | A1 Per-site `style` (colours, fonts, radius, spacing, button); validation, storage, CSS vars, derived palette colours, precedence; golden corpus + read-only `--from-table` check | DONE `d920fc7` (#28) | Part 0 `af8c480` (#25): `api/tests/golden/sites/` (32 fixtures), `sites.sha256.json`, `scripts/golden_sites.py`. Part 1 `d920fc7` (#28). Part 2 `1ad518d` (#32): per-renderer `palette_css()` audit. ADR-0004 §1.2 amendment `938b08e` (#33, docs only). |
+| T-42 | agent1 | A2 Self-hosted font catalogue, `@font-face` for used fonts only, `ensure_fonts`, `/fonts/{version}/` for the editor | DONE `63d05a7` (#26) | 27 families (24 web fonts + 3 system stacks), catalogue `v1`, 136 woff2 files in `api/fonts/files/`. Touched `dev.yml`/`main.yml` (fonts synced with `font/woff2` content type); see runbook §11 infra table. |
+| T-43 | agent1 | B1 Render header/footer config (layouts, sticky, columns, social); per-site override; chrome v2; `chrome-preview` endpoint | DONE `44392ed` (#29) | |
+| T-44 | agent1 | C1 Common `section` props on every block (bg, width, padding, align); CSS modules | DONE `ce60e08` (#27) | |
+| T-45 | agent2 | C1 React mirror of section props, visual pickers, parity tests | DONE `63b4736` (#30) | Canvas derived colours `15b97d7` (#31). |
+| T-46 | agent2 | A3 "Site style" panel with live preview, palettes, font pairings | DONE `4e4ccd6` (#41) | Fresh start of JIN-45 as JIN-85. 12 palettes, 10 pairings. |
+| T-46b | agent1 | Hero alt CTA keeps its colour with a site primary; site response exposes `base_renderer` | DONE `9f48cbc` (#42) | |
+| T-46c | agent2 | Site style preview uses the site's `base_renderer` | DONE `adf09fe` (#43) | |
+| T-47 | agent1 | A4 Real tokens for the five templates (`V0002`); republish script + canvas CSS load tokens and site style | DONE `069ff0e` (#40) | `tokens_schema: 2`, canvas CSS `?version=N`. |
+| T-48 | agent1 | B2 Site `nav` model: order, labels, hide, external links, one dropdown level, no-JS mobile menu; nav part of `chrome-preview` | DONE `9384abb` (#39) | |
+| T-49 | agent2 | B2/B3 Menu editor and header/footer settings page with previews | DONE `c50bdae` (#48) | |
+| T-50 | agent1 | C2a New blocks: Features, Testimonials, PricingTable, FAQ, Stats, ImageText | DONE `c3b730a` (#38) | |
+| T-51 | agent1 | C2b New blocks: Team, LogoRow, SocialLinks, ButtonGroup, CardGrid, Banner | DONE `685e385` (#44) | Social URLs `https://` only: `4a5ebee` (#45). Catalogue is now 24 blocks. |
+| T-52 | agent2 | C2 React mirrors, Puck fields, parity tests for T-50/T-51; categorised block picker | DONE `b181af0` (#46) | |
+| T-52b | agent1 | Site detail exposes the pinned template version's `allowed_blocks` | DONE `e3cdb2a` (#47) | Page-doc saves don't enforce the list yet. |
+| T-53 | agent1 → agent2 | C3 Variants on Hero, Gallery, CallToAction, PostList/EventList | DONE `a30dcb4` (#36) + `d6a8b2e` (#37) | Backend #36, React mirror #37. |
+| T-54 | agent2 | D1 Section patterns library | DONE `67d3b23` (#49) + `2e39e65` (#51) | 37 section patterns, 9 page layouts, bundled in the SPA. No backend storage or endpoint was needed: inserting a pattern uploads its sample images through the existing `upload-url` + media path. |
+| T-55 | agent2 | D2 Autosave with save state and conflict-safe writes; duplicate page | DONE `5cca2b1` (#34) | |
+| T-55b | agent1 | Conditional page `PUT` on `if_updated_at` → `409` `code: "conflict"` | DONE `4675eb9` (#35) | |
+| T-56 | agent1 → agent2 | D3 Page manager: reorder, set as home, per-page SEO with preview | DONE `060ddb3` (#50) + `fc6ed97` (#55) | Backend #50, UI #55. No page path ever changes, so nav/footer links need no rewrite (ADR-0004 §4). |
+| T-57 | agent2 | D4 Guided new-site flow: template → palette/fonts → starter pages → editor | DONE `a6f428c` (#54) | |
+| T-58 | agent2 | D5 Editor fixes: cramped canvas, unsaved-changes ConfirmDialog, loading flashes | DONE `c6954a9` (#24) | |
+| T-59 | lead | Security review of every new input surface (style, fonts, nav, section props, blocks, patterns) | DONE `2f11ed2` (#56) | JIN-57. Verdict: pass with accepted risks. #56 is the payload corpus (tests only). Findings F-1…F-10, L-1: see "Deferred" below. |
+| T-59a | agent1 | Input robustness F-3…F-7 (non-ASCII `version` 500, non-string create fields, `$`-anchored regexes, bidi/C1, legacy font quote) | DONE `b570a76` (#57) | JIN-111 / JIN-117. |
+| T-59b | agent2 | Self-host admin + landing fonts (F-2); sanitizer parity nits (F-10) | DONE `e238da3` (#64) | JIN-112. |
+| T-60 | agent2 + lead | Visual, responsive and accessibility pass on stage across all five templates | DONE | JIN-58. Pixel's frontend fixes P1–P8 `c14ee8a` (#58). Fix list (K1–K12, P1–P15, R1–R3): JIN-58 `fix-list` document. Test sites (tenant `t60-check`, leave in place): t60-business, t60-band, t60-cv, t60-dev, t60-firm, t60-co (.echo9.net). Contact-page Google Map kept by owner decision (P12). |
+| T-60a | agent1 | Primary ink for primary-as-text; musician-band header nav contrast (K1, K2) | DONE `b712f13` (#62) | |
+| T-60b | agent1 | Template-default contrast (K5, K6) in a new unpublished version; ButtonGroup secondary contrast (K7) | DONE `0f803e3` (#61) | |
+| T-60c | agent1 | Wide sections keep the page gutter on phones (K8) | DONE `47db637` (#60) | |
+| T-60d | agent1 | Prose link underline, one h1 per page, reduced-motion scroll, opted-in sites only (K3, K4, K9) | DONE `d480d5e` (#59) | |
+| T-60e | agent2 | Canvas mirrors the primary-ink CSS (P14) | DONE `1bec5b3` (#63) | |
+| T-60f | agent1 | Template-default contrast on each template's latest version (R1–R3) | DONE `03ef339` (#65) | |
+| T-60g | agent2 | Publish the T-60f template versions; re-check 3 on stage | DONE (data only, no PR) | JIN-132. Owner-approved template publishes on the shared table, so they are live on app.echo9.net too: V4 of all five templates (11 Dec 01:15 UTC); V5 of business-generic, personal-resume, professional-services (06:52 UTC); personal-tech V5, musician-band V5, personal-resume V6 (07:53 UTC). Published versions now: business-generic 5, musician-band 5, personal-resume 6, personal-tech 5, professional-services 5. |
+| T-60h | agent2 | Editor canvas no longer inherits the admin's `--brand-primary` (P15) | DONE `68c49f0` (#73) | JIN-151. |
+| T-61 | lead + agent1 + agent2 | Docs, final report, `develop` → `main` recommendation (owner merges) | DONE (PR #76) | JIN-59. Backend docs and runbook §11 in this PR (JIN-156); frontend docs in Pixel's PR (JIN-157). The final report and the release decision are on JIN-37. |
+| T-62 | agent1 → agent2 | Per-section heading/body font (`section.heading_font` / `section.body_font`) | DONE `5fe9ab0` (#53) + `5013eaa` (#52) | Backend T-62a #53, editor T-62b #52. |
+
+#### CSP rollout (T-59 F-1, JIN-135) — merged to `develop`
+
+The owner approved F-1 on JIN-126. Every `.tf` PR here had an owner plan approval; the links are in the runbook §11 infra table.
+
+| ID | Agent | Task | Status | Notes |
+|----|-------|------|--------|-------|
+| JIN-135 PR-0 | agent1 | Read-only CSP scanner for published sites (`scripts/csp_scan_sites.py`) | DONE `ae89edd` (#66) | |
+| JIN-135 PR-0b | agent1 | Puck editors import `no-external.css` (no `rsms.me`) | DONE `bd8b1e9` (#67) | |
+| JIN-135 PR-A | agent1 | CSP Report-Only on stage app, sites, `/preview` and landing | DONE `eb0d521` (#68) | Includes JIN-138's `c6be0ad` (drop `rsms.me` from `app_stage`). |
+| JIN-141 PR-B | agent1 | Enforce CSP on sites, `/preview` and landing | DONE `7867f4c` (#70) | |
+| JIN-135 PR-C | agent1 | Enforce CSP on `app_stage`; prod `app` Report-Only | DONE `7615526` (#71) | |
+| JIN-145 PR-D | agent1 | Enforce CSP on prod `app`; drop the transitional font hosts | TODO (draft #72) | Merges only after the release and the JIN-148 gate. |
+| — | — | Ignore `.paperclip-inbound/` | DONE `710cc0b` (#69) | `.gitignore` only. |
+
+#### November security fixes `SEC-03`–`SEC-31` (15–19 Nov 2026, agent1)
+
+Direct commits to `develop`, not PR merges, made before the T-40 build started. They are in `main..develop`, so PR #74 releases them, but everything except the admin bundle is **already live in production** (one shared stack; see runbook §11). Behaviour and response changes: [docs/API.md](docs/API.md) "Security behaviour". Infra commits and their approval state: runbook §11 infra table.
+
+| ID | Task | Status | Notes |
+|----|------|--------|-------|
+| SEC-03 | Custom roles can only edit or delete `member` TUSERs | DONE `13553f3` | `403 "Custom roles may only manage: member."` |
+| SEC-04 | Re-check the TUSER row on every request; revoke tokens on delete/demote/reset | DONE `1b72d41` | `token_version` on the TUSER row, `tv` claim in the site-login JWT. |
+| SEC-05 | TXT ownership proof before Cloudflare/KVS; apex + `www` per domain | DONE `3353145` | `_9host-verify.{domain}` TXT. |
+| SEC-06 | API Gateway throttling | DONE `4ea1e51` | `$default` stage: 100 rps, burst 200, shared by all callers (per-client limits: F-8 / JIN-127). **Infra.** |
+| SEC-07 | Tenant module toggles can't outlive a downgrade | DONE `dd41d91` | |
+| SEC-08 | Gallery page is PRO-only | DONE `dd41d91` | A non-PRO site with media loses `/gallery/` on its next publish. |
+| SEC-09 | Per-tier storage quota on upload | DONE `a75e9a2` | `413` over quota. |
+| SEC-10 | — | no commit found | No commit, code or doc in the repo mentions SEC-10. |
+| SEC-11 | Creation caps: 5 tenants per user, sites per tier | DONE `a75e9a2` | |
+| SEC-12 | Host binding for `/site/`, draft previews and `/media/` on site hosts | DONE `bdd282f` + `ad7ceae` | Cross-tenant paths return 404 at the edge. **Infra** (edge functions). |
+| SEC-13 | — | no commit found | No commit, code or doc in the repo mentions SEC-13. |
+| SEC-14 | gsi4 backfill indexes site rows only; slug checks ignore child rows | DONE `c1ae059` | The child-row cleanup (`--cleanup-child-rows --apply`) is manual and has **never been applied**: see "Deferred". |
+| SEC-15 | Conditional tenant create | DONE `a75e9a2` | `409` on a lost race. The site-slug race is still open. |
+| SEC-16 | Equal-time misses on site login | DONE `4ea1e51` | |
+| SEC-17 | Cognito `client_id` check | DONE `de99f3c` | Lambda env `COGNITO_CLIENT_ID`. **Infra.** |
+| SEC-18 | Impersonation audit log | DONE `de99f3c` | CloudWatch `audit:` line per impersonated request; no table row. |
+| SEC-19 | Sanitize legacy RichText on save | DONE `de99f3c` | |
+| SEC-20 | Stop caching the Cognito token; clear impersonation on sign-out | DONE `0894213` | Frontend only. |
+| SEC-21 | Domain/site/tenant deletes stop on a Cloudflare or KVS failure | DONE `806f16a` | |
+| SEC-22 | Stripe webhook can't resurrect tenants or apply stale events | DONE `41cb787` | |
+| SEC-23 | Allowlist billing redirect URLs | DONE `41cb787` | |
+| SEC-24 | — | no commit found | No commit, code or doc in the repo mentions SEC-24. |
+| SEC-25 | — | no commit found | No commit, code or doc in the repo mentions SEC-25. |
+| SEC-26 | Security response headers on every distribution | DONE `76df55a` (IAM) + `0a417f0` (policies) | **Infra.** CSP was added later by JIN-135 (above). |
+| SEC-27 | — | no commit found | No commit, code or doc in the repo mentions SEC-27. |
+| SEC-28 | Delete media with its site/tenant | DONE `72b4bec` | |
+| SEC-29 | `republish_all_sites.py` lists only unless `--apply` | DONE `72b4bec` | |
+| SEC-30 | — | no commit found | No commit, code or doc in the repo mentions SEC-30. |
+| SEC-31 | Site-login lockout; TUSER password length 8–72 | DONE `4ea1e51` | 5 failures → 15-minute lock (`429`). |
+
+Also in the range: `c88370c` (T-31 `AGENTS.md` note, docs only).
+
+#### `T-35` and `T-38` item lists (moved here from `AGENTS.md`)
+
+**T-35 (T-30 follow-ups)** [agent1/agent2]
+
+| Item | State | Ref |
+|---|---|---|
+| `GET /sites/{id}/versions` for the rollback list | Remaining | No such route on `develop`. |
+| Invite account users by email | Remaining | No invite flow on `develop`. |
+| Unsaved-changes guard → `ConfirmDialog` | Closed | T-58 `c6954a9` (#24). |
+| `set-state-in-effect` lint debt | Remaining | T-58 recorded 11 pre-existing ESLint problems, unchanged. |
+| Loading flashes (tenant badge shows FREE, user menu "Signed in ?") | Closed | T-58 `c6954a9` (#24). |
+| Tier shows Free when impersonating `jinks` but VIP otherwise | Not verified | T-58 removed the "Free while loading" flash, which may have been the cause. Re-check on stage while impersonating. |
+
+**T-38 (WYSIWYG follow-ups from the §9 run)** [agent1/agent2]
+
+| Item | State | Ref |
+|---|---|---|
+| Render template `header`/`footer` config | Closed | T-43 `44392ed` (#29). |
+| `republish_all_sites.py` loads pinned template tokens | Closed | T-47 `069ff0e` (#40). |
+| Editor-canvas CSS endpoint applies tokens | Closed | T-47 `069ff0e` (#40): `GET /api/templates/{slug}/css?version=N`. |
+| Template version diff summary | Remaining | Not built. |
+| Template editor canvas cramped below ~1600px | Closed | T-58 `c6954a9` (#24). |
+
+#### Deferred and follow-up work (open after T-61)
+
+| ID | Agent | Task | Status | Notes |
+|----|-------|------|--------|-------|
+| T-60 polish K10 | agent1 | Duplicate "Main" nav label | TODO | JIN-58 `fix-list`, polish. |
+| T-60 polish K11 | agent1 | Lazy logo with no size (0×0 focus target; still on t60-band) | TODO | JIN-58 `fix-list`, polish. |
+| T-60 polish K12 | agent1 | Hero-announcement gap on mobile | TODO | JIN-58 `fix-list`, polish. |
+| T-60 polish P9 | agent2 | Guided-flow resume; Puck internals | TODO | JIN-58 `fix-list`, polish. |
+| T-60 polish P10 | agent2 | Page editor at 360 px wide | TODO | JIN-58 `fix-list`, polish. |
+| T-60 polish P11 | agent2 | Admin layout polish | TODO | JIN-58 `fix-list`, polish. |
+| F-8 | agent1 | Per-client API rate limits (CloudFront + WAF in front of the HTTP API) | BACKLOG | JIN-127. Owner deferred and accepted the risk on 11 Dec (JIN-126); target before public launch. |
+| CSP PR-D | agent1 | Enforce CSP on prod `app.echo9.net` | BLOCKED | Draft #72 (JIN-145). Gate: JIN-148 (A1–A11 on prod against the new bundle), after the release. |
+| JIN-140 | agent1 | Allow only the Cloudflare Web Analytics beacon on tenant sites | BACKLOG | Owner decision (JIN-126): blocked for now. |
+| SEC-14 cleanup | owner | Remove leftover gsi4 keys from child rows: `backfill_gsi4_sites.py --cleanup-child-rows --apply` | TODO (owner decision) | Never applied: the read-only run on 12 Dec found 5 child rows. Slug checks already ignore them. |
+| JIN-62 | agent1 | Block links to `/gallery/` on sites without the gallery page (SEC-08) | BACKLOG | Needs owner sign-off: changes published output. |
+| L-1 / F-9 | — | NUL/control characters kept in rich text; `data:image/svg+xml` hrefs in rich text | Accepted risk | T-59 report (JIN-57). L-1 is pinned as a strict `xfail` in `api/tests/test_security_corpus.py`. |
+| T-52b follow-up | agent1 | Enforce `allowed_blocks` on page-doc saves | TODO | Today the list only drives the editor's picker. |
+| SEC-15 follow-up | agent1 | Site-slug create race | TODO | Recorded in the SEC-15 commit as still open. |
+| Flaky vitest teardown | agent2 | `src/__tests__/page-manager-ui.test.tsx` sometimes leaves a Radix `react-focus-scope` timer that calls `dispatchEvent` after jsdom teardown. Vitest reports an unhandled error and exits 1 although every test passes | TODO | Seen in 1 of 4 runs on `68c49f0` (1187 tests passed; JIN-59 `verification` document). Not a test failure; re-run if CI hits it. |
 
 ---
 
