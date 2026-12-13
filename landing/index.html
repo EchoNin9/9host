@@ -1,232 +1,618 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>9host by Echo9 · Websites published as pure static HTML</title>
-  <meta name="description" content="9host by Echo9: build a site from curated layouts, run its blog, events, gallery and branding from one console, and publish it as pure static HTML to the edge, on your echo9.net subdomain or your own domain.">
+  <title>9host by Echo9 · Build a website that looks like yours</title>
+  <meta name="description" content="Build a website with a drag-and-drop editor: 24 blocks, 37 ready-made sections, 9 page layouts, 5 templates, 12 colour palettes and 10 font pairings. Publish with HTTPS to an echo9.net address or your own domain.">
   <link rel="canonical" href="https://echo9.net/">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e0f12" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Echo9 · 9host">
-  <meta property="og:title" content="9host · Websites published as pure static HTML">
-  <meta property="og:description" content="Curated layouts, built-in blog, events, gallery and branding, and custom domains with automatic TLS. Every publish is static HTML served from the edge.">
+  <meta property="og:title" content="9host · Build a website that looks like yours">
+  <meta property="og:description" content="A drag-and-drop editor with 24 blocks, 37 ready-made sections and 5 templates. Your colours, your fonts, your domain.">
   <meta property="og:url" content="https://echo9.net/">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://echo9.net/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="9host: the drag-and-drop page editor with its block picker, beside the words Build a website that looks like yours.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://echo9.net/og-image.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/site-v2.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
 
   <header class="site-header">
     <nav class="nav wrap" aria-label="Primary">
-      <a class="brand" href="/" aria-label="Echo9 · 9host home">
+      <a class="brand" href="/">
         <span class="brand-mark" aria-hidden="true">e9</span>
-        <span>Echo9 <span class="brand-sep" aria-hidden="true">/</span> 9host</span>
+        <span class="brand-name">9host <span class="brand-by">by Echo9</span></span>
       </a>
-      <ul class="nav-links">
-        <li class="nav-anchor"><a href="#how">How it works</a></li>
-        <li class="nav-anchor"><a href="#modules">Modules</a></li>
-        <li class="nav-anchor"><a href="#domains">Domains</a></li>
-        <li>
-          <a class="tools-pill" href="https://tools.e9.cx" target="_blank" rel="noopener">⚡ Echo9 Tools (tools.e9.cx ↗)<span class="sr-only"> (opens in a new tab)</span></a>
-        </li>
-        <li><a class="btn btn-ink btn-sm" href="https://app.echo9.net">Sign in</a></li>
+
+      <ul class="nav-anchors">
+        <li><a href="#features">Features</a></li>
+        <li><a href="#templates">Templates</a></li>
+        <li><a href="#design">Design</a></li>
+        <li><a href="#how">How it works</a></li>
+        <li><a href="#faq">FAQ</a></li>
       </ul>
+
+      <details class="nav-menu">
+        <summary><span class="burger" aria-hidden="true"></span>Menu</summary>
+        <ul class="nav-menu-list">
+          <li><a href="#features">Features</a></li>
+          <li><a href="#templates">Templates</a></li>
+          <li><a href="#design">Design</a></li>
+          <li><a href="#how">How it works</a></li>
+          <li><a href="#faq">FAQ</a></li>
+          <li class="nav-menu-signin"><a href="https://app.echo9.net">Sign in</a></li>
+        </ul>
+      </details>
+
+      <div class="nav-actions">
+        <a class="tools-pill" href="https://tools.e9.cx" target="_blank" rel="noopener">⚡ Echo9 Tools (tools.e9.cx ↗)<span class="sr-only"> (opens in a new tab)</span></a>
+        <a class="nav-signin" href="https://app.echo9.net">Sign in</a>
+        <a class="btn btn-primary btn-sm" href="https://app.echo9.net/signup">Get started</a>
+      </div>
     </nav>
   </header>
 
   <main id="main">
-    <!-- Hero -->
-    <section class="hero wrap" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span>Static-first website hosting</p>
-        <h1 id="hero-title">Your whole website, published as <em>pure static&nbsp;HTML.</em></h1>
-        <p class="lede">Start from a curated layout, run pages, posts, events and galleries from one console, and publish to the edge. Visitors get plain HTML and CSS: no database behind the page, nothing to slow it down.</p>
-        <div class="hero-actions">
-          <a class="btn btn-signal" href="https://app.echo9.net">Sign in to the console</a>
-          <a class="btn btn-ghost" href="https://tools.e9.cx" target="_blank" rel="noopener">Launch Echo9 Tools ↗<span class="sr-only"> (opens in a new tab)</span></a>
+    <!-- 2. Hero -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">Website builder · Echo9</p>
+          <h1 id="hero-title">Build a website that looks like <em>yours.</em></h1>
+          <p class="lede">Start from a template, drag in the blocks you need, choose your colours and fonts, and publish. No code, and no two sites have to look the same.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="https://app.echo9.net/signup">Get started</a>
+            <a class="btn btn-outline btn-lg" href="#templates">Browse templates</a>
+          </div>
+          <ul class="hero-points">
+            <li>Drag-and-drop editor</li>
+            <li>HTTPS on every site</li>
+            <li>Your own domain</li>
+          </ul>
         </div>
       </div>
+      <div class="wrap">
+        <figure class="hero-shot">
+          <div class="window">
+            <div class="window-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="window-title">Page editor</span></div>
+            <img src="/img/editor.webp" width="1600" height="1000" alt="The 9host page editor: a categorised block picker on the left with Hero, Text, FAQ, Features, Pricing table and more; the page in the middle with a hero and a selected features section; the features settings on the right, including a visual picker for 2, 3 or 4 per row." fetchpriority="high">
+          </div>
+          <figcaption class="sr-only">Screenshot of the page editor.</figcaption>
+        </figure>
+      </div>
+    </section>
 
-      <figure class="hero-art">
-        <div class="frame frame-back" aria-hidden="true">
-          <div class="frame-bar">
-            <span class="dots"><i></i><i></i><i></i></span>
-            <span class="url"><svg class="lock" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5.5" width="8" height="5.5" rx="1.2"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" fill="none"/></svg>yourdomain.com</span>
-          </div>
-          <div class="frame-body back-body">
-            <span class="ph ph-title"></span>
-            <span class="ph"></span><span class="ph ph-short"></span>
-          </div>
+    <!-- 3. Stats strip -->
+    <section class="stats" aria-label="What's in the box">
+      <ul class="wrap stats-list">
+        <li><b>24</b><span>blocks</span></li>
+        <li><b>37</b><span>section patterns</span></li>
+        <li><b>9</b><span>page layouts</span></li>
+        <li><b>27</b><span>fonts</span></li>
+        <li><b>12</b><span>colour palettes</span></li>
+        <li><b>5</b><span>templates</span></li>
+      </ul>
+    </section>
+
+    <!-- 4. Templates -->
+    <section class="section templates" id="templates" aria-labelledby="templates-title">
+      <div class="wrap">
+        <div class="section-head center">
+          <p class="eyebrow">Templates</p>
+          <h2 id="templates-title">Five templates. Endless ways to make them&nbsp;yours.</h2>
+          <p class="section-lede">Each template is a starting point, not a cage. Change its colours, fonts, header, footer and every section, or switch your site to a different template later.</p>
         </div>
 
-        <div class="frame frame-front" aria-hidden="true">
-          <div class="frame-bar">
-            <span class="dots"><i></i><i></i><i></i></span>
-            <span class="url"><svg class="lock" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5.5" width="8" height="5.5" rx="1.2"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" fill="none"/></svg>your-site.echo9.net</span>
-          </div>
-          <div class="frame-body">
-            <div class="mini-nav"><b>Field&nbsp;Notes</b><span>Blog · Events · Gallery</span></div>
-            <p class="mini-title">Notes, shows &amp; photographs</p>
-            <div class="mini-grid">
-              <div class="mini-events">
-                <div class="mini-event"><span class="mini-date"><b>14</b>MAR</span><span class="ph"></span></div>
-                <div class="mini-event"><span class="mini-date"><b>02</b>APR</span><span class="ph ph-short"></span></div>
-                <div class="mini-event"><span class="mini-date"><b>19</b>APR</span><span class="ph"></span></div>
-              </div>
-              <div class="mini-gallery"><i></i><i></i><i></i><i></i></div>
+        <ul class="template-grid">
+          <li class="template-card">
+            <img src="/img/template-personal-tech.webp" width="960" height="720" loading="lazy" decoding="async" alt="A Personal &amp; Tech site: monospace headings, a full-width hero photo and a dark band of numbers.">
+            <div class="template-body">
+              <h3>Personal &amp; Tech</h3>
+              <p class="best-for">For developers, makers and technical writers</p>
+              <ul class="ticks">
+                <li>Monospace accents</li>
+                <li>Projects, blog and talks</li>
+                <li>Split header with sticky nav</li>
+              </ul>
+            </div>
+          </li>
+          <li class="template-card">
+            <img src="/img/template-resume.webp" width="960" height="720" loading="lazy" decoding="async" alt="A Résumé site: a serif name in a quiet header, an announcement strip with a button, and a four-column list of services.">
+            <div class="template-body">
+              <h3>Résumé</h3>
+              <p class="best-for">For a calm, one-page CV</p>
+              <ul class="ticks">
+                <li>Literary serif type</li>
+                <li>Experience, skills and contact</li>
+                <li>Minimal header</li>
+              </ul>
+            </div>
+          </li>
+          <li class="template-card">
+            <img src="/img/template-musician.webp" width="960" height="720" loading="lazy" decoding="async" alt="A Musician &amp; Band site: a black centred header with poster-style capitals, a large hero photo and a bright band of numbers.">
+            <div class="template-body">
+              <h3>Musician &amp; Band</h3>
+              <p class="best-for">For bands, DJs, solo artists and venues</p>
+              <ul class="ticks">
+                <li>Poster-style headings</li>
+                <li>Shows, releases and gallery</li>
+                <li>Centred header, social footer</li>
+              </ul>
+            </div>
+          </li>
+          <li class="template-card">
+            <img src="/img/template-services.webp" width="960" height="720" loading="lazy" decoding="async" alt="A Professional Services site: an editorial serif headline, a terracotta announcement banner and rounded buttons.">
+            <div class="template-body">
+              <h3>Professional Services</h3>
+              <p class="best-for">For consultants, practices and studios</p>
+              <ul class="ticks">
+                <li>Editorial serif headlines</li>
+                <li>Services, team and testimonials</li>
+                <li>Clear calls to action</li>
+              </ul>
+            </div>
+          </li>
+          <li class="template-card">
+            <img src="/img/template-business.webp" width="960" height="720" loading="lazy" decoding="async" alt="A Business site: a centred serif name above the menu, a headline beside a photo with two buttons, and three reasons to choose the business.">
+            <div class="template-body">
+              <h3>Business</h3>
+              <p class="best-for">For shops, trades and local businesses</p>
+              <ul class="ticks">
+                <li>Clean, friendly layout</li>
+                <li>Features, pricing table and FAQ</li>
+                <li>Sticky header</li>
+              </ul>
+            </div>
+          </li>
+          <li class="template-card template-card-cta">
+            <div class="template-body">
+              <h3>Not sure which to pick?</h3>
+              <p>Every template has the same 24 blocks and 37 section patterns. Pick the one closest to your style: you can switch template later without losing your pages.</p>
+              <a class="btn btn-primary" href="https://app.echo9.net/signup">Get started</a>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 5. Alternating feature rows -->
+    <section class="section features" id="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <div class="section-head center">
+          <p class="eyebrow">Features</p>
+          <h2 id="features-title">Everything you need to build it&nbsp;yourself.</h2>
+          <p class="section-lede">A visual editor for every page, a style panel for the whole site, and the pieces around them: menus, headers, footers, pages and search.</p>
+        </div>
+
+        <article class="feature-row">
+          <div class="feature-media">
+            <div class="window">
+              <div class="window-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="window-title">Block editor</span></div>
+              <img src="/img/editor-blocks.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="The page editor with the Testimonials block selected. The block picker shows the Media, Lists, People and social, and Layout categories; the settings panel lists each quote and a visual picker for a grid or single layout.">
             </div>
           </div>
-        </div>
+          <div class="feature-copy">
+            <p class="eyebrow">Drag-and-drop editor</p>
+            <h3>Build pages from 24 blocks.</h3>
+            <p>Drag blocks onto the page and edit them in place. The picker is sorted into categories with a picture of each block, so you find the one you want without reading a manual.</p>
+            <ul class="ticks">
+              <li>Hero, Features, Testimonials, Pricing table, FAQ, Stats, Team and more</li>
+              <li>Layout variants on Hero, Gallery, Call to action and post and event lists</li>
+              <li>Embeds for YouTube, Vimeo and Google Maps</li>
+              <li>Autosave, with saves that never overwrite someone else's changes</li>
+            </ul>
+            <details class="block-list">
+              <summary>See all 24 blocks</summary>
+              <ul class="chips">
+                <li>Hero</li><li>Text</li><li>Image</li><li>Gallery</li><li>Columns</li><li>Call to action</li>
+                <li>Divider</li><li>Spacer</li><li>Latest posts</li><li>Upcoming events</li><li>Links</li><li>Embed</li>
+                <li>Features</li><li>Testimonials</li><li>Pricing table</li><li>FAQ</li><li>Stats</li><li>Image and text</li>
+                <li>Team</li><li>Logo row</li><li>Social links</li><li>Buttons</li><li>Cards</li><li>Banner</li>
+              </ul>
+            </details>
+          </div>
+        </article>
 
-        <div class="publish-chip" aria-hidden="true">
-          <span class="live-dot"></span>
-          <span>Published</span>
-          <code>v12 → current</code>
-        </div>
-        <figcaption class="sr-only">Illustration: a site at a your-site.echo9.net subdomain, with a blog, events and gallery, also served on a custom domain, marked as published version 12.</figcaption>
-      </figure>
+        <article class="feature-row reverse" id="design">
+          <div class="feature-media">
+            <div class="window">
+              <div class="window-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="window-title">Site style</span></div>
+              <img src="/img/site-style.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="The Site style panel: twelve palette swatches with Coastal selected, and a live preview of the site in teal on the right.">
+            </div>
+          </div>
+          <div class="feature-copy">
+            <p class="eyebrow">Site style</p>
+            <h3>Your colours. Your fonts. One click.</h3>
+            <p>Pick a palette and a font pairing and watch a live preview of your site follow along. Then fine-tune: every colour, corner radius, spacing and button style.</p>
+            <ul class="ticks">
+              <li>12 colour palettes and 10 font pairings</li>
+              <li>27 font choices: 24 web fonts and 3 system fonts</li>
+              <li>Corner radius, spacing and button style</li>
+              <li>Per-section heading and body fonts, background, width, padding and alignment</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="feature-row">
+          <div class="feature-media">
+            <div class="mock mock-menu" role="img" aria-label="Illustration of the menu editor: a list of menu items with drag handles, one nested under a parent as a dropdown, one marked hidden and one marked as an external link.">
+              <div class="mock-head"><span>Menu</span><span class="mock-pill">Header: Classic · Sticky</span></div>
+              <ol class="mock-list">
+                <li><span class="grip"></span>Home</li>
+                <li><span class="grip"></span>Services <span class="tag">Dropdown</span></li>
+                <li class="child"><span class="grip"></span>Workshops</li>
+                <li class="child"><span class="grip"></span>One-to-one</li>
+                <li><span class="grip"></span>Blog</li>
+                <li><span class="grip"></span>Shop <span class="tag">External ↗</span></li>
+                <li class="hidden-item"><span class="grip"></span>Old offers <span class="tag">Hidden</span></li>
+              </ol>
+              <div class="mock-layouts" aria-hidden="true">
+                <span class="lay lay-classic"><i></i><i></i></span>
+                <span class="lay lay-centered"><i></i><i></i></span>
+                <span class="lay lay-split"><i></i><i></i></span>
+                <span class="lay lay-minimal"><i></i><i></i></span>
+              </div>
+            </div>
+          </div>
+          <div class="feature-copy">
+            <p class="eyebrow">Header, footer &amp; menus</p>
+            <h3>Navigation that fits your site.</h3>
+            <p>Choose a header layout (classic, centred, split or minimal) and a footer (simple, columns or social). Make the header sticky, add footer columns and link your social profiles.</p>
+            <ul class="ticks">
+              <li>Reorder, rename and hide menu items</li>
+              <li>External links and one level of dropdowns</li>
+              <li>A mobile menu on every site</li>
+              <li>Social links with icons</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="feature-row reverse">
+          <div class="feature-media">
+            <div class="mock mock-seo" role="img" aria-label="Illustration of the page settings: a list of pages with the home page marked, and a search-result preview showing the page title, address and description.">
+              <div class="mock-head"><span>Pages</span><span class="mock-pill">Autosaved</span></div>
+              <ul class="mock-pages">
+                <li><span class="home">Home</span><span class="tag">Home page</span></li>
+                <li>About us</li>
+                <li>Services <span class="tag">Duplicate</span></li>
+                <li>Contact</li>
+              </ul>
+              <div class="serp">
+                <p class="serp-label">Search result preview</p>
+                <p class="serp-url">your-site.echo9.net › services</p>
+                <p class="serp-title">Services · Harbour &amp; Co</p>
+                <p class="serp-desc">Home visits, repairs and regular care for homes and small businesses. Book online in a minute.</p>
+              </div>
+            </div>
+          </div>
+          <div class="feature-copy">
+            <p class="eyebrow">Pages &amp; SEO</p>
+            <h3>Pages that are easy to manage and easy to find.</h3>
+            <p>Add, duplicate and reorder pages, pick any page as your home page, and write the title and description search engines show, with a preview of how the result will look.</p>
+            <ul class="ticks">
+              <li>Page manager: reorder, duplicate, set as home page</li>
+              <li>Per-page title and search description</li>
+              <li>Search-result preview while you type</li>
+              <li>Autosave with conflict-safe saves</li>
+            </ul>
+          </div>
+        </article>
+      </div>
     </section>
 
-    <!-- Pipeline: the one colour field -->
-    <section class="pipeline" id="how" aria-labelledby="how-title">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="eyebrow eyebrow-on-signal">How it works</p>
-          <h2 id="how-title">From editor to edge in a single publish.</h2>
+    <!-- 6. Section patterns band -->
+    <section class="section patterns" aria-labelledby="patterns-title">
+      <div class="wrap patterns-inner">
+        <div class="patterns-copy">
+          <p class="eyebrow">Section patterns</p>
+          <h2 id="patterns-title">37 ready-made sections. 9 full-page layouts.</h2>
+          <p class="section-lede">Need a pricing section, a team grid or a contact block? Add a finished section in your site's own style, then change anything in it. Starting a page from scratch? Pick one of 9 full-page layouts.</p>
+          <ul class="chips chips-count">
+            <li>Headers <b>6</b></li>
+            <li>Services &amp; features <b>4</b></li>
+            <li>About &amp; story <b>3</b></li>
+            <li>Reviews <b>3</b></li>
+            <li>Pricing <b>2</b></li>
+            <li>Questions <b>2</b></li>
+            <li>Team <b>2</b></li>
+            <li>Gallery <b>3</b></li>
+            <li>Calls to action <b>3</b></li>
+            <li>Contact <b>3</b></li>
+            <li>Numbers &amp; logos <b>3</b></li>
+            <li>Blog &amp; events <b>3</b></li>
+          </ul>
+          <p class="small">Page layouts: Classic home, Bold home, Studio home, Landing page, About us, Services, Portfolio, Pricing and Contact.</p>
         </div>
-        <ol class="stages">
-          <li class="stage">
-            <span class="stage-num">01</span>
-            <h3>Edit</h3>
-            <p>Write pages, posts and event listings, upload media and set your brand, all in the <a href="https://app.echo9.net">app.echo9.net</a> console.</p>
-            <code class="stage-path">app.echo9.net</code>
+        <div class="patterns-media">
+          <img src="/img/section-patterns.webp" width="1600" height="1065" loading="lazy" decoding="async" alt="The Add a section dialog: 37 sections in categories down the left, and previews of header sections such as Headline beside a photo and Headline on brand colour.">
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Guided setup -->
+    <section class="section setup" id="how" aria-labelledby="setup-title">
+      <div class="wrap">
+        <div class="section-head center">
+          <p class="eyebrow">How it works</p>
+          <h2 id="setup-title">From sign-up to a real site in five&nbsp;steps.</h2>
+          <p class="section-lede">A guided setup asks a few questions and builds a draft site with real pages for you to edit.</p>
+        </div>
+        <ol class="steps">
+          <li>
+            <span class="step-num" aria-hidden="true">1</span>
+            <h3>Name &amp; address</h3>
+            <p>Name your site and pick its address on echo9.net. You can change both later.</p>
           </li>
-          <li class="stage">
-            <span class="stage-num">02</span>
-            <h3>Compile</h3>
-            <p>Every page is rendered to plain HTML and CSS. Content is sanitized, and links are root-relative so the site works on any domain.</p>
-            <code class="stage-path">index.html · blog/ · events/</code>
+          <li>
+            <span class="step-num" aria-hidden="true">2</span>
+            <h3>Template</h3>
+            <p>Choose one of five templates made for your kind of site.</p>
           </li>
-          <li class="stage">
-            <span class="stage-num">03</span>
-            <h3>Serve</h3>
-            <p>The result is an immutable, versioned snapshot served from the CDN edge. No database is queried when someone loads a page.</p>
-            <code class="stage-path">published/v12/ → current</code>
+          <li>
+            <span class="step-num" aria-hidden="true">3</span>
+            <h3>Look</h3>
+            <p>Pick a colour palette and a font pairing, with a live preview, or keep the template's own.</p>
+          </li>
+          <li>
+            <span class="step-num" aria-hidden="true">4</span>
+            <h3>Starter pages</h3>
+            <p>Choose a home page layout and the pages you want, such as About, Services and Contact.</p>
+          </li>
+          <li>
+            <span class="step-num" aria-hidden="true">5</span>
+            <h3>Create</h3>
+            <p>Your draft site is built with those pages, ready to edit and publish.</p>
           </li>
         </ol>
+        <div class="center-cta">
+          <a class="btn btn-primary btn-lg" href="https://app.echo9.net/signup">Start the setup</a>
+        </div>
       </div>
     </section>
 
-    <!-- Modules -->
-    <section class="modules wrap" id="modules" aria-labelledby="modules-title">
-      <div class="section-head">
-        <p class="eyebrow">Content modules</p>
-        <h2 id="modules-title">Everything a real site needs, already built&nbsp;in.</h2>
-        <p class="section-lede">Every site starts with pages and a hero. Add the modules you need, and they publish as static pages with everything else.</p>
-      </div>
-
-      <div class="bento">
-        <article class="tile tile-blog">
-          <div class="tile-art art-blog" aria-hidden="true">
-            <div class="post"><span class="post-meta">Nov 03</span><span class="post-line"></span><span class="post-line short"></span></div>
-            <div class="post"><span class="post-meta">Oct 21</span><span class="post-line"></span><span class="post-line shorter"></span></div>
-            <div class="post"><span class="post-meta">Oct 09</span><span class="post-line"></span><span class="post-line short"></span></div>
-          </div>
-          <div class="tile-copy">
+    <!-- 8. Modules -->
+    <section class="section modules" aria-labelledby="modules-title">
+      <div class="wrap">
+        <div class="section-head center">
+          <p class="eyebrow">Built in</p>
+          <h2 id="modules-title">More than pages.</h2>
+          <p class="section-lede">Add the modules your site needs. They are managed in the same console and publish with the rest of your site.</p>
+        </div>
+        <ul class="card-grid four">
+          <li class="card">
+            <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 10h8M8 14h8M8 18h5"/></svg></span>
             <h3>Blog &amp; updates</h3>
-            <p>Dated posts with their own pages and an index. Write in the console; readers get fast, plain HTML.</p>
-          </div>
-        </article>
-
-        <article class="tile tile-events">
-          <div class="tile-art art-events" aria-hidden="true">
-            <span class="cal"><b>14</b>MAR</span>
-            <span class="cal"><b>02</b>APR</span>
-            <span class="cal cal-hot"><b>19</b>APR</span>
-          </div>
-          <div class="tile-copy">
+            <p>Dated posts with their own pages and an index. Show the latest posts anywhere with a post list block.</p>
+          </li>
+          <li class="card">
+            <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>
             <h3>Events &amp; shows</h3>
-            <p>Tour dates, workshops, open days. Your listings compile into a schedule page each time you publish.</p>
-          </div>
-        </article>
-
-        <article class="tile tile-gallery">
-          <div class="tile-art art-gallery" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="tile-copy">
+            <p>Tour dates, workshops and open days, published as a schedule page and as an event list block.</p>
+          </li>
+          <li class="card">
+            <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/></svg></span>
             <h3>Media gallery</h3>
-            <p>Upload images once and arrange them into galleries.</p>
-          </div>
-        </article>
-
-        <article class="tile tile-brand">
-          <div class="tile-art art-brand" aria-hidden="true">
-            <span class="swatch s1"></span><span class="swatch s2"></span><span class="swatch s3"></span>
-            <span class="aa">Aa</span>
-          </div>
-          <div class="tile-copy">
+            <p>Upload images once, then use them in galleries, heroes and cards across your site.</p>
+          </li>
+          <li class="card">
+            <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16 3 3 0 0 0 0-6 3 3 0 0 1 0-6"/></svg></span>
             <h3>Branding</h3>
-            <p>Your logo, colours and type, applied across every page.</p>
-          </div>
-        </article>
+            <p>Your logo, colours and fonts, applied to every page from one place.</p>
+          </li>
+        </ul>
       </div>
     </section>
 
-    <!-- Templates -->
-    <section class="templates wrap" aria-labelledby="templates-title">
-      <div class="section-head">
-        <p class="eyebrow">Curated layouts</p>
-        <h2 id="templates-title">Start from a layout made for your kind of&nbsp;site.</h2>
+    <!-- 9. Fast, secure, accessible -->
+    <section class="section trust" aria-labelledby="trust-title">
+      <div class="wrap">
+        <div class="section-head center">
+          <p class="eyebrow">Under the hood</p>
+          <h2 id="trust-title">Fast, secure and accessible by&nbsp;default.</h2>
+        </div>
+        <ul class="card-grid three">
+          <li class="card card-flat">
+            <h3>Fast</h3>
+            <ul class="ticks">
+              <li>Served from a global CDN edge</li>
+              <li>Self-hosted fonts, with no third-party font requests</li>
+              <li>Published sites are mobile-responsive</li>
+            </ul>
+          </li>
+          <li class="card card-flat">
+            <h3>Secure</h3>
+            <ul class="ticks">
+              <li>HTTPS on every site</li>
+              <li>A Content-Security-Policy on every published site</li>
+              <li>Content is sanitised before it is published</li>
+            </ul>
+          </li>
+          <li class="card card-flat">
+            <h3>Accessible</h3>
+            <ul class="ticks">
+              <li>Template defaults meet WCAG AA colour contrast</li>
+              <li>Alt text fields for your images</li>
+              <li>Mobile menu and readable type on small screens</li>
+            </ul>
+          </li>
+        </ul>
       </div>
-      <ol class="template-index">
-        <li><span class="ti-num">01</span><span class="ti-name">Personal &amp; Tech</span><span class="ti-desc">Portfolio, projects, writing</span></li>
-        <li><span class="ti-num">02</span><span class="ti-name">Résumé</span><span class="ti-desc">Timeline, skills, print-friendly</span></li>
-        <li><span class="ti-num">03</span><span class="ti-name">Musician &amp; Band</span><span class="ti-desc">Shows, releases, press</span></li>
-        <li><span class="ti-num">04</span><span class="ti-name">Professional Services</span><span class="ti-desc">Practice, firm, studio</span></li>
-        <li><span class="ti-num">05</span><span class="ti-name">Business</span><span class="ti-desc">Landing page, brand</span></li>
-      </ol>
     </section>
 
-    <!-- Domains -->
-    <section class="domains wrap" id="domains" aria-labelledby="domains-title">
-      <div class="domains-copy">
-        <p class="eyebrow">Domains &amp; TLS</p>
-        <h2 id="domains-title">Live on a subdomain today. On your own domain when you’re&nbsp;ready.</h2>
-        <p class="section-lede">Every site gets an address on echo9.net the moment it’s created. To use your own domain, add one CNAME record at any DNS provider. Certificates are issued and renewed for you.</p>
+    <!-- 10. Domains -->
+    <section class="section domains" aria-labelledby="domains-title">
+      <div class="wrap domains-inner">
+        <div class="domains-copy">
+          <p class="eyebrow">Domains</p>
+          <h2 id="domains-title">An echo9.net address or your own&nbsp;domain.</h2>
+          <p class="section-lede">Every site gets an address on echo9.net as soon as it is created. To use a domain you own, add one CNAME record at your DNS provider. The certificate is issued and renewed for you.</p>
+        </div>
+        <ul class="domain-cards">
+          <li class="domain-card">
+            <p class="domain-label">Your echo9.net address</p>
+            <p class="domain-host"><span class="dim">your-site</span>.echo9.net</p>
+            <ul class="ticks">
+              <li>Ready the moment your site is created</li>
+              <li>HTTPS from your first publish</li>
+            </ul>
+          </li>
+          <li class="domain-card domain-card-accent">
+            <p class="domain-label">Your own domain</p>
+            <p class="domain-host">yourdomain.com</p>
+            <ul class="ticks">
+              <li>One CNAME record, at any DNS provider</li>
+              <li>TLS certificate issued and renewed automatically</li>
+            </ul>
+          </li>
+        </ul>
       </div>
-      <ol class="ladder" aria-label="Site addresses">
-        <li class="rung">
-          <span class="rung-label">Included</span>
-          <code class="rung-host"><span class="dim">your-site</span>.echo9.net</code>
-          <span class="rung-note">HTTPS from the first publish</span>
-        </li>
-        <li class="rung rung-custom">
-          <span class="rung-label">Custom domain</span>
-          <code class="rung-host">yourdomain.com</code>
-          <span class="rung-record" aria-label="One DNS record: type CNAME"><b>CNAME</b> one record, any DNS provider</span>
-          <span class="rung-note">TLS certificate issued and renewed automatically</span>
-        </li>
-      </ol>
     </section>
 
-    <!-- Closing -->
-    <section class="closing wrap" aria-labelledby="closing-title">
-      <h2 id="closing-title">Your next site is <em>static.</em></h2>
-      <a class="btn btn-signal" href="https://app.echo9.net">Sign in to the console</a>
+    <!-- 11. Everything included -->
+    <section class="section included" aria-labelledby="included-title">
+      <div class="wrap">
+        <div class="section-head center">
+          <p class="eyebrow">Everything included</p>
+          <h2 id="included-title">All of this comes with every site.</h2>
+        </div>
+        <ul class="included-list">
+          <li>Drag-and-drop block editor</li>
+          <li>24 blocks in a categorised picker</li>
+          <li>37 ready-made section patterns</li>
+          <li>9 full-page layouts</li>
+          <li>5 templates, switchable later</li>
+          <li>12 colour palettes</li>
+          <li>10 font pairings, 27 fonts</li>
+          <li>Corner radius, spacing and button styles</li>
+          <li>Per-section fonts, backgrounds and widths</li>
+          <li>4 header and 3 footer layouts</li>
+          <li>Sticky header option</li>
+          <li>Menu editor with dropdowns</li>
+          <li>Mobile menu</li>
+          <li>Social links</li>
+          <li>Autosave with conflict-safe saves</li>
+          <li>Page manager and duplicate page</li>
+          <li>Per-page SEO with search preview</li>
+          <li>Guided five-step setup</li>
+          <li>Blog, events, media gallery and branding</li>
+          <li>Versioned publishing with rollback</li>
+          <li>Global CDN edge delivery</li>
+          <li>HTTPS on every site</li>
+          <li>Custom domain with automatic TLS</li>
+          <li>Content-Security-Policy and sanitised content</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 12. FAQ -->
+    <section class="section faq" id="faq" aria-labelledby="faq-title">
+      <div class="wrap faq-inner">
+        <div class="faq-head">
+          <p class="eyebrow">FAQ</p>
+          <h2 id="faq-title">Questions, answered.</h2>
+          <p class="section-lede">The things people usually ask before they start.</p>
+        </div>
+        <div class="faq-list">
+          <details>
+            <summary>Do I need to know how to code?</summary>
+            <p>No. You build pages by dragging blocks into place and typing into them. Colours, fonts and layouts are picked from visual options, not written as code.</p>
+          </details>
+          <details>
+            <summary>Can I use my own domain?</summary>
+            <p>Yes. Every site starts on an echo9.net address. To use a domain you own, add one CNAME record at your DNS provider; the TLS certificate is issued and renewed automatically.</p>
+          </details>
+          <details>
+            <summary>Can I change my template later?</summary>
+            <p>Yes. You can switch a site to a different template at any time, and your colours, fonts and header and footer settings can be changed whenever you like.</p>
+          </details>
+          <details>
+            <summary>Will my site work on phones?</summary>
+            <p>Yes. Published sites are mobile-responsive, with a mobile menu. The editor itself is designed for a laptop or desktop screen.</p>
+          </details>
+          <details>
+            <summary>How does publishing work?</summary>
+            <p>Edit your pages (they save automatically) and press Publish. Each publish is a new version of your site, served over HTTPS from a global CDN edge.</p>
+          </details>
+          <details>
+            <summary>Can I roll back a publish?</summary>
+            <p>Yes. Publishes are versioned, so you can return your site to an earlier published version.</p>
+          </details>
+          <details>
+            <summary>Can I run a blog or list events?</summary>
+            <p>Yes. The blog and events modules give you post and event pages, and you can show the latest posts or upcoming events on any page with a list block.</p>
+          </details>
+          <details>
+            <summary>Is my site secure?</summary>
+            <p>Every site is served over HTTPS with a Content-Security-Policy, content is sanitised before it is published, and fonts are self-hosted, so visitors' browsers make no third-party font requests.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 13. Closing CTA -->
+    <section class="closing" aria-labelledby="closing-title">
+      <div class="wrap closing-inner">
+        <h2 id="closing-title">Make a site that looks like <em>yours.</em></h2>
+        <p>Pick a template, make it your own, and publish when you're ready.</p>
+        <div class="hero-actions">
+          <a class="btn btn-invert btn-lg" href="https://app.echo9.net/signup">Get started</a>
+          <a class="btn btn-ghost-invert btn-lg" href="https://app.echo9.net">Sign in</a>
+        </div>
+      </div>
     </section>
   </main>
 
+  <!-- 14. Footer -->
   <footer class="site-footer">
-    <div class="wrap footer-inner">
-      <p><span class="brand-mark brand-mark-sm" aria-hidden="true">e9</span>&copy; Echo9 · 9host</p>
-      <ul class="footer-links" aria-label="Footer">
-        <li><a href="https://app.echo9.net">Console</a></li>
-        <li><a href="https://tools.e9.cx" target="_blank" rel="noopener">tools.e9.cx ↗<span class="sr-only"> (opens in a new tab)</span></a></li>
-      </ul>
+    <div class="wrap footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true">e9</span>
+          <span class="brand-name">9host <span class="brand-by">by Echo9</span></span>
+        </a>
+        <p>A website builder with a drag-and-drop editor, real design choices and fast, secure publishing.</p>
+      </div>
+      <nav class="footer-col" aria-labelledby="f-product">
+        <h2 id="f-product">Product</h2>
+        <ul>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#templates">Templates</a></li>
+          <li><a href="#design">Site style</a></li>
+          <li><a href="#how">How it works</a></li>
+        </ul>
+      </nav>
+      <nav class="footer-col" aria-labelledby="f-learn">
+        <h2 id="f-learn">Learn</h2>
+        <ul>
+          <li><a href="#faq">FAQ</a></li>
+          <li><a href="#how">Guided setup</a></li>
+        </ul>
+      </nav>
+      <nav class="footer-col" aria-labelledby="f-account">
+        <h2 id="f-account">Account</h2>
+        <ul>
+          <li><a href="https://app.echo9.net/signup">Get started</a></li>
+          <li><a href="https://app.echo9.net">Sign in</a></li>
+        </ul>
+      </nav>
+      <nav class="footer-col" aria-labelledby="f-echo9">
+        <h2 id="f-echo9">Echo9</h2>
+        <ul>
+          <li><a href="https://tools.e9.cx" target="_blank" rel="noopener">⚡ Echo9 Tools (tools.e9.cx ↗)<span class="sr-only"> (opens in a new tab)</span></a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="wrap footer-base">
+      <p>&copy; Echo9 · 9host</p>
     </div>
   </footer>
 </body>
