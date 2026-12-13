@@ -1,7 +1,7 @@
 /* Echo9 · 9host public landing (JIN-164), v2. Plain CSS, no build step, no JS.
    Ships under a new filename so returning visitors never pair the new HTML with a cached
    style.css (landing objects carry no Cache-Control). style.css stays for one release.
-   Light-first; dark via prefers-color-scheme. One accent colour (vermilion). */
+   Light-first; dark via prefers-color-scheme. One accent colour (mint green; T-29b). Light mode uses a deep green for AA text contrast. */
 
 /* Self-hosted fonts (T-59b, ADR-0004 §2.3: no third-party requests). Geist, Geist Mono
    (variable) and Instrument Serif, latin + latin-ext, from Fontsource 5.3.1; SIL OFL 1.1,
@@ -75,15 +75,15 @@
 :root {
   --bg: #ffffff;
   --bg-soft: #f6f6f3;
-  --bg-tint: #fbf3ef;
+  --bg-tint: #eff8f3;
   --surface: #ffffff;
   --ink: #111113;
   --ink-2: #2b2c31;
   --muted: #55575e;
   --line: #e4e4e0;
   --line-strong: #cfcfca;
-  --accent: #c2361b;
-  --accent-soft: #fbe9e4;
+  --accent: #0c7050;
+  --accent-soft: #e1f5ec;
   --btn-bg: #111113;
   --btn-ink: #ffffff;
   --btn-bg-hover: #2b2c31;
@@ -105,15 +105,15 @@
   :root {
     --bg: #0e0f12;
     --bg-soft: #15171b;
-    --bg-tint: #1c1512;
+    --bg-tint: #101a15;
     --surface: #17191e;
     --ink: #f3f3f0;
     --ink-2: #dcdcd8;
     --muted: #a6a8b0;
     --line: #2a2d34;
     --line-strong: #3a3e47;
-    --accent: #ff8a6e;
-    --accent-soft: #33201b;
+    --accent: #5fe3a8;
+    --accent-soft: #11271d;
     --btn-bg: #f3f3f0;
     --btn-ink: #111113;
     --btn-bg-hover: #dcdcd8;
@@ -250,12 +250,12 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 
 /* ------------------------------------------------------------------ hero */
 .hero {
-  --hero-bg: #0c0c0e; --hero-ink: #f5f4f0; --hero-muted: #c4c5cb; --hero-accent: #ff8a6e;
+  --hero-bg: #0c0c0e; --hero-ink: #f5f4f0; --hero-muted: #c4c5cb; --hero-accent: #7ff0bd;
   position: relative; overflow: hidden; color: var(--hero-ink);
   padding-top: clamp(56px, 9vw, 112px); padding-bottom: clamp(48px, 7vw, 88px);
   background:
-    radial-gradient(60% 55% at 50% 0%, rgb(194 54 27 / 38%), transparent 70%),
-    radial-gradient(40% 40% at 85% 100%, rgb(194 54 27 / 18%), transparent 70%),
+    radial-gradient(60% 55% at 50% 0%, rgb(61 220 151 / 24%), transparent 70%),
+    radial-gradient(40% 40% at 85% 100%, rgb(61 220 151 / 12%), transparent 70%),
     var(--hero-bg);
 }
 .hero-inner { display: grid; justify-items: center; text-align: center; }
@@ -375,7 +375,7 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 .gallery-cta {
   display: grid; align-content: center; justify-items: start; gap: 12px; padding: clamp(24px, 3vw, 36px);
   border-radius: var(--radius-lg); background: #0c0c0e; color: #f5f4f0;
-  background-image: radial-gradient(80% 70% at 100% 0%, rgb(194 54 27 / 32%), transparent 70%);
+  background-image: radial-gradient(80% 70% at 100% 0%, rgb(61 220 151 / 22%), transparent 70%);
 }
 .gallery-cta h3 { font-size: clamp(22px, 2.4vw, 28px); }
 .gallery-cta p { color: #c4c5cb; font-size: 15px; }
@@ -544,11 +544,11 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
   display: grid; justify-items: center; text-align: center; gap: 18px;
   padding: clamp(56px, 8vw, 104px) var(--gutter); border-radius: 28px;
   background: #111113; color: #ffffff;
-  background-image: radial-gradient(120% 120% at 100% 0%, rgb(194 54 27 / 45%) 0%, transparent 55%);
+  background-image: radial-gradient(120% 120% at 100% 0%, rgb(61 220 151 / 30%) 0%, transparent 55%);
 }
 @media (prefers-color-scheme: dark) { .closing-inner { background-color: #1b1d23; border: 1px solid var(--line); } }
 .closing h2 { font-size: clamp(36px, 5.6vw, 68px); letter-spacing: -0.04em; color: #ffffff; }
-.closing h2 em { color: #ffb4a3; }
+.closing h2 em { color: #7ff0bd; }
 .closing p { font-size: 19px; color: #d4d4d0; }
 .closing .hero-actions { margin-top: 12px; }
 
