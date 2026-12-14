@@ -506,7 +506,7 @@ function Editor({ siteId, pagePath, templateSlug, templateVersion, loaded, backT
                     <Button variant="outline" size="sm" onClick={reloadTheirs} disabled={resolving}>
                       Reload theirs
                     </Button>
-                    <Button size="sm" onClick={() => void overwrite()} disabled={resolving}>
+                    <Button variant="outline" size="sm" onClick={() => void overwrite()} disabled={resolving}>
                       {resolving ? "Saving…" : "Overwrite with mine"}
                     </Button>
                   </div>

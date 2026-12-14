@@ -304,7 +304,7 @@ export function BlockPicker({ allowed }: { allowed: string[] | null }) {
                     aria-label={`Add ${blockLabel(type)} block`}
                     title={`Add ${blockLabel(type)}`}
                     onClick={() => add(type)}
-                    className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+                    className="absolute top-1 right-1 grid size-6 place-items-center rounded-full border border-border bg-card text-foreground shadow-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
                   >
                     <Plus aria-hidden="true" className="size-3.5" />
                   </button>

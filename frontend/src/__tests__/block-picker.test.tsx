@@ -112,6 +112,16 @@ describe("BlockPicker", () => {
     expect(document.activeElement).toBe(buttons[0])
   })
 
+  it("the + badges are neutral, 24 px targets, not primary-coloured (JIN-187)", () => {
+    render(<BlockPicker allowed={ALL} />)
+    for (const b of addButtons()) {
+      // the button itself; the thumbnails legitimately use bg-primary
+      expect(b.className).not.toMatch(/\bbg-primary\b|text-primary-foreground/)
+      expect(b.className).toContain("bg-card")
+      expect(b.className).toContain("size-6")
+    }
+  })
+
   it("Add inserts at the end of the page, selects the block and runs its insert defaults", () => {
     render(<BlockPicker allowed={ALL} />)
     fireEvent.click(screen.getByRole("button", { name: "Add Features block" }))

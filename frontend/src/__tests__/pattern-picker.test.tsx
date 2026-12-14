@@ -3,7 +3,7 @@
  * insert position, fresh ids, sample images, and a whole layout on an empty page.
  * Puck's store is stubbed (usePuck); the launcher's own logic is what is under test.
  */
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 type Item = { type: string; props: Record<string, unknown> }
@@ -154,6 +154,17 @@ describe("PatternLauncher", () => {
     setup()
     expect(screen.getByText("This page is empty")).toBeTruthy()
     expect(screen.getByRole("button", { name: /Start from a layout/ })).toBeTruthy()
+  })
+
+  it("is never primary: both launchers are outline on empty and non-empty pages (JIN-187)", () => {
+    setup()
+    expect(screen.getByRole("button", { name: /Start from a layout/ }).getAttribute("data-variant")).toBe("outline")
+    expect(screen.getByRole("button", { name: /Add a section/ }).getAttribute("data-variant")).toBe("outline")
+    cleanup()
+    puck.appState.data.content = [{ type: "Hero", props: { id: "h" } }]
+    setup()
+    expect(screen.getByRole("button", { name: /Add a section/ }).getAttribute("data-variant")).toBe("outline")
+    expect(document.querySelectorAll('[data-variant="default"]')).toHaveLength(0)
   })
 
   it("does not offer layouts once the page has blocks", () => {
