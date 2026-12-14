@@ -97,6 +97,7 @@ export function Login() {
 
   return (
     <AuthLayout
+      backLink
       title={needsNewPassword ? "Set a new password" : "Sign in"}
       description={
         needsNewPassword

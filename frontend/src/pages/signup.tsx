@@ -39,6 +39,7 @@ export function Signup() {
 
   return (
     <AuthLayout
+      backLink
       title="Create your account"
       description="Host your sites on echo9.net, then bring your own domain."
       footer={

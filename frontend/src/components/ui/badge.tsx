@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils"
 /**
  * Status pill. Each tone keeps one meaning across the console:
  * success = live/active, warning = pending/needs attention, danger = error/destructive,
- * info = neutral system state, brand = plan/tier emphasis, neutral = everything else.
+ * info = neutral system state, brand = plan/tier emphasis (ink, so it never reads as the mint/green
+ * success pill), neutral = everything else.
  */
 const badgeVariants = cva(
   "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap [&_svg]:size-3 [&_svg]:shrink-0",
@@ -18,7 +19,7 @@ const badgeVariants = cva(
         warning: "border-warning/30 bg-warning/10 text-warning",
         danger: "border-danger/25 bg-danger/10 text-danger",
         info: "border-info/25 bg-info/10 text-info",
-        brand: "border-primary/25 bg-brand-muted text-primary",
+        brand: "border-foreground/20 bg-muted text-foreground",
       },
       mono: {
         true: "font-mono text-[0.6875rem] tracking-wide uppercase",
