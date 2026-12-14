@@ -310,7 +310,7 @@ function TenantSites() {
           description="Create a site from a template, add your pages, then publish it to the web."
           action={
             canEdit && (
-              <Button onClick={handleCreate}>
+              <Button variant="outline" onClick={handleCreate}>
                 <Plus className="size-4" />
                 Create your first site
               </Button>

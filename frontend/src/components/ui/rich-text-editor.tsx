@@ -383,7 +383,7 @@ export function RichTextEditor({ value, onChange, placeholder, siteId, linkTarge
             onChange={(e) => setLinkDraft(e.target.value)}
             autoFocus
           />
-          <Button type="button" size="sm" onClick={() => applyLink(linkDraft.trim())}>
+          <Button type="button" size="sm" variant="outline" onClick={() => applyLink(linkDraft.trim())}>
             Apply
           </Button>
           {editor.isActive("link") && (

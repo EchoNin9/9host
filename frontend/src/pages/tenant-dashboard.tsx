@@ -145,7 +145,7 @@ function TenantDashboard() {
                 description="Create a site from a template, add pages, then publish it to the web."
                 action={
                   canEdit && (
-                    <Button asChild size="sm">
+                    <Button asChild size="sm" variant="outline">
                       <Link to={`${base}/sites?new=1`}>Create a site</Link>
                     </Button>
                   )

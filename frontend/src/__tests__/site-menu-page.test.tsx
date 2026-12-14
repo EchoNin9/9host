@@ -101,6 +101,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
+const primaries = () => [...document.querySelectorAll('[data-variant="default"]')].filter((el) => !el.closest('[role="dialog"]'))
 const handle = (name: string) => screen.getByRole("button", { name: `Reorder ${name}` })
 const labelInputs = () => screen.getAllByRole("textbox", { name: /^Label for / }) as HTMLInputElement[]
 
@@ -122,8 +123,12 @@ describe("site with the automatic menu", () => {
     renderPage()
     const customise = (await screen.findByRole("button", { name: "Customise menu" })) as HTMLButtonElement
     await waitFor(() => expect(customise.getAttribute("aria-disabled")).toBeNull()) // ready once the automatic menu has loaded
+    // JIN-187: "Customise menu" sits next to "Save menu"; only one primary on the page.
+    expect(customise.getAttribute("data-variant")).toBe("outline")
+    expect(primaries().length).toBeLessThanOrEqual(1)
     fireEvent.click(customise)
     expect(labelInputs()).toHaveLength(3)
+    expect(primaries().length).toBeLessThanOrEqual(1)
     fireEvent.click(screen.getByRole("button", { name: "Save menu" }))
     await waitFor(() => expect(api.saveSiteChrome).toHaveBeenCalledTimes(1))
     expect(api.saveSiteChrome.mock.calls[0][3]).toEqual({
