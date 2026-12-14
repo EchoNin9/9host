@@ -7,7 +7,7 @@
 
 /*
  * Echo9 Console design tokens (T-30).
- * Brand lineage: the public landing (landing/style.css) — warm paper, ink, coral.
+ * Brand lineage: the public landing (landing/site-v2.css) — paper, ink, mint (T-29b; was coral).
  * Coral is reserved for "you are here" and the one primary action per view.
  * Status colours each keep one meaning: success = live/active, warning = pending/attention,
  * danger = destructive/error, info = neutral system notice.
