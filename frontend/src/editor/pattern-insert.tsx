@@ -140,13 +140,13 @@ export function PatternLauncher() {
         <div className="grid gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
           <p className="text-sm font-medium text-foreground">This page is empty</p>
           <p className="text-xs text-muted-foreground">Start from a ready-made page, or add sections one at a time.</p>
-          <Button size="sm" onClick={() => setMode("layout")}>
+          <Button size="sm" variant="outline" onClick={() => setMode("layout")}>
             <LayoutTemplate className="size-4" />
             Start from a layout
           </Button>
         </div>
       )}
-      <Button size="sm" variant={empty ? "outline" : "default"} onClick={() => setMode("section")} disabled={patterns.length === 0}>
+      <Button size="sm" variant="outline" onClick={() => setMode("section")} disabled={patterns.length === 0}>
         <PanelsTopLeft className="size-4" />
         Add a section
       </Button>

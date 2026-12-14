@@ -113,7 +113,7 @@ export function LoadingState({ label = "Loading…", rows = 3, className }: { la
 }
 
 const NOTICE_TONES = {
-  info: { icon: Info, cls: "border-info/25 bg-info/5 text-foreground [&>svg]:text-info" },
+  info: { icon: Info, cls: "border-border bg-muted/40 text-foreground [&>svg]:text-muted-foreground" },
   success: { icon: CheckCircle2, cls: "border-success/25 bg-success/5 text-foreground [&>svg]:text-success" },
   warning: { icon: AlertTriangle, cls: "border-warning/30 bg-warning/5 text-foreground [&>svg]:text-warning" },
   danger: { icon: XCircle, cls: "border-danger/25 bg-danger/5 text-foreground [&>svg]:text-danger" },

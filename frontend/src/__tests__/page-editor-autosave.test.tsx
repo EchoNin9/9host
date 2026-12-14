@@ -256,6 +256,9 @@ describe("page editor autosave", () => {
     it("shows the choice and stops autosaving", async () => {
       await toConflict()
       expect(statusText()).toBe("Changed elsewhere")
+      // JIN-187: "Overwrite with mine" is outline; Save stays the only primary.
+      expect(screen.getByRole("button", { name: "Overwrite with mine" }).getAttribute("data-variant")).toBe("outline")
+      expect([...document.querySelectorAll('[data-variant="default"]')].filter((el) => !el.closest('[role="dialog"]')).length).toBeLessThanOrEqual(1)
       fireEvent.click(screen.getByRole("button", { name: "Edit" }))
       await advance(60000)
       expect(writes()).toHaveLength(1)

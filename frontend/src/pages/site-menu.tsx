@@ -668,6 +668,7 @@ export function SiteMenuPanel({
               {canEdit && (
                 <Button
                   type="button"
+                  variant="outline"
                   data-menu-focus="customise"
                   onClick={() => {
                     if (!current) return

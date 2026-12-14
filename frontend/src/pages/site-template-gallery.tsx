@@ -60,6 +60,9 @@ export function SiteTemplateGallery() {
   const { sites, loading, update } = useSites()
   const [templates, setTemplates] = useState<Template[] | null>(null)
   const [saving, setSaving] = useState<string | null>(null)
+  // JIN-187: one primary at a time. Only the hovered or focused card's button is primary (state, not
+  // group-hover classes, so data-variant stays true and a disabled button is never coloured).
+  const [activeSlug, setActiveSlug] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const site = sites.find((s) => s.id === siteId)
   const doneTo = `${basePath}/sites/${siteId}/edit`
@@ -130,6 +133,13 @@ export function SiteTemplateGallery() {
             return (
               <article
                 key={t.slug}
+                onMouseEnter={() => setActiveSlug(t.slug)}
+                onMouseLeave={() => setActiveSlug((s) => (s === t.slug ? null : s))}
+                onFocus={() => setActiveSlug(t.slug)}
+                onBlur={(e) => {
+                  if (e.currentTarget.contains(e.relatedTarget as Node | null)) return
+                  setActiveSlug((s) => (s === t.slug ? null : s))
+                }}
                 className={`flex flex-col overflow-hidden rounded-lg border bg-card shadow-card ${
                   current ? "border-primary ring-2 ring-primary/25" : ""
                 }`}
@@ -148,7 +158,7 @@ export function SiteTemplateGallery() {
                   <p className="line-clamp-3 flex-1 text-sm text-muted-foreground">{t.description}</p>
                   {canEdit && (
                     <Button
-                      variant={current ? "outline" : "default"}
+                      variant={!current && saving === null && activeSlug === t.slug ? "default" : "outline"}
                       disabled={current || saving !== null}
                       onClick={() => void choose(t.slug)}
                       aria-label={`Use the ${t.name} template`}

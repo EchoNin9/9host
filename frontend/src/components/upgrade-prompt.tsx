@@ -54,7 +54,7 @@ export function UpgradePrompt({
         <CardDescription>{displayDesc}</CardDescription>
       </CardHeader>
       <CardContent>
-        <Button asChild>
+        <Button asChild variant="outline">
           <Link to="../settings">Upgrade plan</Link>
         </Button>
       </CardContent>

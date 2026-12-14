@@ -194,6 +194,27 @@ describe("guided new-site flow", () => {
     ])
   })
 
+  it("has at most one primary on every step (JIN-187)", async () => {
+    const { api } = fakeApi()
+    renderFlow(api)
+    const primaries = () => [...document.querySelectorAll('[data-variant="default"]')].filter((el) => !el.closest('[role="dialog"]'))
+    expect(primaries().length).toBeLessThanOrEqual(1)
+    await fillName()
+    expect(primaries().length).toBeLessThanOrEqual(1)
+    fireEvent.click(nextBtn())
+    await screen.findByRole("radio", { name: "Band template" })
+    expect(primaries().length).toBeLessThanOrEqual(1)
+    fireEvent.click(nextBtn())
+    await screen.findByRole("radio", { name: "Harbour palette" })
+    expect(primaries().length).toBeLessThanOrEqual(1)
+    fireEvent.click(nextBtn())
+    await screen.findByRole("heading", { name: "Starter pages" })
+    expect(primaries().length).toBeLessThanOrEqual(1)
+    fireEvent.click(nextBtn())
+    await screen.findByRole("heading", { name: "Ready to create" })
+    expect(primaries()).toHaveLength(1)
+  })
+
   it("back and next keep every choice", async () => {
     const { api } = fakeApi()
     renderFlow(api)

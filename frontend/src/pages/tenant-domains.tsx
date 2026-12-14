@@ -228,7 +228,7 @@ function DomainsContent() {
           action={
             canEdit &&
             sites.length > 0 && (
-              <Button onClick={() => setSheetOpen(true)}>
+              <Button variant="outline" onClick={() => setSheetOpen(true)}>
                 <Plus className="size-4" />
                 Add domain
               </Button>

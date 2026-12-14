@@ -340,7 +340,7 @@ function SiteContentEditor() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <Button asChild>
+                  <Button asChild variant="outline">
                     <Link to={`${base}/sites/${site.id}/style`}>
                       <Palette className="size-4" />
                       Open site style
@@ -393,7 +393,7 @@ function SiteContentEditor() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button asChild>
+              <Button asChild variant="outline">
                 <Link to={`${base}/sites/${site.id}/template`}>
                   <LayoutTemplate className="size-4" />
                   Browse templates
