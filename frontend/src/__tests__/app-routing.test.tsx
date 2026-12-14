@@ -94,3 +94,20 @@ describe("root route", () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })
+
+describe("/login/forgot (JIN-181)", () => {
+  it("resolves to the reset page and is not captured by /:tenantSlug", () => {
+    auth.isAuthenticated = false
+    renderAt("/login/forgot")
+
+    expect(window.location.pathname).toBe("/login/forgot")
+    expect(screen.getByRole("heading", { name: "Reset your password" })).toBeDefined()
+    expect(fetchMock).not.toHaveBeenCalled()
+    auth.isAuthenticated = true
+  })
+
+  it("is registered before the dynamic tenant segment", () => {
+    expect(appSource.indexOf('path="/login/forgot"')).toBeGreaterThan(-1)
+    expect(appSource.indexOf('path="/login/forgot"')).toBeLessThan(appSource.indexOf('path="/:tenantSlug"'))
+  })
+})
