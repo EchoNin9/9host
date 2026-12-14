@@ -6,6 +6,19 @@ import type { LucideIcon } from "lucide-react"
 import { BrandMark } from "@/components/app-shell"
 import { cn } from "@/lib/utils"
 
+/**
+ * JIN-181: every text link on the auth pages. `min-h-11` gives a 44 px touch target without
+ * changing how the link reads inline; the ring keeps it visible for keyboard users.
+ */
+export const authLinkClass =
+  "inline-flex min-h-11 items-center rounded-sm font-medium text-foreground underline underline-offset-4 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
+
+/**
+ * JIN-181 (M4): inputs and buttons inside the auth card are 44 px tall on every pointer. Scoped
+ * to the auth `<main>` so the dense admin UI keeps the global 36 px defaults.
+ */
+export const AUTH_TOUCH_TARGETS = "[&_[data-slot=input]]:h-11 [&_[data-slot=button]]:h-11"
+
 export function AuthLayout({
   title,
   description,
@@ -31,7 +44,7 @@ export function AuthLayout({
           <a
             href="https://echo9.net"
             aria-label="Back to echo9.net"
-            className="-ml-1.5 mb-5 inline-flex min-h-8 items-center gap-1.5 self-start rounded-md px-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar focus-visible:outline-none"
+            className="-ml-1.5 mb-3 inline-flex min-h-11 items-center gap-1.5 self-start rounded-md px-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar focus-visible:outline-none"
           >
             <span aria-hidden>←</span>
             echo9.net
@@ -43,7 +56,7 @@ export function AuthLayout({
             9host <span className="font-normal text-muted-foreground">by Echo9</span>
           </span>
         </div>
-        <main className="rounded-lg border bg-card p-6 shadow-raised sm:p-7">
+        <main className={cn("rounded-lg border bg-card p-6 shadow-raised sm:p-7", AUTH_TOUCH_TARGETS)}>
           {Icon && (
             <span className="mb-4 flex size-9 items-center justify-center rounded-md bg-brand-muted text-primary">
               <Icon className="size-5" aria-hidden />

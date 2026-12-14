@@ -44,6 +44,7 @@ import { Login } from "@/pages/login"
 import { SiteLogin } from "@/pages/site-login"
 import { Signup } from "@/pages/signup"
 import { AuthConfirm } from "@/pages/auth-confirm"
+import { ForgotPassword } from "@/pages/forgot-password"
 import { useTenants } from "@/hooks/use-tenants"
 import { useAuth } from "@/hooks/use-auth"
 import { useAdminTenants } from "@/hooks/use-admin-tenants"
@@ -308,6 +309,7 @@ function AppRoutes() {
         <Route path="edge" element={<AdminEdgeHealthPage />} />
       </Route>
       <Route path="/login/site" element={<SiteLogin />} />
+      <Route path="/login/forgot" element={<ForgotPassword />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/auth/confirm" element={<AuthConfirm />} />

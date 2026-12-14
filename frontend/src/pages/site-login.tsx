@@ -4,7 +4,7 @@ import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { AuthLayout } from "@/components/auth-layout"
+import { AuthLayout, authLinkClass } from "@/components/auth-layout"
 import { FormField, Notice } from "@/components/page"
 import { siteLogin, setSiteSession } from "@/lib/api"
 
@@ -47,7 +47,7 @@ export function SiteLogin() {
       footer={
         <p>
           Have an Echo9 account?{" "}
-          <Link to="/login" className="font-medium text-foreground underline underline-offset-4">
+          <Link to="/login" className={authLinkClass}>
             Sign in with email
           </Link>
         </p>

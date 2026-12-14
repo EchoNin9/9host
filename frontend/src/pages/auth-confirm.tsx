@@ -5,8 +5,9 @@ import { Link, useLocation, useNavigate } from "react-router-dom"
 import { confirmSignUp } from "aws-amplify/auth"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { AuthLayout } from "@/components/auth-layout"
+import { AuthLayout, authLinkClass } from "@/components/auth-layout"
 import { FormField, Notice } from "@/components/page"
+import { normalizeEmail } from "@/lib/auth-input"
 
 export function AuthConfirm() {
   const navigate = useNavigate()
@@ -24,7 +25,7 @@ export function AuthConfirm() {
     setLoading(true)
     try {
       await confirmSignUp({
-        username: email,
+        username: normalizeEmail(email),
         confirmationCode: code,
       })
       navigate("/login", { replace: true })
@@ -49,7 +50,7 @@ export function AuthConfirm() {
       }
       footer={
         <p>
-          <Link to="/login" className="font-medium text-foreground underline underline-offset-4">
+          <Link to="/login" className={authLinkClass}>
             Back to sign in
           </Link>
         </p>
