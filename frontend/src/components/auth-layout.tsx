@@ -13,6 +13,7 @@ export function AuthLayout({
   children,
   footer,
   className,
+  backLink = false,
 }: {
   title: ReactNode
   description?: ReactNode
@@ -20,15 +21,26 @@ export function AuthLayout({
   children: ReactNode
   footer?: ReactNode
   className?: string
+  /** Show "← echo9.net" above the lockup. Only the public login and signup pages opt in. */
+  backLink?: boolean
 }) {
   return (
     <div className="flex min-h-svh flex-col bg-sidebar px-4 py-10 sm:py-16">
       <div className={cn("mx-auto flex w-full max-w-sm flex-1 flex-col", className)}>
+        {backLink && (
+          <a
+            href="https://echo9.net"
+            aria-label="Back to echo9.net"
+            className="-ml-1.5 mb-5 inline-flex min-h-8 items-center gap-1.5 self-start rounded-md px-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar focus-visible:outline-none"
+          >
+            <span aria-hidden>←</span>
+            echo9.net
+          </a>
+        )}
         <div className="mb-8 flex items-center gap-2.5">
           <BrandMark />
-          <span className="leading-tight">
-            <span className="block text-sm font-semibold">Echo9</span>
-            <span className="block font-mono text-[0.6875rem] text-muted-foreground">console · 9host</span>
+          <span className="text-lg leading-tight font-bold tracking-[-0.02em]">
+            9host <span className="font-normal text-muted-foreground">by Echo9</span>
           </span>
         </div>
         <main className="rounded-lg border bg-card p-6 shadow-raised sm:p-7">
