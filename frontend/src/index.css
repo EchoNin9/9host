@@ -8,7 +8,8 @@
 /*
  * Echo9 Console design tokens (T-30).
  * Brand lineage: the public landing (landing/site-v2.css) — paper, ink, mint (T-29b; was coral).
- * Coral is reserved for "you are here" and the one primary action per view.
+ * Mint (JIN-186) is the accent: "you are here", focus rings and the one primary action per view.
+ * Red is reserved for destructive actions and errors (--destructive / --danger) only.
  * Status colours each keep one meaning: success = live/active, warning = pending/attention,
  * danger = destructive/error, info = neutral system notice.
  * Every text/background pair below meets WCAG AA (4.5:1 body, 3:1 large/non-text).
@@ -26,11 +27,13 @@
   --radius: 0.5rem;
 
   /* Brand */
-  --brand-coral: #e05638; /* decorative only (marks, chart fills) */
-  --brand-primary: #b83a22; /* text + fills: 5.7:1 with white */
+  /* Legacy name (was coral): the bright mint brand-mark dot on the ink tile, 9.8:1 on #181a20.
+     Same value in both themes; reset in editor/canvas-css.tsx, mapped to --color-brand. */
+  --brand-coral: #3ddc97;
+  --brand-primary: #0c7050; /* mint ink — text + fills: 6.1:1 with white, 5.0:1 on sidebar-accent */
   --brand-primary-foreground: #ffffff;
-  --brand-accent: #e05638;
-  --brand-muted: #fbe9e4;
+  --brand-accent: #0c7050;
+  --brand-muted: #e1f5ec;
 
   /* Surfaces */
   --background: #fcfcfa;
@@ -51,7 +54,7 @@
   --destructive-foreground: #ffffff;
   --border: #e4e2dc;
   --input: #d6d3cc;
-  --ring: #b83a22;
+  --ring: #0c7050;
 
   /* Status (text on tinted pill, and solid icon colour) */
   --success: #047857;
@@ -59,8 +62,8 @@
   --info: #1d4ed8;
   --danger: #b42318;
 
-  /* Charts: coral lead, then ink and quiet neutrals */
-  --chart-1: #d24a2c;
+  /* Charts: mint lead, then ink and quiet neutrals */
+  --chart-1: #0c7050;
   --chart-2: #181a20;
   --chart-3: #8a8f99;
   --chart-4: #1d4ed8;
@@ -74,16 +77,17 @@
   --sidebar-accent: #ebe8e1;
   --sidebar-accent-foreground: #181a20;
   --sidebar-border: #e4e2dc;
-  --sidebar-ring: #b83a22;
+  --sidebar-ring: #0c7050;
 
   --app-shadow-card: 0 1px 2px rgb(24 26 32 / 0.04), 0 1px 3px rgb(24 26 32 / 0.04);
   --app-shadow-raised: 0 1px 2px rgb(24 26 32 / 0.05), 0 8px 24px -6px rgb(24 26 32 / 0.12);
 }
 
 .dark {
-  --brand-primary: #f0714f; /* 6.0:1 with ink text */
+  --brand-primary: #5fe3a8; /* bright mint — 10.8:1 with ink text, 11.1:1 on background */
   --brand-primary-foreground: #181a20;
-  --brand-muted: #3a1f19;
+  --brand-accent: #5fe3a8;
+  --brand-muted: #11271d;
 
   --background: #141720;
   --foreground: #f3f4f6;
@@ -103,14 +107,14 @@
   --destructive-foreground: #181a20;
   --border: #2a2f3b;
   --input: #363c4a;
-  --ring: #f0714f;
+  --ring: #5fe3a8;
 
   --success: #34d399;
   --warning: #fbbf24;
   --info: #7aa7ff;
   --danger: #f87171;
 
-  --chart-1: #f0714f;
+  --chart-1: #5fe3a8;
   --chart-2: #e5e7eb;
   --chart-3: #6b7280;
   --chart-4: #7aa7ff;
@@ -123,7 +127,7 @@
   --sidebar-accent: #1c202c;
   --sidebar-accent-foreground: #f3f4f6;
   --sidebar-border: #232733;
-  --sidebar-ring: #f0714f;
+  --sidebar-ring: #5fe3a8;
 
   --app-shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
   --app-shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -8px rgb(0 0 0 / 0.6);

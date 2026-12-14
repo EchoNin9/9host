@@ -2,8 +2,8 @@
  * T-60h (P15): Puck copies the admin stylesheet into the canvas iframe, and the admin declares
  * --brand-primary, --brand-accent (and more) on :root, with dark-theme overrides on .dark. The
  * published CSS reads those as "the site set a colour" (`var(--brand-primary, var(--template-primary))`),
- * so on a site with no Site style colours the canvas showed the admin's terracotta (#b83a22, or
- * #f0714f in the dark theme) where the published page shows the template's primary (#2563eb on
+ * so on a site with no Site style colours the canvas showed the admin's accent (terracotta at the
+ * time; mint #0c7050, or #5fe3a8 in the dark theme, since JIN-186) where the published page shows the template's primary (#2563eb on
  * business-generic). The canvas reset puts every such name back to the guaranteed-invalid value,
  * under both admin theme selectors, so the template fallback applies exactly as on the published page.
  */
@@ -53,6 +53,14 @@ const siteRead = new Set(
 const colliding = [...adminDeclared].filter((n) => siteRead.has(n)).sort()
 /** Every name the reset must clear: today's collisions plus all admin --brand-* (Python may read more later). */
 const mustReset = [...new Set([...colliding, ...[...adminDeclared].filter((n) => n.startsWith("--brand-"))])].sort()
+/**
+ * Every hex value the admin assigns to a --brand-* token, in either theme, read from index.css so
+ * the leak check below keeps guarding whatever the admin palette is (it once hardcoded the coral
+ * values and would have silently passed after the JIN-186 mint switch).
+ */
+const adminBrandHexes = [
+  ...new Set([...ADMIN_CSS.matchAll(/--brand-[a-z-]+\s*:\s*(#[0-9a-f]{3,8})\b/gi)].map((m) => m[1].toLowerCase())),
+]
 
 /** The admin's real token blocks (light :root and dark .dark), as Puck copies them into the iframe. */
 function adminTokenBlocks(): string {
@@ -100,6 +108,10 @@ describe("canvas reset: admin tokens don't leak into the blocks", () => {
     expect(colliding).toEqual(expect.arrayContaining(["--brand-accent", "--brand-primary"]))
   })
 
+  it("reads the admin's brand values from index.css (guards the leak check's value list)", () => {
+    expect(adminBrandHexes).toEqual(expect.arrayContaining(["#0c7050", "#5fe3a8", "#3ddc97", "#e1f5ec", "#11271d"]))
+  })
+
   it.each(mustReset)("resets %s to initial under :root and .dark, so var() falls back as on the published page", (name) => {
     expect(CANVAS_RESET_CSS).toMatch(new RegExp(`:root,\\.dark\\{[^}]*${name}:initial`))
   })
@@ -108,12 +120,12 @@ describe("canvas reset: admin tokens don't leak into the blocks", () => {
     "a template-default site's canvas resolves every colliding token from the template, not the %s admin theme",
     (theme) => {
       const c = canvas(theme, canvasSiteCss({ style: null, branding: null, renderer: "business-generic" }, TEMPLATE_DEFAULTS))
-      expect(c.primary).toBe("rgb(37, 99, 235)") // #2563eb, not #b83a22 / #f0714f
-      expect(c.accent).toBe("rgb(1, 2, 3)") // the fallback, not the admin's #e05638
+      expect(c.primary).toBe("rgb(37, 99, 235)") // #2563eb, not the admin's #0c7050 / #5fe3a8
+      expect(c.accent).toBe("rgb(1, 2, 3)") // the fallback, not the admin's mint
       for (const name of colliding) {
         // Values the site CSS sets itself (derived colours) are fine; none may carry an admin value.
         const v = c.root.getPropertyValue(name).trim().toLowerCase()
-        expect(v, name).not.toMatch(/#b83a22|#f0714f|#e05638|#fbe9e4|#3a1f19/)
+        for (const hex of adminBrandHexes) expect(v, name).not.toContain(hex)
       }
     }
   )
