@@ -306,26 +306,6 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 .window-title { font-size: 12px; font-weight: 500; color: var(--muted); }
 .window img { width: 100%; }
 
-/* ------------------------------------------------------------------ stats */
-.stats { border-block: 1px solid var(--line); background: var(--bg); }
-.stats-list { display: grid; grid-template-columns: repeat(6, 1fr); }
-.stats-list li { display: grid; justify-items: center; gap: 2px; padding: 28px 8px; text-align: center; }
-.stats-list li + li { border-left: 1px solid var(--line); }
-.stats-list b { font-size: clamp(32px, 4vw, 44px); font-weight: 650; letter-spacing: -0.04em; line-height: 1.1; }
-.stats-list span { font-size: 14px; color: var(--muted); }
-@media (max-width: 900px) {
-  .stats-list { grid-template-columns: repeat(3, 1fr); }
-  .stats-list li:nth-child(4) { border-left: 0; }
-  .stats-list li:nth-child(n + 4) { border-top: 1px solid var(--line); }
-}
-@media (max-width: 480px) {
-  .stats-list { grid-template-columns: repeat(2, 1fr); }
-  .stats-list li { padding: 22px 8px; }
-  .stats-list li:nth-child(odd) { border-left: 0; }
-  .stats-list li:nth-child(4) { border-left: 1px solid var(--line); }
-  .stats-list li:nth-child(n + 3) { border-top: 1px solid var(--line); }
-}
-
 /* ------------------------------------------------------------------ sections */
 .section { padding-block: clamp(72px, 10vw, 128px); }
 .section-head { max-width: 760px; margin-bottom: clamp(40px, 6vw, 64px); }
