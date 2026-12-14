@@ -5,8 +5,9 @@ import { Link, useNavigate } from "react-router-dom"
 import { signUp } from "aws-amplify/auth"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { AuthLayout } from "@/components/auth-layout"
+import { AuthLayout, authLinkClass } from "@/components/auth-layout"
 import { FormField, Notice } from "@/components/page"
+import { normalizeEmail } from "@/lib/auth-input"
 
 export function Signup() {
   const navigate = useNavigate()
@@ -19,17 +20,19 @@ export function Signup() {
     e.preventDefault()
     setError(null)
     setLoading(true)
+    // The pool is case-sensitive on email: always store it lowercased (JIN-181).
+    const username = normalizeEmail(email)
     try {
       await signUp({
-        username: email,
+        username,
         password,
         options: {
           userAttributes: {
-            email,
+            email: username,
           },
         },
       })
-      navigate("/auth/confirm", { state: { email } })
+      navigate("/auth/confirm", { state: { email: username } })
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign up failed")
     } finally {
@@ -45,7 +48,7 @@ export function Signup() {
       footer={
         <p>
           Already have an account?{" "}
-          <Link to="/login" className="font-medium text-foreground underline underline-offset-4">
+          <Link to="/login" className={authLinkClass}>
             Sign in
           </Link>
         </p>

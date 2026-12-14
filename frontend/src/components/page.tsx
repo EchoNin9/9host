@@ -154,6 +154,8 @@ export function FormField({
   htmlFor,
   hint,
   error,
+  errorId,
+  hintId,
   children,
   className,
 }: {
@@ -161,6 +163,10 @@ export function FormField({
   htmlFor?: string
   hint?: ReactNode
   error?: ReactNode
+  /** Id for the error `<p>`, so the control can point `aria-describedby` at it (JIN-181). */
+  errorId?: string
+  /** Id for the hint `<p>`. */
+  hintId?: string
   children: ReactNode
   className?: string
 }) {
@@ -169,9 +175,13 @@ export function FormField({
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
       {error ? (
-        <p className="text-xs text-destructive">{error}</p>
+        <p id={errorId} className="text-xs text-destructive">
+          {error}
+        </p>
       ) : hint ? (
-        <p className="text-xs text-muted-foreground">{hint}</p>
+        <p id={hintId} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
       ) : null}
     </div>
   )
