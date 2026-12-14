@@ -95,6 +95,7 @@
   --wrap: 1200px;
   --gutter: clamp(16px, 4vw, 32px);
   --header-h: 68px;
+  --h2-size: clamp(34px, 5vw, 56px); /* one h2 size for every page section (A3) */
   --sans: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
   --mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
@@ -126,6 +127,8 @@
 /* ------------------------------------------------------------------ base */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+/* Keyboard focus jumps instantly so the ring is in view; smooth anchor scrolling stays for pointer users. */
+html:has(:focus-visible) { scroll-behavior: auto; }
 body {
   margin: 0;
   background: var(--bg);
@@ -142,6 +145,7 @@ a { color: inherit; }
 h1, h2, h3, p, ul, ol, figure { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
 h1, h2, h3 { font-weight: 650; letter-spacing: -0.025em; line-height: 1.1; text-wrap: balance; }
+h2 { font-size: var(--h2-size); line-height: 1.05; letter-spacing: -0.04em; }
 em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: -0.01em; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
 section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
@@ -161,7 +165,7 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
   font: inherit; font-size: 15px; font-weight: 600; line-height: 1.2; text-decoration: none; white-space: nowrap;
   transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
-.btn-sm { min-height: 40px; padding: 8px 16px; font-size: 14px; }
+.btn-sm { min-height: 44px; padding: 10px 16px; font-size: 14px; }
 .btn-lg { min-height: 52px; padding: 14px 28px; font-size: 16px; }
 .btn-primary { background: var(--btn-bg); color: var(--btn-ink); }
 .btn-primary:hover { background: var(--btn-bg-hover); }
@@ -169,6 +173,7 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 .btn-outline:hover { border-color: var(--ink); }
 .btn-invert { background: #ffffff; color: #111113; }
 .btn-invert:hover { background: #ececea; }
+/* remove after A3 has been live a release: kept only for cached pre-A3 HTML */
 .btn-ghost-invert { border-color: rgb(255 255 255 / 45%); color: #ffffff; }
 .btn-ghost-invert:hover { border-color: #ffffff; }
 
@@ -204,7 +209,7 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 
 .nav-menu { display: none; position: relative; }
 .nav-menu summary {
-  display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 14px;
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 14px;
   border: 1px solid var(--line-strong); border-radius: 999px; cursor: pointer; font-size: 15px; font-weight: 600; list-style: none;
 }
 .nav-menu summary::-webkit-details-marker { display: none; }
@@ -266,14 +271,16 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 .lede { margin-top: 22px; max-width: 640px; font-size: clamp(18px, 2vw, 21px); line-height: 1.55; color: var(--muted); }
 .hero .lede { color: var(--hero-muted); max-width: 560px; }
 .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 28px; margin-top: 36px; }
-.hero-link {
+/* Secondary action on a dark ground: a text link, not a second button look.
+   .text-cta works on any dark ground (e.g. .closing-inner); it does not need the .hero vars. */
+.hero-link, .text-cta {
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 4px;
-  font-size: 16px; font-weight: 600; color: var(--hero-ink); text-decoration: none;
+  font-size: 16px; font-weight: 600; color: var(--hero-ink, currentColor); text-decoration: none;
   border-bottom: 1px solid rgb(255 255 255 / 35%);
 }
-.hero-link:hover { border-bottom-color: var(--hero-ink); }
-.hero-link span { transition: transform 160ms ease; }
-.hero-link:hover span { transform: translateX(3px); }
+.hero-link:hover, .text-cta:hover { border-bottom-color: currentColor; }
+.hero-link span, .text-cta span { transition: transform 160ms ease; }
+.hero-link:hover span, .text-cta:hover span { transform: translateX(3px); }
 
 /* template showcase: a CSS-only marquee (landing CSP has script-src 'none').
    The second set of five is aria-hidden and only exists to make the loop seamless. */
@@ -310,7 +317,6 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 .section { padding-block: clamp(72px, 10vw, 128px); }
 .section-head { max-width: 760px; margin-bottom: clamp(40px, 6vw, 64px); }
 .section-head.center { margin-inline: auto; text-align: center; }
-.section h2 { font-size: clamp(32px, 4.6vw, 54px); letter-spacing: -0.035em; }
 .section-lede { margin-top: 18px; font-size: clamp(17px, 1.6vw, 19px); color: var(--muted); }
 .center-cta { display: flex; justify-content: center; margin-top: 48px; }
 
@@ -332,7 +338,6 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 /* ------------------------------------------------------------------ templates */
 .templates { background: var(--bg-soft); }
 .gallery-head { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px clamp(32px, 6vw, 80px); align-items: end; margin-bottom: clamp(32px, 5vw, 56px); }
-.gallery-head h2 { font-size: clamp(34px, 5vw, 56px); letter-spacing: -0.04em; }
 .gallery-head .section-lede { margin: 0; }
 .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(16px, 2vw, 24px); }
 .gallery-card {
@@ -524,7 +529,6 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 .band-inner { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(40px, 6vw, 88px); align-items: center; }
 .band-reverse .band-copy { order: 2; }
 .band-reverse .band-inner { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); }
-.band h2 { font-size: clamp(36px, 5vw, 60px); line-height: 1.02; letter-spacing: -0.045em; }
 .band-lede { margin-top: 20px; font-size: clamp(18px, 1.8vw, 21px); line-height: 1.5; color: var(--muted); max-width: 30em; }
 .band-link {
   display: inline-flex; align-items: center; gap: 8px; margin-top: 28px; min-height: 44px;
@@ -565,12 +569,13 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 /* features page intro */
 .page-intro { padding-block: clamp(56px, 8vw, 104px) clamp(24px, 4vw, 40px); }
 .page-intro h1 { font-size: clamp(44px, 7vw, 84px); letter-spacing: -0.05em; line-height: 1; }
-.page-toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 32px; }
+/* On-page links, not pills: underline only, so the page has a single button look. */
+.page-toc { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 32px; }
 .page-toc a {
-  display: inline-flex; align-items: center; min-height: 40px; padding: 8px 16px; border-radius: 999px;
-  border: 1px solid var(--line-strong); font-size: 15px; font-weight: 500; text-decoration: none;
+  display: inline-flex; align-items: center; min-height: 44px; padding: 8px 2px;
+  border-bottom: 1px solid var(--line-strong); font-size: 15px; font-weight: 500; text-decoration: none;
 }
-.page-toc a:hover { border-color: var(--ink); }
+.page-toc a:hover { border-bottom-color: var(--ink); }
 .page-intro + .features { padding-top: clamp(32px, 4vw, 48px); }
 
 /* ------------------------------------------------------------------ closing */
@@ -582,10 +587,15 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
   background-image: radial-gradient(120% 120% at 100% 0%, rgb(61 220 151 / 30%) 0%, transparent 55%);
 }
 @media (prefers-color-scheme: dark) { .closing-inner { background-color: #1b1d23; border: 1px solid var(--line); } }
-.closing h2 { font-size: clamp(36px, 5.6vw, 68px); letter-spacing: -0.04em; color: #ffffff; }
-.closing h2 em { color: #7ff0bd; }
+.closing-title { font-size: var(--h2-size); }
+.closing h2, .closing-title { color: #ffffff; }
+.closing h2 em, .closing-title em { color: #7ff0bd; }
 .closing p { font-size: 19px; color: #d4d4d0; }
 .closing .hero-actions { margin-top: 12px; }
+
+/* ------------------------------------------------------------------ focus on dark grounds
+   These four stay dark in light mode; the light-mode ring (#2457d6) is ~3:1 on them. */
+.hero, .band-dark, .gallery-cta, .closing-inner { --focus: #8ab0ff; }
 
 /* ------------------------------------------------------------------ footer */
 .site-footer { border-top: 1px solid var(--line); background: var(--bg-soft); padding-top: 64px; }
