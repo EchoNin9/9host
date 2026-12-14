@@ -192,7 +192,7 @@ describe("raw-HTML sinks in the admin SPA", () => {
 const REPO = path.resolve(__dirname, "../../..")
 const SHELL_FILES = [
   "frontend/index.html", "frontend/src/index.css", "frontend/src/app-fonts.css",
-  "landing/index.html", "landing/404.html", "landing/style.css",
+  "landing/index.html", "landing/404.html", "landing/features.html", "landing/site-v2.css",
 ]
 const THIRD_PARTY = /fonts\.googleapis\.com|fonts\.gstatic\.com|use\.typekit\.net|fonts\.bunny\.net|@import\s+url\(\s*["']?(https?:)?\/\//i
 
@@ -203,7 +203,7 @@ describe("admin and landing fonts are self-hosted", () => {
     expect(src).not.toMatch(/<link[^>]+rel=["']?preconnect/i)
   })
 
-  it.each([["frontend/src/app-fonts.css", ["Geist", "Geist Mono"]], ["landing/style.css", ["Geist", "Geist Mono", "Instrument Serif"]]] as const)(
+  it.each([["frontend/src/app-fonts.css", ["Geist", "Geist Mono"]], ["landing/site-v2.css", ["Geist", "Geist Mono", "Instrument Serif"]]] as const)(
     "%s declares its families with local woff2 files that exist",
     (rel, families) => {
       const css = fs.readFileSync(path.join(REPO, rel), "utf8")
