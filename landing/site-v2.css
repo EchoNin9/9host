@@ -84,9 +84,9 @@
   --line-strong: #cfcfca;
   --accent: #0c7050;
   --accent-soft: #e1f5ec;
-  --btn-bg: #111113;
+  --btn-bg: #0c7050; /* mint, same as the app's --brand-primary (Adam, JIN-180) */
   --btn-ink: #ffffff;
-  --btn-bg-hover: #2b2c31;
+  --btn-bg-hover: #0a5c42;
   --focus: #2457d6;
   --shadow: 0 1px 2px rgb(17 17 19 / 6%), 0 12px 32px -8px rgb(17 17 19 / 16%), 0 32px 64px -24px rgb(17 17 19 / 18%);
   --shadow-sm: 0 1px 2px rgb(17 17 19 / 6%), 0 6px 16px -8px rgb(17 17 19 / 14%);
@@ -115,9 +115,9 @@
     --line-strong: #3a3e47;
     --accent: #5fe3a8;
     --accent-soft: #11271d;
-    --btn-bg: #f3f3f0;
+    --btn-bg: #5fe3a8;
     --btn-ink: #111113;
-    --btn-bg-hover: #dcdcd8;
+    --btn-bg-hover: #7ff0bd;
     --focus: #8ab0ff;
     --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 16px 40px -12px rgb(0 0 0 / 60%);
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%), 0 6px 16px -8px rgb(0 0 0 / 50%);
@@ -171,6 +171,7 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 .btn-primary:hover { background: var(--btn-bg-hover); }
 .btn-outline { border-color: var(--line-strong); color: var(--ink); background: var(--surface); }
 .btn-outline:hover { border-color: var(--ink); }
+/* remove after A3 has been live a release: kept only for cached pre-A3 HTML */
 .btn-invert { background: #ffffff; color: #111113; }
 .btn-invert:hover { background: #ececea; }
 /* remove after A3 has been live a release: kept only for cached pre-A3 HTML */
