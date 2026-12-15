@@ -35,7 +35,7 @@
     "props": {
      "id": "hero",
      "heading": "Product designer in health tech",
-     "subheading": "Ten years making NHS services simpler to use, from research to release.",
+     "subheading": "Ten years making health services simpler to use, from research to release.",
      "align": "center",
      "cta": {
       "label": "Download CV",
@@ -54,19 +54,19 @@
      "columns": 2,
      "cards": [
       {
-       "title": "Lead product designer, Patchwork Health",
+       "title": "Lead product designer, Wardlight Health",
        "text": "2021 to now. Redesigned shift booking for 40,000 clinicians."
       },
       {
-       "title": "Senior designer, NHS Digital",
+       "title": "Senior designer, Pellmore Digital",
        "text": "2018 to 2021. Led design for the repeat prescriptions service."
       },
       {
-       "title": "Designer, Futuregov",
+       "title": "Designer, Civicweave",
        "text": "2015 to 2018. Worked with councils on social care and housing services."
       },
       {
-       "title": "Junior designer, Studio North",
+       "title": "Junior designer, Studio Larchway",
        "text": "2013 to 2015. Websites and print for arts organisations in Manchester."
       }
      ]
