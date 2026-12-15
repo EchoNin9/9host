@@ -141,3 +141,97 @@ node scripts/landing-thumbs/contact-sheet.mjs --new $OUT/exports --old $OUT/old 
   over the bottom-left of each thumbnail.
 - `contact/distinctness.json`: the 32×32 colour signature distance for each pair of templates. It is computed the same way as the taste-skill
   `consistency.mjs` photo-repeat check.
+
+# Product frames and phone crops (JIN-191 C3)
+
+`landing/index.html` and `landing/features.html` show three product frames: the block editor, the Site style panel and the Add a section dialog.
+- Each is a `<picture>`: phone crops at ≤ 640 px, desktop frames above that.
+- The old single files (`editor-blocks.webp`, `site-style.webp`, `section-patterns.webp`) stay in `landing/img/`. Nothing references them any more.
+
+## What was shot
+
+- **Frontend:** develop **db53a4c** (mint app), on a Vite dev server of `frontend/`, in Chromium (`/tmp/jin179-tools/chrome`, Playwright 1.66). Light scheme, reduced motion. All shots are from one session on 15 Dec 2026.
+- **Harnesses (local, not committed; attached on JIN-229):**
+  - `frontend/t52-harness.{html,tsx}`: the editor. `page=c3` rebuilds the sample page: the Hero from the "Headline beside a photo" pattern, then the Features and Testimonials samples, plus a `contact` page.
+  - `frontend/style-harness.{html,tsx}`: the Site style page.
+  - `frontend/pattern-harness.{html,tsx}`: the editor with the Add a section dialog.
+  - `frontend/public/__harness__/`: face, logo and photo SVGs, plus the published template stylesheets. `business-generic.css` is v5, sha256 `e238458c…adcd17`, the same file C2 pinned.
+
+## Region boxes
+
+All regions are in app CSS px.
+
+| file | viewport | region (x, y, w, h) | scale factor | native px |
+|---|---|---|---|---|
+| `editor-blocks-{1600,800}` | 1600×1000 | full viewport | 1 | 1600×1000 |
+| `editor-blocks-crop-{1080,720}` | 1600×700 | (0, 67, 276, 331): icon rail + block picker, "Media" at the top | 4 | 1104×1324 |
+| `site-style-{1600,800}` | 1600×1000 | full viewport, Coastal selected | 1 | 1600×1000 |
+| `site-style-crop-{1080,720}` | 390×844 | (16, 406, 358, 429): "Palettes" heading + 4 rows, below the sticky preview (row 4 loses its last 6 px) | 4 | 1432×1716 |
+| `section-patterns-{1600,800}` | 1600×1065 | the dialog's top (160, 24, 1280, 852) | 1.25 | 1600×1065 |
+| `section-patterns-crop-{1080,720}` | 390×844 | (16, 13, 358, 429): title, search, chips ("All sections" active), then card 4 "Headline over a photo". The list is scrolled so the card's name and description end 20 px above the bottom edge, which leaves 137 px of its preview | 4 | 1432×1716 |
+
+**Step-2 change:** the section crop was redone in JIN-230.
+- Step 1 showed card 1 ("Contact page header"), and most of its preview slice was empty.
+- Candidates for cards 2, 3 and 4 are on the JIN-230 contact sheet, and `section-crop-report.json` lists each region.
+- Card 4 has a photo with a dark overlay, a line of copy and a button in its slice, so it reads best.
+- Card 2's slice is half empty. Card 3's slice is a block of brand colour with two buttons.
+
+**Scale factor 4 at 390:**
+- Below 4, a 358 px region can't give 1080 native px (358 × 3 = 1074).
+- CSS layout at 390 is the same at any DPR.
+
+## Export
+
+`c3-export.mjs` encodes each file with sharp 0.34 / libwebp 1.6 and picks a candidate:
+- It tries lossless and lossy q95..85 with sharp_yuv.
+- It takes lossless if that fits the budget. Otherwise it takes the highest lossy quality that fits.
+- It resizes with Lanczos-3, downscale only, and refuses to enlarge, so captured px ≥ exported px.
+
+Budgets (1 KB = 1000 B):
+- crops ≤ 60 000 B
+- 800w ≤ 40 000 B
+- 1600w ≤ 90 000 B
+
+| file | px | picked | bytes |
+|---|---|---|---|
+| editor-blocks-1600 | 1600×1000 | q87 | 88 432 |
+| editor-blocks-800 | 800×500 | q90 | 38 456 |
+| editor-blocks-crop-1080 | 1080×1295 | q95 | 57 650 |
+| editor-blocks-crop-720 | 720×863 | q95 | 36 372 |
+| site-style-1600 | 1600×1000 | lossless | 85 944 |
+| site-style-800 | 800×500 | q92 | 39 638 |
+| site-style-crop-1080 | 1080×1294 | q92 | 58 648 |
+| site-style-crop-720 | 720×863 | q95 | 42 844 |
+| section-patterns-1600 | 1600×1065 | q89 | 89 768 |
+| section-patterns-800 | 800×533 | q92 | 39 158 |
+| section-patterns-crop-1080 | 1080×1294 | q86 | 57 592 |
+| section-patterns-crop-720 | 720×863 | q95 | 55 522 |
+
+## Markup
+
+```html
+<picture>
+  <source media="(max-width: 640px)" type="image/webp" srcset="/img/X-crop-720.webp 720w, /img/X-crop-1080.webp 1080w" sizes="92vw" width="1080" height="1294|1295">
+  <img src="/img/X-1600.webp" srcset="/img/X-800.webp 800w, /img/X-1600.webp 1600w" sizes="…" width="1600" height="1000|1065" loading="lazy" decoding="async" alt="…">
+</picture>
+```
+
+The `sizes` values below were measured against the live layout. Each is ≤ 1 % over the drawn width at 390, 640, 641–900 and ≥ 1265, and 7–10 % over in the 901–1264 band, never under.
+
+| context | `sizes` |
+|---|---|
+| index `.band-media` | `(max-width: 900px) 93vw, (max-width: 1264px) 57vw, 675px` |
+| features `.window` | `(max-width: 900px) 93vw, (max-width: 1264px) 53vw, 625px` |
+| features `.patterns-media` | `(max-width: 900px) 93vw, (max-width: 1264px) 52vw, 616px` |
+
+## Commands
+
+```sh
+export CHROME_PATH=/tmp/jin179-tools/chrome PLAYWRIGHT_BROWSERS_PATH=/home/adam/.cache/ms-playwright
+(cd frontend && npx vite --port 5291 --strictPort --host 127.0.0.1) &   # with the harnesses in place
+node scripts/landing-thumbs/c3-capture.mjs --out jin191-deliverables/raw                # step 1 frames + crops
+node scripts/landing-thumbs/c3-section-crop.mjs --out jin191-deliverables/raw --pick 4  # step 2 section crop
+SHARP_MODULE=/tmp/jin190-tools/node_modules/sharp node scripts/landing-thumbs/c3-export.mjs --raw jin191-deliverables/raw --out jin191-deliverables/exports
+SHARP_MODULE=/tmp/jin190-tools/node_modules/sharp node scripts/landing-thumbs/c3-contact-sheet-step2.mjs --raw jin191-deliverables/raw --shots <verify>/shots-after --pick 4 --out jin191-deliverables/contact
+node scripts/landing-thumbs/c3-verify.mjs --root landing --out <verify>   # currentSrc matrix, CLS, CSP, payload, shots, Firefox
+```
