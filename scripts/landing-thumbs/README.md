@@ -1,10 +1,10 @@
-# Landing template thumbnails (JIN-190 C2, Step A)
+# Landing template thumbnails (JIN-190 C2)
 
 The scripts here shoot the five template sample pages (the same documents the template pickers show,
 from `frontend/src/components/template-samples/`) and turn them into the landing page's WebP thumbnails.
 
 Keep this folder out of `landing/`, because everything under `landing/` is synced to the public site. The scripts and
-their outputs never ship, and only the chosen WebP files go into `landing/img/` in Step B.
+their outputs never ship, and only the chosen WebP exports are copied into `landing/img/` (`template-{stem}-{width}.webp`).
 
 ## What is pinned
 
@@ -35,16 +35,42 @@ new-site flow builds it, `{...palette.colors, heading_font, body_font}`, and pas
 That call also emits the catalogue `@font-face` rules. `capture.mjs` serves those fonts offline from `api/fonts/files`
 at `/fonts/{version}/`, which is the same path the SPA uses.
 
-| stem | renderer | palette (default) | pairing | heading / body font |
-|---|---|---|---|---|
-| business | business-generic | terracotta | warm | Fraunces / Figtree |
-| services | professional-services | evergreen | steady | Oswald / Open Sans |
-| resume | personal-resume | harbour | literary | EB Garamond / Source Serif 4 |
-| musician | musician-band | midnight | poster | Bebas Neue / Work Sans |
-| personal-tech | personal-tech | ink | technical | JetBrains Mono / IBM Plex Sans |
+| stem | renderer | palette as briefed (JIN-222) | **palette shot** (in `landing/img`) | pairing | heading / body font |
+|---|---|---|---|---|---|
+| business | business-generic | terracotta | **sandstone** | warm | Fraunces / Figtree |
+| services | professional-services | evergreen | **coastal** | steady | Oswald / Open Sans |
+| resume | personal-resume | harbour | harbour | literary | EB Garamond / Source Serif 4 |
+| musician | musician-band | midnight | midnight | poster | Bebas Neue / Work Sans |
+| personal-tech | personal-tech | ink | **night-forest** | technical | JetBrains Mono / IBM Plex Sans |
 
-The pre-approved swaps (`ALLOWED_SWAPS` in `config.mjs`) are applied with `--palettes stem=id,...`, for example
-`--palettes personal-tech=night-forest,services=coastal`. Any other value is rejected.
+Swaps are applied with `--palettes stem=id,...`; only `ALLOWED_SWAPS` in `config.mjs` is accepted. The committed
+exports were shot with `FINAL_PALETTES`:
+
+```sh
+--palettes business=sandstone,services=coastal,personal-tech=night-forest
+```
+
+Why these swaps:
+- With the palettes as briefed, four pairs were under 20 (lowest services↔business 15.3).
+- The pre-approved swaps personal-tech → night-forest and services → coastal fixed all but one pair: résumé↔business stayed at 19.7.
+- Capper approved one more swap on JIN-223: **business → sandstone**. Sandstone is one of the app's own presets, which fits
+  Adam's decision to use the app's presets. That is the only addition to the allow-list. No other palettes are used, and Sunflower stays out.
+- Résumé keeps harbour; the plum swap was not needed.
+
+Distinctness of the final shoot (every pair ≥ 20; lowest résumé↔services 21.1):
+
+| pair | cells / mean |
+|---|---|
+| personal-tech↔resume | 1024 / 226.8 |
+| personal-tech↔musician | 73 / 23.5 |
+| personal-tech↔services | 1024 / 220.4 |
+| personal-tech↔business | 1024 / 222.2 |
+| resume↔musician | 1024 / 228.2 |
+| resume↔services | 105 / 21.1 |
+| resume↔business | 92 / 21.9 |
+| musician↔services | 1021 / 220.9 |
+| musician↔business | 1024 / 224.5 |
+| services↔business | 116 / 23.3 |
 
 ### Capture fonts [D2]
 
@@ -74,7 +100,7 @@ These run from the repo root, on the branch whose samples you want to shoot. The
 `/tmp/jin190-tools`.
 
 ```sh
-OUT=jin190-deliverables                      # at the checkout root, untracked; no images are committed
+OUT=jin190-deliverables                      # at the checkout root, untracked; masters never go in the repo
 mkdir -p $OUT/css && cd $OUT/css
 for p in personal-tech:5 personal-resume:6 musician-band:5 professional-services:5 business-generic:5; do
   s=${p%:*}; v=${p#*:}
@@ -90,7 +116,8 @@ export PLAYWRIGHT_MODULE=/tmp/jin179-pw/node_modules/playwright/index.mjs
 (cd frontend && npm ci)  # capture.mjs loads the real templateSampleDocument + previewCss through Vite
 
 # 1. masters: 1024x768 CSS px at deviceScaleFactor 2 -> 2048x1536 PNG, light scheme, offline
-node scripts/landing-thumbs/capture.mjs --css $OUT/css --fonts /tmp/jin190-fonts/flat --out $OUT/masters
+node scripts/landing-thumbs/capture.mjs --css $OUT/css --fonts /tmp/jin190-fonts/flat --out $OUT/masters \
+  --palettes business=sandstone,services=coastal,personal-tech=night-forest
 
 # 2. WebP exports [m4]: lossless vs q70..75 + sharp_yuv, picked per image against the budget
 SHARP_MODULE=/tmp/jin190-tools/node_modules/sharp \

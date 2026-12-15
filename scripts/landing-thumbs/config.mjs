@@ -10,8 +10,12 @@ export const TEMPLATES = [
   { slug: 'business-generic', version: 5, stem: 'business', siteName: 'Crumb & Kiln', palette: 'terracotta', pairing: 'warm', sha256: 'e238458cc0517181d92e190f74a35705f5a46db678dc1140dfe1125284adcd17' },
 ]
 // Pre-approved swaps if a pair is too alike (distinctness mean < 20); no other palettes, never sunflower.
-export const ALLOWED_SWAPS = { 'personal-tech': 'night-forest', resume: 'plum', services: 'coastal' }
+// business=sandstone was added on JIN-223 (Capper): with only the first three swaps, the white templates
+// stayed under 20, and sandstone is one of the app's own presets.
+export const ALLOWED_SWAPS = { 'personal-tech': 'night-forest', resume: 'plum', services: 'coastal', business: 'sandstone' }
 // Override with --palettes stem=id,stem=id (only ALLOWED_SWAPS values are accepted).
+// The exports committed in landing/img (JIN-190) were shot with exactly these swaps:
+export const FINAL_PALETTES = 'business=sandstone,services=coastal,personal-tech=night-forest'
 
 // Look-alike open fonts for the capture only [D2]. Files are looked up in --fonts <dir>.
 const selawik = [['selawkl.ttf', 300], ['selawksl.ttf', 350], ['selawk.ttf', 400], ['selawksb.ttf', 600], ['selawkb.ttf', 700]]

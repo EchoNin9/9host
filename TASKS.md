@@ -528,6 +528,7 @@ Also in the range: `c88370c` (T-31 `AGENTS.md` note, docs only).
 | T-52b follow-up | agent1 | Enforce `allowed_blocks` on page-doc saves | TODO | Today the list only drives the editor's picker. |
 | SEC-15 follow-up | agent1 | Site-slug create race | TODO | Recorded in the SEC-15 commit as still open. |
 | Flaky vitest teardown | agent2 | `src/__tests__/page-manager-ui.test.tsx` sometimes leaves a Radix `react-focus-scope` timer that calls `dispatchEvent` after jsdom teardown. Vitest reports an unhandled error and exits 1 although every test passes | TODO | Seen in 1 of 4 runs on `68c49f0` (1187 tests passed; JIN-59 `verification` document). Not a test failure; re-run if CI hits it. |
+| JIN-190 (C2) | agent2 | echo9.net template thumbnails re-shot with each template's own palette and font preset (business sandstone, services coastal, résumé harbour, musician midnight, personal-tech night-forest), responsive 560/1120 (+1600/2048) WebP, light `.showcase-label` chip, no marquee stagger | IN REVIEW | `scripts/landing-thumbs/` (JIN-221/222/223). PR to `develop`; Capper reviews before merge, as merging puts it live on echo9.net. |
 
 ---
 
