@@ -237,7 +237,9 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
   .nav-menu-signin { display: block; }
 }
 @media (max-width: 760px) {
-  .site-header { position: static; backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
+  /* Not sticky on phones, but still positioned: with `static` the z-index above did nothing and
+     the (position: relative) hero painted over the open .nav-menu-list (JIN-183 D-landing). */
+  .site-header { position: relative; backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
   .nav { flex-wrap: wrap; gap: 10px 12px; padding-block: 10px; }
   .nav-menu { margin-left: auto; }
   .nav-menu-list { left: auto; right: 0; }
