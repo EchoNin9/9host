@@ -1,7 +1,8 @@
 /**
  * Full-page template gallery for a site (ADR-0003 UX rule: no side sheet for template
- * picking). Each card previews the template's real CSS (GET /api/templates/{slug}/css)
- * on sample block markup, in a sandboxed srcdoc iframe without scripts.
+ * picking). Each card previews the template's own sample page (JIN-189: components/template-samples)
+ * on its real published CSS (GET /api/templates/{slug}/css?version=), in a sandboxed srcdoc iframe
+ * without scripts.
  */
 import { useEffect, useState } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
@@ -14,39 +15,22 @@ import { TenantPage, TenantPageHeader } from "@/components/tenant-page"
 import { useTenantScope } from "@/context/tenant-scope-context"
 import { useTenantRole } from "@/hooks/use-tenant-role"
 import { useSites } from "@/hooks/use-sites"
+import { TemplateSamplePreview } from "@/components/template-samples/template-sample-preview"
+import { previewCss } from "@/editor/style-form"
 import { templateCssUrl } from "@/lib/api-client"
 import { fetchTemplates, getToken, type Template } from "@/lib/api"
 
-const esc = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)
-
-/** Sample page in the template's chrome classes + block markup (base_layout / api/blocks). */
-function sampleDoc(cssHref: string, siteName: string): string {
-  const name = esc(siteName)
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="${esc(cssHref)}"></head>
-<body><div class="site-wrapper"><header class="site-header"><h1 class="site-title">${name}</h1>
-<nav class="site-nav"><ul><li><a href="#">About</a></li><li><a href="#">Blog</a></li><li><a href="#">Contact</a></li></ul></nav></header>
-<main class="main-content"><section class="b-hero b-hero--center"><h2 class="b-hero__heading">${name}</h2>
-<p class="b-hero__subheading">This is sample text to show the template.</p><a class="b-button b-hero__cta" href="#">Get in touch</a></section>
-<div class="b-columns b-columns--2"><div class="b-columns__col"><div class="b-richtext content"><h2>About us</h2><p>We started in 2014 with one van. Text, images, columns and buttons are blocks you can move around.</p></div></div>
-<div class="b-columns__col"><div class="b-richtext content"><h2>What we do</h2><ul><li>Services</li><li>Events</li><li>News</li></ul></div></div></div>
-<section class="b-cta b-cta--primary"><h2 class="b-cta__heading">Need something fixed?</h2><p class="b-cta__text">We reply within a day.</p><a class="b-button" href="#">Contact</a></section>
-</main><footer class="site-footer">&copy; ${name}</footer></div></body></html>`
-}
-
-function TemplatePreview({ slug, siteName }: { slug: string; siteName: string }) {
+/** The template's own sample page (JIN-189 C1) on its published CSS plus the derived brand colours. */
+function TemplatePreview({ template, siteName }: { template: Template; siteName: string }) {
+  const renderer = template.base_renderer || template.slug
   return (
-    <div className="relative aspect-[4/3] overflow-hidden border-b bg-white">
-      <iframe
-        title={`Preview of the ${slug} template`}
-        sandbox=""
-        loading="lazy"
-        tabIndex={-1}
-        aria-hidden
-        srcDoc={sampleDoc(templateCssUrl(slug), siteName)}
-        className="pointer-events-none absolute top-0 left-0 h-[250%] w-[250%] origin-top-left scale-[0.4] border-0"
-      />
-    </div>
+    <TemplateSamplePreview
+      className="border-b"
+      renderer={renderer}
+      cssHref={templateCssUrl(template.slug, template.published_version)}
+      css={previewCss(null, null, renderer)}
+      siteName={siteName}
+    />
   )
 }
 
@@ -144,7 +128,7 @@ export function SiteTemplateGallery() {
                   current ? "border-primary ring-2 ring-primary/25" : ""
                 }`}
               >
-                <TemplatePreview slug={t.base_renderer || t.slug} siteName={site.name} />
+                <TemplatePreview template={t} siteName={site.name} />
                 <div className="flex flex-1 flex-col gap-2 p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="font-medium">{t.name}</h2>

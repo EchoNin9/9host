@@ -1,0 +1,160 @@
+{
+ "mode": "live",
+ "context": {
+  "tenant_slug": "sample",
+  "site_id": "sample",
+  "media_base": "/media/",
+  "media": [],
+  "pages": [
+   {
+    "path": "services",
+    "title": "Services"
+   },
+   {
+    "path": "team",
+    "title": "Team"
+   },
+   {
+    "path": "fees",
+    "title": "Fees"
+   },
+   {
+    "path": "insights",
+    "title": "Insights"
+   },
+   {
+    "path": "contact",
+    "title": "Contact"
+   }
+  ],
+  "posts": [],
+  "events": []
+ },
+ "doc": {
+  "schema": 1,
+  "root": {
+   "props": {
+    "title": "template_sample_professional-services"
+   }
+  },
+  "content": [
+   {
+    "type": "Hero",
+    "props": {
+     "id": "hero",
+     "heading": "Clear advice for growing companies",
+     "subheading": "Chartered accountants for businesses of 5 to 200 people.",
+     "align": "left",
+     "cta": {
+      "label": "Book a free call",
+      "link": {
+       "kind": "page",
+       "path": "contact"
+      }
+     },
+     "cta2": {
+      "label": "See our fees",
+      "link": {
+       "kind": "page",
+       "path": "fees"
+      }
+     }
+    }
+   },
+   {
+    "type": "Features",
+    "props": {
+     "id": "services",
+     "heading": "Tax, Audit and Advisory",
+     "columns": 3,
+     "items": [
+      {
+       "icon": "dollar",
+       "title": "Tax",
+       "text": "Corporation tax, VAT and R&D claims, filed on time.",
+       "link": {
+        "kind": "page",
+        "path": "services"
+       },
+       "link_label": "Tax services"
+      },
+      {
+       "icon": "shield",
+       "title": "Audit",
+       "text": "Statutory audits that keep to the timetable you agree.",
+       "link": {
+        "kind": "page",
+        "path": "services"
+       },
+       "link_label": "Audit services"
+      },
+      {
+       "icon": "growth",
+       "title": "Advisory",
+       "text": "Forecasts, funding rounds and sale preparation.",
+       "link": {
+        "kind": "page",
+        "path": "services"
+       },
+       "link_label": "Advisory services"
+      }
+     ]
+    }
+   },
+   {
+    "type": "Stats",
+    "props": {
+     "id": "numbers",
+     "items": [
+      {
+       "value": "35",
+       "label": "Years in practice"
+      },
+      {
+       "value": "400+",
+       "label": "Client companies"
+      },
+      {
+       "value": "12",
+       "label": "Partners"
+      },
+      {
+       "value": "1 day",
+       "label": "Reply time"
+      }
+     ]
+    }
+   },
+   {
+    "type": "Testimonials",
+    "props": {
+     "id": "quote",
+     "layout": "single",
+     "items": [
+      {
+       "quote": "They found £40,000 in R&D relief we did not know we could claim.",
+       "name": "Sarah Okafor",
+       "role": "Finance director, Brightwell Foods"
+      }
+     ]
+    }
+   },
+   {
+    "type": "CallToAction",
+    "props": {
+     "id": "cta",
+     "heading": "Talk to a partner this week",
+     "text": "A free 30-minute call, with no obligation.",
+     "variant": "secondary",
+     "button": {
+      "label": "Book a call",
+      "link": {
+       "kind": "page",
+       "path": "contact"
+      }
+     }
+    }
+   }
+  ]
+ }
+}

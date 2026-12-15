@@ -1,0 +1,129 @@
+{
+ "mode": "live",
+ "context": {
+  "tenant_slug": "sample",
+  "site_id": "sample",
+  "media_base": "/media/",
+  "media": [],
+  "pages": [
+   {
+    "path": "tour",
+    "title": "Tour"
+   },
+   {
+    "path": "music",
+    "title": "Music"
+   },
+   {
+    "path": "news",
+    "title": "News"
+   },
+   {
+    "path": "contact",
+    "title": "Contact"
+   }
+  ],
+  "posts": [],
+  "events": [
+   {
+    "title": "Glasgow",
+    "event_date": "2027-03-12",
+    "venue": "St Luke’s"
+   },
+   {
+    "title": "Manchester",
+    "event_date": "2027-03-14",
+    "venue": "Band on the Wall"
+   },
+   {
+    "title": "Bristol",
+    "event_date": "2027-03-18",
+    "venue": "The Fleece"
+   },
+   {
+    "title": "London",
+    "event_date": "2027-03-20",
+    "venue": "Union Chapel"
+   }
+  ]
+ },
+ "doc": {
+  "schema": 1,
+  "root": {
+   "props": {
+    "title": "template_sample_musician-band"
+   }
+  },
+  "content": [
+   {
+    "type": "Hero",
+    "props": {
+     "id": "hero",
+     "heading": "Low Tide is out now",
+     "subheading": "Ten new songs, recorded live in a Glasgow church. On tour across the UK this March.",
+     "align": "center",
+     "cta": {
+      "label": "Get tickets",
+      "link": {
+       "kind": "events"
+      }
+     },
+     "cta2": {
+      "label": "Listen",
+      "link": {
+       "kind": "page",
+       "path": "music"
+      }
+     }
+    }
+   },
+   {
+    "type": "EventList",
+    "props": {
+     "id": "tour",
+     "heading": "Spring tour",
+     "display": "cards",
+     "per_row": 4,
+     "count": 4
+    }
+   },
+   {
+    "type": "CardGrid",
+    "props": {
+     "id": "records",
+     "heading": "Records",
+     "columns": 3,
+     "cards": [
+      {
+       "title": "Low Tide (2027)",
+       "text": "Our third album. Ten songs about leaving the coast."
+      },
+      {
+       "title": "Harbour Lights (2024)",
+       "text": "The one with the brass section."
+      },
+      {
+       "title": "Live at St Luke’s (2022)",
+       "text": "Recorded in one take on a snowy night."
+      }
+     ]
+    }
+   },
+   {
+    "type": "CallToAction",
+    "props": {
+     "id": "cta",
+     "heading": "Never miss a show",
+     "text": "One email when we announce dates. Nothing else.",
+     "button": {
+      "label": "Join the mailing list",
+      "link": {
+       "kind": "page",
+       "path": "contact"
+      }
+     }
+    }
+   }
+  ]
+ }
+}
