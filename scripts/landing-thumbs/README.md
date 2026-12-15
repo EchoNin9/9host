@@ -28,7 +28,28 @@ On 2026-12-15, `api.echo9.net` did not resolve (NXDOMAIN), so the stylesheets we
 API's own host, `https://my4b1z5wdg.execute-api.us-east-1.amazonaws.com`. This is the same API and the
 same route, and it is also the host C1 used. Check the hashes after fetching (`sha256sum -c`).
 
+### Palette and font presets (JIN-222)
+
+Each template is shot with its own preset from `frontend/src/editor/style-presets.ts`. The style is built as the
+new-site flow builds it, `{...palette.colors, heading_font, body_font}`, and passed through `previewCss(style, null, renderer)`.
+That call also emits the catalogue `@font-face` rules. `capture.mjs` serves those fonts offline from `api/fonts/files`
+at `/fonts/{version}/`, which is the same path the SPA uses.
+
+| stem | renderer | palette (default) | pairing | heading / body font |
+|---|---|---|---|---|
+| business | business-generic | terracotta | warm | Fraunces / Figtree |
+| services | professional-services | evergreen | steady | Oswald / Open Sans |
+| resume | personal-resume | harbour | literary | EB Garamond / Source Serif 4 |
+| musician | musician-band | midnight | poster | Bebas Neue / Work Sans |
+| personal-tech | personal-tech | ink | technical | JetBrains Mono / IBM Plex Sans |
+
+The pre-approved swaps (`ALLOWED_SWAPS` in `config.mjs`) are applied with `--palettes stem=id,...`, for example
+`--palettes personal-tech=night-forest,services=coastal`. Any other value is rejected.
+
 ### Capture fonts [D2]
+
+The step-1 look-alikes below still load, for template chrome that names a system font. Catalogue fonts set by the preset take precedence.
+
 
 These fonts are used for the capture only. They are injected into the capture document and do not ship. They
 are open look-alikes for the fonts the template stacks name:

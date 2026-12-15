@@ -1,12 +1,17 @@
 // JIN-190 C2: what the landing thumbnails are shot from. Versions are the published template
 // versions pinned in the C2 plan [m1]; sha256 is of the stylesheet as fetched (see README.md).
+// palette/pairing: ids from frontend/src/editor/style-presets.ts (PALETTES, PAIRINGS). Each template
+// is shot with its own preset, as a site owner would apply it in the Site style panel (JIN-222).
 export const TEMPLATES = [
-  { slug: 'personal-tech', version: 5, stem: 'personal-tech', siteName: 'Tamsin Okerby', sha256: '963eeba2d1023ce6a1ae0042334e8ed70e79deab10e2de28329330fda7be6c70' },
-  { slug: 'personal-resume', version: 6, stem: 'resume', siteName: 'Rhea Castellow', sha256: '2565e30abae7eddf943709b944273464daa71eb0e4b38d3bb9c84cec88586c78' },
-  { slug: 'musician-band', version: 5, stem: 'musician', siteName: 'The Marram Line', sha256: '4ba692562483d21d0362dbbcf9bb0e25f8275036cd3bedf31d55d79e4cad5dfe' },
-  { slug: 'professional-services', version: 5, stem: 'services', siteName: 'Brackwell & Pryce', sha256: '0e7937aee152498f935da01dbad032c618019861270e2610fcdd640a21d38027' },
-  { slug: 'business-generic', version: 5, stem: 'business', siteName: 'Crumb & Kiln', sha256: 'e238458cc0517181d92e190f74a35705f5a46db678dc1140dfe1125284adcd17' },
+  { slug: 'personal-tech', version: 5, stem: 'personal-tech', siteName: 'Tamsin Okerby', palette: 'ink', pairing: 'technical', sha256: '963eeba2d1023ce6a1ae0042334e8ed70e79deab10e2de28329330fda7be6c70' },
+  { slug: 'personal-resume', version: 6, stem: 'resume', siteName: 'Rhea Castellow', palette: 'harbour', pairing: 'literary', sha256: '2565e30abae7eddf943709b944273464daa71eb0e4b38d3bb9c84cec88586c78' },
+  { slug: 'musician-band', version: 5, stem: 'musician', siteName: 'The Marram Line', palette: 'midnight', pairing: 'poster', sha256: '4ba692562483d21d0362dbbcf9bb0e25f8275036cd3bedf31d55d79e4cad5dfe' },
+  { slug: 'professional-services', version: 5, stem: 'services', siteName: 'Brackwell & Pryce', palette: 'evergreen', pairing: 'steady', sha256: '0e7937aee152498f935da01dbad032c618019861270e2610fcdd640a21d38027' },
+  { slug: 'business-generic', version: 5, stem: 'business', siteName: 'Crumb & Kiln', palette: 'terracotta', pairing: 'warm', sha256: 'e238458cc0517181d92e190f74a35705f5a46db678dc1140dfe1125284adcd17' },
 ]
+// Pre-approved swaps if a pair is too alike (distinctness mean < 20); no other palettes, never sunflower.
+export const ALLOWED_SWAPS = { 'personal-tech': 'night-forest', resume: 'plum', services: 'coastal' }
+// Override with --palettes stem=id,stem=id (only ALLOWED_SWAPS values are accepted).
 
 // Look-alike open fonts for the capture only [D2]. Files are looked up in --fonts <dir>.
 const selawik = [['selawkl.ttf', 300], ['selawksl.ttf', 350], ['selawk.ttf', 400], ['selawksb.ttf', 600], ['selawkb.ttf', 700]]
