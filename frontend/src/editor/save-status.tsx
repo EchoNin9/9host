@@ -1,35 +1,62 @@
 /**
- * Editor save state (T-55): Saved (time) · Saving… · Unsaved changes · Offline / Save failed
- * with Retry · Changed elsewhere. The text sits in a polite live region so screen readers
- * hear each change without being interrupted; the icon is decorative and colour is never
- * the only signal (every state has its own words).
+ * Editor save state (T-55, JIN-193): Saved · 12s ago · Saving… · Unsaved changes · Offline / Save
+ * failed with Retry · Changed elsewhere. The text sits in a polite live region so screen readers
+ * hear each change of state without being interrupted. The "· 12s ago" part ticks, so it is
+ * aria-hidden: the region announces "Saved" once, not on every tick. The absolute time is in the
+ * tooltip. The icon is decorative and colour is never the only signal (every state has its own words).
  */
+import { useEffect, useState } from "react"
 import { AlertCircle, CheckCircle2, CircleDot, CloudOff, GitCompareArrows, Loader2, RotateCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import type { SaveState } from "@/editor/autosave"
 
-const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
+const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" })
 
-function saveStateLabel(s: SaveState, extraUnsaved = false): string {
-  if (s.kind === "saved") {
-    if (extraUnsaved) return "Unsaved changes"
-    return s.at ? `Saved ${timeFmt.format(s.at)}` : "Saved"
-  }
+/** "just now", "12s ago", "3m ago", "2h ago". */
+function savedAgo(at: Date, now: Date): string {
+  const s = Math.max(0, Math.floor((now.getTime() - at.getTime()) / 1000))
+  if (s < 5) return "just now"
+  if (s < 60) return `${s}s ago`
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`
+  return `${Math.floor(s / 3600)}h ago`
+}
+
+/** The current time, re-read every second for the first minute after `at`, then every 15 s. */
+function useNow(at: Date | null): Date {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    // No reset here: a `now` older than a new `at` reads as "just now" until the first tick.
+    if (!at) return
+    let timer: ReturnType<typeof setTimeout>
+    const tick = () => {
+      const n = new Date()
+      setNow(n)
+      timer = setTimeout(tick, n.getTime() - at.getTime() < 60_000 ? 1000 : 15_000)
+    }
+    timer = setTimeout(tick, 1000)
+    return () => clearTimeout(timer)
+  }, [at])
+  return now
+}
+
+function saveStateLabel(s: SaveState): string {
+  if (s.kind === "saved") return "Saved"
   if (s.kind === "saving") return "Saving…"
   if (s.kind === "unsaved") return "Unsaved changes"
   if (s.kind === "conflict") return "Changed elsewhere"
   return s.offline ? "Offline, not saved" : "Save failed"
 }
 
-export function SaveStatus({ state, extraUnsaved = false, onRetry }: {
+export function SaveStatus({ state, onRetry, className }: {
   state: SaveState
-  /** Changes autosave does not write (the page status): show "Unsaved changes" when otherwise saved. */
-  extraUnsaved?: boolean
   onRetry: () => void
+  className?: string
 }) {
-  const label = saveStateLabel(state, extraUnsaved)
-  const kind = state.kind === "saved" && extraUnsaved ? "unsaved" : state.kind
+  const at = state.kind === "saved" ? state.at : null
+  const now = useNow(at)
+  const label = saveStateLabel(state)
+  const kind = state.kind
   const failed = state.kind === "failed"
   const Icon =
     kind === "saved" ? CheckCircle2
@@ -39,11 +66,11 @@ export function SaveStatus({ state, extraUnsaved = false, onRetry }: {
     : failed && state.offline ? CloudOff
     : AlertCircle
   return (
-    <div className="flex items-center gap-1.5 text-sm" data-save-state={kind}>
+    <div className={cn("flex items-center gap-1.5 text-sm", className)} data-save-state={kind}>
       <span
         role="status"
         aria-live="polite"
-        title={failed ? state.error : undefined}
+        title={failed ? state.error : at ? `Saved at ${timeFmt.format(at)}` : undefined}
         className={cn(
           "inline-flex items-center gap-1.5 whitespace-nowrap",
           kind === "saved" && "text-muted-foreground",
@@ -54,6 +81,7 @@ export function SaveStatus({ state, extraUnsaved = false, onRetry }: {
       >
         <Icon className={cn("size-4 shrink-0", kind === "saving" && "animate-spin motion-reduce:animate-none")} aria-hidden />
         {label}
+        {at && <span aria-hidden="true" data-saved-ago> · {savedAgo(at, now)}</span>}
       </span>
       {failed && (
         <Button size="sm" variant="ghost" className="h-7 px-2" onClick={onRetry}>

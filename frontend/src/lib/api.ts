@@ -548,6 +548,8 @@ export interface Site {
   home_page?: string | null
   published_at?: string | null
   published_version?: number | null
+  /** JIN-193: the version a rollback serves; null once the site is published again. */
+  rolled_back_to?: number | null
   created_at: string
   updated_at: string
 }

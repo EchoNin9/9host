@@ -1,6 +1,8 @@
 /**
  * T-55: page editor autosave against a mocked API. Debounced draft save with the version
- * precondition, visible save state, conflict choice, never publishing, manual Save path.
+ * precondition, visible save state, conflict choice, never publishing on its own.
+ * JIN-193: there is no Save button or status select any more (Publish lives in
+ * page-editor-publish.test.tsx); the role defaults to admin, as for most owners.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, fireEvent, render, screen } from "@testing-library/react"
@@ -26,7 +28,7 @@ vi.mock("@/hooks/use-admin-tenants", () => ({
   useAdminTenants: () => ({ isSuperadmin: false, loading: false, tenants: [], error: null, refetch: vi.fn() }),
 }))
 vi.mock("@/hooks/use-tenants", () => ({
-  useTenants: () => ({ tenants: [], loading: false, refetch: vi.fn() }),
+  useTenants: () => ({ tenants: [{ slug: "acme", role: "admin" }], loading: false, refetch: vi.fn() }),
 }))
 
 type PuckData = { root: { props: Record<string, unknown> }; content: { type: string; props: Record<string, unknown> }[] }
@@ -190,18 +192,11 @@ describe("page editor autosave", () => {
     Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true })
   })
 
-  it("manual Save shares the path and writes the chosen status", async () => {
+  it("has no Save button and no page status select (autosave only)", async () => {
     await openEditor()
-    fireEvent.change(screen.getByRole("combobox", { name: "Page status" }), { target: { value: "DRAFT" } })
-    expect(statusText()).toBe("Unsaved changes")
-    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }))
-    await advance(0)
-    await advance(0)
-    const w = writes()
-    expect(w).toHaveLength(1)
-    expect(w[0].body.status).toBe("DRAFT")
-    expect(w[0].body.if_updated_at).toBe("2026-12-09T10:00:00.000001+00:00")
-    expect(saveState()).toBe("saved")
+    expect(screen.queryByRole("button", { name: /^Save$/ })).toBeNull()
+    expect(screen.queryByRole("combobox")).toBeNull()
+    expect(screen.getByRole("button", { name: "Publish" })).toBeTruthy()
   })
 
   it("a failed save shows Save failed with Retry, retries, then shows Saved", async () => {
@@ -256,13 +251,13 @@ describe("page editor autosave", () => {
     it("shows the choice and stops autosaving", async () => {
       await toConflict()
       expect(statusText()).toBe("Changed elsewhere")
-      // JIN-187: "Overwrite with mine" is outline; Save stays the only primary.
+      // JIN-187: "Overwrite with mine" is outline; Publish stays the only primary.
       expect(screen.getByRole("button", { name: "Overwrite with mine" }).getAttribute("data-variant")).toBe("outline")
       expect([...document.querySelectorAll('[data-variant="default"]')].filter((el) => !el.closest('[role="dialog"]')).length).toBeLessThanOrEqual(1)
       fireEvent.click(screen.getByRole("button", { name: "Edit" }))
       await advance(60000)
       expect(writes()).toHaveLength(1)
-      expect(screen.getByRole("button", { name: /^Save$/ }).hasAttribute("disabled")).toBe(true)
+      expect(screen.getByRole("button", { name: "Publish" }).hasAttribute("disabled")).toBe(true)
     })
 
     it("Reload theirs loads the server copy and drops mine", async () => {

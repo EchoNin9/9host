@@ -79,6 +79,8 @@ def _site_to_response(site: dict, head: dict | None = None, detail: bool = False
         "template_update_available": bool(pinned and published > pinned),
         "published_at": site.get("published_at"),
         "published_version": int(site["published_version"]) if site.get("published_version") is not None else None,
+        # JIN-193: the version a rollback serves; null after any publish.
+        "rolled_back_to": int(site["rolled_back_to"]) if site.get("rolled_back_to") is not None else None,
         "created_at": site.get("created_at", ""),
         "updated_at": site.get("updated_at", ""),
         "editor": site.get("editor") or "richtext",
