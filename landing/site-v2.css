@@ -187,7 +187,7 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
   border-bottom: 1px solid var(--line);
 }
 .nav { display: flex; align-items: center; gap: 24px; min-height: var(--header-h); }
-.brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700; font-size: 18px; letter-spacing: -0.02em; flex-shrink: 0; }
+.brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; font-weight: 700; font-size: 18px; letter-spacing: -0.02em; flex-shrink: 0; }
 .brand-mark {
   display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 9px;
   background: var(--accent); color: #ffffff; font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: -0.04em;
@@ -237,7 +237,9 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
   .nav-menu-signin { display: block; }
 }
 @media (max-width: 760px) {
-  .site-header { position: static; backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
+  /* Not sticky on phones, but still positioned: with `static` the z-index above did nothing and
+     the (position: relative) hero painted over the open .nav-menu-list (JIN-183 D-landing). */
+  .site-header { position: relative; backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
   .nav { flex-wrap: wrap; gap: 10px 12px; padding-block: 10px; }
   .nav-menu { margin-left: auto; }
   .nav-menu-list { left: auto; right: 0; }
@@ -292,7 +294,40 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
           mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
 }
 .showcase-track { display: flex; align-items: flex-start; gap: var(--gap); width: max-content; padding-block: 8px 48px; animation: showcase-scroll 70s linear infinite; }
-.showcase:hover .showcase-track, .showcase:focus-within .showcase-track { animation-play-state: paused; }
+/* ---- hero/showcase: marquee pause control (JIN-183 D-landing; WCAG 2.2.2). One block, kept
+   together for JIN-226 (hero fill).
+   Markup: <input type=checkbox id=showcase-pause class="showcase-pause sr-only"> + <label for=…>,
+   siblings BEFORE .showcase inside .hero, so pressing it never puts focus or hover inside
+   .showcase (which would hold the pause after the second press). The label's accessible name is
+   constant ("Pause the template showcase"); the state shows as a pause/play icon plus a pressed
+   fill, and assistive tech reads it from the checkbox's checked state.
+   The label is absolutely placed, centred in the empty band under the cards (the track's 48 px
+   bottom padding + the hero's bottom padding), so the hero's height is unchanged. It is not a
+   child of .showcase, so the mask fade never touches it; z-index lifts it above .showcase, whose
+   mask makes it a later stacking context. */
+.showcase:focus-within .showcase-track,
+.showcase-pause:checked ~ .showcase .showcase-track { animation-play-state: paused; }
+@media (hover: hover) { .showcase:hover .showcase-track { animation-play-state: paused; } }
+.showcase-pause + label {
+  position: absolute; z-index: 1; left: 50%; bottom: calc((48px + clamp(48px, 7vw, 88px) - 44px) / 2);
+  display: grid; place-items: center; width: 44px; height: 44px; margin-left: -22px; border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 35%); background: rgb(255 255 255 / 6%); color: var(--hero-ink); cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.showcase-pause:checked + label { background: rgb(255 255 255 / 18%); border-color: var(--hero-accent); }
+@media (hover: hover) { .showcase-pause + label:hover { border-color: var(--hero-ink); } }
+.showcase-pause:focus-visible + label { outline: 3px solid var(--focus); outline-offset: 3px; }
+/* icon: two bars (running: press to pause); a play triangle once paused */
+.showcase-pause-icon { position: relative; display: block; width: 12px; height: 14px; }
+.showcase-pause-icon::before, .showcase-pause-icon::after { content: ""; position: absolute; top: 0; width: 4px; height: 14px; border-radius: 1px; background: currentColor; }
+.showcase-pause-icon::before { left: 0; }
+.showcase-pause-icon::after { right: 0; }
+.showcase-pause:checked + label .showcase-pause-icon::before {
+  left: 1px; width: 0; height: 0; border-radius: 0; background: none;
+  border-style: solid; border-width: 7px 0 7px 12px; border-color: transparent transparent transparent currentColor;
+}
+.showcase-pause:checked + label .showcase-pause-icon::after { display: none; }
+/* ---- end hero/showcase pause block */
 .showcase-card {
   position: relative; flex: 0 0 var(--card-w); border-radius: var(--radius-lg); overflow: hidden;
   background: #1b1c20; box-shadow: 0 0 0 1px rgb(255 255 255 / 8%), 0 24px 60px -20px rgb(0 0 0 / 70%);
@@ -602,6 +637,7 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 /* ------------------------------------------------------------------ footer */
 .site-footer { border-top: 1px solid var(--line); background: var(--bg-soft); padding-top: 64px; }
 .footer-grid { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 40px; }
+.footer-brand .brand { margin-block: -6px; } /* 44 px hit area (JIN-183), same layout as the 32 px mark */
 .footer-brand p { margin-top: 16px; max-width: 320px; color: var(--muted); font-size: 15px; }
 .footer-col h2 { font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 14px; }
 .footer-col ul { display: grid; gap: 4px; }
@@ -626,7 +662,18 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
   .showcase { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
   .showcase-track { padding-inline: var(--gutter); }
   .showcase-card[aria-hidden="true"] { display: none; }
+  .showcase-pause, .showcase-pause + label { display: none; } /* nothing moves, so nothing to pause */
 }
 
 /* 404: the footer follows main directly */
 .site-footer > .footer-base:first-child { margin-top: 0; }
+
+/* ------------------------------------------------------------------ touch: 44 px tap targets
+   (JIN-183 D-landing). Coarse pointers only, so desktop stays pixel-identical. */
+@media (pointer: coarse) {
+  .nav-anchors a, .nav-signin, .tools-pill { min-height: 44px; }
+  .footer-col ul { gap: 2px; }
+  .footer-col a { display: flex; align-items: center; width: fit-content; min-width: 44px; min-height: 44px; padding-block: 0; }
+  .footer-base a { display: inline-flex; align-items: center; min-height: 44px; vertical-align: middle; }
+  .block-list summary { padding-block: 9px; }
+}
