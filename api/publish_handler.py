@@ -197,6 +197,7 @@ def _publish_site(
     _update_site(
         store, tenant_slug, site_id,
         status="published", published_at=now, published_version=result["version"], updated_at=now,
+        rolled_back_to=None,  # JIN-193: a publish serves the latest content again
     )
     return result
 
@@ -238,7 +239,12 @@ def _rollback_site(
     result = storage.rollback(tenant_slug, site_id, version, now=now)
     if result is None:
         return None
-    _update_site(DynamoDBTenantStore(table), tenant_slug, site_id, published_version=version, updated_at=now)
+    # JIN-193 (M2): the served content changed now, to an older version. The editor's live badge
+    # reads rolled_back_to ("Site rolled back to vN") until the next publish clears it.
+    _update_site(
+        DynamoDBTenantStore(table), tenant_slug, site_id,
+        published_version=version, published_at=now, rolled_back_to=version, updated_at=now,
+    )
     return result
 
 
