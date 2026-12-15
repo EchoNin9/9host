@@ -517,7 +517,7 @@ function Editor({ siteId, pagePath, templateSlug, templateVersion, loaded, backT
               </Notice>
             )}
             {leaveGuard}
-            <div className="min-h-0 flex-1">
+            <div className="min-h-0 flex-1" data-puck-shell>
               <Puck
                 config={config}
                 data={initial}
