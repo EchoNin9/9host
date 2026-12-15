@@ -294,7 +294,40 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
           mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
 }
 .showcase-track { display: flex; align-items: flex-start; gap: var(--gap); width: max-content; padding-block: 8px 48px; animation: showcase-scroll 70s linear infinite; }
-.showcase:hover .showcase-track, .showcase:focus-within .showcase-track { animation-play-state: paused; }
+/* ---- hero/showcase: marquee pause control (JIN-183 D-landing; WCAG 2.2.2). One block, kept
+   together for JIN-226 (hero fill).
+   Markup: <input type=checkbox id=showcase-pause class="showcase-pause sr-only"> + <label for=…>,
+   siblings BEFORE .showcase inside .hero, so pressing it never puts focus or hover inside
+   .showcase (which would hold the pause after the second press). The label's accessible name is
+   constant ("Pause the template showcase"); the state shows as a pause/play icon plus a pressed
+   fill, and assistive tech reads it from the checkbox's checked state.
+   The label is absolutely placed, centred in the empty band under the cards (the track's 48 px
+   bottom padding + the hero's bottom padding), so the hero's height is unchanged. It is not a
+   child of .showcase, so the mask fade never touches it; z-index lifts it above .showcase, whose
+   mask makes it a later stacking context. */
+.showcase:focus-within .showcase-track,
+.showcase-pause:checked ~ .showcase .showcase-track { animation-play-state: paused; }
+@media (hover: hover) { .showcase:hover .showcase-track { animation-play-state: paused; } }
+.showcase-pause + label {
+  position: absolute; z-index: 1; left: 50%; bottom: calc((48px + clamp(48px, 7vw, 88px) - 44px) / 2);
+  display: grid; place-items: center; width: 44px; height: 44px; margin-left: -22px; border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 35%); background: rgb(255 255 255 / 6%); color: var(--hero-ink); cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.showcase-pause:checked + label { background: rgb(255 255 255 / 18%); border-color: var(--hero-accent); }
+@media (hover: hover) { .showcase-pause + label:hover { border-color: var(--hero-ink); } }
+.showcase-pause:focus-visible + label { outline: 3px solid var(--focus); outline-offset: 3px; }
+/* icon: two bars (running: press to pause); a play triangle once paused */
+.showcase-pause-icon { position: relative; display: block; width: 12px; height: 14px; }
+.showcase-pause-icon::before, .showcase-pause-icon::after { content: ""; position: absolute; top: 0; width: 4px; height: 14px; border-radius: 1px; background: currentColor; }
+.showcase-pause-icon::before { left: 0; }
+.showcase-pause-icon::after { right: 0; }
+.showcase-pause:checked + label .showcase-pause-icon::before {
+  left: 1px; width: 0; height: 0; border-radius: 0; background: none;
+  border-style: solid; border-width: 7px 0 7px 12px; border-color: transparent transparent transparent currentColor;
+}
+.showcase-pause:checked + label .showcase-pause-icon::after { display: none; }
+/* ---- end hero/showcase pause block */
 .showcase-card {
   position: relative; flex: 0 0 var(--card-w); border-radius: var(--radius-lg); overflow: hidden;
   background: #1b1c20; box-shadow: 0 0 0 1px rgb(255 255 255 / 8%), 0 24px 60px -20px rgb(0 0 0 / 70%);
@@ -628,6 +661,7 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
   .showcase { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
   .showcase-track { padding-inline: var(--gutter); }
   .showcase-card[aria-hidden="true"] { display: none; }
+  .showcase-pause, .showcase-pause + label { display: none; } /* nothing moves, so nothing to pause */
 }
 
 /* 404: the footer follows main directly */
