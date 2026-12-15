@@ -7,7 +7,7 @@
  * self-hosted /fonts/ files load (ADR-0004 §2.3) and the style element is updated in place:
  * no reload, no flash, on every change.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Monitor, Smartphone, Tablet } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { PREVIEW_STYLE_ID, previewDocument } from "./preview-document"
@@ -17,7 +17,7 @@ const DEVICES = [
   { id: "tablet", label: "Tablet", width: 768, icon: Tablet },
   { id: "mobile", label: "Mobile", width: 390, icon: Smartphone },
 ] as const
-type DeviceId = (typeof DEVICES)[number]["id"]
+export type DeviceId = (typeof DEVICES)[number]["id"]
 
 export function StylePreview({
   cssHref,
@@ -25,14 +25,18 @@ export function StylePreview({
   siteName,
   logoUrl,
   className,
+  defaultDevice = "tablet",
 }: {
   cssHref: string
   css: string
   siteName: string
   logoUrl: string | null
   className?: string
+  /** JIN-194: tablet (768) by default, so the sample reads at about 12-13 px in a 1440 layout. */
+  defaultDevice?: DeviceId
 }) {
-  const [device, setDevice] = useState<DeviceId>("desktop")
+  const [device, setDevice] = useState<DeviceId>(defaultDevice)
+  const radioName = useId()
   const frameRef = useRef<HTMLIFrameElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
@@ -75,7 +79,7 @@ export function StylePreview({
               <input
                 type="radio"
                 className="peer sr-only"
-                name="style-preview-device"
+                name={radioName}
                 aria-label={d.label}
                 checked={device === d.id}
                 onChange={() => setDevice(d.id)}

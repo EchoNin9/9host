@@ -327,3 +327,18 @@ describe("site with a custom menu", () => {
     })
   })
 })
+
+describe("preview (JIN-194)", () => {
+  it("opens at tablet width, cropped to the header and menu", async () => {
+    api.fetchSite.mockResolvedValue(site())
+    renderPage()
+    const frame = await screen.findByTitle("Preview of your site's header and menu")
+    const group = screen.getByRole("radiogroup", { name: "Preview width" })
+    expect((within(group).getByRole("radio", { name: "Tablet" }) as HTMLInputElement).checked).toBe(true)
+    expect((frame as HTMLIFrameElement).style.width).toBe("768px")
+    fireEvent.click(within(group).getByRole("radio", { name: "Desktop" }))
+    expect((frame as HTMLIFrameElement).style.width).toBe("1280px")
+    const doc = new DOMParser().parseFromString(frame.getAttribute("srcdoc")!, "text/html")
+    expect(doc.querySelector(".b-hero, footer.site-footer")).toBeNull()
+  })
+})

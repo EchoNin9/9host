@@ -14,8 +14,8 @@ import { describe, expect, it } from "vitest"
 import { render } from "@testing-library/react"
 import { buildEnv, isDangerousUrl, sanitizeHtml } from "../editor/block-env"
 import { renderItems } from "../editor/blocks"
-import { previewDocument } from "../components/site-style/preview-document"
-import { chromePreviewDocument } from "../components/site-chrome/chrome-preview-document"
+import { MENU_ICON, previewDocument } from "../components/site-style/preview-document"
+import { chromePreviewDocument, HEADER_CROP_CSS } from "../components/site-chrome/chrome-preview-document"
 
 const PAYLOADS = [
   "<script>alert(1)</script>",
@@ -95,28 +95,73 @@ describe("Embed tolerates tampered provider values (T-59b F-10)", () => {
 
 const parse = (html: string) => new DOMParser().parseFromString(html, "text/html")
 
+/**
+ * The Style sample's Menu button (JIN-194) carries Python's constant MENU_ICON, the only <svg> the
+ * sample may contain. Pin it, then drop it so problems() still flags any other svg.
+ */
+function withoutMenuIcon(doc: Document): Document {
+  const svgs = doc.querySelectorAll("svg")
+  expect(svgs.length).toBe(1)
+  expect(svgs[0].parentElement?.matches("details.site-menu > summary.site-menu__toggle")).toBe(true)
+  expect(svgs[0].outerHTML).toBe(parse(MENU_ICON).querySelector("svg")!.outerHTML)
+  svgs[0].remove()
+  return doc
+}
+
+const chromeDoc = (crop: "page" | "header", css = "", html = "") =>
+  chromePreviewDocument({ cssHref: "/x.css", css, headerHtml: `<header>${html}</header>`, footerHtml: "<footer></footer>", crop })
+
 describe("srcdoc preview documents escape tenant text", () => {
   it.each(PAYLOADS)("site name %s", (siteName) => {
-    const doc = parse(previewDocument({ cssHref: "/api/templates/x/css", siteName, logoUrl: siteName, css: "" }))
+    const doc = withoutMenuIcon(parse(previewDocument({ cssHref: "/api/templates/x/css", siteName, logoUrl: siteName, css: "" })))
     expect(problems(doc)).toEqual([])
     // The HTML parser drops NUL from text; everything else round-trips as text.
     expect(doc.querySelector(".site-title")?.textContent).toBe(siteName.replace(/\u0000/g, ""))
   })
 
+  it("the Style sample's Menu button is the static chrome.py structure, closed", () => {
+    const doc = parse(previewDocument({ cssHref: "/x.css", siteName: "<b>S</b>", logoUrl: null, css: "" }))
+    const menu = doc.querySelector("header.site-header > details.site-menu") as HTMLDetailsElement
+    expect(menu.open).toBe(false)
+    expect(menu.querySelector(":scope > summary.site-menu__toggle")?.textContent).toBe("Menu")
+    const links = [...menu.querySelectorAll(":scope > nav.site-menu__nav[aria-label=Main] > ul > li > a")].map((a) => a.textContent)
+    expect(links).toEqual(["About", "Services", "Blog", "Contact"])
+    expect(problems(withoutMenuIcon(doc))).toEqual([])
+  })
+
   it.each(["</style><script>alert(1)</script>", "</STYLE ><img src=x onerror=alert(1)>"])("css %s can't leave <style>", (css) => {
-    for (const html of [
-      previewDocument({ cssHref: "/x.css", siteName: "S", logoUrl: null, css }),
-      chromePreviewDocument({ cssHref: "/x.css", css, headerHtml: "<header></header>", footerHtml: "<footer></footer>" }),
-    ]) {
+    for (const html of [previewDocument({ cssHref: "/x.css", siteName: "S", logoUrl: null, css }), chromeDoc("page", css)]) {
       const doc = parse(html)
-      expect(problems(doc)).toEqual([])
+      expect(problems(doc.querySelector("svg") ? withoutMenuIcon(doc) : doc)).toEqual([])
       expect(doc.querySelectorAll("style").length).toBe(1)
     }
+    // Header crop (JIN-194): a second, static <style> follows the patched one, and nothing else.
+    const doc = parse(chromeDoc("header", css))
+    expect(problems(doc)).toEqual([])
+    const styles = doc.querySelectorAll("style")
+    expect(styles.length).toBe(2)
+    expect(styles[1].textContent).toBe(HEADER_CROP_CSS)
+    expect(styles[1].attributes.length).toBe(0)
+  })
+
+  it.each(PAYLOADS)("header crop document keeps server header markup inert: %s", (payload) => {
+    // The header is Python's escaped markup; the crop variant adds no sink of its own.
+    const esc = payload.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+    const doc = parse(chromeDoc("header", "", `<span class="site-title">${esc}</span>`))
+    expect(problems(doc)).toEqual([])
+    expect(doc.querySelector(".site-title")?.textContent).toBe(payload.split("\u0000").join(""))
+    expect(doc.querySelector("main, footer, .b-hero")).toBeNull()
   })
 
   it("the stylesheet href is attribute-escaped", () => {
-    const doc = parse(previewDocument({ cssHref: '/x.css"><script>alert(1)</script>', siteName: "S", logoUrl: null, css: "" }))
-    expect(problems(doc)).toEqual([])
+    for (const html of [
+      previewDocument({ cssHref: '/x.css"><script>alert(1)</script>', siteName: "S", logoUrl: null, css: "" }),
+      chromePreviewDocument({ cssHref: '/x.css"><script>alert(1)</script>', css: "", headerHtml: "", footerHtml: "", crop: "header" }),
+    ]) {
+      const doc = parse(html)
+      expect(problems(doc.querySelector("svg") ? withoutMenuIcon(doc) : doc)).toEqual([])
+      expect(doc.querySelectorAll("link").length).toBe(1)
+    }
   })
 })
 
