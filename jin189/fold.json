@@ -1,0 +1,143 @@
+{
+  "fold": {
+    "gallery": [
+      {
+        "viewport": "1024x768",
+        "hero": "Low Tide is out now",
+        "heroLines": 1,
+        "block": "b-eventlist b-eventlist--cards b-eventlist--cols-4",
+        "headingBottom": 433,
+        "firstRowItems": 4,
+        "firstRowBottom": 568,
+        "stylesheetLoaded": true,
+        "brandPrimary": ""
+      },
+      {
+        "viewport": "1024x768",
+        "hero": "Product designer in health tech",
+        "heroLines": 1,
+        "block": "b-cards b-cards--cols-2",
+        "headingBottom": 464,
+        "firstRowItems": 2,
+        "firstRowBottom": 651,
+        "stylesheetLoaded": true,
+        "brandPrimary": ""
+      },
+      {
+        "viewport": "1024x768",
+        "hero": "I build fast, accessible web apps",
+        "heroLines": 1,
+        "block": "b-cards b-cards--cols-3",
+        "headingBottom": 442,
+        "firstRowItems": 2,
+        "firstRowBottom": 634,
+        "stylesheetLoaded": true,
+        "brandPrimary": ""
+      },
+      {
+        "viewport": "1024x768",
+        "hero": "Clear advice for growing companies",
+        "heroLines": 1,
+        "block": "b-features b-features--cols-3",
+        "headingBottom": 455,
+        "firstRowItems": 3,
+        "firstRowBottom": 651,
+        "stylesheetLoaded": true,
+        "brandPrimary": ""
+      },
+      {
+        "viewport": "1024x768",
+        "hero": "Fresh bread, baked before sunrise",
+        "heroLines": 1,
+        "block": "b-features b-features--cols-3",
+        "headingBottom": 452,
+        "firstRowItems": 3,
+        "firstRowBottom": 609,
+        "stylesheetLoaded": true,
+        "brandPrimary": ""
+      }
+    ],
+    "newSite": [
+      {
+        "viewport": "1024x768",
+        "hero": "Low Tide is out now",
+        "heroLines": 1,
+        "block": "b-eventlist b-eventlist--cards b-eventlist--cols-4",
+        "headingBottom": 433,
+        "firstRowItems": 4,
+        "firstRowBottom": 568,
+        "stylesheetLoaded": true,
+        "brandPrimary": ""
+      },
+      {
+        "viewport": "1024x768",
+        "hero": "Product designer in health tech",
+        "heroLines": 1,
+        "block": "b-cards b-cards--cols-2",
+        "headingBottom": 464,
+        "firstRowItems": 2,
+        "firstRowBottom": 651,
+        "stylesheetLoaded": true,
+        "brandPrimary": ""
+      },
+      {
+        "viewport": "1024x768",
+        "hero": "I build fast, accessible web apps",
+        "heroLines": 1,
+        "block": "b-cards b-cards--cols-3",
+        "headingBottom": 442,
+        "firstRowItems": 2,
+        "firstRowBottom": 634,
+        "stylesheetLoaded": true,
+        "brandPrimary": ""
+      },
+      {
+        "viewport": "1024x768",
+        "hero": "Clear advice for growing companies",
+        "heroLines": 1,
+        "block": "b-features b-features--cols-3",
+        "headingBottom": 455,
+        "firstRowItems": 3,
+        "firstRowBottom": 651,
+        "stylesheetLoaded": true,
+        "brandPrimary": ""
+      },
+      {
+        "viewport": "1024x768",
+        "hero": "Fresh bread, baked before sunrise",
+        "heroLines": 1,
+        "block": "b-features b-features--cols-3",
+        "headingBottom": 452,
+        "firstRowItems": 3,
+        "firstRowBottom": 609,
+        "stylesheetLoaded": true,
+        "brandPrimary": ""
+      }
+    ]
+  },
+  "cssRequests": [
+    "/api/templates/musician-band/css?version=5",
+    "/api/templates/personal-resume/css?version=6",
+    "/api/templates/personal-tech/css?version=5",
+    "/api/templates/professional-services/css?version=5",
+    "/api/templates/business-generic/css?version=5",
+    "/api/templates/musician-band/css?version=5",
+    "/api/templates/personal-resume/css?version=6",
+    "/api/templates/personal-tech/css?version=5",
+    "/api/templates/professional-services/css?version=5",
+    "/api/templates/business-generic/css?version=5",
+    "/api/templates/musician-band/css?version=5",
+    "/api/templates/personal-resume/css?version=6",
+    "/api/templates/personal-tech/css?version=5",
+    "/api/templates/professional-services/css?version=5",
+    "/api/templates/business-generic/css?version=5",
+    "/api/templates/musician-band/css?version=5",
+    "/api/templates/personal-resume/css?version=6",
+    "/api/templates/personal-tech/css?version=5",
+    "/api/templates/professional-services/css?version=5",
+    "/api/templates/business-generic/css?version=5"
+  ],
+  "unmatched": [
+    "GET /api/admin/tenants"
+  ]
+}

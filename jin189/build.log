@@ -1,0 +1,49 @@
+
+> frontend@0.0.0 build
+> tsc -b && vite build
+
+vite v7.3.1 building client environment for production...
+(node:2215235) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+transforming...
+✓ 3426 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                  0.64 kB │ gzip:   0.36 kB
+dist/assets/logo-1-DBguy_oK.png                                  5.64 kB
+dist/assets/person-1-giRA6Ly_.jpg                                6.32 kB
+dist/assets/person-3-DqSohbDy.jpg                                6.47 kB
+dist/assets/person-2-BjG5FdpB.jpg                                6.57 kB
+dist/assets/person-4-7ZtoGM0t.jpg                                6.58 kB
+dist/assets/geist-mono-latin-ext-wght-normal-Bwz-egvJ.woff2     14.70 kB
+dist/assets/geist-latin-ext-wght-normal-DC-KSUi6.woff2          16.51 kB
+dist/assets/scene-1-CQuzfQlS.jpg                                22.91 kB
+dist/assets/geist-mono-latin-wght-normal-XN7g48iV.woff2         23.13 kB
+dist/assets/scene-2-wyHIOAdD.jpg                                23.44 kB
+dist/assets/scene-3-CWdC1FmD.jpg                                24.01 kB
+dist/assets/scene-4-Bbc_SYzw.jpg                                24.05 kB
+dist/assets/scene-6-YPeDVr1q.jpg                                25.36 kB
+dist/assets/scene-5-DXXiX8Gu.jpg                                26.33 kB
+dist/assets/geist-latin-wght-normal-BgDaEnEv.woff2              29.40 kB
+dist/assets/block-picker-B_ci9LZN.css                           99.30 kB │ gzip:  14.80 kB
+dist/assets/index-Cab_b9KL.css                                 106.26 kB │ gzip:  17.53 kB
+dist/assets/loaded-PFIA543C-Cj-C2bLr.js                          0.61 kB │ gzip:   0.38 kB
+dist/assets/loaded-P5HN7RJY-CdyO6IFM.js                          0.66 kB │ gzip:   0.43 kB
+dist/assets/loaded-WFQRY2XL-DYoEiHxZ.js                          0.68 kB │ gzip:   0.40 kB
+dist/assets/template-preset-editor-B65kHc_3.js                   1.29 kB │ gzip:   0.71 kB
+dist/assets/Render-H3USS5FU-BIx611Oy.js                          1.74 kB │ gzip:   0.80 kB
+dist/assets/full-H4FZ3HN3-Dsl88aJ8.js                            2.13 kB │ gzip:   0.84 kB
+dist/assets/Editor-LJSLIQQP-DeAYHj7Y.js                          2.24 kB │ gzip:   1.12 kB
+dist/assets/chunk-ZOLLDKZQ-DbGJIV6H.js                           2.61 kB │ gzip:   0.96 kB
+dist/assets/index-Dv_WS-rv.js                                   19.17 kB │ gzip:   6.03 kB
+dist/assets/admin-template-editor-yDuznZi3.js                   20.62 kB │ gzip:   7.29 kB
+dist/assets/page-editor-CsoYdh7i.js                             24.48 kB │ gzip:   9.38 kB
+dist/assets/puck-config-QMxcQVMx.js                             37.32 kB │ gzip:  11.14 kB
+dist/assets/block-picker-qdjwUTeB.js                           576.39 kB │ gzip: 161.59 kB
+dist/assets/index-CFPSG9F4.js                                1,859.74 kB │ gzip: 569.76 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 5.03s
