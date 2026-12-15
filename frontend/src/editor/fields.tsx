@@ -86,7 +86,7 @@ export function LinkPicker({
             placeholder="https://example.com or mailto:you@example.com"
             onChange={(e) => onChange({ ...value, kind: "external", url: e.target.value })}
           />
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <label className="flex items-center gap-2 text-xs text-muted-foreground pointer-coarse:min-h-11">
             <input
               type="checkbox"
               checked={!!value?.new_tab}

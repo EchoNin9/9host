@@ -283,9 +283,9 @@ function MediaCard({
           <ImageIcon className="size-12 text-muted-foreground" />
         )}
       </div>
-      <div className="p-2 flex items-center justify-between gap-2">
+      <div className="p-2 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm truncate flex-1">{media.caption || "(no caption)"}</p>
-        <div className="flex gap-1 shrink-0">
+        <div className="ml-auto flex min-w-0 flex-wrap justify-end gap-1 pointer-coarse:gap-2.5">
           {onReorderUp && (
             <Button variant="ghost" size="icon" onClick={onReorderUp} aria-label="Move up">
               <ChevronUp className="size-4" />

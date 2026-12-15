@@ -160,14 +160,14 @@ function TenantDashboard() {
                     const url = siteLiveUrl(site)
                     return (
                       <li key={site.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 max-sm:basis-full">
                           <p className="truncate font-medium">{site.name}</p>
                           {url && site.status === "published" ? (
                             <a
                               href={url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="truncate font-mono text-xs text-muted-foreground hover:text-foreground"
+                              className="truncate font-mono text-xs text-muted-foreground hover:text-foreground pointer-coarse:block pointer-coarse:py-3.5"
                             >
                               {url.replace("https://", "")}
                             </a>

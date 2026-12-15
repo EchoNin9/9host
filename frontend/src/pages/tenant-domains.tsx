@@ -252,7 +252,8 @@ function DomainsContent() {
                   </p>
                 </div>
                 <DomainStatusBadge status={d.status} />
-                <div className="flex items-center gap-1">
+                {/* Wraps at 320 instead of pushing the page sideways. */}
+                <div className="flex flex-wrap items-center gap-1 pointer-coarse:gap-x-2.5 pointer-coarse:gap-y-3.5">
                   {canEdit && canActivate(d) && (
                     <Button
                       variant="outline"

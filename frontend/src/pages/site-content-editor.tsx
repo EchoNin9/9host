@@ -37,6 +37,7 @@ import { EmptyState, FormField, LoadingState, Notice } from "@/components/page"
 import { SiteStatusBadge } from "@/components/status-badges"
 import { siteLiveUrl } from "@/lib/site-format"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { cn } from "@/lib/utils"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { FeatureGate } from "@/components/feature-gate"
 import { PagesEditor } from "@/components/content-editors/pages-editor"
@@ -200,13 +201,13 @@ function SiteContentEditor() {
         title={site.name}
         meta={<SiteStatusBadge site={site} />}
         description={
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {liveUrl && site.status === "published" ? (
               <a
                 href={liveUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-mono text-foreground underline-offset-4 hover:underline"
+                className="inline-flex items-center gap-1 font-mono text-foreground underline-offset-4 hover:underline pointer-coarse:min-h-11"
               >
                 {liveUrl.replace("https://", "")}
                 <ArrowUpRight className="size-3.5" aria-hidden />
@@ -216,9 +217,7 @@ function SiteContentEditor() {
               <span className="font-mono">{site.slug ? `${site.slug}.echo9.net` : site.id}</span>
             )}
             {site.published_at && (
-              <span>
-                · Last published {new Date(site.published_at).toLocaleString()}
-              </span>
+              <span>Last published {new Date(site.published_at).toLocaleString()}</span>
             )}
           </span>
         }
@@ -300,10 +299,23 @@ function SiteContentEditor() {
         <TabsList
           variant="line"
           aria-label="Content sections"
-          className="h-auto w-full shrink-0 justify-start overflow-x-auto border-b bg-transparent p-0 md:w-44 md:flex-col md:items-stretch md:overflow-visible md:border-r md:border-b-0 md:pr-3"
+          className={cn(
+            "h-auto w-full shrink-0 justify-start max-md:h-auto! overflow-x-auto border-b bg-transparent p-0 md:w-44 md:flex-col md:items-stretch md:overflow-visible md:border-r md:border-b-0 md:pr-3",
+            // Under 640: a 3-column grid (2 under 360) instead of a sideways scroller. The two column
+            // counts use non-overlapping ranges, so they don't depend on CSS order.
+            "max-sm:grid max-sm:gap-1.5 max-sm:overflow-visible max-sm:border-b-0 max-[359.98px]:grid-cols-2 min-[360px]:max-sm:grid-cols-3",
+          )}
         >
           {tabs.map((t) => (
-            <TabsTrigger key={t.value} value={t.value} className="flex-none justify-start px-3 py-2 md:w-full">
+            <TabsTrigger
+              key={t.value}
+              value={t.value}
+              className={cn(
+                "flex-none justify-start px-3 py-2 md:w-full",
+                // Grid mode: 44 px cells with a filled active state; the underline would fall between rows.
+                "max-sm:min-h-11 max-sm:justify-center max-sm:border-border max-sm:px-2 max-sm:after:hidden max-sm:data-[state=active]:border-primary/30! max-sm:data-[state=active]:bg-brand-muted! max-sm:data-[state=active]:text-sidebar-primary!",
+              )}
+            >
               <t.icon className="size-4" />
               {t.label}
             </TabsTrigger>

@@ -202,10 +202,10 @@ function MenuRow(p: RowProps) {
     else p.onDrop(p.parentId, p.index + (where === "after" ? 1 : 0))
   }
 
-  const iconBtn = "size-8 text-muted-foreground hover:text-foreground"
+  const iconBtn = "size-8 pointer-coarse:size-11 text-muted-foreground hover:text-foreground"
   // Every link kind can open in a new tab (Python stores and renders new_tab on all of them).
   const newTab = item.link && (
-    <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+    <label className="flex items-center gap-1.5 text-xs text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11">
       <input
         type="checkbox"
         aria-label={`Open ${handleName} in a new tab`}
@@ -256,7 +256,7 @@ function MenuRow(p: RowProps) {
           }}
           onDragEnd={p.onDragEnd}
           data-menu-handle={item.id}
-          className="mt-1 flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring active:cursor-grabbing aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          className="mt-1 flex size-8 shrink-0 cursor-grab pointer-coarse:mt-0 pointer-coarse:size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring active:cursor-grabbing aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
         >
           <GripVertical className="size-4" />
         </span>
@@ -318,7 +318,7 @@ function MenuRow(p: RowProps) {
           )}
         </div>
 
-        <div className="flex shrink-0 items-center">
+        <div className="flex shrink-0 items-center pointer-coarse:gap-1">
           <Button type="button" variant="ghost" size="icon" className={iconBtn} disabled={disabled || loc.index === 0} onClick={up} aria-label={`Move ${handleName} up`} title="Move up">
             <ArrowUp />
           </Button>
@@ -766,7 +766,7 @@ export function SiteMenuPanel({
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <ExternalLink className="size-3.5" aria-hidden />
             Header layout, logo and footer are on the{" "}
-            <Link className="underline underline-offset-2 hover:text-foreground" to={backTo.replace(/\/edit$/, "/header-footer")}>
+            <Link className="underline underline-offset-2 hover:text-foreground pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" to={backTo.replace(/\/edit$/, "/header-footer")}>
               Header and footer
             </Link>{" "}
             page.
@@ -781,8 +781,10 @@ export function SiteMenuPanel({
           loading={preview.loading}
           error={errors.length ? "Fix the highlighted items to update the preview." : preview.error?.message}
           className={cn(
-            "order-first h-[18rem] sm:h-[26rem] lg:sticky lg:top-6 lg:order-none lg:h-[calc(100dvh-8rem)] lg:min-h-[32rem]",
-            "max-lg:sticky max-lg:top-0 max-lg:z-10",
+            "order-first h-[18rem] sm:h-[26rem] lg:sticky lg:top-20 lg:order-none lg:h-[calc(100dvh-8rem)] lg:min-h-[32rem]",
+            // Phones: stick below the 56 px app header (not over it); on short screens don't stick at all,
+            // or the panel would cover the middle of the screen.
+            "max-lg:[@media(min-height:701px)]:sticky max-lg:top-14 max-lg:[@media(min-height:701px)]:z-10",
           )}
         />
       </div>
