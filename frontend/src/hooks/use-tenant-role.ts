@@ -26,6 +26,8 @@ function siteTokenRole(): string {
 export function useTenantRole(): {
   role: string
   canEdit: boolean
+  /** JIN-193: may publish the site (the API's publish route allows admin and manager only). */
+  canPublish: boolean
 } {
   const { tenantSlug } = useTenant()
   const { tenants } = useTenants()
@@ -41,5 +43,8 @@ export function useTenantRole(): {
   const canEdit =
     isSuperadminImpersonating || role === "admin" || role === "manager"
 
-  return { role, canEdit }
+  // Same rule as canEdit today, named for what the editor's Publish button asks.
+  const canPublish = canEdit
+
+  return { role, canEdit, canPublish }
 }

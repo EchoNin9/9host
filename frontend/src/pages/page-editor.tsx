@@ -2,14 +2,18 @@
  * Full-page block editor (ADR-0003, T-31d): /:tenantSlug/sites/:siteId/pages/:pagePath/edit.
  * Lazy-loaded (Puck stays out of the entry chunk) and routed only when
  * VITE_ENABLE_BLOCK_EDITOR === "true"; usable only when site.editor === "blocks".
- * The canvas iframe loads the site template's real CSS; Save sends the block doc.
+ * The canvas iframe loads the site template's real CSS; each save sends the block doc.
  * Preview (T-31e, ADR-0003 §6) saves if dirty, then draft-publish + draft-token, opening a new tab.
  * The reserved `_home` path edits the home page doc (404 -> starter doc, created on save).
  * Autosave (T-55): the doc saves ~2 s after the last edit and when the tab is hidden or loses
- * focus. Autosave never changes the page status (so it never publishes); the manual Save
- * button writes the status too and shares the same save path. Every PUT sends the
+ * focus. Autosave never changes the page status (so it never publishes). Every PUT sends the
  * `updated_at` this editor last saw, so a save from another tab or user is a conflict the
  * owner resolves ("Reload theirs" / "Overwrite with mine"), never a silent overwrite.
+ * Publish model (JIN-193): there is no Save button. Publish (and Unpublish, under "More") saves
+ * the page with that status through the autosaver, then publishes the whole site now, after a
+ * confirm that warns other unpublished changes go live too. The live badge (editor/live-state.ts)
+ * is derived from the latest page and site data. The site's publish state is Editor-local:
+ * `useSites().refetch()` would remount the editor and cause a false conflict.
  * Patterns (T-54): the drawer opens with "Add a section" (and "Start from a layout" on an empty
  * page), previewed in the site's own style; a new page with nothing on it offers layouts at once.
  */
@@ -17,15 +21,19 @@ import { createUsePuck, Puck, type Data } from "@puckeditor/core"
 import "@puckeditor/core/no-external.css"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
-import { ArrowLeft, Eye, FileQuestion, Save } from "lucide-react"
+import { ArrowLeft, Eye, FileQuestion } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { EmptyState, LoadingState, Notice } from "@/components/page"
 import { TenantPage, TenantPageHeader } from "@/components/tenant-page"
 import { SwitchToBlocksButton } from "@/components/switch-editor-button"
 import { useTenantScope } from "@/context/tenant-scope-context"
+import { useMediaQuery } from "@/hooks/use-media-query"
 import { useSites } from "@/hooks/use-sites"
+import { useTenantRole } from "@/hooks/use-tenant-role"
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard"
 import { templateCssUrl } from "@/lib/api-client"
+import { siteLiveUrl } from "@/lib/site-format"
+import { cn } from "@/lib/utils"
 import {
   fetchContentEvents,
   fetchContentMedia,
@@ -38,10 +46,14 @@ import {
   fetchSite,
   getToken,
   isSaveConflict,
+  publishSite,
   saveContentPageDoc,
+  type Site,
 } from "@/lib/api"
 import { createAutosaver, type Autosaver, type SaveOutcome, type SaveState } from "@/editor/autosave"
 import { SaveStatus } from "@/editor/save-status"
+import { liveState, type LiveState } from "@/editor/live-state"
+import { LiveBadge, PublishControls, PublishDialog, type PublishAction } from "@/editor/publish-controls"
 import type { CanvasSiteColors } from "@/editor/canvas-colors"
 import { CanvasCss } from "@/editor/canvas-css"
 import { docSectionFonts, type SectionFonts } from "@/editor/section-fonts"
@@ -60,6 +72,10 @@ interface Loaded {
   status: string
   /** The page's `updated_at` when loaded: the version the first save is conditional on. */
   updatedAt: string | null
+  /** When the page was first published (never cleared): an input to the live badge. */
+  publishedAt: string | null
+  /** The site detail read at load (null if that read failed): seeds the editor's local publish state. */
+  site: Site | null
   data: EditorData
   env: BlockEnv
   /** Site style, legacy branding and renderer for the canvas CSS (derived colours, Site style, fonts). */
@@ -74,19 +90,75 @@ interface Loaded {
 
 interface Actions {
   backTo: string
-  status: string
-  setStatus: (v: string) => void
-  save: () => void
   saveState: SaveState
-  statusUnsaved: boolean
   retry: () => void
   preview: () => void
   previewing: boolean
   canPreview: boolean
+  live: LiveState
+  canPublish: boolean
+  hasTemplate: boolean
+  pagePublished: boolean
+  publishing: PublishAction | null
+  requestPublish: (action: PublishAction) => void
+  /** Below Puck's 638 px header breakpoint the controls live in our own bar, not the Puck header. */
+  narrow: boolean
 }
 const ActionsContext = createContext<Actions | null>(null)
 
-/** Puck header actions: back, save state, page status, Preview, Save. */
+/** Puck's header collapses its actions below 638 px; our compact bar takes over below that. */
+const NARROW_EDITOR = "(max-width: 637px)"
+
+/** Save state, live badge, Preview, Publish: in the Puck header (wide) or the compact bar (narrow), never both. */
+function EditorControls({ a, compact }: { a: Actions; compact: boolean }) {
+  const state = (
+    <>
+      <SaveStatus state={a.saveState} onRetry={a.retry} />
+      <LiveBadge state={a.live} />
+    </>
+  )
+  const actions = (
+    <>
+      <Button
+        size="sm"
+        variant="outline"
+        className={cn(compact && "pointer-coarse:min-h-11 pointer-coarse:min-w-11")}
+        onClick={a.preview}
+        disabled={a.previewing || !a.canPreview || a.saveState.kind === "conflict" || a.publishing !== null}
+        title={a.canPreview ? "Save, then open a draft preview in a new tab" : "Give the site a slug to preview drafts"}
+        // Narrow: icon only, so the actions fit on one row at 320 px.
+        aria-label={compact ? (a.previewing ? "Preparing preview" : "Preview") : undefined}
+      >
+        <Eye className="size-4" aria-hidden />
+        {!compact && (a.previewing ? "Preparing…" : "Preview")}
+      </Button>
+      <PublishControls
+        canPublish={a.canPublish}
+        hasTemplate={a.hasTemplate}
+        pagePublished={a.pagePublished}
+        busy={a.publishing}
+        blocked={a.previewing || a.saveState.kind === "conflict"}
+        onRequest={a.requestPublish}
+        compact={compact}
+      />
+    </>
+  )
+  if (!compact)
+    return (
+      <>
+        {state}
+        {actions}
+      </>
+    )
+  return (
+    <>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">{state}</div>
+      <div className="flex shrink-0 items-start gap-1">{actions}</div>
+    </>
+  )
+}
+
+/** Puck header actions: Back, plus the editor controls at wide widths. */
 function HeaderActions() {
   const a = useContext(ActionsContext)
   if (!a) return null
@@ -98,35 +170,7 @@ function HeaderActions() {
           Back
         </Link>
       </Button>
-      <SaveStatus state={a.saveState} extraUnsaved={a.statusUnsaved} onRetry={a.retry} />
-      <select
-        aria-label="Page status"
-        value={a.status}
-        onChange={(e) => a.setStatus(e.target.value)}
-        className="h-8 rounded-md border bg-card px-2 text-sm"
-      >
-        <option value="DRAFT">Draft</option>
-        <option value="PUBLISHED">Published</option>
-      </select>
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={a.preview}
-        disabled={a.previewing || !a.canPreview || a.saveState.kind === "conflict"}
-        title={a.canPreview ? "Save, then open a draft preview in a new tab" : "Give the site a slug to preview drafts"}
-      >
-        <Eye className="size-4" />
-        {a.previewing ? "Preparing…" : "Preview"}
-      </Button>
-      <Button
-        size="sm"
-        onClick={a.save}
-        disabled={a.previewing || a.saveState.kind === "saving" || a.saveState.kind === "conflict"}
-        title="Save now, including the page status. Edits also save automatically."
-      >
-        <Save className="size-4" />
-        Save
-      </Button>
+      {!a.narrow && <EditorControls a={a} compact={false} />}
     </>
   )
 }
@@ -204,6 +248,8 @@ function useEditorLoad(siteId: string, pagePath: string, enabled: boolean, siteN
             isNew: !page,
             status: page?.status?.toUpperCase() || "DRAFT",
             updatedAt: page?.updated_at ?? null,
+            publishedAt: page?.published_at ?? null,
+            site: siteDetail,
             data,
             env,
             colors,
@@ -248,19 +294,42 @@ function toOutcome(r: { ok: boolean; status: number; error?: string; code?: stri
   }
 }
 
-function Editor({ siteId, pagePath, templateSlug, templateVersion, loaded, backTo, canPreview, onReload }: {
+/** The site fields the live badge and the publish flow read. Editor-local: never `useSites().refetch()`. */
+type SitePublishState = Pick<Site, "slug" | "status" | "published_at" | "published_version" | "rolled_back_to">
+const sitePublishState = (s: Site): SitePublishState => ({
+  slug: s.slug,
+  status: s.status,
+  published_at: s.published_at ?? null,
+  published_version: s.published_version ?? null,
+  rolled_back_to: s.rolled_back_to ?? null,
+})
+
+/** The page fields the live badge reads, kept from every save response. */
+interface PageMeta {
+  status: string
+  published_at: string | null
+  updated_at: string | null
+}
+
+function Editor({ siteId, pagePath, templateSlug, hasTemplate, templateVersion, site, loaded, backTo, canPreview, onReload }: {
   siteId: string
   canPreview: boolean
   pagePath: string
   templateSlug: string
+  /** The site has a template: publishing needs one. */
+  hasTemplate: boolean
   /** The site's pinned template version: the canvas CSS carries its tokens (T-47). */
   templateVersion?: number | null
+  /** The site from the sites list: the publish-state fallback when the detail read failed. */
+  site: Site
   loaded: Loaded
   backTo: string
   /** Throw away this editor and load the page again from the server. */
   onReload: () => void
 }) {
   const { api } = useTenantScope()
+  const { canPublish } = useTenantRole()
+  const narrow = useMediaQuery(NARROW_EDITOR)
   const config = useMemo(() => makeBlockConfig(), [])
   // Sample images a pattern insert added to the site's media (T-54): shown on the canvas and in pickers.
   const [addedMedia, setAddedMedia] = useState<MediaRow[]>([])
@@ -279,42 +348,56 @@ function Editor({ siteId, pagePath, templateSlug, templateVersion, loaded, backT
   // Refs, not state: the autosaver's save callback is created once and must see the latest.
   const isNewRef = useRef(loaded.isNew)
   const versionRef = useRef<string | null>(loaded.updatedAt)
-  const statusRef = useRef(loaded.status)
-  const savedStatusRef = useRef(loaded.status)
-  /** Set by the manual Save: the next save also writes the page status. */
-  const writeStatusRef = useRef(false)
-  const [status, setStatusState] = useState(loaded.status)
-  const [statusUnsaved, setStatusUnsaved] = useState(false)
+  /**
+   * JIN-193 (plan B2): the status the running Publish / Unpublish attempt writes. Only that
+   * handler sets it, and it clears it in `finally`; the save callback reads it and never clears
+   * it. So background retries, Preview and "Overwrite with mine" never write a status.
+   */
+  const publishIntentRef = useRef<"PUBLISHED" | "DRAFT" | null>(null)
+  /** Status and version from the last successful save response (any save, with or without intent). */
+  const lastSavedRef = useRef<{ status: string; updated_at: string | null } | null>(null)
+  const [pageMeta, setPageMeta] = useState<PageMeta>({
+    status: loaded.status,
+    published_at: loaded.publishedAt,
+    updated_at: loaded.updatedAt,
+  })
+  const [siteState, setSiteState] = useState<SitePublishState>(() => sitePublishState(loaded.site ?? site))
   const [saveState, setSaveState] = useState<SaveState>({ kind: "saved", at: null })
   const [previewing, setPreviewing] = useState(false)
+  const [publishing, setPublishing] = useState<PublishAction | null>(null)
+  const [confirming, setConfirming] = useState<PublishAction | null>(null)
   const [resolving, setResolving] = useState(false)
   const [message, setMessage] = useState<{
     tone: "success" | "danger" | "info"
     title: string
     where?: string
-    href?: string
+    link?: { href: string; label: string }
   } | null>(null)
 
+  const saveStateRef = useRef<SaveState>(saveState)
   const autosaverRef = useRef<Autosaver<Data> | null>(null)
   if (!autosaverRef.current) {
     autosaverRef.current = createAutosaver<Data>({
-      onState: setSaveState,
+      onState: (st) => {
+        saveStateRef.current = st
+        setSaveState(st)
+      },
       save: async (data) => {
         const doc = toDoc(data)
-        const writeStatus = writeStatusRef.current || isNewRef.current
-        // Autosave never changes the status: a new page is created as a draft unless the
-        // owner pressed Save with another status chosen.
-        const sentStatus = writeStatusRef.current ? statusRef.current : "DRAFT"
-        const body = writeStatus ? { status: sentStatus, doc } : { doc }
+        // Autosave never changes the status: a new page is created as a draft. Only a running
+        // Publish / Unpublish writes one.
+        const intent = publishIntentRef.current
+        const status = intent ?? (isNewRef.current ? "DRAFT" : null)
+        const body = status ? { status, doc } : { doc }
         const r = await saveContentPageDoc(api, siteId, pagePath, body, isNewRef.current, versionRef.current)
         if (r.ok) {
           isNewRef.current = false
-          versionRef.current = r.data.page?.updated_at ?? versionRef.current
-          if (writeStatus) savedStatusRef.current = sentStatus
-          if (writeStatus) {
-            // Only the Save press writes the status; a later change waits for the next press.
-            writeStatusRef.current = false
-            setStatusUnsaved(statusRef.current !== sentStatus)
+          const page = r.data.page
+          versionRef.current = page?.updated_at ?? versionRef.current
+          if (page) {
+            const saved = { status: (page.status || "DRAFT").toUpperCase(), updated_at: page.updated_at ?? null }
+            lastSavedRef.current = saved
+            setPageMeta((m) => ({ ...saved, published_at: page.published_at ?? m.published_at }))
           }
           setMessage((m) => (m?.tone === "danger" ? null : m))
         } else if (r.path) {
@@ -355,14 +438,73 @@ function Editor({ siteId, pagePath, templateSlug, templateVersion, loaded, backT
     }
   }, [autosaver])
 
-  // T-58 guard: only while something is not saved yet (queued, saving, failed or in conflict).
-  const leaveGuard = useUnsavedChangesGuard(saveState.kind !== "saved" || statusUnsaved)
+  // T-58 guard: while something is not saved yet (queued, saving, failed or in conflict), or a
+  // publish is running (JIN-193).
+  const leaveGuard = useUnsavedChangesGuard(saveState.kind !== "saved" || publishing !== null)
 
-  /** Manual Save: same path as autosave, plus the page status. True when saved. */
-  const save = useCallback(async () => {
-    writeStatusRef.current = true
-    return autosaver.saveNow(dataRef.current)
-  }, [autosaver])
+  /**
+   * Publish / Unpublish (JIN-193): save the doc with the page status through the autosaver, check
+   * the server kept that status, then publish the whole site. A failed or conflicted save stops
+   * before the site publish (the save status and the conflict choice show why).
+   */
+  const runPublish = useCallback(async (action: PublishAction) => {
+    const intent = action === "publish" ? "PUBLISHED" : "DRAFT"
+    setPublishing(action)
+    setMessage(null)
+    try {
+      publishIntentRef.current = intent
+      let saved = false
+      try {
+        saved = await autosaver.saveNow(dataRef.current)
+        // A save already in flight (a new page's create) carried no intent: save once more.
+        if (saved && lastSavedRef.current?.status !== intent) saved = await autosaver.saveNow(dataRef.current)
+      } finally {
+        publishIntentRef.current = null
+      }
+      if (!saved) {
+        // A conflict shows its own choice; any other failure keeps its message (or gets this one).
+        if (saveStateRef.current.kind !== "conflict")
+          setMessage((m) => m ?? { tone: "danger", title: "The page could not be saved, so nothing was published." })
+        return
+      }
+      if (lastSavedRef.current?.status !== intent) {
+        setMessage({ tone: "danger", title: `Could not mark the page as ${intent === "PUBLISHED" ? "published" : "a draft"}. The site was not published.` })
+        return
+      }
+      const token = await getToken()
+      try {
+        const result = await publishSite(api, token, siteId)
+        if (!result) throw new Error("Publish failed")
+        setSiteState((s) => ({
+          ...s,
+          status: "published",
+          published_at: result.published_at,
+          published_version: result.version,
+          rolled_back_to: null,
+        }))
+        const url = siteLiveUrl(siteState)
+        setMessage({
+          tone: "success",
+          title: action === "publish" ? "Published. The site is live with this page." : "Unpublished. The page is off the live site.",
+          link: url ? { href: url, label: "View the live site" } : undefined,
+        })
+      } catch (e) {
+        const detail = e instanceof Error && e.message ? e.message : "Publish failed"
+        setMessage({
+          tone: "danger",
+          title:
+            action === "publish"
+              ? `The page is marked published, but the site was not published: ${detail}`
+              : `The page is marked as a draft, but the site was not published, so it is still live: ${detail}`,
+        })
+        // The badge reads what the server has now, not what we hoped.
+        const fresh = await fetchSite(api, token, siteId).catch(() => null)
+        if (fresh) setSiteState(sitePublishState(fresh))
+      }
+    } finally {
+      setPublishing(null)
+    }
+  }, [api, siteId, autosaver, siteState])
 
   /** Conflict: keep mine. Re-base on the version now on the server, then save over it. */
   const overwrite = useCallback(async () => {
@@ -409,9 +551,9 @@ function Editor({ siteId, pagePath, templateSlug, templateVersion, loaded, backT
       if (!url) return fail("Could not get the preview link")
       if (tab) {
         tab.location.href = url
-        setMessage({ tone: "success", title: "Draft preview opened in a new tab.", href: url })
+        setMessage({ tone: "success", title: "Draft preview opened in a new tab.", link: { href: url, label: "Open preview" } })
       } else {
-        setMessage({ tone: "success", title: "Draft preview is ready.", href: url })
+        setMessage({ tone: "success", title: "Draft preview is ready.", link: { href: url, label: "Open preview" } })
       }
     } catch {
       fail("Preview failed")
@@ -456,20 +598,20 @@ function Editor({ siteId, pagePath, templateSlug, templateVersion, loaded, backT
   )
   const actions: Actions = {
     backTo,
-    status,
-    setStatus: (v) => {
-      statusRef.current = v
-      setStatusState(v)
-      setStatusUnsaved(v !== savedStatusRef.current)
-    },
-    save: () => void save(),
     saveState,
-    statusUnsaved,
     retry: () => autosaver.retry(),
     preview: () => void preview(),
     previewing,
     canPreview,
+    live: liveState(pageMeta, siteState),
+    canPublish,
+    hasTemplate,
+    pagePublished: pageMeta.status === "PUBLISHED",
+    publishing,
+    requestPublish: setConfirming,
+    narrow,
   }
+  const firstPublish = !siteState.published_at || siteState.status?.toLowerCase() !== "published"
 
   return (
     <ActionsContext.Provider value={actions}>
@@ -489,9 +631,9 @@ function Editor({ siteId, pagePath, templateSlug, templateVersion, loaded, backT
                 }
               >
                 {message.where && <>Where: {message.where}</>}
-                {message.href && (
-                  <a href={message.href} target="_blank" rel="noopener noreferrer" className="underline">
-                    Open preview
+                {message.link && (
+                  <a href={message.link.href} target="_blank" rel="noopener noreferrer" className="underline">
+                    {message.link.label}
                   </a>
                 )}
               </Notice>
@@ -517,6 +659,25 @@ function Editor({ siteId, pagePath, templateSlug, templateVersion, loaded, backT
               </Notice>
             )}
             {leaveGuard}
+            {narrow && (
+              <div
+                className="flex items-start justify-between gap-3 border-b bg-card px-3 py-2"
+                data-editor-compact-bar
+                aria-label="Save and publish"
+                role="group"
+              >
+                <EditorControls a={actions} compact />
+              </div>
+            )}
+            <PublishDialog
+              action={confirming}
+              firstPublish={firstPublish}
+              onOpenChange={(open) => !open && setConfirming(null)}
+              onConfirm={(action) => {
+                setConfirming(null)
+                void runPublish(action)
+              }}
+            />
             <div className="min-h-0 flex-1" data-puck-shell>
               <Puck
                 config={config}
@@ -593,7 +754,9 @@ export default function PageEditorPage() {
       siteId={siteId}
       pagePath={pagePath}
       templateSlug={site.template_id || "business-generic"}
+      hasTemplate={!!site.template_id}
       templateVersion={site.template_version}
+      site={site}
       loaded={loaded}
       backTo={backTo}
       canPreview={!!site.slug}
