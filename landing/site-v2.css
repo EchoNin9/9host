@@ -187,7 +187,7 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
   border-bottom: 1px solid var(--line);
 }
 .nav { display: flex; align-items: center; gap: 24px; min-height: var(--header-h); }
-.brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700; font-size: 18px; letter-spacing: -0.02em; flex-shrink: 0; }
+.brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; font-weight: 700; font-size: 18px; letter-spacing: -0.02em; flex-shrink: 0; }
 .brand-mark {
   display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 9px;
   background: var(--accent); color: #ffffff; font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: -0.04em;
@@ -637,6 +637,7 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 /* ------------------------------------------------------------------ footer */
 .site-footer { border-top: 1px solid var(--line); background: var(--bg-soft); padding-top: 64px; }
 .footer-grid { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 40px; }
+.footer-brand .brand { margin-block: -6px; } /* 44 px hit area (JIN-183), same layout as the 32 px mark */
 .footer-brand p { margin-top: 16px; max-width: 320px; color: var(--muted); font-size: 15px; }
 .footer-col h2 { font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 14px; }
 .footer-col ul { display: grid; gap: 4px; }
@@ -666,3 +667,13 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 
 /* 404: the footer follows main directly */
 .site-footer > .footer-base:first-child { margin-top: 0; }
+
+/* ------------------------------------------------------------------ touch: 44 px tap targets
+   (JIN-183 D-landing). Coarse pointers only, so desktop stays pixel-identical. */
+@media (pointer: coarse) {
+  .nav-anchors a, .nav-signin, .tools-pill { min-height: 44px; }
+  .footer-col ul { gap: 2px; }
+  .footer-col a { display: flex; align-items: center; width: fit-content; min-width: 44px; min-height: 44px; padding-block: 0; }
+  .footer-base a { display: inline-flex; align-items: center; min-height: 44px; vertical-align: middle; }
+  .block-list summary { padding-block: 9px; }
+}
