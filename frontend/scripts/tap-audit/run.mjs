@@ -39,6 +39,14 @@ let aborted = null
 async function settle(page) {
   await page.waitForLoadState("networkidle", { timeout: 10000 }).catch(() => {})
   await page.evaluate(() => document.fonts && document.fonts.ready).catch(() => {})
+  // Every image loaded and decoded before any screenshot: lazy (and decoding=async) images were
+  // still loading in some full-page 1440 captures, so the pixel diff wasn't repeatable (JIN-240).
+  // Width/height attributes fix the boxes, so this doesn't change layout or the probes.
+  await page.evaluate(() => Promise.all([...document.images].map((i) => {
+    i.loading = "eager"
+    const done = i.complete ? Promise.resolve() : new Promise((r) => { i.addEventListener("load", r, { once: true }); i.addEventListener("error", r, { once: true }) })
+    return Promise.race([done.then(() => i.decode()).catch(() => {}), new Promise((r) => setTimeout(r, 10000))])
+  }))).catch(() => {})
   await page.waitForTimeout(1500)
 }
 
