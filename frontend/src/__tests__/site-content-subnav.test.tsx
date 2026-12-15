@@ -1,22 +1,21 @@
 /**
- * JIN-183 (D-app): the content editor's section sub-nav. Under 640 px it's a 3-column grid of the
- * same tab triggers (2 columns under 360) instead of a sideways scroller; from 768 it's vertical.
- * Whatever the layout, there are six role=tab triggers and picking one switches the panel.
- * The "Last published" line has no literal leading "·" (items are separated by gap only).
+ * JIN-192 (E1): the shared site sub-nav. Eight links (Pages · Posts · Events · Media · Style ·
+ * Template · Menu · Header & footer) built from the scope's basePath; the content editor's panel
+ * follows `?tab` (an unknown tab is Pages). A container query picks the one-line row or the
+ * "Site section: X" menu; both are rendered. The "Last published" line has no leading "·".
  */
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 
-const mobile = vi.hoisted(() => ({ value: true }))
+const scope = vi.hoisted(() => ({ basePath: "/acme", embedded: false }))
 
 vi.mock("@/hooks/use-tenant", () => ({ useTenant: () => ({ tenantSlug: "acme", tenantBasePath: "/acme" }) }))
-vi.mock("@/context/tenant-scope-context", async (orig) => ({
-  ...(await orig<typeof import("@/context/tenant-scope-context")>()),
-  useTenantScope: () => ({ api: {} }),
-}))
+vi.mock("@/context/tenant-scope-context", async (orig) => {
+  const actual = await orig<typeof import("@/context/tenant-scope-context")>()
+  return { ...actual, useTenantScope: () => ({ api: {}, tenantSlug: "acme", isSuperadminImpersonating: false, ...scope }) }
+})
 vi.mock("@/hooks/use-tenant-role", () => ({ useTenantRole: () => ({ canEdit: true }) }))
-vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => mobile.value }))
 vi.mock("@/hooks/use-sites", () => ({
   useSites: () => ({
     loading: false,
@@ -42,61 +41,136 @@ vi.mock("@/components/content-editors/events-editor", () => ({ EventsEditor: () 
 vi.mock("@/components/content-editors/media-editor", () => ({ MediaEditor: () => <p>media panel</p> }))
 
 const { SiteContentEditor } = await import("@/pages/site-content-editor")
+const { SiteSectionLayout } = await import("@/components/site-section-layout")
+const { SITE_SECTIONS, activeSection, parseContentTab } = await import("@/lib/site-sections")
 
-function renderEditor() {
+const LABELS = ["Pages", "Posts", "Events", "Media", "Style", "Template", "Menu", "Header & footer"]
+const HREFS = [
+  "/acme/sites/s1/edit",
+  "/acme/sites/s1/edit?tab=posts",
+  "/acme/sites/s1/edit?tab=events",
+  "/acme/sites/s1/edit?tab=media",
+  "/acme/sites/s1/style",
+  "/acme/sites/s1/template",
+  "/acme/sites/s1/menu",
+  "/acme/sites/s1/header-footer",
+]
+
+function renderEditor(url = "/acme/sites/s1/edit") {
   render(
-    <MemoryRouter initialEntries={["/acme/sites/s1/edit"]}>
+    <MemoryRouter initialEntries={[url]}>
       <Routes>
-        <Route path="/acme/sites/:siteId/edit" element={<SiteContentEditor />} />
+        <Route element={<SiteSectionLayout />}>
+          <Route path="/acme/sites/:siteId/edit" element={<SiteContentEditor />} />
+          <Route path="/acme/sites/:siteId/style" element={<p>style page</p>} />
+        </Route>
       </Routes>
     </MemoryRouter>,
   )
 }
 
+const nav = () => screen.getByRole("navigation", { name: "Site sections" })
+/** The one-line row: the list inside the nav (the menu variant is a button until opened). */
+const row = () => within(nav()).getByRole("list")
+
 afterEach(() => {
   cleanup()
-  mobile.value = true
+  scope.basePath = "/acme"
 })
 
-describe("content editor sub-nav", () => {
-  it("renders the six sections as role=tab triggers", () => {
-    renderEditor()
-    const list = screen.getByRole("tablist", { name: "Content sections" })
-    const tabs = within(list).getAllByRole("tab")
-    expect(tabs.map((t) => t.textContent)).toEqual(["Pages", "Posts", "Events", "Media", "Style", "Template"])
+describe("site sections", () => {
+  it("lists the eight sections in order", () => {
+    expect(SITE_SECTIONS.map((s) => s.label)).toEqual(LABELS)
+    expect(SITE_SECTIONS.map((s) => s.path("/acme", "s1"))).toEqual(HREFS)
   })
 
-  it("is a 3-column grid under 640 px (2 under 360) with 44 px cells and a filled active state", () => {
+  it("an unknown or missing ?tab is Pages", () => {
+    expect(parseContentTab("?tab=posts")).toBe("posts")
+    expect(parseContentTab("?tab=branding")).toBe("pages")
+    expect(parseContentTab("")).toBe("pages")
+    expect(activeSection("/acme/sites/s1/edit", "?tab=nope")?.id).toBe("pages")
+    expect(activeSection("/admin/tenants/acme/sites/s1/header-footer", "")?.id).toBe("header-footer")
+    expect(activeSection("/acme/sites", "")).toBeNull()
+    expect(activeSection("/acme/sites/s1/pages/about/edit", "")).toBeNull()
+  })
+})
+
+describe("site sub-nav", () => {
+  it("renders eight links in order with the right hrefs", () => {
     renderEditor()
-    const list = screen.getByRole("tablist", { name: "Content sections" })
-    expect(list.className).toContain("max-sm:grid")
-    expect(list.className).toContain("min-[360px]:max-sm:grid-cols-3")
-    expect(list.className).toContain("max-[359.98px]:grid-cols-2")
-    for (const t of within(list).getAllByRole("tab")) {
-      expect(t.className).toContain("max-sm:min-h-11")
-      expect(t.className).toContain("max-sm:data-[state=active]:bg-brand-muted!")
-      expect(t.className).toContain("max-sm:after:hidden")
+    const links = within(row()).getAllByRole("link")
+    expect(links.map((l) => l.textContent)).toEqual(LABELS)
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(HREFS)
+    expect(within(row()).getByRole("link", { name: "Pages" }).getAttribute("aria-current")).toBe("page")
+    expect(links.filter((l) => l.hasAttribute("aria-current"))).toHaveLength(1)
+  })
+
+  it("builds links from the scope's basePath (superadmin)", () => {
+    scope.basePath = "/admin/tenants/acme"
+    renderEditor()
+    expect(within(row()).getByRole("link", { name: "Menu" }).getAttribute("href")).toBe("/admin/tenants/acme/sites/s1/menu")
+  })
+
+  it("?tab=posts renders the posts panel and marks Posts current", () => {
+    renderEditor("/acme/sites/s1/edit?tab=posts")
+    expect(screen.getByText("posts panel")).toBeTruthy()
+    expect(screen.queryByText("pages panel")).toBeNull()
+    expect(within(row()).getByRole("link", { name: "Posts" }).getAttribute("aria-current")).toBe("page")
+    expect(within(row()).getByRole("link", { name: "Pages" }).hasAttribute("aria-current")).toBe(false)
+  })
+
+  it("an unknown tab shows Pages", () => {
+    renderEditor("/acme/sites/s1/edit?tab=branding")
+    expect(screen.getByText("pages panel")).toBeTruthy()
+    expect(within(row()).getByRole("link", { name: "Pages" }).getAttribute("aria-current")).toBe("page")
+  })
+
+  it("clicking a section switches the panel, and the nav stays", () => {
+    renderEditor()
+    fireEvent.click(within(row()).getByRole("link", { name: "Media" }))
+    expect(screen.getByText("media panel")).toBeTruthy()
+    fireEvent.click(within(row()).getByRole("link", { name: "Style" }))
+    expect(screen.getByText("style page")).toBeTruthy()
+    expect(within(row()).getByRole("link", { name: "Style" }).getAttribute("aria-current")).toBe("page")
+  })
+
+  it("is subordinate: text links with no icons, 44 px on coarse pointers", () => {
+    renderEditor()
+    for (const l of within(row()).getAllByRole("link")) {
+      expect(l.querySelector("svg")).toBeNull()
+      expect(l.className).toContain("pointer-coarse:min-h-11")
     }
   })
 
-  it("selecting a tab switches the panel", () => {
+  it("renders the row and the menu, and a container query shows one", () => {
     renderEditor()
-    // Radix tabs activate on mousedown (primary button), as a tap does.
-    const pick = (name: string) => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 })
-    expect(screen.getByText("pages panel")).toBeTruthy()
-    pick("Posts")
-    expect(screen.getByRole("tab", { name: "Posts" }).getAttribute("aria-selected")).toBe("true")
-    expect(screen.getByText("posts panel")).toBeTruthy()
-    expect(screen.queryByText("pages panel")).toBeNull()
-    pick("Media")
-    expect(screen.getByText("media panel")).toBeTruthy()
+    const wrapper = nav().parentElement!
+    expect(wrapper.className).toContain("@container")
+    expect(row().className).toMatch(/(^| )hidden( |$)/)
+    expect(row().className).toMatch(/@min-\[\d+(\.\d+)?rem\]:flex/)
+    expect(row().className).toContain("flex-nowrap")
+    const trigger = within(nav()).getByRole("button", { name: "Site section: Pages" })
+    expect(trigger.className).toContain("h-11")
+    expect(trigger.parentElement!.className).toMatch(/@min-\[\d+(\.\d+)?rem\]:hidden/)
   })
 
-  it("is vertical from 768 px (not mobile)", () => {
-    mobile.value = false
+  it("the menu lists the eight sections, the current one marked", async () => {
+    renderEditor("/acme/sites/s1/edit?tab=events")
+    const trigger = within(nav()).getByRole("button", { name: "Site section: Events" })
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" })
+    const menu = await screen.findByRole("menu")
+    const items = within(menu).getAllByRole("menuitem")
+    expect(items.map((i) => i.textContent)).toEqual(LABELS)
+    expect(items.map((i) => i.getAttribute("href"))).toEqual(HREFS)
+    expect(within(menu).getByRole("menuitem", { name: "Events" }).getAttribute("aria-current")).toBe("page")
+  })
+
+  it("the content editor has no tabs, eyebrow or hub cards, and keeps its h1", () => {
     renderEditor()
-    const list = screen.getByRole("tablist", { name: "Content sections" })
-    expect(list.getAttribute("aria-orientation")).toBe("vertical")
+    expect(screen.queryByRole("tablist")).toBeNull()
+    expect(screen.queryByText("Content editor")).toBeNull()
+    expect(screen.queryByText("Open site style")).toBeNull()
+    expect(screen.getByRole("heading", { level: 1, name: "Acme" })).toBeTruthy()
   })
 
   it("the Last published line has no leading separator dot", () => {

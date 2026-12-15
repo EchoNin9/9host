@@ -34,6 +34,7 @@ import { SiteStylePage } from "@/pages/site-style"
 import { SiteTemplateGallery } from "@/pages/site-template-gallery"
 import { SiteMenuPage } from "@/pages/site-menu"
 import { SiteHeaderFooterPage } from "@/pages/site-header-footer"
+import { SiteSectionLayout } from "@/components/site-section-layout"
 import {
   fetchAdminTenant,
   deleteAdminTenant,
@@ -201,7 +202,7 @@ function AdministerTenantPage() {
         <TenantTierProvider>
           {siteId ? (
             SITE_PAGES[sitePage] ? (
-              SITE_PAGES[sitePage]()
+              <SiteSectionLayout>{SITE_PAGES[sitePage]()}</SiteSectionLayout>
             ) : (
               <Navigate to={`${basePath}/sites/${siteId}/edit`} replace />
             )
