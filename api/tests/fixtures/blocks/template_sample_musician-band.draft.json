@@ -28,22 +28,22 @@
    {
     "title": "Glasgow",
     "event_date": "2027-03-12",
-    "venue": "St Luke’s"
+    "venue": "St Elsbeth’s"
    },
    {
     "title": "Manchester",
     "event_date": "2027-03-14",
-    "venue": "Band on the Wall"
+    "venue": "The Bobbin Hall"
    },
    {
     "title": "Bristol",
     "event_date": "2027-03-18",
-    "venue": "The Fleece"
+    "venue": "The Tallow Rooms"
    },
    {
     "title": "London",
     "event_date": "2027-03-20",
-    "venue": "Union Chapel"
+    "venue": "Larkhill Chapel"
    }
   ]
  },
@@ -60,7 +60,7 @@
     "props": {
      "id": "hero",
      "heading": "Low Tide is out now",
-     "subheading": "Ten new songs, recorded live in a Glasgow church. On tour across the UK this March.",
+     "subheading": "Ten new songs, recorded live in a Glasgow church. Touring the UK with a full band.",
      "align": "center",
      "cta": {
       "label": "Get tickets",
@@ -103,7 +103,7 @@
        "text": "The one with the brass section."
       },
       {
-       "title": "Live at St Luke’s (2022)",
+       "title": "Live at St Elsbeth’s (2022)",
        "text": "Recorded in one take on a snowy night."
       }
      ]
