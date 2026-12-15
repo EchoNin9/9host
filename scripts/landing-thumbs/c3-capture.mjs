@@ -175,6 +175,8 @@ async function openDialog(page, narrow) {
     description: await p2.locator("[role=dialog] p").first().textContent() }
   await p2.close()
 }
+// Phone crop of the dialog: superseded in step 2 (JIN-230) by c3-section-crop.mjs, which scrolls to card 4
+// ("Headline over a photo") instead of card 1 and overwrites raw-section-patterns-crop.png with --pick 4.
 {
   const dsf = 4
   const page = await open(PATTERNS, 390, 844, dsf)
