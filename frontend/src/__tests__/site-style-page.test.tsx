@@ -11,6 +11,7 @@ import type { Site, Template } from "@/lib/api"
 import type { TenantApi } from "@/lib/api-client"
 import { TenantScopeContext } from "@/context/tenant-scope-context"
 import { TEMPLATE_DEFAULT_COLORS } from "@/editor/site-style"
+import { styleCssHref } from "@/editor/style-form"
 
 const api = vi.hoisted(() => ({
   fetchSite: vi.fn(),
@@ -130,5 +131,21 @@ describe("SiteStylePage in the site sub-nav (JIN-192)", () => {
     const again = await screen.findByRole("alertdialog", { name: "Leave without saving?" })
     fireEvent.click(within(again).getByRole("button", { name: "Leave without saving" }))
     expect(await screen.findByText("menu page")).toBeTruthy()
+  })
+})
+
+describe("SiteStylePage preview (JIN-194)", () => {
+  it("a fork with a pinned version links the template's versioned css (not base_renderer), at tablet width", async () => {
+    const fork = site({ template_id: "acme-fork", base_renderer: "musician-band", template_version: 3 })
+    api.fetchSite.mockResolvedValue(fork)
+    renderPage()
+    const frame = await screen.findByTitle("Preview of your site with this style")
+    const doc = new DOMParser().parseFromString(frame.getAttribute("srcdoc")!, "text/html")
+    const href = doc.querySelector('link[rel="stylesheet"]')!.getAttribute("href")
+    expect(href).toBe(styleCssHref(fork))
+    expect(href).toMatch(/\/api\/templates\/acme-fork\/css\?version=3$/)
+    expect(href).not.toContain("musician-band")
+    const group = screen.getByRole("radiogroup", { name: "Preview width" })
+    expect((within(group).getByRole("radio", { name: "Tablet" }) as HTMLInputElement).checked).toBe(true)
   })
 })

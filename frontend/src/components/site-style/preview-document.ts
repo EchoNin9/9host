@@ -7,6 +7,17 @@ const esc = (s: string) =>
 
 export const PREVIEW_STYLE_ID = "site-style-preview"
 
+const LINKS = ["About", "Services", "Blog", "Contact"].map((l) => `<li><a href="#">${l}</a></li>`).join("")
+/** api/templates/social_icons.py MENU_ICON (constant; pinned in the security corpus). */
+export const MENU_ICON =
+  '<svg aria-hidden="true" focusable="false" fill="currentColor" viewBox="0 0 24 24" width="24" height="24"><path d="M3 5h18v2H3zm0 6h18v2H3zm0 6h18v2H3z"/></svg>'
+/**
+ * The no-JS mobile menu, as api/templates/chrome.py _mobile_menu renders it (JIN-194). The chrome
+ * module hides nav.site-nav at 768 px and below and shows this instead, so the tablet and phone
+ * frames show the real Menu button. Left closed; static text only.
+ */
+const MOBILE_MENU = `<details class="site-menu"><summary class="site-menu__toggle">${MENU_ICON}<span>Menu</span></summary><nav class="site-menu__nav" aria-label="Main"><ul>${LINKS}</ul></nav></details>`
+
 /** The sample page. `css` is placed after the template stylesheet, as in the published head. */
 export function previewDocument({ cssHref, siteName, logoUrl, css }: { cssHref: string; siteName: string; logoUrl: string | null; css: string }): string {
   const name = esc(siteName || "Your site")
@@ -16,7 +27,7 @@ export function previewDocument({ cssHref, siteName, logoUrl, css }: { cssHref: 
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="${esc(cssHref)}"><style id="${PREVIEW_STYLE_ID}">${css.replace(/<\//g, "<\\/")}</style></head>
 <body><div class="site-wrapper"><header class="site-header">${logo}<h1 class="site-title">${name}</h1>
-<nav class="site-nav"><ul><li><a href="#">About</a></li><li><a href="#">Services</a></li><li><a href="#">Blog</a></li><li><a href="#">Contact</a></li></ul></nav></header>
+<nav class="site-nav"><ul>${LINKS}</ul></nav>${MOBILE_MENU}</header>
 <main class="main-content">
 <section class="b-hero b-hero--center"><h2 class="b-hero__heading">Repairs and renovations in Springfield</h2>
 <p class="b-hero__subheading">This is sample text. Pick a colour or a font and this page changes to match.</p>

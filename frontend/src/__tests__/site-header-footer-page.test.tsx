@@ -4,7 +4,7 @@
  * are read from Python's inherited render; bad social URLs are caught before submit.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { createMemoryRouter, RouterProvider } from "react-router-dom"
 import type { Site } from "@/lib/api"
 import type { TenantApi } from "@/lib/api-client"
@@ -219,5 +219,18 @@ describe("site with overrides", () => {
     fireEvent.change(screen.getByLabelText("Footer text"), { target: { value: "Hello" } })
     save()
     expect(await screen.findByText("Could not save: unknown field (footer.bogus)")).toBeTruthy()
+  })
+})
+
+describe("preview width (JIN-194)", () => {
+  it("stays on desktop: the four header layouts only differ above 768 px", async () => {
+    api.fetchSite.mockResolvedValue(site())
+    renderPage()
+    await waitFor(() => expect(radio("Centred").checked).toBe(true))
+    const group = screen.getByRole("radiogroup", { name: "Preview width" })
+    expect((within(group).getByRole("radio", { name: "Desktop" }) as HTMLInputElement).checked).toBe(true)
+    // The full page: hero filler and footer, not the Menu page's header crop.
+    const doc = new DOMParser().parseFromString(screen.getByTitle("Preview of your site's header and footer").getAttribute("srcdoc")!, "text/html")
+    expect(doc.querySelector(".b-hero")).not.toBeNull()
   })
 })
