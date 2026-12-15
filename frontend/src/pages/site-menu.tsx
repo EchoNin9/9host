@@ -34,6 +34,7 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch"
 import { EmptyState, LoadingState, Notice } from "@/components/page"
 import { TenantPage, TenantPageHeader } from "@/components/tenant-page"
+import { useSiteCrumb } from "@/context/site-crumb-context"
 import { useTenantScope } from "@/context/tenant-scope-context"
 import { useTenantRole } from "@/hooks/use-tenant-role"
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard"
@@ -605,8 +606,6 @@ export function SiteMenuPanel({
     <TenantPage className="max-w-[100rem]">
       {guard}
       <TenantPageHeader
-        back={{ to: backTo, label: site.name }}
-        eyebrow={site.name}
         title="Menu"
         description="Choose what your site menu shows and in which order. Group items into dropdowns, rename them, or hide pages you don't want listed."
         actions={
@@ -848,6 +847,7 @@ export function SiteMenuPage() {
   const { canEdit } = useTenantRole()
   const { data, setSite, loadError, retry } = useSiteSettings(siteId)
   const { cssHref, css } = useSiteCss(data)
+  useSiteCrumb(loadError ? null : data === undefined ? undefined : (data?.site ?? null))
 
   const onSave = useCallback(
     async (body: { nav: object | null }): Promise<SaveResult> => {

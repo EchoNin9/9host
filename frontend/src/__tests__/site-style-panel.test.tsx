@@ -26,7 +26,6 @@ function setup(site: { style?: unknown; branding?: Record<string, unknown> }, ca
             canEdit={canEdit}
             onSave={onSave}
             onUploadLogo={async () => null}
-            backTo="/acme/sites/s1/edit"
           />
         ),
       },

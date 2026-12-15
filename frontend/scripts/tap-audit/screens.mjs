@@ -40,11 +40,16 @@ async function seoSheet(page) {
   await page.waitForTimeout(500)
 }
 
-const tab = (name) => async (page) => {
-  const t = page.getByRole("tab", { name: new RegExp(`^${name}$`, "i") })
-  await t.click({ timeout: 6000 })
-  await page.waitForTimeout(800)
-  if ((await t.getAttribute("aria-selected")) !== "true") throw new Error(`${name} tab not selected`)
+// The site sub-nav (JIN-192): under its container-query threshold it's a "Site section: X" menu
+// trigger; above it, a one-line row (the menu state is n/a there).
+async function sectionMenu(page) {
+  await visible(page.locator('nav[aria-label="Site sections"]'), "site sub-nav")
+  // A display:none trigger isn't in the accessibility tree, so check the row first.
+  if (await page.locator('nav[aria-label="Site sections"] ul').isVisible()) throw new Error("n/a: the site sub-nav is a one-line row at this width")
+  const trigger = page.getByRole("button", { name: /^Site section:/ })
+  await trigger.first().click({ timeout: 6000 })
+  await visible(page.getByRole("menu"), "site section menu")
+  await page.waitForTimeout(300)
 }
 
 async function puckMenuBar(page) {
@@ -113,6 +118,8 @@ export const APP_SCREENS = [
   { name: "admin-tenants", path: "/admin/tenants", superadmin: true },
   { name: "admin-tenant", path: "/admin/tenants/northwind", superadmin: true },
   { name: "admin-tenant-site", path: `/admin/tenants/northwind/sites/${SITE}/edit`, superadmin: true },
+  { name: "admin-tenant-site-style", path: `/admin/tenants/northwind/sites/${SITE}/style`, superadmin: true },
+  { name: "admin-tenant-site-menu", path: `/admin/tenants/northwind/sites/${SITE}/menu`, superadmin: true },
   { name: "admin-users", path: "/admin/users", superadmin: true },
   { name: "admin-templates", path: "/admin/templates", superadmin: true },
   { name: "admin-template-editor", path: "/admin/templates/business-generic/edit", superadmin: true },
@@ -121,12 +128,15 @@ export const APP_SCREENS = [
   { name: "site-edit--more-actions", path: EDIT, action: moreActions },
   { name: "site-edit--confirm-dialog", path: EDIT, action: confirmDialog },
   { name: "site-edit--seo-sheet", path: EDIT, action: seoSheet },
-  { name: "site-edit--tab-pages", path: EDIT, action: tab("Pages") },
-  { name: "site-edit--tab-posts", path: EDIT, action: tab("Posts") },
-  { name: "site-edit--tab-events", path: EDIT, action: tab("Events") },
-  { name: "site-edit--tab-media", path: EDIT, action: tab("Media") },
-  { name: "site-edit--tab-style", path: EDIT, action: tab("Style") },
-  { name: "site-edit--tab-template", path: EDIT, action: tab("Template") },
+  // JIN-192: the content sections are URLs now (`edit?tab=`), not Radix tabs. Same names as D;
+  // style/template aren't content tabs any more, so they show the Pages fallback (an unknown tab).
+  { name: "site-edit--tab-pages", path: `${EDIT}?tab=pages` },
+  { name: "site-edit--tab-posts", path: `${EDIT}?tab=posts` },
+  { name: "site-edit--tab-events", path: `${EDIT}?tab=events` },
+  { name: "site-edit--tab-media", path: `${EDIT}?tab=media` },
+  { name: "site-edit--tab-style", path: `${EDIT}?tab=style` },
+  { name: "site-edit--tab-template", path: `${EDIT}?tab=template` },
+  { name: "site-edit--section-menu", path: EDIT, action: sectionMenu },
   // Puck 0.24's open menu bar (CSS-module class) overlays its viewport controls while open.
   { name: "page-editor--menu-bar", path: `${T}/sites/${SITE}/pages/about/edit`, action: puckMenuBar, overlay: '[class*="_MenuBar--menuOpen_"]' },
 ]
