@@ -1,0 +1,99 @@
+{
+ "mode": "live",
+ "context": {
+  "tenant_slug": "sample",
+  "site_id": "sample",
+  "media_base": "/media/",
+  "media": [],
+  "pages": [
+   {
+    "path": "experience",
+    "title": "Experience"
+   },
+   {
+    "path": "skills",
+    "title": "Skills"
+   },
+   {
+    "path": "contact",
+    "title": "Contact"
+   }
+  ],
+  "posts": [],
+  "events": []
+ },
+ "doc": {
+  "schema": 1,
+  "root": {
+   "props": {
+    "title": "template_sample_personal-resume"
+   }
+  },
+  "content": [
+   {
+    "type": "Hero",
+    "props": {
+     "id": "hero",
+     "heading": "Product designer in health tech",
+     "subheading": "Ten years making NHS services simpler to use, from research to release.",
+     "align": "center",
+     "cta": {
+      "label": "Download CV",
+      "link": {
+       "kind": "external",
+       "url": "https://example.com/cv.pdf"
+      }
+     }
+    }
+   },
+   {
+    "type": "CardGrid",
+    "props": {
+     "id": "roles",
+     "heading": "Experience",
+     "columns": 2,
+     "cards": [
+      {
+       "title": "Lead product designer, Patchwork Health",
+       "text": "2021 to now. Redesigned shift booking for 40,000 clinicians."
+      },
+      {
+       "title": "Senior designer, NHS Digital",
+       "text": "2018 to 2021. Led design for the repeat prescriptions service."
+      },
+      {
+       "title": "Designer, Futuregov",
+       "text": "2015 to 2018. Worked with councils on social care and housing services."
+      },
+      {
+       "title": "Junior designer, Studio North",
+       "text": "2013 to 2015. Websites and print for arts organisations in Manchester."
+      }
+     ]
+    }
+   },
+   {
+    "type": "RichText",
+    "props": {
+     "id": "skills",
+     "html": "<h2>Skills</h2><ul><li>User research and usability testing</li><li>Interaction design and prototyping in Figma</li><li>Design systems and accessibility (WCAG 2.2)</li></ul>"
+    }
+   },
+   {
+    "type": "CallToAction",
+    "props": {
+     "id": "cta",
+     "heading": "Hiring a designer?",
+     "text": "I am open to lead roles from March.",
+     "button": {
+      "label": "Get in touch",
+      "link": {
+       "kind": "page",
+       "path": "contact"
+      }
+     }
+    }
+   }
+  ]
+ }
+}

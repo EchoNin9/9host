@@ -60,6 +60,17 @@ def test_goldens_cover_every_block_in_both_modes():
         assert (FIXTURES / f"{stem}.live.json").exists() and (FIXTURES / f"{stem}.draft.json").exists()
 
 
+def test_every_template_renderer_has_a_sample_pair():
+    """JIN-189 C1: the template pickers show template_sample_{renderer}.live.html per renderer
+    (copied to frontend/src/components/template-samples/); a new renderer needs its own sample."""
+    stems = {p.name.rsplit(".", 2)[0] for p in GOLDENS if p.name.startswith("template_sample_")}
+    assert stems == {f"template_sample_{key}" for key in TEMPLATE_RENDERERS}
+    for key in TEMPLATE_RENDERERS:
+        for mode in ("live", "draft"):
+            fixture = json.loads((FIXTURES / f"template_sample_{key}.{mode}.json").read_text())
+            assert fixture["mode"] == mode
+
+
 # Fixtures of docs the save path rejects but render_doc must still handle (lenient render).
 RENDER_ONLY = ("unknown_block_skipped", "section_invalid_unwrapped", "section_nested_width_coerced")
 

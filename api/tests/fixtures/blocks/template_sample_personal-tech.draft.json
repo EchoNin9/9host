@@ -1,0 +1,129 @@
+{
+ "mode": "draft",
+ "context": {
+  "tenant_slug": "sample",
+  "site_id": "sample",
+  "media_base": "/media/",
+  "media": [],
+  "pages": [
+   {
+    "path": "projects",
+    "title": "Projects"
+   },
+   {
+    "path": "writing",
+    "title": "Writing"
+   },
+   {
+    "path": "about",
+    "title": "About"
+   },
+   {
+    "path": "contact",
+    "title": "Contact"
+   }
+  ],
+  "posts": [],
+  "events": []
+ },
+ "doc": {
+  "schema": 1,
+  "root": {
+   "props": {
+    "title": "template_sample_personal-tech"
+   }
+  },
+  "content": [
+   {
+    "type": "Hero",
+    "props": {
+     "id": "hero",
+     "heading": "I build fast, accessible web apps",
+     "subheading": "Front-end engineer in Leeds. TypeScript, React and careful testing.",
+     "align": "left",
+     "cta": {
+      "label": "See my projects",
+      "link": {
+       "kind": "page",
+       "path": "projects"
+      }
+     },
+     "cta2": {
+      "label": "Get in touch",
+      "link": {
+       "kind": "page",
+       "path": "contact"
+      }
+     }
+    }
+   },
+   {
+    "type": "CardGrid",
+    "props": {
+     "id": "projects",
+     "heading": "Selected projects",
+     "columns": 3,
+     "cards": [
+      {
+       "title": "Climbing wall bookings",
+       "text": "React, TypeScript, Postgres. Cut check-in queues from ten minutes to under one.",
+       "link": {
+        "kind": "page",
+        "path": "projects"
+       },
+       "link_label": "Read the case study"
+      },
+      {
+       "title": "Open data map of bus delays",
+       "text": "SvelteKit, MapLibre. Used by the council to plan three new bus lanes.",
+       "link": {
+        "kind": "page",
+        "path": "projects"
+       },
+       "link_label": "Read the case study"
+      },
+      {
+       "title": "Screen reader test kit",
+       "text": "Node, Playwright. An open-source tool with 2,000 weekly downloads.",
+       "link": {
+        "kind": "external",
+        "url": "https://github.com/"
+       },
+       "link_label": "View on GitHub"
+      }
+     ]
+    }
+   },
+   {
+    "type": "RichText",
+    "props": {
+     "id": "bio",
+     "html": "<h2>About me</h2><p>I have spent eight years building products for charities, councils and start-ups. I care about pages that load quickly on a cheap phone and work with a keyboard.</p>"
+    }
+   },
+   {
+    "type": "ButtonGroup",
+    "props": {
+     "id": "links",
+     "buttons": [
+      {
+       "label": "GitHub",
+       "link": {
+        "kind": "external",
+        "url": "https://github.com/"
+       }
+      },
+      {
+       "label": "Email me",
+       "link": {
+        "kind": "external",
+        "url": "mailto:hello@example.com"
+       },
+       "style": "outline"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}
