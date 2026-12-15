@@ -143,7 +143,7 @@ function Stepper({ step, maxReached, locked, onGo }: { step: number; maxReached:
                 <button
                   type="button"
                   onClick={() => onGo(i)}
-                  className="flex min-w-0 items-center gap-2 rounded-md text-sm text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="flex min-w-0 items-center gap-2 rounded-md text-sm text-foreground hover:underline pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   {dot}
                   <span className="truncate">{label}</span>
@@ -548,7 +548,7 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
             logoUrl={null}
             className={
               // Pinned while picking on every width, so each click shows its result (as T-46's panel).
-              "order-first h-[14rem] max-lg:sticky max-lg:top-0 max-lg:z-20 sm:h-[24rem] lg:sticky lg:top-6 lg:order-none lg:h-[calc(100dvh-10rem)] lg:min-h-[30rem]"
+              "order-first h-[14rem] max-lg:[@media(min-height:701px)]:sticky max-lg:top-14 max-lg:[@media(min-height:701px)]:z-20 sm:h-[24rem] lg:sticky lg:top-20 lg:order-none lg:h-[calc(100dvh-10rem)] lg:min-h-[30rem]"
             }
           />
         </div>
@@ -565,7 +565,7 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
         describedBy={`${uid}-layout-${l.id}`}
         onChange={onChange}
         footer={
-          <Button variant="link" size="sm" className="mt-1 h-auto px-0" onClick={(e) => {
+          <Button variant="link" size="sm" className="mt-1 h-auto px-0 pointer-coarse:mt-0 pointer-coarse:min-h-11" onClick={(e) => {
               previewButton.current = e.currentTarget
               setPreviewing(l)
             }}

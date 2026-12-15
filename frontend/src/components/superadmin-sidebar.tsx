@@ -48,7 +48,7 @@ function SuperadminSidebar() {
           <SidebarMenuItem>
             <Link
               to="/admin"
-              className="flex items-center gap-2 rounded-md p-2 group-data-[collapsible=icon]:p-0"
+              className="flex items-center gap-2 rounded-md p-2 group-data-[collapsible=icon]:p-0 pointer-coarse:min-h-11"
             >
               <BrandMark />
               <span className="grid min-w-0 flex-1 leading-tight group-data-[collapsible=icon]:hidden">

@@ -183,7 +183,7 @@ export function ColorField({
   return (
     <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1">
       <label
-        className="relative size-10 cursor-pointer overflow-hidden rounded-md border border-input shadow-xs focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-foreground"
+        className="relative size-10 cursor-pointer overflow-hidden rounded-md pointer-coarse:size-11 border border-input shadow-xs focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-foreground"
         style={{ background: value ?? fallback }}
       >
         <input
@@ -430,7 +430,7 @@ export function EnumPicker<T extends string>({
   return (
     <Group label={label} hint={hint}>
       {(labelId) => (
-        <div role="radiogroup" aria-labelledby={labelId} className={cn("grid gap-2", cols)}>
+        <div role="radiogroup" aria-labelledby={labelId} className={cn("grid gap-2 pointer-coarse:gap-1", cols)}>
           {options.map((o) => (
             <Tile key={o.value} name={name} value={o.value} checked={value === o.value} label={o.label} onSelect={() => onChange(o.value)}>
               <span className="flex h-14 items-center justify-center bg-muted/40 px-1">{o.visual}</span>

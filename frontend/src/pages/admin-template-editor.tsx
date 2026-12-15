@@ -596,7 +596,7 @@ export default function AdminTemplateEditorPage() {
           <div className="flex flex-col gap-4 px-4 py-5 lg:px-6">
             <header className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <Link to="/admin/templates" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+                <Link to="/admin/templates" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground pointer-coarse:mb-0.5 pointer-coarse:min-h-11">
                   <ArrowLeft className="size-3.5" aria-hidden />
                   Templates
                 </Link>
@@ -607,7 +607,7 @@ export default function AdminTemplateEditorPage() {
                   {dirty && <Badge tone="info">Unsaved changes</Badge>}
                 </div>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => void runPreview()} disabled={previewing}>
                   <Eye className="size-4" />
                   {previewing ? "Building…" : "Preview with sample site"}
@@ -672,7 +672,7 @@ export default function AdminTemplateEditorPage() {
 
               {/* Center: presets */}
               <Card className="min-w-0 gap-0 overflow-hidden py-0">
-                <div className="flex flex-wrap items-center gap-1 border-b px-3 py-2" role="tablist" aria-label="Preset pages">
+                <div className="flex flex-wrap items-center gap-1 border-b px-3 py-2 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11" role="tablist" aria-label="Preset pages">
                   <PanelToggle side="left" open={leftOpen} onClick={() => panels.toggle("left")} />
                   {presetPaths.map((p) => (
                     <Button

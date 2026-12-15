@@ -41,7 +41,7 @@ export function PageHeader({ title, description, eyebrow, actions, back, meta, a
         {back && (
           <Link
             to={back.to}
-            className="mb-2 inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground hover:text-foreground sm:hidden"
+            className="mb-2 inline-flex items-center gap-1 rounded-sm text-sm pointer-coarse:min-h-11 text-muted-foreground hover:text-foreground sm:hidden"
           >
             <ArrowLeft className="size-3.5" aria-hidden />
             {back.label}

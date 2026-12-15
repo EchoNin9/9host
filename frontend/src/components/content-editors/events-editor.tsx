@@ -134,7 +134,7 @@ export function EventsEditor({ siteId }: { siteId: string }) {
                       {` · ${ev.status}`}
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 pointer-coarse:gap-2.5">
                     <Button
                       variant="ghost"
                       size="icon"

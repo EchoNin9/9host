@@ -427,7 +427,7 @@ export function PagesEditor({
                       aria-label={`Reorder ${name}`}
                       aria-describedby={helpId}
                       aria-pressed={grabbed?.path === page.path}
-                      className="flex size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing disabled:cursor-default disabled:opacity-40"
+                      className="flex size-8 shrink-0 cursor-grab touch-none pointer-coarse:size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing disabled:cursor-default disabled:opacity-40"
                     >
                       <GripVertical className="size-4" aria-hidden />
                     </button>
@@ -452,7 +452,7 @@ export function PagesEditor({
                       </p>
                     </div>
 
-                    <div className="ml-auto flex shrink-0 items-center gap-1">
+                    <div className="ml-auto flex shrink-0 items-center gap-1 pointer-coarse:gap-2.5">
                       {visual ? (
                         <Button asChild variant="outline" size="sm">
                           <Link to={visualHref(page.path)} aria-label={`Edit ${name}`}>
