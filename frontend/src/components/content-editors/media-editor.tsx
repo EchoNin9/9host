@@ -284,7 +284,8 @@ function MediaCard({
         )}
       </div>
       <div className="p-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm truncate flex-1">{media.caption || "(no caption)"}</p>
+        {/* min-w-32: on a narrow card the buttons wrap below the caption instead of squeezing it (JIN-192). */}
+        <p className="min-w-32 flex-1 truncate text-sm">{media.caption || "(no caption)"}</p>
         <div className="ml-auto flex min-w-0 flex-wrap justify-end gap-1 pointer-coarse:gap-2.5">
           {onReorderUp && (
             <Button variant="ghost" size="icon" onClick={onReorderUp} aria-label="Move up">

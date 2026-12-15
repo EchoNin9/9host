@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { EmptyState, LoadingState, Notice } from "@/components/page"
 import { TierBadge } from "@/components/status-badges"
 import { TenantPage, TenantPageHeader } from "@/components/tenant-page"
+import { useSiteCrumb } from "@/context/site-crumb-context"
 import { useTenantScope } from "@/context/tenant-scope-context"
 import { useTenantRole } from "@/hooks/use-tenant-role"
 import { useSites } from "@/hooks/use-sites"
@@ -50,6 +51,7 @@ export function SiteTemplateGallery() {
   const [error, setError] = useState<string | null>(null)
   const site = sites.find((s) => s.id === siteId)
   const doneTo = `${basePath}/sites/${siteId}/edit`
+  useSiteCrumb(loading ? undefined : (site ?? null))
 
   useEffect(() => {
     let cancelled = false
@@ -93,10 +95,10 @@ export function SiteTemplateGallery() {
     )
 
   return (
-    <TenantPage>
+    <TenantPage className="max-w-[100rem]">
       <TenantPageHeader
-        back={{ to: isNewSite ? `${basePath}/sites` : doneTo, label: isNewSite ? "Sites" : site.name }}
-        eyebrow={site.name}
+        // The new-site step keeps its back link to Sites; otherwise the crumb and sub-nav carry it (JIN-192).
+        back={isNewSite ? { to: `${basePath}/sites`, label: "Sites" } : undefined}
         title={isNewSite ? "Choose a template" : "Change template"}
         description="The template sets your site’s look: fonts, colours, header and footer. Your pages and posts are kept when you switch; publish again to apply it."
         actions={

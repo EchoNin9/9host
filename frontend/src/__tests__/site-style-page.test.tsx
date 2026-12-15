@@ -5,7 +5,7 @@
  * so only base_renderer gives the preview the right default colours.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { createMemoryRouter, RouterProvider } from "react-router-dom"
 import type { Site, Template } from "@/lib/api"
 import type { TenantApi } from "@/lib/api-client"
@@ -29,6 +29,7 @@ vi.mock("@/components/feature-gate", () => ({
 }))
 
 const { SiteStylePage } = await import("@/pages/site-style")
+const { SiteSectionLayout } = await import("@/components/site-section-layout")
 
 const site = (extra: Partial<Site>): Site => ({
   id: "s1",
@@ -45,7 +46,15 @@ const tpl = (slug: string, base_renderer: string) => ({ slug, base_renderer }) a
 
 function renderPage() {
   const router = createMemoryRouter(
-    [{ path: "/:tenantSlug/sites/:siteId/style", element: <SiteStylePage /> }],
+    [
+      {
+        element: <SiteSectionLayout />,
+        children: [
+          { path: "/:tenantSlug/sites/:siteId/style", element: <SiteStylePage /> },
+          { path: "/:tenantSlug/sites/:siteId/menu", element: <p>menu page</p> },
+        ],
+      },
+    ],
     { initialEntries: ["/acme/sites/s1/style"] },
   )
   render(
@@ -95,5 +104,31 @@ describe("SiteStylePage renderer", () => {
     renderPage()
     expect(await primaryPlaceholder()).toBe(TEMPLATE_DEFAULT_COLORS["business-generic"].primary)
     expect(api.fetchTemplates).not.toHaveBeenCalled()
+  })
+})
+
+describe("SiteStylePage in the site sub-nav (JIN-192)", () => {
+  it("a sub-nav click with unsaved changes opens the unsaved-changes guard", async () => {
+    api.fetchSite.mockResolvedValue(site({ template_id: "business-generic" }))
+    renderPage()
+    const primary = await screen.findByRole("textbox", { name: "Primary" })
+    fireEvent.change(primary, { target: { value: "#123456" } })
+    expect(await screen.findByText("Unsaved changes")).toBeTruthy()
+
+    const nav = screen.getByRole("navigation", { name: "Site sections" })
+    fireEvent.click(within(within(nav).getByRole("list")).getByRole("link", { name: "Menu" }))
+    const dialog = await screen.findByRole("alertdialog", { name: "Leave without saving?" })
+    expect(screen.queryByText("menu page")).toBeNull()
+
+    // Keep editing: stays on Style with the edit intact.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep editing" }))
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    expect((screen.getByRole("textbox", { name: "Primary" }) as HTMLInputElement).value).toBe("#123456")
+
+    // Leave: navigates.
+    fireEvent.click(within(within(nav).getByRole("list")).getByRole("link", { name: "Menu" }))
+    const again = await screen.findByRole("alertdialog", { name: "Leave without saving?" })
+    fireEvent.click(within(again).getByRole("button", { name: "Leave without saving" }))
+    expect(await screen.findByText("menu page")).toBeTruthy()
   })
 })

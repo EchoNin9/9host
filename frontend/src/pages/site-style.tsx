@@ -12,6 +12,7 @@ import { FileQuestion, ImageIcon, RotateCcw, Trash2, TriangleAlert, Upload } fro
 import { Button } from "@/components/ui/button"
 import { EmptyState, LoadingState, Notice } from "@/components/page"
 import { TenantPage, TenantPageHeader } from "@/components/tenant-page"
+import { useSiteCrumb } from "@/context/site-crumb-context"
 import { FeatureGate } from "@/components/feature-gate"
 import { ModuleLocked } from "@/components/module-locked"
 import { useTenantScope } from "@/context/tenant-scope-context"
@@ -128,7 +129,6 @@ export function SiteStylePanel({
   canEdit,
   onSave,
   onUploadLogo,
-  backTo,
 }: {
   site: StylePanelSite
   /** Python renderer behind the site's template (palette_css, default colours). */
@@ -137,7 +137,6 @@ export function SiteStylePanel({
   canEdit: boolean
   onSave: (body: StylePayload) => Promise<boolean>
   onUploadLogo: (file: File) => Promise<string | null>
-  backTo: string
 }) {
   const initial = useMemo(() => initialStyleForm(site), [site])
   const [baseline, setBaseline] = useState(initial)
@@ -214,8 +213,6 @@ export function SiteStylePanel({
     <TenantPage className="max-w-[100rem]">
       {guard}
       <TenantPageHeader
-        back={{ to: backTo, label: site.name }}
-        eyebrow={site.name}
         title="Site style"
         description="Colours, fonts and shapes for your whole site. Start from a palette and a font pairing, then make it yours."
         actions={
@@ -420,7 +417,8 @@ export function SiteStylePage() {
     [api, siteId],
   )
 
-  const backTo = `${basePath}/sites/${siteId}/edit`
+  // The breadcrumb's site name; the sub-nav and crumb replace the old eyebrow and back link (JIN-192).
+  useSiteCrumb(site === undefined || renderer === null ? undefined : site)
   if (site === undefined || renderer === null)
     return (
       <TenantPage>
@@ -451,7 +449,6 @@ export function SiteStylePage() {
         canEdit={canEdit}
         onSave={onSave}
         onUploadLogo={onUploadLogo}
-        backTo={backTo}
       />
     </FeatureGate>
   )

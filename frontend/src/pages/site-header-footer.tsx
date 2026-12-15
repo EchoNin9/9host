@@ -18,6 +18,7 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { EmptyState, LoadingState, Notice } from "@/components/page"
 import { TenantPage, TenantPageHeader } from "@/components/tenant-page"
+import { useSiteCrumb } from "@/context/site-crumb-context"
 import { useTenantScope } from "@/context/tenant-scope-context"
 import { useTenantRole } from "@/hooks/use-tenant-role"
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard"
@@ -533,9 +534,7 @@ export function HeaderFooterPanel({
     <TenantPage className="max-w-[100rem]">
       {guard}
       <TenantPageHeader
-        back={{ to: backTo, label: site.name }}
-        eyebrow={site.name}
-        title="Header and footer"
+        title="Header & footer"
         description="Pick how the top and bottom of every page look. Anything you don't change follows your template."
         actions={
           canEdit && (
@@ -791,6 +790,7 @@ export function SiteHeaderFooterPage() {
   const { canEdit } = useTenantRole()
   const { data, setSite, loadError, retry } = useSiteSettings(siteId)
   const { cssHref, css } = useSiteCss(data)
+  useSiteCrumb(loadError ? null : data === undefined ? undefined : (data?.site ?? null))
 
   const onSave = useCallback(
     async (body: { header?: object | null; footer?: object | null }): Promise<SaveResult> => {

@@ -51,6 +51,12 @@ export function BrandMark({ className }: { className?: string }) {
 export interface Crumb {
   label: ReactNode
   to?: string
+  /**
+   * Keep this crumb (and the separator after it) under 640 px, where only the last crumb is
+   * shown otherwise. Used for the site name (JIN-192): `☰ | Acme Bakery / Style`. Truncated to
+   * 10rem there.
+   */
+  keepOnMobile?: boolean
 }
 
 /** Sticky top bar inside the content inset: sidebar toggle + breadcrumb trail. */
@@ -63,20 +69,35 @@ export function ShellHeader({ crumbs }: { crumbs: Crumb[] }) {
         <ol className="flex min-w-0 items-center gap-1.5 text-sm">
           {crumbs.map((c, i) => {
             const last = i === crumbs.length - 1
+            const shownOnMobile = last || !!c.keepOnMobile
+            // A separator shows on mobile only between two crumbs that both show there.
+            const sepOnMobile = i > 0 && shownOnMobile && !!crumbs[i - 1].keepOnMobile
             return (
               <Fragment key={i}>
                 {i > 0 && (
-                  <li aria-hidden className="hidden text-muted-foreground/60 sm:block">
+                  <li aria-hidden className={cn("text-muted-foreground/60", sepOnMobile ? "block" : "hidden sm:block")}>
                     /
                   </li>
                 )}
-                <li className={cn("min-w-0 truncate", last ? "font-medium text-foreground" : "hidden text-muted-foreground sm:block")}>
+                <li
+                  className={cn(
+                    "min-w-0 truncate",
+                    last ? "font-medium text-foreground" : "text-muted-foreground",
+                    !shownOnMobile && "hidden sm:block",
+                    c.keepOnMobile && !last && "max-w-[10rem] shrink sm:max-w-[16rem]",
+                    // After a kept (site) crumb, the section label stays whole; the site name truncates.
+                    last && i > 0 && crumbs[i - 1].keepOnMobile && "shrink-0",
+                  )}
+                >
                   {c.to && !last ? (
                     <Link
                       to={c.to}
-                      className="rounded-sm hover:text-foreground pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-12 pointer-coarse:items-center pointer-coarse:justify-center"
+                      className={cn(
+                        "rounded-sm hover:text-foreground pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-12 pointer-coarse:items-center pointer-coarse:justify-center",
+                        c.keepOnMobile && "block max-w-full truncate pointer-coarse:justify-start",
+                      )}
                     >
-                      {c.label}
+                      {c.keepOnMobile ? <span className="truncate">{c.label}</span> : c.label}
                     </Link>
                   ) : (
                     <span aria-current={last ? "page" : undefined}>{c.label}</span>

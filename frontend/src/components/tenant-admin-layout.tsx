@@ -9,6 +9,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { useTenant } from "@/hooks/use-tenant"
 import { useTenantScope } from "@/context/tenant-scope-context"
 import { useImpersonation } from "@/hooks/use-impersonation"
+import { SiteCrumbProvider, useSiteTrail } from "@/context/site-crumb-context"
 
 const SECTION_LABELS: Record<string, string> = {
   sites: "Sites",
@@ -23,6 +24,7 @@ function useTenantCrumbs(): Crumb[] {
   const { tenantSlug, tenantBasePath } = useTenant()
   const { pathname } = useLocation()
   const base = tenantBasePath || `/${tenantSlug}`
+  const siteTrail = useSiteTrail(base)
   const rest = pathname.startsWith(base) ? pathname.slice(base.length) : pathname
   const parts = rest.split("/").filter(Boolean)
   const crumbs: Crumb[] = [{ label: <span className="font-mono">{tenantSlug}</span>, to: base }]
@@ -32,7 +34,8 @@ function useTenantCrumbs(): Crumb[] {
   }
   const section = SECTION_LABELS[parts[0]]
   if (section) crumbs.push({ label: section, to: `${base}/${parts[0]}` })
-  if (parts[0] === "sites" && parts[2] === "edit") crumbs.push({ label: "Content editor" })
+  // Site pages: … / Sites / <Site name> / <Section> (JIN-192).
+  if (parts[0] === "sites") crumbs.push(...siteTrail)
   return crumbs
 }
 
@@ -53,9 +56,11 @@ function TenantAdminLayout() {
       <SidebarProvider>
         <TenantAdminSidebar />
         <SidebarInset>
-          <TenantShellHeader />
-          <TenantImpersonationBanner />
-          <Outlet />
+          <SiteCrumbProvider>
+            <TenantShellHeader />
+            <TenantImpersonationBanner />
+            <Outlet />
+          </SiteCrumbProvider>
         </SidebarInset>
       </SidebarProvider>
     </TenantTierProvider>
