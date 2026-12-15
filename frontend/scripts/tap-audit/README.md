@@ -144,6 +144,25 @@ node pixel-diff.mjs --before <baseline-run> --after <new-run> --out <dir>
 node selftest.mjs
 ```
 
+## Readable previews (JIN-194)
+
+`readable-previews.mjs` uses the same mocked API to measure the Site style and Menu live previews at
+1440×900: the rendered size of body text and menu labels (font-size × the frame's fit scale), and
+whether each is visible and inside the pane. With `--checks` it also asserts the Menu page's header
+crop: tablet by default, menu open, last item in the pane, no scrollbar inside the frame, closing the
+menu shrinks the panel, a label edit keeps it open, phone and desktop widths, a capped (1440×380)
+pane that scrolls without jitter, and no `ResizeObserver loop` errors. POST `chrome-preview` is
+rendered by `api/templates/chrome.py` from the request, so label edits are real.
+
+```sh
+node scripts/tap-audit/readable-previews.mjs --base http://localhost:4173 --out ../jin194-deliverables/measure \
+  --label after --checks [--template musician-band] [--scrollbars] [--browser firefox|webkit]
+```
+
+`--scrollbars` shows classic scrollbars in Chromium. Exit 1 when a check fails. Writes one JSON per
+run and screenshots (Style, Menu, Menu closed/edited/phone/desktop, Header and footer, Menu at 1024
+and 390).
+
 ## Limits
 
 - Chromium emulation only; no real iOS Safari or Android.

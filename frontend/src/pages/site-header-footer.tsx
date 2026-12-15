@@ -704,6 +704,8 @@ export function HeaderFooterPanel({
           footerHtml={preview.data?.footer_html ?? ""}
           loading={preview.loading}
           error={clientErrors.length ? "Fix the highlighted settings to update the preview." : preview.error?.message}
+          // JIN-194: stays on desktop. At 768 and below the four header layouts collapse to two looks.
+          defaultDevice="desktop"
           className={cn(
             "order-first h-[18rem] sm:h-[26rem] lg:sticky lg:top-20 lg:order-none lg:h-[calc(100dvh-8rem)] lg:min-h-[32rem]",
             // Phones: stick below the 56 px app header (not over it); on short screens don't stick at all,

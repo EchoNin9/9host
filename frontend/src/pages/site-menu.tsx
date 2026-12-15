@@ -230,7 +230,9 @@ function MenuRow(p: RowProps) {
       {over === "after" && <span aria-hidden className="absolute right-0 -bottom-1 left-0 h-0.5 rounded bg-primary" />}
       <div
         className={cn(
-          "flex flex-wrap items-start gap-2 rounded-lg border bg-card p-2 transition-colors sm:flex-nowrap",
+          // lg+: the 30rem column (JIN-194). With touch-size (44 px) buttons the row can't fit on one line,
+          // so the buttons wrap below rather than squeezing the label; with a mouse it stays on one line.
+          "flex flex-wrap items-start gap-2 rounded-lg border bg-card p-2 transition-colors sm:flex-nowrap lg:flex-wrap",
           item.hidden && "bg-muted/50",
           broken && "border-warning/60",
           errorText.length > 0 && "border-destructive/60",
@@ -648,7 +650,7 @@ export function SiteMenuPanel({
       )}
       {!site.header && !site.footer && !site.nav && <LegacyChromeNotice />}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(24rem,36rem)_minmax(0,1fr)] lg:items-start">
+      <div className="grid gap-6 lg:grid-cols-[minmax(22rem,30rem)_minmax(0,1fr)] lg:items-start">
         <div className="min-w-0 space-y-7 rounded-xl border bg-card p-4 shadow-card sm:p-6">
           {!custom ? (
             <SettingsSection title="Automatic menu" description="Every page in order, then Blog, Events and Gallery when your site has them. New pages are added for you.">
@@ -779,8 +781,12 @@ export function SiteMenuPanel({
           footerHtml={preview.data?.footer_html ?? ""}
           loading={preview.loading}
           error={errors.length ? "Fix the highlighted items to update the preview." : preview.error?.message}
+          // JIN-194: tablet width and the header alone, so the menu reads at about 13 px at 1440. The panel
+          // is as tall as the header and open menu, up to these caps; beyond them the preview scrolls.
+          defaultDevice="tablet"
+          crop="header"
           className={cn(
-            "order-first h-[18rem] sm:h-[26rem] lg:sticky lg:top-20 lg:order-none lg:h-[calc(100dvh-8rem)] lg:min-h-[32rem]",
+            "order-first max-h-[18rem] sm:max-h-[26rem] lg:sticky lg:top-20 lg:order-none lg:max-h-[calc(100dvh-8rem)]",
             // Phones: stick below the 56 px app header (not over it); on short screens don't stick at all,
             // or the panel would cover the middle of the screen.
             "max-lg:[@media(min-height:701px)]:sticky max-lg:top-14 max-lg:[@media(min-height:701px)]:z-10",
