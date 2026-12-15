@@ -56,6 +56,20 @@ const checks = [
   ['"Don\'t have an account? Create one" is NOT exempt', !!small("Create one") && !exempt("Create one")],
   ["a pseudo at the end of a 200 px scroller is a NEW scroll extent vs baseline", d.new.some((n) => n.axis === "x" || n.axis === "y")],
 ]
+// Open-overlay state: a link partly under the open menu is "covered" (not small) only when every
+// miss lands on the overlay; a small link beside the menu whose misses land elsewhere stays small.
+await page.setContent(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><style>
+body{margin:0;padding:16px;font:14px/1.4 sans-serif} a{display:inline-flex;align-items:center}
+#menu{position:absolute;left:200px;top:40px;width:150px;padding:8px;background:#fff;border:1px solid #888}
+#menu a{display:block;min-height:44px}</style>
+<div style="margin-top:40px"><a id=part href="#p" style="width:80px;height:44px;margin-left:134px">Partly covered</a></div>
+<div style="margin-top:20px"><a id=tiny href="#t" style="height:24px">Tiny beside</a></div>
+<div id=menu><a href="#m1">Menu one</a><a href="#m2">Menu two</a></div><div style="height:900px"></div>`)
+const o = await page.evaluate(audit, { overlay: "#menu" })
+checks.push(
+  ["open overlay: a 44 px link partly under the overlay (all misses on it) is covered, not small", !o.small.some((s) => s.label.startsWith("Partly covered")) && o.covered.some((s) => s.label.startsWith("Partly covered"))],
+  ["open overlay: a 24 px link beside it whose misses land elsewhere is still small", o.small.some((s) => s.label.startsWith("Tiny beside"))],
+)
 let bad = 0
 for (const [name, ok] of checks) { console.log(`${ok ? "PASS" : "FAIL"}  ${name}`); if (!ok) bad++ }
 const i = process.argv.indexOf("--json")

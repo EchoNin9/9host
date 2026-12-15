@@ -121,9 +121,12 @@ export function audit(opts = {}) {
     const base = { el: sel(u.el), probe: u.probeEl === u.el ? undefined : sel(u.probeEl), label: label(u.el), box: box(r), disabled: !!u.el.disabled || u.el.getAttribute("aria-disabled") === "true" || undefined }
     if (rt) { exempt.push({ ...base, sentence: rt }); continue }
     const pts = { centre: [cx, cy], up: [cx, cy - HALF], down: [cx, cy + HALF], left: [cx - HALF, cy], right: [cx + HALF, cy] }
-    const misses = {}
-    for (const [k, [x, y]] of Object.entries(pts)) { const h = at(x, y); if (!inSet(h, u.hitSet)) misses[k] = h ? sel(h) : "(off-screen)" }
+    const misses = {}, missEls = []
+    for (const [k, [x, y]] of Object.entries(pts)) { const h = at(x, y); if (!inSet(h, u.hitSet)) { misses[k] = h ? sel(h) : "(off-screen)"; missEls.push(h) } }
     if (!Object.keys(misses).length) { passed++; continue }
+    // Partly under the open overlay, and every miss lands on the overlay: covered, by the same
+    // rule as the theft probe below (its size is measured in the state without the overlay).
+    if (ovl && !ovl.contains(u.probeEl) && missEls.every((h) => h && ovl.contains(h))) { u.covered = true; continue }
     const maxH = Math.min(400, r.width / 2 + 40), maxV = Math.min(400, r.height / 2 + 40)
     const centreHit = !("centre" in misses)
     const L = centreHit ? walk(u, cx, cy, -1, 0, maxH) : 0, R = centreHit ? walk(u, cx, cy, 1, 0, maxH) : 0
