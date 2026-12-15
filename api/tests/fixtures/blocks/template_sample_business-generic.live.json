@@ -1,0 +1,125 @@
+{
+ "mode": "live",
+ "context": {
+  "tenant_slug": "sample",
+  "site_id": "sample",
+  "media_base": "/media/",
+  "media": [],
+  "pages": [
+   {
+    "path": "menu",
+    "title": "Menu"
+   },
+   {
+    "path": "about",
+    "title": "About"
+   },
+   {
+    "path": "visit",
+    "title": "Visit"
+   },
+   {
+    "path": "contact",
+    "title": "Contact"
+   }
+  ],
+  "posts": [],
+  "events": []
+ },
+ "doc": {
+  "schema": 1,
+  "root": {
+   "props": {
+    "title": "template_sample_business-generic"
+   }
+  },
+  "content": [
+   {
+    "type": "Hero",
+    "props": {
+     "id": "hero",
+     "heading": "Fresh bread, baked before sunrise",
+     "subheading": "Sourdough, pastries and good coffee on Harbour Street. Open from 7am, six days a week.",
+     "align": "center",
+     "cta": {
+      "label": "See today’s bakes",
+      "link": {
+       "kind": "page",
+       "path": "menu"
+      }
+     },
+     "cta2": {
+      "label": "Order a cake",
+      "link": {
+       "kind": "page",
+       "path": "contact"
+      }
+     }
+    }
+   },
+   {
+    "type": "Features",
+    "props": {
+     "id": "benefits",
+     "heading": "Why the queue is worth it",
+     "columns": 3,
+     "items": [
+      {
+       "icon": "leaf",
+       "title": "Slow-proved dough",
+       "text": "Every loaf rests for 36 hours, so it tastes better and keeps for days."
+      },
+      {
+       "icon": "coffee",
+       "title": "Coffee roasted nearby",
+       "text": "Beans from a roaster two streets away, ground fresh for every cup."
+      },
+      {
+       "icon": "truck",
+       "title": "Free local delivery",
+       "text": "Orders over £20 reach you by 9am anywhere within three miles."
+      }
+     ]
+    }
+   },
+   {
+    "type": "Testimonials",
+    "props": {
+     "id": "reviews",
+     "heading": "What our regulars say",
+     "items": [
+      {
+       "quote": "The cinnamon buns sell out by ten, and now I know why.",
+       "name": "Hannah",
+       "role": "Comes in every Saturday"
+      },
+      {
+       "quote": "They made our wedding cake at a week’s notice. It was perfect.",
+       "name": "Tom and Asha"
+      },
+      {
+       "quote": "Best sourdough in town, and they remember my order.",
+       "name": "Graham",
+       "role": "Neighbour"
+      }
+     ]
+    }
+   },
+   {
+    "type": "CallToAction",
+    "props": {
+     "id": "cta",
+     "heading": "Planning a party?",
+     "text": "We bake celebration cakes and platters to order. Give us three days’ notice.",
+     "button": {
+      "label": "Ask about catering",
+      "link": {
+       "kind": "page",
+       "path": "contact"
+      }
+     }
+    }
+   }
+  ]
+ }
+}

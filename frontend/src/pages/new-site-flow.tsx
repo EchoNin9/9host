@@ -21,7 +21,7 @@ import { TierBadge } from "@/components/status-badges"
 import { TenantPage, TenantPageHeader } from "@/components/tenant-page"
 import { PairingPicker, PalettePicker } from "@/components/site-style/style-controls"
 import { StylePreview } from "@/components/site-style/style-preview"
-import { previewDocument } from "@/components/site-style/preview-document"
+import { TemplateSamplePreview } from "@/components/template-samples/template-sample-preview"
 import { useTenantScope } from "@/context/tenant-scope-context"
 import { buildEnv } from "@/editor/block-env"
 import { PatternPreview, type PreviewStyle } from "@/editor/pattern-preview"
@@ -163,20 +163,9 @@ function Stepper({ step, maxReached, locked, onGo }: { step: number; maxReached:
   )
 }
 
-function TemplateThumb({ cssHref, css, siteName }: { cssHref: string; css: string; siteName: string }) {
-  return (
-    <span className="relative block aspect-[4/3] overflow-hidden border-b bg-white">
-      <iframe
-        title=""
-        sandbox="allow-same-origin"
-        loading="lazy"
-        tabIndex={-1}
-        aria-hidden="true"
-        srcDoc={previewDocument({ cssHref, siteName, logoUrl: null, css })}
-        className="pointer-events-none absolute top-0 left-0 h-[250%] w-[250%] origin-top-left scale-[0.4] border-0"
-      />
-    </span>
-  )
+/** The template's own sample page (JIN-189 C1), as in the Change template gallery. */
+function TemplateThumb({ renderer, cssHref, css, siteName }: { renderer: string; cssHref: string; css: string; siteName: string }) {
+  return <TemplateSamplePreview className="border-b" renderer={renderer} cssHref={cssHref} css={css} siteName={siteName} />
 }
 
 function LayoutPreviewDialog({
@@ -504,6 +493,7 @@ export function NewSiteFlow({ onCancel }: { onCancel: () => void }) {
                 onChange={() => setTemplateId(t.slug)}
               >
                 <TemplateThumb
+                  renderer={t.base_renderer || t.slug}
                   cssHref={templateCssUrl(t.slug, t.published_version)}
                   css={previewCss(null, null, t.base_renderer || t.slug)}
                   siteName={name || "Your site"}
