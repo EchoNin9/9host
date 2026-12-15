@@ -72,7 +72,10 @@ export function ShellHeader({ crumbs }: { crumbs: Crumb[] }) {
                 )}
                 <li className={cn("min-w-0 truncate", last ? "font-medium text-foreground" : "hidden text-muted-foreground sm:block")}>
                   {c.to && !last ? (
-                    <Link to={c.to} className="rounded-sm hover:text-foreground">
+                    <Link
+                      to={c.to}
+                      className="rounded-sm hover:text-foreground pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-12 pointer-coarse:items-center pointer-coarse:justify-center"
+                    >
                       {c.label}
                     </Link>
                   ) : (

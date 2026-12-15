@@ -80,6 +80,8 @@ export default function TemplatePresetEditor({
   )
   return (
     <TokensCssContext.Provider value={tokensCss}>
+      {/* data-puck-shell scopes the touch-target overrides for Puck's chrome (index.css). */}
+      <div data-puck-shell className="contents">
       <Puck
         config={config}
         data={initial}
@@ -92,6 +94,7 @@ export default function TemplatePresetEditor({
         headerPath={path}
         height="100%"
       />
+      </div>
     </TokensCssContext.Provider>
   )
 }

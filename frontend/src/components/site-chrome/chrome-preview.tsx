@@ -84,7 +84,7 @@ export function ChromePreview({
 
   return (
     <section aria-label="Live preview" className={cn("flex min-h-0 flex-col overflow-hidden rounded-xl border bg-muted/40 shadow-card", className)}>
-      <div className="flex items-center justify-between gap-2 border-b bg-card px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-card px-3 py-2">
         <p className="flex items-center gap-2 text-sm font-medium text-foreground">
           Preview
           {loading && <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-label="Updating preview" />}
@@ -102,7 +102,7 @@ export function ChromePreview({
               />
               <span
                 aria-hidden="true"
-                className="flex size-7 items-center justify-center rounded text-muted-foreground peer-checked:bg-card peer-checked:text-foreground peer-checked:shadow-xs peer-focus-visible:outline-2 peer-focus-visible:outline-foreground"
+                className="flex size-7 items-center justify-center rounded text-muted-foreground pointer-coarse:size-11 peer-checked:bg-card peer-checked:text-foreground peer-checked:shadow-xs peer-focus-visible:outline-2 peer-focus-visible:outline-foreground"
               >
                 <d.icon className="size-4" />
               </span>

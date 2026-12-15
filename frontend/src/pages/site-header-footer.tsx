@@ -268,7 +268,7 @@ function LinksEditor({
                 </Button>
                 {l.link && l.link.kind !== "external" && (
                   // The link picker shows "new tab" only for web links; Python honours it on every kind.
-                  <label className="flex items-center gap-1.5 text-xs text-muted-foreground sm:col-span-3">
+                  <label className="flex items-center gap-1.5 text-xs text-muted-foreground sm:col-span-3 pointer-coarse:min-h-11">
                     <input
                       type="checkbox"
                       aria-label={`Open ${noun} ${i + 1} in a new tab`}
@@ -616,7 +616,7 @@ export function HeaderFooterPanel({
               <FieldError message={errors.get("header.show_title") && "Show the logo or the site name (or both)."} />
               <p className="text-xs text-muted-foreground">
                 Menu items are set on the{" "}
-                <Link className="underline underline-offset-2 hover:text-foreground" to={backTo.replace(/\/edit$/, "/menu")}>
+                <Link className="underline underline-offset-2 hover:text-foreground pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-12 pointer-coarse:items-center pointer-coarse:justify-center" to={backTo.replace(/\/edit$/, "/menu")}>
                   Menu
                 </Link>{" "}
                 page.
@@ -706,8 +706,10 @@ export function HeaderFooterPanel({
           loading={preview.loading}
           error={clientErrors.length ? "Fix the highlighted settings to update the preview." : preview.error?.message}
           className={cn(
-            "order-first h-[18rem] sm:h-[26rem] lg:sticky lg:top-6 lg:order-none lg:h-[calc(100dvh-8rem)] lg:min-h-[32rem]",
-            "max-lg:sticky max-lg:top-0 max-lg:z-10",
+            "order-first h-[18rem] sm:h-[26rem] lg:sticky lg:top-20 lg:order-none lg:h-[calc(100dvh-8rem)] lg:min-h-[32rem]",
+            // Phones: stick below the 56 px app header (not over it); on short screens don't stick at all,
+            // or the panel would cover the middle of the screen.
+            "max-lg:[@media(min-height:701px)]:sticky max-lg:top-14 max-lg:[@media(min-height:701px)]:z-10",
           )}
         />
       </div>

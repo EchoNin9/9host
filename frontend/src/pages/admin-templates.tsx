@@ -164,7 +164,7 @@ function AdminTemplatesPage() {
                 <TableRow key={t.slug}>
                   <TableCell>
                     <span className="flex items-center gap-2">
-                      <Link to={editPath(t.slug)} className="font-medium hover:underline">{t.name}</Link>
+                      <Link to={editPath(t.slug)} className="font-medium hover:underline pointer-coarse:mb-0.5 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center">{t.name}</Link>
                       {t.deprecated && <Badge tone="warning">Deprecated</Badge>}
                     </span>
                     <span className="block font-mono text-xs text-muted-foreground">{t.slug}</span>

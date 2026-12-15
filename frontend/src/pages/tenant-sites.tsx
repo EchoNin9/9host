@@ -332,7 +332,7 @@ function TenantSites() {
                         href={url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex max-w-full items-center gap-1 truncate font-mono text-xs text-muted-foreground hover:text-foreground"
+                        className="inline-flex max-w-full items-center gap-1 truncate font-mono text-xs text-muted-foreground hover:text-foreground pointer-coarse:min-h-11"
                       >
                         <span className="truncate">{url.replace("https://", "")}</span>
                         <ArrowUpRight className="size-3 shrink-0" aria-hidden />

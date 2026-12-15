@@ -354,8 +354,10 @@ export function SiteStylePanel({
           siteName={site.name}
           logoUrl={logo ? `/media/${logo}` : null}
           className={cn(
-            "order-first h-[16rem] sm:h-[28rem] lg:sticky lg:top-6 lg:order-none lg:h-[calc(100dvh-8rem)] lg:min-h-[32rem]",
-            "max-lg:sticky max-lg:top-0 max-lg:z-10",
+            "order-first h-[16rem] sm:h-[28rem] lg:sticky lg:top-20 lg:order-none lg:h-[calc(100dvh-8rem)] lg:min-h-[32rem]",
+            // Phones: stick below the 56 px app header (not over it); on short screens don't stick at all,
+            // or the panel would cover the middle of the screen.
+            "max-lg:[@media(min-height:701px)]:sticky max-lg:top-14 max-lg:[@media(min-height:701px)]:z-10",
           )}
         />
       </div>

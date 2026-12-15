@@ -183,7 +183,7 @@ function AdministerTenantPage() {
                 to={t.id === "settings" ? basePath : `${basePath}/${t.id}`}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "-mb-px flex items-center gap-2 rounded-t-sm border-b-2 px-3 py-2.5 text-sm font-medium transition-colors",
+                  "-mb-px flex items-center gap-2 rounded-t-sm border-b-2 px-3 py-2.5 pointer-coarse:min-h-11 text-sm font-medium transition-colors",
                   active
                     ? "border-primary text-foreground"
                     : "border-transparent text-muted-foreground hover:border-border hover:text-foreground"
@@ -320,7 +320,7 @@ function AdminSettingsTab({
             {ALL_MODULE_KEYS.map((key) => (
               <label
                 key={key}
-                className="flex cursor-pointer items-center justify-between gap-3 bg-card px-3 py-2.5 hover:bg-accent"
+                className="flex cursor-pointer items-center justify-between gap-3 bg-card px-3 py-2.5 hover:bg-accent pointer-coarse:py-3.5"
               >
                 <span className="text-sm capitalize">
                   {key.replace("_", " ")}

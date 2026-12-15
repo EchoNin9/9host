@@ -135,7 +135,7 @@ export function PostsEditor({ siteId }: { siteId: string }) {
                       {post.published_at && ` · ${new Date(post.published_at).toLocaleDateString()}`}
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 pointer-coarse:gap-2.5">
                     <Button
                       variant="ghost"
                       size="icon"

@@ -196,7 +196,7 @@ export function Login() {
                   autoFocus={cameFromReset}
                 />
               </FormField>
-              <div className="flex justify-end">
+              <div className="flex justify-end pointer-coarse:mt-1">
                 <Link to="/login/forgot" state={{ email: email.trim() }} className={`${authLinkClass} text-sm`}>
                   Forgot password?
                 </Link>

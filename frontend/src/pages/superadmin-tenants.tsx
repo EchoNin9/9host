@@ -221,7 +221,7 @@ function SuperadminTenantsPage() {
               {filtered.map((t) => (
                 <TableRow key={t.slug}>
                   <TableCell>
-                    <Link to={`/admin/tenants/${t.slug}`} className="group block min-w-0 rounded-sm">
+                    <Link to={`/admin/tenants/${t.slug}`} className="group block min-w-0 rounded-sm pointer-coarse:py-1">
                       <span className="block font-medium group-hover:underline">{t.name || t.slug}</span>
                       <span className="block font-mono text-xs text-muted-foreground">{t.slug}</span>
                     </Link>

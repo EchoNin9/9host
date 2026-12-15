@@ -238,4 +238,129 @@ body {
     text-transform: uppercase;
     color: var(--muted-foreground);
   }
+
+  /* Collapsed icon rail: the group label is pulled up (-mt-8) and made transparent; it must not
+     catch taps meant for the icon above it. */
+  [data-collapsible="icon"] [data-slot="sidebar-group-label"] {
+    pointer-events: none;
+  }
+
+  /*
+   * JIN-183: 44 px tap targets on touch screens.
+   * Everything here is gated on (pointer: coarse), so mouse/trackpad layouts don't change.
+   * Two techniques:
+   *   1. `.tap-target` (every buttonVariants button, plus a few plain controls): a transparent
+   *      ::before that grows the hit area to 44×44 around the visible box, which stays the same.
+   *   2. A real minimum size wherever that pseudo would be clipped (overflow containers) or would
+   *      add scroll extent: fields, tabs, sidebar items, menu items, swatches.
+   * Markup-level fixes use Tailwind's `pointer-coarse:` variant on the element itself.
+   * Note: `!important` inside a layer beats `!important` utilities (layer order reverses for
+   * important declarations), which is what the icon-rail rules rely on to undo `size-8!`.
+   */
+  @media (pointer: coarse) {
+    .tap-target,
+    [data-slot="switch"] {
+      position: relative;
+    }
+    .tap-target::before,
+    [data-slot="switch"]::before {
+      content: "";
+      position: absolute;
+      inset-block: min(0px, calc(50% - 22px));
+      inset-inline: min(0px, calc(50% - 22px));
+    }
+
+    /* Fields: a real 44 px height. */
+    :is(
+        input:not(
+            [type="checkbox"],
+            [type="radio"],
+            [type="color"],
+            [type="range"],
+            [type="file"],
+            [type="hidden"],
+            .sr-only
+          ),
+        select,
+        textarea
+      ) {
+      min-height: 44px;
+    }
+
+    /* Real sizes: tabs, menu items, sidebar items. */
+    [data-slot="tabs-trigger"],
+    [data-slot="dropdown-menu-item"],
+    [data-slot="dropdown-menu-checkbox-item"],
+    [data-slot="dropdown-menu-radio-item"],
+    [data-slot="dropdown-menu-sub-trigger"],
+    [data-slot="sidebar-menu-button"],
+    [data-slot="sidebar-menu-sub-button"],
+    [data-slot="collapsible-trigger"] {
+      min-height: 44px;
+    }
+    /* Stacked menu items: a 1 px gap so the next item doesn't share the boundary row. */
+    :is(
+        [data-slot="dropdown-menu-item"],
+        [data-slot="dropdown-menu-checkbox-item"],
+        [data-slot="dropdown-menu-radio-item"],
+        [data-slot="dropdown-menu-sub-trigger"]
+      ) {
+      margin-block: 1px;
+    }
+    /* A horizontal TabsList is h-9 (via a group variant); let it grow with its 44 px triggers. */
+    [data-slot="tabs"][data-orientation="horizontal"] > [data-slot="tabs-list"] {
+      height: auto !important;
+    }
+
+    /* Buttons inside clipping or scrolling containers get a real size: a pseudo there would be
+       clipped or would add scroll extent. */
+    :is(
+        [data-slot="table-container"],
+        [data-slot="tabs-list"],
+        [data-slot="sheet-content"],
+        [data-slot="sidebar-content"],
+        [data-slot="dropdown-menu-content"]
+      )
+      .tap-target {
+      min-height: 44px;
+      min-width: 44px;
+    }
+
+    /* Collapsed icon rail: 44 px icons in the same 48 px rail (2 px side padding instead of 8),
+       so the content column keeps its width. */
+    [data-collapsible="icon"]
+      :is([data-slot="sidebar-header"], [data-slot="sidebar-group"], [data-slot="sidebar-footer"]) {
+      padding-inline: 2px !important;
+    }
+    [data-collapsible="icon"] [data-sidebar="menu-button"] {
+      width: 44px !important;
+      height: 44px !important;
+      justify-content: center;
+    }
+    /* The drag rail is a mouse affordance (tabIndex -1); on touch the header toggle does the same. */
+    [data-slot="sidebar-rail"] {
+      display: none !important;
+    }
+  }
+}
+
+/*
+ * JIN-183: Puck 0.24.0 editor chrome on touch screens. Puck's CSS is unlayered (it would beat
+ * anything in @layer), so this block is unlayered too, scoped to [data-puck-shell] (page editor and
+ * template editor) and keyed to Puck's CSS-module class names. Those names are version-specific:
+ * src/__tests__/puck-version-pin.test.ts fails if @puckeditor/core moves off 0.24.0, so re-check
+ * these selectors on upgrade.
+ */
+@media (pointer: coarse) {
+  /* Header sidebar toggles, menu-bar toggle, undo/redo, viewport and zoom buttons. These sit
+     edge to edge in rows, so 46 rather than 44: neighbours then don't share a boundary pixel. */
+  [data-puck-shell] [class*="_IconButton_"] {
+    min-width: 46px;
+    min-height: 46px;
+  }
+  /* The viewport/zoom row is centred and clipped; at 44 px it no longer fits a phone-width canvas,
+     so let it wrap instead of overflowing off both edges. */
+  [data-puck-shell] [class*="_ViewportControls-actionsInner_"] {
+    flex-wrap: wrap;
+  }
 }

@@ -82,7 +82,8 @@ function SuperadminDashboard() {
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
+      {/* minmax(0,1fr): truncated link text must not widen the single phone column past the screen. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[1fr_1.2fr]">
         <Card>
           <CardHeader>
             <CardTitle>Tenants by tier</CardTitle>
@@ -123,7 +124,7 @@ function SuperadminDashboard() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium">{l.title}</span>
-                    <span className="block truncate text-sm text-muted-foreground">{l.body}</span>
+                    <span className="block text-sm text-muted-foreground sm:truncate">{l.body}</span>
                   </span>
                   <ArrowRight
                     className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5"
