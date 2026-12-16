@@ -253,6 +253,20 @@ def _get_table(table):
     return boto3.resource("dynamodb").Table(os.environ.get("DYNAMODB_TABLE", ""))
 
 
+DELETED_USER_PK = "TENANT#_platform"
+
+
+def deleted_user_sk(sub: str) -> str:
+    return f"DELETED_USER#{sub}"
+
+
+def is_deleted_user(table, sub: str) -> bool:
+    """JIN-269: True if a superadmin deleted Cognito user ``sub``. Its access token stays valid for up
+    to an hour after AdminDeleteUser, so superadmin requests and tenant creation check this marker."""
+    resp = _get_table(table).get_item(Key={"pk": DELETED_USER_PK, "sk": deleted_user_sk(sub)})
+    return "Item" in resp
+
+
 def _load_tenant_item(table, tenant_slug: str) -> dict | None:
     resp = _get_table(table).get_item(Key={"pk": f"TENANT#{tenant_slug}", "sk": "TENANT"})
     return resp.get("Item")
@@ -414,6 +428,8 @@ def build_request_context(event: dict, table=None) -> RequestContext:
     from middleware import extract_tenant_slug
 
     principal = authenticate(event)
+    if principal and principal.kind == "cognito" and principal.is_superadmin and is_deleted_user(table, principal.identifier):
+        raise HttpError(401, "This account has been deleted.")
 
     impersonate = impersonated_tenant_slug(event) if principal and principal.is_superadmin else None
     if impersonate:

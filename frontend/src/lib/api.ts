@@ -293,6 +293,55 @@ export async function saveAdminUserMemberships(
   return { ok: false, status: r.status, error: r.error, code: r.code }
 }
 
+/** Read-only preview of deleting a Cognito user (JIN-269). */
+export interface DeleteCheck {
+  sub: string
+  is_self: boolean
+  cognito_exists: boolean
+  is_superadmin: boolean
+  memberships: { tenant_slug: string; role: string }[]
+  owned_tenants: string[]
+  violations: { tenant_slug: string; reason: "last_admin" | "owner" }[]
+}
+
+export async function fetchDeleteCheck(
+  accessToken: string | null,
+  sub: string
+): Promise<{ ok: true; data: DeleteCheck } | { ok: false; error: string }> {
+  const r = await apiClient.request<DeleteCheck>(`/api/admin/users/${enc(sub)}/delete-check`, { token: accessToken })
+  return r.ok ? { ok: true, data: r.data } : { ok: false, error: r.error }
+}
+
+/** Superadmin: delete a Cognito user now (callers defer this behind the Undo window). */
+export async function deleteAdminUser(
+  accessToken: string | null,
+  sub: string,
+  flags: { allowNoAdmin?: boolean; confirmSuperadmin?: boolean } = {}
+): Promise<{ ok: boolean; error?: string }> {
+  const q = new URLSearchParams()
+  if (flags.allowNoAdmin) q.set("allow_no_admin", "1")
+  if (flags.confirmSuperadmin) q.set("confirm_superadmin", "1")
+  const qs = q.toString()
+  const r = await apiClient.request(`/api/admin/users/${enc(sub)}${qs ? `?${qs}` : ""}`, {
+    token: accessToken,
+    method: "DELETE",
+  })
+  return r.ok ? { ok: true } : { ok: false, error: r.error }
+}
+
+/** Superadmin: delete a tenant's site login (TUSER) now. */
+export async function deleteAdminSiteLogin(
+  accessToken: string | null,
+  tenantSlug: string,
+  username: string
+): Promise<{ ok: boolean; error?: string }> {
+  const r = await apiClient.request(`/api/admin/tenants/${enc(tenantSlug)}/tusers/${enc(username)}`, {
+    token: accessToken,
+    method: "DELETE",
+  })
+  return r.ok ? { ok: true } : { ok: false, error: r.error }
+}
+
 export const fetchAdminStats = (accessToken: string | null) =>
   call<AdminStats>(apiClient, "/api/admin/stats", accessToken)
 

@@ -481,7 +481,28 @@ class _StoreBase:
         return body
 
     def delete_tuser(self, tenant_slug: str, username: str) -> None:
+        """Delete a site login and its module permissions (JIN-269: a recreated login with the same
+        username must not inherit the old permissions)."""
         self._delete(pk_tenant(tenant_slug), sk_tuser(username))
+        self._delete(pk_tenant(tenant_slug), sk_user_permissions(username))
+
+    # JIN-269: deleting Cognito users
+    def owned_tenants(self, sub: str) -> list[str]:
+        """Slugs of tenants whose owner_sub is ``sub`` (byEntity tenant list; no scan)."""
+        return [t["slug"] for t in self.list_all_tenants() if t.get("owner_sub") == sub]
+
+    def clear_owner_if(self, tenant_slug: str, sub: str) -> None:
+        """REMOVE owner_sub on the tenant only while it still equals ``sub``."""
+        self._remove_attr_if_equals(pk_tenant(tenant_slug), sk_tenant(), "owner_sub", sub)
+
+    def put_deleted_user(self, sub: str, record: dict) -> None:
+        self._put({**record, "pk": pk_tenant(PLATFORM_TENANT), "sk": f"DELETED_USER#{sub}", "sub": sub})
+
+    def drop_deleted_user(self, sub: str) -> None:
+        self._delete(pk_tenant(PLATFORM_TENANT), f"DELETED_USER#{sub}")
+
+    def _remove_attr_if_equals(self, pk: str, sk: str, attr: str, expected: Any) -> None:
+        raise NotImplementedError
 
     def list_tusers(self, tenant_slug: str) -> list[dict]:
         rows = self._query_prefix(pk_tenant(tenant_slug), "TUSER#")
@@ -653,6 +674,17 @@ class DynamoDBTenantStore(_StoreBase):
 
     def _query_user(self, sub: str) -> list[dict]:
         return self._query(IndexName="byUser", KeyConditionExpression=Key("gsi1pk").eq(gsi1pk_user(sub)))
+
+    def _remove_attr_if_equals(self, pk: str, sk: str, attr: str, expected: Any) -> None:
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        try:
+            self.table.update_item(
+                Key={"pk": pk, "sk": sk}, UpdateExpression="REMOVE #a", ConditionExpression="#a = :e",
+                ExpressionAttributeNames={"#a": attr}, ExpressionAttributeValues={":e": expected},
+            )
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
+                raise
 
     def _transact(self, puts: list[dict], deletes: list[tuple[str, str]]) -> None:
         items = [{"Put": {"TableName": self.table.name, "Item": row}} for row in puts]
@@ -854,6 +886,11 @@ class InMemoryTenantStore(_StoreBase):
     def _query_user(self, sub: str) -> list[dict]:
         rows = [dict(v) for v in self.items.values() if v.get("gsi1pk") == gsi1pk_user(sub)]
         return sorted(rows, key=lambda r: r.get("gsi1sk", ""))
+
+    def _remove_attr_if_equals(self, pk: str, sk: str, attr: str, expected: Any) -> None:
+        row = self.items.get((pk, sk))
+        if row is not None and row.get(attr) == expected:
+            row.pop(attr)
 
     def _transact(self, puts: list[dict], deletes: list[tuple[str, str]]) -> None:
         assert all(k[0].startswith("TENANT#") for k in [*((r["pk"], r["sk"]) for r in puts), *deletes])
