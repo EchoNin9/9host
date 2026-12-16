@@ -16,6 +16,7 @@ import { styleCssHref } from "@/editor/style-form"
 const api = vi.hoisted(() => ({
   fetchSite: vi.fn(),
   fetchTemplates: vi.fn(),
+  updateSite: vi.fn(),
 }))
 
 vi.mock("@/lib/api", async (orig) => ({
@@ -23,6 +24,7 @@ vi.mock("@/lib/api", async (orig) => ({
   getToken: async () => "t",
   fetchSite: api.fetchSite,
   fetchTemplates: api.fetchTemplates,
+  updateSite: api.updateSite,
 }))
 vi.mock("@/hooks/use-tenant-role", () => ({ useTenantRole: () => ({ role: "owner", canEdit: true }) }))
 vi.mock("@/components/feature-gate", () => ({
@@ -147,5 +149,30 @@ describe("SiteStylePage preview (JIN-194)", () => {
     expect(href).not.toContain("musician-band")
     const group = screen.getByRole("radiogroup", { name: "Preview width" })
     expect((within(group).getByRole("radio", { name: "Tablet" }) as HTMLInputElement).checked).toBe(true)
+  })
+})
+
+describe("SiteStylePage disabled Save explains itself (JIN-185)", () => {
+  it("'No changes to save' only while nothing changed, never with the publish hint", async () => {
+    api.fetchSite.mockResolvedValue(site({ template_id: "business-generic" }))
+    api.updateSite.mockImplementation(async (_api: unknown, _t: unknown, _id: string, body: Partial<Site>) =>
+      site({ template_id: "business-generic", ...body }),
+    )
+    renderPage()
+    const primary = await screen.findByRole("textbox", { name: "Primary" })
+    const saveBtn = screen.getByRole("button", { name: "Save style" }) as HTMLButtonElement
+    const slot = () => saveBtn.parentElement!.querySelector('[aria-live="polite"]')!.textContent
+
+    expect(saveBtn.disabled).toBe(true)
+    expect(slot()).toBe("No changes to save")
+
+    fireEvent.change(primary, { target: { value: "#123456" } })
+    await vi.waitFor(() => expect(slot()).toBe("Unsaved changes"))
+    expect(saveBtn.disabled).toBe(false)
+
+    fireEvent.click(saveBtn)
+    await vi.waitFor(() => expect(slot()).toBe("Saved. Publish to update the live site."))
+    expect(saveBtn.disabled).toBe(true)
+    expect(screen.queryByText("No changes to save")).toBeNull()
   })
 })

@@ -58,6 +58,7 @@ import { ChromePreview } from "@/components/site-chrome/chrome-preview"
 import { useChromePreview, useSiteCss, useSiteSettings } from "@/components/site-chrome/use-site-chrome"
 import { LegacyChromeNotice, OverrideMark, SettingsSection } from "@/components/site-chrome/settings-ui"
 import type { SaveResult } from "@/pages/site-menu"
+import { saveStatusText } from "@/lib/save-status"
 
 // --- layout thumbnails ---------------------------------------------------------------------------
 
@@ -540,7 +541,7 @@ export function HeaderFooterPanel({
           canEdit && (
             <div className="flex flex-wrap items-center gap-2">
               <p aria-live="polite" className="text-sm text-muted-foreground">
-                {saving ? "Saving…" : dirty ? "Unsaved changes" : savedAt ? "Saved. Publish to update the live site." : ""}
+                {saveStatusText({ saving, dirty, savedAt })}
               </p>
               <Button type="button" onClick={() => void save()} disabled={!dirty || saving || blocking > 0}>
                 {saving ? "Saving…" : "Save"}

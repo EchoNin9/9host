@@ -74,6 +74,7 @@ import { MAX_SITE_SETTINGS_BYTES, settingsBytes, SETTINGS_TOO_LARGE } from "@/ed
 import { ChromePreview } from "@/components/site-chrome/chrome-preview"
 import { useChromePreview, useSiteCss, useSiteSettings } from "@/components/site-chrome/use-site-chrome"
 import { LegacyChromeNotice, SettingsSection } from "@/components/site-chrome/settings-ui"
+import { saveStatusText } from "@/lib/save-status"
 
 export interface SaveResult {
   ok: boolean
@@ -614,7 +615,7 @@ export function SiteMenuPanel({
           canEdit && (
             <div className="flex flex-wrap items-center gap-2">
               <p aria-live="polite" className="text-sm text-muted-foreground">
-                {saving ? "Saving…" : dirty ? "Unsaved changes" : savedAt ? "Saved. Publish to update the live site." : ""}
+                {saveStatusText({ saving, dirty, savedAt })}
               </p>
               {custom && (
                 <Button

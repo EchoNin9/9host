@@ -1,0 +1,458 @@
+consistency  landing/index.html
+
+1440x900  10 screens  52 FAIL  25 WARN
+  FAIL loop-pause      main#main > section.hero > div.showcase > ul.showcase-track  "Personal & Tech Résumé Musician & Band P"
+       still moving 6 s after it came on screen (25.2% of it changed in 2.6 s), with no pause button  [1440-37-loop-pause.jpg]
+       fix: add a pause button to the visual, or stop the loop on its finished picture within 5 s
+  FAIL no-visual       main#main > section.band.band-domains  "An echo9.net address from day one. Your "
+       no picture, effect or mock in this section; a feature section needs a visual  [1440-18-no-visual.jpg]
+       fix: give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits
+  FAIL card-layout     main#main > section.hero > div.showcase > ul.showcase-track  "Personal & Tech"
+       10 of 10 cards drawn one way (one panel, ground, placement and fragment): copies of one card  [1440-04-card-layout.jpg]
+       fix: a card layout at most twice on a page: build the other sections another way
+  FAIL card-layout     section#templates > div.wrap > ul.gallery  "Personal & Tech For developers, makers a"
+       4 of 5 cards drawn one way (one panel, ground, placement and fragment): copies of one card  [1440-07-card-layout.jpg]
+       fix: a card layout at most twice on a page: build the other sections another way
+  FAIL copy-headings   h2#features-title  "The editor: drag in a block, click to ed"
+       "The editor: drag in a block, click to edit it." names no product, part, place or section (3 headings like it; at most one brand line per page) (and 2 more like it: "Site style: your colours", "Make a site that looks l")  [1440-17-copy-headings.jpg]
+       fix: name the thing in every heading: the product, a part, the place or a section noun
+  FAIL hover-move      section#templates > div.wrap > ul.gallery > li.gallery-cta  "Not sure which to pick? Every template h"
+       a linked card or photo shows no change on hover (384x288): it does not lift, its photograph does not zoom, nothing darkens or draws (the page carries no data-motion: link assets/motion/motion.css after cards.css and put data-motion on <html>)  [1440-36-hover-move.jpg]
+       fix: every linked card and linked photo answers the pointer: give the card class="card" (or the tile its media class) so motion.css lifts it 2px and zooms its photo; hover a linked card up 2px (translateY(-2px)) and zoom its photo to 1.02-1.03 inside its frame; no rotate, no 3D tilt, no growing card
+  FAIL field-label     input#showcase-pause
+       a input[type=checkbox] without a label you can see: its <label> is hidden  [1440-01-field-label.jpg]
+       fix: put a <label for> with the field's name above it (references/system.md, Forms); a placeholder is no label
+  FAIL focus-visible   input#showcase-pause  "Pause the template showcase"
+       Tab stop 13, input "Pause the template showcase": the focus lands on something you cannot see  [1440-35-focus-visible.jpg]
+       fix: keep the kit's ring (system.css :focus-visible, 2px in --action, there at once); a control that hides itself shows on focus
+  WARN nav             header.site-header > nav.nav.wrap > a.brand  "e9 9host by Echo9"
+       the nav is lopsided: its first item starts 9px inside the content's edge (120px), while its last ends on the other edge  [1440-02-nav.jpg]
+       fix: start the nav's first item and end its last on the content's two edges
+  WARN text-only       section#faq  "FAQ: common questions"
+       the section is only text: no picture, icon, mock or effect in it  [1440-20-text-only.jpg]
+       fix: give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground
+  WARN copy-headings   ul.gallery > li.gallery-card.gallery-feature > div.gallery-caption > h3  "Personal & Tech"
+       the card title "Personal & Tech" names no product, part, place or section (3 card titles like it) (and 2 more like it: "Musician & Band", "Not sure which to pick?")  [1440-08-copy-headings.jpg]
+       fix: name the thing in every heading: the product, a part, the place or a section noun
+  WARN col-edge        section#faq > div.wrap.faq-inner > div.faq-list  "Do I need to know how to code? Can I use"
+       the second column starts at 4 places: 631px (section#faq), 652px (section#features, section#how), 833px (section#templates), 875px (section#design)  [1440-21-col-edge.jpg]
+       fix: start the second column of every split on the same one or two grid columns
+  WARN section-gaps    main#main > section.hero / section#templates
+       166px between these sections, -40% against the median 277px of gaps at a change of ground  [1440-05-section-gaps.jpg]
+       fix: use one gap between sections (all within 25% of each other)
+  WARN section-gaps    main#main > section.closing / footer.site-footer
+       183px between these sections, -34% against the median 277px of gaps at a change of ground  [1440-26-section-gaps.jpg]
+       fix: use one gap between sections (all within 25% of each other)
+  WARN section-gaps    main#main > section.closing / footer.site-footer
+       uneven space at the edge of a band: 120px outside its edge, 63px inside it (the space on either side of a change of ground reads as one gap only when the two match)  [1440-27-section-gaps.jpg]
+       fix: use one gap between sections (all within 25% of each other)
+  WARN hole            main#main > section.band.band-domains  "An echo9.net address from day one. Your "
+       an empty hole 675x243px inside the section (27% of the screen's height), with content above and below it  [1440-19-hole.jpg]
+       fix: close the empty space: move the content together, or give the space the visual it lacks
+  WARN photo-set       div.wrap > ul.gallery > li.gallery-card:nth-of-type(3) > img  "template-musician-560.webp"
+       6 photographs in more than one look: lightness from 0.10 to 0.93; the odd one out is template-musician-560.webp  [1440-09-photo-set.jpg]
+       fix: grade the photographs to one look (light, colour, warmth), or replace the odd one out
+  WARN heading-align   h2#closing-title  "Make a site that looks like yours."
+       5 section headings sit on the left, 1 centred: "Make a site that looks l"  [1440-23-heading-align.jpg]
+       fix: set every section heading in one place: all on the left grid, or all centred
+  WARN copy-length     section#faq  "FAQ: common questions"
+       1 section over 90 words a screen outside the UI mocks ("FAQ: common questions" 253); 64 words a screen across the page (561 words in 8.8 screens): a tech page says it in about 80 or fewer  [1440-22-copy-length.jpg]
+       fix: cut every section to its heading, one line and the product UI: the UI says the rest; no second paragraph, no list of feature sentences
+  WARN nav-current     header.site-header
+       the nav stays on screen with 4 links to the page's sections, but never marks the one you are in (no link changes as the page scrolls)  [1440-06-nav-current.jpg]
+       fix: mark the link of the section on screen (a colour, a weight or a line under it) as the visitor scrolls
+  WARN photo-repeat    div.wrap > ul.gallery > li.gallery-card.gallery-feature > img  "template-personal-tech.webp"
+       the photograph template-personal-tech.webp is shown 2 times on the page: a picture the visitor has already seen  [1440-10-photo-repeat.jpg]
+       fix: show each photograph once: a different picture of what this section names, or none
+  WARN photo-repeat    div.wrap > ul.gallery > li.gallery-card:nth-of-type(2) > img  "template-resume.webp"
+       the photograph template-resume.webp is shown 2 times on the page: a picture the visitor has already seen  [1440-11-photo-repeat.jpg]
+       fix: show each photograph once: a different picture of what this section names, or none
+  WARN photo-repeat    div.wrap > ul.gallery > li.gallery-card:nth-of-type(3) > img  "template-musician.webp"
+       the photograph template-musician.webp is shown 2 times on the page: a picture the visitor has already seen  [1440-12-photo-repeat.jpg]
+       fix: show each photograph once: a different picture of what this section names, or none
+  WARN action-count    section.closing > div.wrap.closing-inner > div.hero-actions > a.btn.btn-primary
+       the main action "Get started" is on 5 buttons and links: the nav, the hero and the closing call carry it; elsewhere a section has its own action  [1440-24-action-count.jpg]
+       fix: the main action in the nav, the hero and the closing call; give the other sections their own action
+  WARN one-screen      main#main > section.closing  "Make a site that looks like yours."
+       1 section is shorter than the screen, so the next one's heading or picture shows with it: "Make a site that looks like yours." is 581px of the 831px under the nav, and "PRODUCT" shows below it  [1440-25-one-screen.jpg]
+       fix: give each section the screen (min-height: 100svh less the nav, its content centred), or join two short ones into one
+  WARN visual-caption  ul.gallery > li.gallery-card:nth-of-type(2) > div.gallery-caption > p  "For a calm, one-page CV"
+       a small 14px line is laid over the lower half of the picture template-resume-560.webp: "For a calm, one-page CV"; no caption or description under any image, render or visual (house rule)  [1440-13-visual-caption.jpg]
+       fix: take the line away: no caption or description under, over or on any image, render or visual; a licence credit goes in one footer line
+  WARN visual-caption  ul.gallery > li.gallery-card:nth-of-type(3) > div.gallery-caption > p  "For bands, DJs, solo artists and venues"
+       a small 14px line is laid over the lower half of the picture template-musician-560.webp: "For bands, DJs, solo artists and venues"; no caption or description under any image, render or visual (house rule)  [1440-14-visual-caption.jpg]
+       fix: take the line away: no caption or description under, over or on any image, render or visual; a licence credit goes in one footer line
+  WARN visual-caption  ul.gallery > li.gallery-card:nth-of-type(4) > div.gallery-caption > p  "For consultants, practices and studios"
+       a small 14px line is laid over the lower half of the picture template-services-560.webp: "For consultants, practices and studios"; no caption or description under any image, render or visual (house rule)  [1440-15-visual-caption.jpg]
+       fix: take the line away: no caption or description under, over or on any image, render or visual; a licence credit goes in one footer line
+  WARN visual-caption  ul.gallery > li.gallery-card:nth-of-type(5) > div.gallery-caption > p  "For shops, trades and local businesses"
+       a small 14px line is laid over the lower half of the picture template-business-560.webp: "For shops, trades and local businesses"; no caption or description under any image, render or visual (house rule)  [1440-16-visual-caption.jpg]
+       fix: take the line away: no caption or description under, over or on any image, render or visual; a licence credit goes in one footer line
+  WARN hero-enter      main#main > section.hero
+       the hero does not enter on load: no data-enter on the hero and no head line setting html.m-enter (motion.md, The hero's entrance)  [1440-03-hero-enter.jpg]
+       fix: put data-enter on the hero <section> and keep the head line from starter.html that sets html.m-enter
+  WARN moment-none     (the page)
+       a software page (--type) deals no moment: every kind carries one, two on a long page (moments.md)
+       fix: deal one (moments.mjs pick --page software) and mount it in its own section
+  WARN section-tile    main#main > section.band.band-domains  "An echo9.net address from day one. Your "
+       the section is 858px tall (0.95 screens at 1440x900), shorter than the screen: its tile (the screen from its top) shows 788px of it and only 43px of the next section's ground ("FAQ: common questions"), none of its content  [1440-32-section-tile.jpg]
+       fix: set every section after the hero to one screen or two (height: calc(var(--h,1) * 100vh)) and fit its content above --padb
+  WARN action-repeat   header.site-header > nav.nav.wrap > div.nav-actions > a.btn.btn-primary:nth-of-type(3)  "get started"
+       "get started" shows 2 times on the first screen at 1440px (nav, hero): the nav's button and the hero's; nothing else on the screen may repeat it  [1440-34-action-repeat.jpg]
+       fix: show the action once a screen besides the nav's button: the hero's, the close's or the phone bar's, never all at once
+  FAIL hero-screen     main#main > section.hero  "Website builder · Echo9 Build a website "
+       the hero ends at 1140px on a 900px screen, 240px below the fold: it ends at the fold, 1px either way (SR-1)  [1440-rhythm-01-hero-screen.jpg]
+       fix: make the hero exactly one screen (height: 100svh, its content fitted inside), never taller or shorter
+  FAIL section-height  footer.site-footer  "e9 9host by Echo9 A drag-and-drop websit"
+       the section is 376px tall (0.4 screens), 524px short of one screen (900px): every section after the hero is one screen or two, 2px either way (SR-2)  [1440-rhythm-05-section-height.jpg]
+       fix: set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit
+  FAIL section-height  section#templates  "Multiple templates. Endless ways to make"
+       the section is 1400px tall (1.6 screens), 400px short of two screens (1800px): every section after the hero is one screen or two, 2px either way (SR-2)  [1440-rhythm-06-section-height.jpg]
+       fix: set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit
+  FAIL section-height  main#main > section.closing  "Make a site that looks like yours. Pick "
+       the section is 581px tall (0.6 screens), 319px short of one screen (900px): every section after the hero is one screen or two, 2px either way (and 5 more like it: "The editor: drag in a bl", "Site style: your colours", "How it works: a draft si") (SR-2)  [1440-rhythm-07-section-height.jpg]
+       fix: set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit
+  FAIL section-height  section#design  "Site style: your colours and fonts on ev"
+       the section starts at 3246px, 354px above the screen grid (4 x 900px): sections start on whole screens (SR-2)  [1440-rhythm-08-section-height.jpg]
+       fix: make every section above it exactly one or two screens tall, so this one starts on a whole screen
+  FAIL section-height  section#how  "How it works: a draft site in five steps"
+       the section starts at 3951px, 351px below the screen grid (4 x 900px): sections start on whole screens (SR-2)  [1440-rhythm-09-section-height.jpg]
+       fix: make every section above it exactly one or two screens tall, so this one starts on a whole screen
+  FAIL section-height  section#templates  "Multiple templates. Endless ways to make"
+       the section starts at 1140px, 240px below the screen grid (1 x 900px): sections start on whole screens (and 6 more like it: "e9 9host by Echo9 A drag", "An echo9.net address fro", "The editor: drag in a bl") (SR-2)  [1440-rhythm-10-section-height.jpg]
+       fix: make every section above it exactly one or two screens tall, so this one starts on a whole screen
+  FAIL section-height  footer.site-footer  "e9 9host by Echo9 A drag-and-drop websit"
+       the section's content does not fit it: its lowest content ends 350px below its top, past 304px (the section less 72px of bottom padding) (SR-2)  [1440-rhythm-11-section-height.jpg]
+       fix: fit the content above the section's bottom padding (--padb), or make it two screens (.g2) in two groups
+  FAIL section-air     main#main > section.closing  "Make a site that looks like yours. Pick "
+       the content fills 33.9% of the section's height (197 of 581px): 55% or more (40% WARN) (SR-3)  [1440-rhythm-12-section-air.jpg]
+       fix: fill the section to 55%: more content, a picture or a background layer, or merge it into the section above as its last block
+  FAIL one-section     h2#design-title  "Site style: your colours and fonts on ev"
+       the screen at scroll 2700px (stride 3) shows 354px of section 4 and the heading of section 4 whole and the content of 2 sections, over 24px each beside section 3: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)  [1440-rhythm-13-one-section.jpg]
+       fix: make each section exactly one screen or two, so a screen shows one section and no neighbour peeks
+  FAIL one-section     h2#f-product  "Product"
+       the screen at scroll 6405px (the top of section 8) shows 319px of section 9 and the heading of section 9 whole and the content of 2 sections, over 24px each beside section 8: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)  [1440-rhythm-14-one-section.jpg]
+       fix: make each section exactly one screen or two, so a screen shows one section and no neighbour peeks
+  FAIL one-section     section#design  "Site style: your colours and fonts on ev"
+       the screen at scroll 3600px (stride 4) shows 282px of section 4 and the content of 2 sections, over 24px each beside section 5: a screen shows one section (another may peek 8px, 24px WARN) (and 10 more like it: scroll 6300px, scroll 3246px, scroll 2540px) (SR-4)  [1440-rhythm-15-one-section.jpg]
+       fix: make each section exactly one screen or two, so a screen shows one section and no neighbour peeks
+  FAIL one-section     main#main > section.closing > div.wrap.closing-inner  "Make a site that looks like yours. Pick "
+       a band: a box 88% of the section wide on a ground of its own that holds the heading or the intro: the section's own ground is the band (SR-4)  [1440-rhythm-16-one-section.jpg]
+       fix: put every block of <main> in a <section>, and give a band its own section instead of a ground inside one
+  FAIL one-heading     h2#f-learn  "Learn"
+       the section holds 4 h2 headings: one per section, first in its .wrap (SR-5)  [1440-rhythm-17-one-heading.jpg]
+       fix: give each section one h2, first in its .wrap, and the hero only its h1
+  FAIL one-heading     h2#f-product  "Product"
+       headings of two sections show whole on one screen at 6 of 130 scroll positions (4.6%; at scroll 6200, 6250, 6300, 6350px), here with "Make a site that looks like your": at most 3% on a desktop (SR-5)  [1440-rhythm-18-one-heading.jpg]
+       fix: make the sections one screen tall so their headings sit a screen apart and two never share one
+  FAIL container-edges header.site-header  "e9 9host by Echo9 Features Templates Sit"
+       the nav's first box starts at 120px and its last ends at 1320px, not on its .wrap at 88-1352px (SR-6)  [1440-rhythm-19-container-edges.jpg]
+       fix: use one container on every section and the nav (.wrap): one margin left and right, 64-120px on a desktop, 16-24px on a phone
+  FAIL container-edges a.skip-link  "Skip to main content"
+       a <a> at the top of the page, outside header.nav, main, footer.closing and nav.actionbar (SR-6)
+       fix: build the page as header.nav, a main of sections (each one in-flow .wrap plus background layers) and footer.closing
+  FAIL container-edges header.site-header  "e9 9host by Echo9 Features Templates Sit"
+       a <header> at the top of the page, outside header.nav, main, footer.closing and nav.actionbar (and 6 more like it: "e9 9host by Echo9 A drag", "Website builder · Echo9 ", main#main > section.hero > label) (SR-6)  [1440-rhythm-20-container-edges.jpg]
+       fix: build the page as header.nav, a main of sections (each one in-flow .wrap plus background layers) and footer.closing
+  FAIL container-edges div.showcase > ul.showcase-track > li.showcase-card:nth-of-type(1) > img  "A Personal & Tech site in Night Forest: "
+       "A Personal & Tech site in Night " runs 0-268px, outside the container lines of section 1 at 88-1352px: full width is for background layers and grounds only (SR-6)  [1440-rhythm-21-container-edges.jpg]
+       fix: keep it inside the container lines (.wrap): full width is for background layers and grounds only
+  FAIL container-edges div.showcase > ul.showcase-track > li.showcase-card:nth-of-type(4) > img  "A Professional Services site in Coastal:"
+       "A Professional Services site in " runs 1180-1440px, outside the container lines of section 1 at 88-1352px: full width is for background layers and grounds only (and 2 more like it: "Personal & Tech", "Professional Services") (SR-6)  [1440-rhythm-22-container-edges.jpg]
+       fix: keep it inside the container lines (.wrap): full width is for background layers and grounds only
+  FAIL container-edges h2#f-echo9  "Echo9"
+       the h2 starts 1059px right of the container's left: every h1 and h2 starts on it, 2px either way (and 14 more like it: "Account", x 875, "Site style: your colours") (SR-6)  [1440-rhythm-23-container-edges.jpg]
+       fix: start the text on the container's left, or on the one split line every split shares
+  FAIL container-edges h2#closing-title  "Make a site that looks like yours."
+       "Make a site that looks like your" is set centred across 774px, over half the 1264px container: text that wide is set left (SR-6)  [1440-rhythm-24-container-edges.jpg]
+       fix: set the text left (text-align: start)
+  FAIL container-edges footer.site-footer > div.wrap.footer-base > p  "© Echo9 · 9host"
+       a box over half the container wide runs 120-1320px, not on the container's lines at 88-1352px (SR-6)  [1440-rhythm-25-container-edges.jpg]
+       fix: run the picture or box from the container's left line to its right line, or put it in a row or a split
+  FAIL row-lines       main#main > section.hero > div.showcase > ul.showcase-track  "Personal & Tech Résumé Musician & Band P"
+       a row of 10 items: its first item starts at -152px, the container's left line at 88px; its last item ends at 4264px, the container's right line at 1352px (2px either way) (SR-7)  [1440-rhythm-26-row-lines.jpg]
+       fix: start the row's first item on the container's left line and end its last on the right line, every item one height
+  FAIL row-lines       main#main > section.band.band-domains > div.wrap > ul.domain-pair  "Includedyour-site.echo9.net Your ownyour"
+       a row of 2 items: its first item starts at 120px, the container's left line at 88px; its last item ends at 801px, the container's right line at 1352px (2px either way) (SR-7)  [1440-rhythm-27-row-lines.jpg]
+       fix: start the row's first item on the container's left line and end its last on the right line, every item one height
+  FAIL row-lines       section#templates > div.wrap > ul.gallery  "Personal & Tech For developers, makers a"
+       a row of 2 items: its first item starts at 120px, the container's left line at 88px; its last item ends at 1320px, the container's right line at 1352px; its items are 600/288px tall, not one height (2px either way) (and 2 more like it: "e9 9host by Echo9 A drag", "Personal & Tech For deve") (SR-7)  [1440-rhythm-28-row-lines.jpg]
+       fix: start the row's first item on the container's left line and end its last on the right line, every item one height
+  FAIL row-lines       section.hero > div.showcase > ul.showcase-track > li.showcase-card:nth-of-type(4)  "Professional Services"
+       a row item is cut by a frame round it: 260 x 315px of its 420 x 315px shows (SR-7)  [1440-rhythm-29-row-lines.jpg]
+       fix: show the row item whole: no frame cutting it
+  FAIL row-lines       section.hero > div.showcase > ul.showcase-track > li.showcase-card:nth-of-type(1)  "Personal & Tech"
+       a row item is cut by a frame round it: 268 x 315px of its 420 x 315px shows (SR-7)  [1440-rhythm-30-row-lines.jpg]
+       fix: show the row item whole: no frame cutting it
+  FAIL row-lines       div.showcase > ul.showcase-track > li.showcase-card:nth-of-type(4) > img  "A Professional Services site in Coastal:"
+       "A Professional Services site in " ends at 1440px, past the container's right line at 1352px (SR-7)  [1440-rhythm-31-row-lines.jpg]
+       fix: end it at the container's right line
+  FAIL split-pair      section#templates > div.wrap > div.gallery-head  "Multiple templates. Endless ways to make"
+       the two columns of the split start 87px apart at the top: a split's columns are top-aligned, 8px either way (SR-8)  [1440-rhythm-32-split-pair.jpg]
+       fix: top-align both columns of the split (align-items: start)
+  FAIL split-pair      section#features > div.wrap.band-inner  "The editor: drag in a block, click to ed"
+       the two columns of the split start 33px apart at the top (centred on each other): a split's columns are top-aligned, 8px either way (SR-8)  [1440-rhythm-33-split-pair.jpg]
+       fix: top-align both columns of the split (align-items: start)
+  FAIL split-pair      section#how > div.wrap.band-inner  "How it works: a draft site in five steps"
+       the two columns of the split start 31px apart at the top (centred on each other): a split's columns are top-aligned, 8px either way (and 1 more like it: "Site style: your colours") (SR-8)  [1440-rhythm-34-split-pair.jpg]
+       fix: top-align both columns of the split (align-items: start)
+  FAIL split-pair      section#design > div.wrap.band-inner  "Site style: your colours and fonts on ev"
+       the split's left column starts with a picture or a box, not text: text left, the visual right, on every split (SR-8)  [1440-rhythm-35-split-pair.jpg]
+       fix: put the text in the left column and the visual in the right, on every split
+  FAIL split-pair      section#design > div.wrap.band-inner  "Site style: your colours and fonts on ev"
+       the split's columns are off the page's one pair of lines: its right column starts at x 875, the first split's at 833; its right column starts at x 875, on none of the split lines 625 (k=5), 732 (k=6), 839 (k=7) (SR-8)  [1440-rhythm-36-split-pair.jpg]
+       fix: start every split's right column on one shared line (wrap.left + k x (width + 24) / 12, k 5, 6 or 7; 6 on a place page) and end the left one 24px before it
+  FAIL split-pair      section#features > div.wrap.band-inner  "The editor: drag in a block, click to ed"
+       the split's columns are off the page's one pair of lines: its right column starts at x 652, the first split's at 833; its right column starts at x 652, on none of the split lines 625 (k=5), 732 (k=6), 839 (k=7) (and 3 more like it: "How it works: a draft si", "Multiple templates. Endl", "FAQ: common questions Wh") (SR-8)  [1440-rhythm-37-split-pair.jpg]
+       fix: start every split's right column on one shared line (wrap.left + k x (width + 24) / 12, k 5, 6 or 7; 6 on a place page) and end the left one 24px before it
+  FAIL split-pair      section#templates > div.wrap > div.gallery-head  "Multiple templates. Endless ways to make"
+       the split does not run edge to edge on the container: its left column starts at 120px, the container's left at 88px; its right column ends at 1320px, the container's right at 1352px (SR-8)  [1440-rhythm-38-split-pair.jpg]
+       fix: run the split from the container's left line to its right line
+  FAIL split-pair      section#features > div.wrap.band-inner  "The editor: drag in a block, click to ed"
+       the split does not run edge to edge on the container: its left column starts at 120px, the container's left at 88px; its right column ends at 1320px, the container's right at 1352px (and 3 more like it: "Site style: your colours", "How it works: a draft si", "FAQ: common questions Wh") (SR-8)  [1440-rhythm-39-split-pair.jpg]
+       fix: run the split from the container's left line to its right line
+  FAIL section-height  footer.site-footer  "e9 9host by Echo9 A drag-and-drop websit"
+       with every answer and tab open, the section's content does not fit it: its lowest content ends 350px below its top, past 304px (the section less 72px of bottom padding) (SR-2)  [1440-rhythm-40-section-height.jpg]
+       fix: show answers and panels open and size the section for its open content, or make it two screens (.g2)
+  FAIL section-height  footer.site-footer  "e9 9host by Echo9 A drag-and-drop websit"
+       with every answer and tab open, the section starts at 7640px, 440px below the screen grid (8 x 900px): sections start on whole screens (SR-2)
+       fix: size each section for its content with every answer and tab open, so the tops below stay on whole screens
+  FAIL section-height  section#design  "Site style: your colours and fonts on ev"
+       with every answer and tab open, the section starts at 3246px, 354px above the screen grid (4 x 900px): sections start on whole screens (SR-2)
+       fix: size each section for its content with every answer and tab open, so the tops below stay on whole screens
+  FAIL section-height  section#how  "How it works: a draft site in five steps"
+       with every answer and tab open, the section starts at 3951px, 351px below the screen grid (4 x 900px): sections start on whole screens (and 6 more like it: "Multiple templates. Endl", "An echo9.net address fro", "The editor: drag in a bl") (SR-2)
+       fix: size each section for its content with every answer and tab open, so the tops below stay on whole screens
+  FAIL section-height  section#faq  "FAQ: common questions What people usuall"
+       with every answer and tab open the section is 1514px tall, not 860px: nothing in a section may change its height after load (SR-2)
+       fix: show every answer and panel open from the start (no accordion, no tabs that resize), so nothing changes a section's height after load
+  FAIL section-height  main#main > section.closing  "Make a site that looks like yours. Pick "
+       with every answer and tab open the section is 581px tall, not 581px, and starts at 7059px, not 6405px: nothing in a section may change its height after load (SR-2)
+       fix: show every answer and panel open from the start (no accordion, no tabs that resize), so nothing changes a section's height after load
+  FAIL section-height  footer.site-footer  "e9 9host by Echo9 A drag-and-drop websit"
+       with every answer and tab open the section is 376px tall, not 376px, and starts at 7640px, not 6986px: nothing in a section may change its height after load (and 8 more like it: "Do I need to know how to", "Can I use my own domain?", "Can I change my template") (SR-2)
+       fix: show every answer and panel open from the start (no accordion, no tabs that resize), so nothing changes a section's height after load
+
+390x844  12 screens  38 FAIL  17 WARN
+  FAIL hero-fill       section#templates  "Multiple templates. Endless ways to make"
+       the next section shows on the first screen: it starts at 805px on a 844px screen (the hero ends at 805px)  [390-01-hero-fill.jpg]
+       fix: let the hero fill the first screen alone (min-height: 100svh, less above it): nothing of the next section on load
+  FAIL no-visual       main#main > section.band.band-domains  "An echo9.net address from day one. Your "
+       no picture, effect or mock in this section; a feature section needs a visual  [390-15-no-visual.jpg]
+       fix: give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits
+  FAIL card-layout     main#main > section.hero > div.showcase > ul.showcase-track  "Personal & Tech"
+       10 of 10 cards drawn one way (one panel, ground, placement and fragment): copies of one card  [390-02-card-layout.jpg]
+       fix: a card layout at most twice on a page: build the other sections another way
+  WARN nav             header.site-header > nav.nav.wrap > a.brand  "e9 9host"
+       the nav is lopsided: its first item starts 9px inside the content's edge (16px), while its last ends on the other edge  [390-03-nav.jpg]
+       fix: start the nav's first item and end its last on the content's two edges
+  WARN marquee         main#main > section.hero > div.showcase > ul.showcase-track  "Personal & Tech Résumé Musician & Band P"
+       a running line of text, cut mid-word at the edge of the screen in every still (under an edge fade)  [390-04-marquee.jpg]
+       fix: drop the running line, or set it as full words that fit the screen
+  WARN text-only       section#faq  "FAQ: common questions"
+       the section is only text: no picture, icon, mock or effect in it  [390-16-text-only.jpg]
+       fix: give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground
+  WARN heading-scale   ul.gallery > li.gallery-card.gallery-feature > div.gallery-caption > h3  "Personal & Tech"
+       h3 headings in 3 sizes, 20px ("Résumé") to 24px (x1.20)  [390-05-heading-scale.jpg]
+       fix: size headings by level: the h1 largest, one size per level, each level below the one above
+  WARN section-gaps    main#main > section.hero / section#templates
+       93px between these sections, -40% against the median 156px of gaps at a change of ground  [390-06-section-gaps.jpg]
+       fix: use one gap between sections (all within 25% of each other)
+  WARN photo-set       div.wrap > ul.gallery > li.gallery-card:nth-of-type(3) > img  "template-musician-560.webp"
+       7 photographs in more than one look: lightness from 0.10 to 0.93; the odd one out is template-musician-560.webp  [390-08-photo-set.jpg]
+       fix: grade the photographs to one look (light, colour, warmth), or replace the odd one out
+  WARN heading-align   h2#closing-title  "Make a site that looks like yours."
+       6 section headings sit on the left, 1 centred: "Make a site that looks l"  [390-17-heading-align.jpg]
+       fix: set every section heading in one place: all on the left grid, or all centred
+  WARN photo-repeat    div.wrap > ul.gallery > li.gallery-card.gallery-feature > img  "template-personal-tech.webp"
+       the photograph template-personal-tech.webp is shown 2 times on the page: a picture the visitor has already seen  [390-07-photo-repeat.jpg]
+       fix: show each photograph once: a different picture of what this section names, or none
+  WARN photo-repeat    div.wrap > ul.gallery > li.gallery-card:nth-of-type(2) > img  "template-resume.webp"
+       the photograph template-resume.webp is shown 2 times on the page: a picture the visitor has already seen  [390-09-photo-repeat.jpg]
+       fix: show each photograph once: a different picture of what this section names, or none
+  WARN photo-repeat    div.wrap > ul.gallery > li.gallery-card:nth-of-type(3) > img  "template-musician.webp"
+       the photograph template-musician.webp is shown 2 times on the page: a picture the visitor has already seen  [390-10-photo-repeat.jpg]
+       fix: show each photograph once: a different picture of what this section names, or none
+  WARN visual-caption  ul.gallery > li.gallery-card:nth-of-type(2) > div.gallery-caption > p  "For a calm, one-page CV"
+       a small 14px line is laid over the lower half of the picture template-resume-560.webp: "For a calm, one-page CV"; no caption or description under any image, render or visual (house rule)  [390-11-visual-caption.jpg]
+       fix: take the line away: no caption or description under, over or on any image, render or visual; a licence credit goes in one footer line
+  WARN visual-caption  ul.gallery > li.gallery-card:nth-of-type(3) > div.gallery-caption > p  "For bands, DJs, solo artists and venues"
+       a small 14px line is laid over the lower half of the picture template-musician-560.webp: "For bands, DJs, solo artists and venues"; no caption or description under any image, render or visual (house rule)  [390-12-visual-caption.jpg]
+       fix: take the line away: no caption or description under, over or on any image, render or visual; a licence credit goes in one footer line
+  WARN visual-caption  ul.gallery > li.gallery-card:nth-of-type(4) > div.gallery-caption > p  "For consultants, practices and studios"
+       a small 14px line is laid over the lower half of the picture template-services-560.webp: "For consultants, practices and studios"; no caption or description under any image, render or visual (house rule)  [390-13-visual-caption.jpg]
+       fix: take the line away: no caption or description under, over or on any image, render or visual; a licence credit goes in one footer line
+  WARN visual-caption  ul.gallery > li.gallery-card:nth-of-type(5) > div.gallery-caption > p  "For shops, trades and local businesses"
+       a small 14px line is laid over the lower half of the picture template-business-560.webp: "For shops, trades and local businesses"; no caption or description under any image, render or visual (house rule)  [390-14-visual-caption.jpg]
+       fix: take the line away: no caption or description under, over or on any image, render or visual; a licence credit goes in one footer line
+  FAIL hero-screen     main#main > section.hero  "Website builder · Echo9 Build a website "
+       the hero ends at 805px on a 844px screen, 39px above the fold: it ends at the fold, 1px either way (SR-1)  [390-rhythm-01-hero-screen.jpg]
+       fix: make the hero exactly one screen (height: 100svh, its content fitted inside), never taller or shorter
+  FAIL hero-screen     section#templates  "Multiple templates. Endless ways to make"
+       39px of the next section shows on the first screen (from 805px on a 844px screen): nothing below the hero shows at load (SR-1)  [390-rhythm-02-hero-screen.jpg]
+       fix: end the hero at the fold so nothing of the next section shows at load (hero height: 100svh)
+  FAIL section-height  main#main > section.closing  "Make a site that looks like yours. Pick "
+       the section is 440px tall (0.5 screens), 404px short of one screen (844px): every section after the hero is one screen or two, 2px either way (SR-2)  [390-rhythm-03-section-height.jpg]
+       fix: set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit
+  FAIL section-height  section#templates  "Multiple templates. Endless ways to make"
+       the section is 2057px tall (2.4 screens), 369px over two screens (1688px): every section after the hero is one screen or two, 2px either way (SR-2)  [390-rhythm-04-section-height.jpg]
+       fix: set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit
+  FAIL section-height  footer.site-footer  "e9 9host by Echo9 A drag-and-drop websit"
+       the section is 941px tall (1.1 screens), 97px over one screen (844px): every section after the hero is one screen or two, 2px either way (and 5 more like it: "Site style: your colours", "FAQ: common questions Wh", "How it works: a draft si") (SR-2)  [390-rhythm-05-section-height.jpg]
+       fix: set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit
+  FAIL section-height  section#how  "How it works: a draft site in five steps"
+       the section starts at 4684px, 380px above the screen grid (6 x 844px): sections start on whole screens (SR-2)  [390-rhythm-06-section-height.jpg]
+       fix: make every section above it exactly one or two screens tall, so this one starts on a whole screen
+  FAIL section-height  section#design  "Site style: your colours and fonts on ev"
+       the section starts at 3755px, 379px below the screen grid (4 x 844px): sections start on whole screens (SR-2)  [390-rhythm-07-section-height.jpg]
+       fix: make every section above it exactly one or two screens tall, so this one starts on a whole screen
+  FAIL section-height  section#features  "The editor: drag in a block, click to ed"
+       the section starts at 2861px, 329px below the screen grid (3 x 844px): sections start on whole screens (and 6 more like it: "An echo9.net address fro", "FAQ: common questions Wh", "Make a site that looks l") (SR-2)  [390-rhythm-08-section-height.jpg]
+       fix: make every section above it exactly one or two screens tall, so this one starts on a whole screen
+  FAIL section-height  footer.site-footer  "e9 9host by Echo9 A drag-and-drop websit"
+       the section's content does not fit it: its lowest content ends 915px below its top, past 893px (the section less 48px of bottom padding) (SR-2)  [390-rhythm-09-section-height.jpg]
+       fix: fit the content above the section's bottom padding (--padb), or make it two screens (.g2) in two groups
+  FAIL section-air     section#faq > div.wrap.faq-inner > div.faq-list  "Do I need to know how to code? No. You b"
+       a top border across 92% of the container, between the section's content: sections and their parts are told apart by air and ground, not lines (SR-3)  [390-rhythm-10-section-air.jpg]
+       fix: take the rule out: sections and their parts are parted by their ground and the air between them
+  WARN section-air     main#main > section.closing  "Make a site that looks like yours. Pick "
+       the content fills 53.8% of the section's height (237 of 440px): 55% or more (40% WARN) (SR-3)  [390-rhythm-28-section-air.jpg]
+       fix: fill the section to 55%: more content, a picture or a background layer, or merge it into the section above as its last block
+  FAIL one-section     h2#f-product  "Product"
+       the screen at scroll 7349px (the top of section 8) shows 404px of section 9 and the heading of section 9 whole and the content of 2 sections, over 24px each beside section 8: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)  [390-rhythm-11-one-section.jpg]
+       fix: make each section exactly one screen or two, so a screen shows one section and no neighbour peeks
+  FAIL one-section     h2#how-title  "How it works: a draft site in five steps"
+       the screen at scroll 4220px (stride 5) shows 380px of section 5 and the heading of section 5 whole and the content of 2 sections, over 24px each beside section 4: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)  [390-rhythm-12-one-section.jpg]
+       fix: make each section exactly one screen or two, so a screen shows one section and no neighbour peeks
+  FAIL one-section     section#features  "The editor: drag in a block, click to ed"
+       the screen at scroll 3376px (stride 4) shows 379px of section 3 and the content of 2 sections, over 24px each beside section 4: a screen shows one section (another may peek 8px, 24px WARN) (and 7 more like it: scroll 2532px, scroll 5064px, scroll 5908px) (SR-4)  [390-rhythm-13-one-section.jpg]
+       fix: make each section exactly one screen or two, so a screen shows one section and no neighbour peeks
+  FAIL one-section     div.wrap > ul.gallery > li.gallery-card:nth-of-type(3) > div.gallery-caption  "Musician & Band For bands, DJs, solo art"
+       a band: a box 92% of the section wide on a ground of its own that holds the heading or the intro: the section's own ground is the band (SR-4)  [390-rhythm-14-one-section.jpg]
+       fix: put every block of <main> in a <section>, and give a band its own section instead of a ground inside one
+  FAIL one-section     main#main > section.closing > div.wrap.closing-inner  "Make a site that looks like yours. Pick "
+       a band: a box 100% of the section wide on a ground of its own that holds the heading or the intro: the section's own ground is the band (SR-4)  [390-rhythm-15-one-section.jpg]
+       fix: put every block of <main> in a <section>, and give a band its own section instead of a ground inside one
+  FAIL one-heading     h2#f-learn  "Learn"
+       the section holds 4 h2 headings: one per section, first in its .wrap (SR-5)  [390-rhythm-16-one-heading.jpg]
+       fix: give each section one h2, first in its .wrap, and the hero only its h1
+  FAIL container-edges header.site-header  "e9 9host by Echo9 Features Templates Sit"
+       the nav's content runs 0px from the left and 0px from the right: the margin is 16-24px at 390px (one container, equal margins, 2px either way) (SR-6)  [390-rhythm-17-container-edges.jpg]
+       fix: use one container on every section and the nav (.wrap): one margin left and right, 64-120px on a desktop, 16-24px on a phone
+  FAIL container-edges main#main > section.hero  "Website builder · Echo9 Build a website "
+       the content of section 1 runs 0px from the left and 0px from the right: the margin is 16-24px at 390px (one container, equal margins, 2px either way) (and 9 more like it: "Multiple templates. Endl", "The editor: drag in a bl", "Site style: your colours") (SR-6)  [390-rhythm-18-container-edges.jpg]
+       fix: use one container on every section and the nav (.wrap): one margin left and right, 64-120px on a desktop, 16-24px on a phone
+  FAIL container-edges a.skip-link  "Skip to main content"
+       a <a> at the top of the page, outside header.nav, main, footer.closing and nav.actionbar (SR-6)
+       fix: build the page as header.nav, a main of sections (each one in-flow .wrap plus background layers) and footer.closing
+  FAIL container-edges header.site-header  "e9 9host by Echo9 Features Templates Sit"
+       a <header> at the top of the page, outside header.nav, main, footer.closing and nav.actionbar (and 6 more like it: "e9 9host by Echo9 A drag", "Website builder · Echo9 ", main#main > section.hero > label) (SR-6)  [390-rhythm-19-container-edges.jpg]
+       fix: build the page as header.nav, a main of sections (each one in-flow .wrap plus background layers) and footer.closing
+  FAIL container-edges h2#closing-title  "Make a site that looks like yours."
+       1 text block starts on a left line at x 74, 74px from the container's left: text starts on the container's left, or on one split line (x 173, 207, 242) (SR-6)  [390-rhythm-20-container-edges.jpg]
+       fix: start the text on the container's left, or on the one split line every split shares
+  FAIL container-edges h2#closing-title  "Make a site that looks like yours."
+       the h2 starts 74px right of the container's left: every h1 and h2 starts on it, 2px either way (and 12 more like it: x 28, x 16, "Multiple templates. Endl") (SR-6)  [390-rhythm-21-container-edges.jpg]
+       fix: start the text on the container's left, or on the one split line every split shares
+  FAIL container-edges h2#closing-title  "Make a site that looks like yours."
+       "Make a site that looks like your" is set centred across 358px, over half the 390px container: text that wide is set left (and 1 more like it: "Pick a template, make it") (SR-6)  [390-rhythm-22-container-edges.jpg]
+       fix: set the text left (text-align: start)
+  FAIL container-edges section.band.band-domains > div.wrap > p > a.band-link  "See everything that's included →"
+       a box over half the container wide runs 16-288px, not on the container's lines at 0-390px (and 2 more like it: "Musician & Band For band", "© Echo9 · 9host") (SR-6)  [390-rhythm-23-container-edges.jpg]
+       fix: run the picture or box from the container's left line to its right line, or put it in a row or a split
+  FAIL row-lines       main#main > section.hero > div.showcase > ul.showcase-track  "Personal & Tech Résumé Musician & Band P"
+       a row of 10 items: its first item starts at -104px, the container's left line at 0px; its last item ends at 2640px, the container's right line at 390px (2px either way) (SR-7)  [390-rhythm-24-row-lines.jpg]
+       fix: start the row's first item on the container's left line and end its last on the right line, every item one height
+  FAIL row-lines       main#main > section.band.band-domains > div.wrap > ul.trust-row  "Global CDN HTTPS on every site Accessibl"
+       a row of 2 items: its first item starts at 16px, the container's left line at 0px; its last item ends at 297px, the container's right line at 390px (2px either way) (SR-7)  [390-rhythm-25-row-lines.jpg]
+       fix: start the row's first item on the container's left line and end its last on the right line, every item one height
+  FAIL row-lines       section.hero > div.showcase > ul.showcase-track > li.showcase-card:nth-of-type(1)  "Personal & Tech"
+       a row item is cut by a frame round it: 156 x 195px of its 260 x 195px shows (SR-7)  [390-rhythm-26-row-lines.jpg]
+       fix: show the row item whole: no frame cutting it
+  FAIL row-lines       section.hero > div.showcase > ul.showcase-track > li.showcase-card:nth-of-type(2)  "Résumé"
+       a row item is cut by a frame round it: 218 x 195px of its 260 x 195px shows (SR-7)  [390-rhythm-27-row-lines.jpg]
+       fix: show the row item whole: no frame cutting it
+  FAIL section-height  footer.site-footer  "e9 9host by Echo9 A drag-and-drop websit"
+       with every answer and tab open, the section's content does not fit it: its lowest content ends 915px below its top, past 893px (the section less 48px of bottom padding) (SR-2)  [390-rhythm-29-section-height.jpg]
+       fix: show answers and panels open and size the section for its open content, or make it two screens (.g2)
+  FAIL section-height  footer.site-footer  "e9 9host by Echo9 A drag-and-drop websit"
+       with every answer and tab open, the section starts at 8851px, 411px below the screen grid (10 x 844px): sections start on whole screens (SR-2)  [390-rhythm-30-section-height.jpg]
+       fix: size each section for its content with every answer and tab open, so the tops below stay on whole screens
+  FAIL section-height  section#how  "How it works: a draft site in five steps"
+       with every answer and tab open, the section starts at 4684px, 380px above the screen grid (6 x 844px): sections start on whole screens (SR-2)  [390-rhythm-31-section-height.jpg]
+       fix: size each section for its content with every answer and tab open, so the tops below stay on whole screens
+  FAIL section-height  section#design  "Site style: your colours and fonts on ev"
+       with every answer and tab open, the section starts at 3755px, 379px below the screen grid (4 x 844px): sections start on whole screens (and 6 more like it: "The editor: drag in a bl", "An echo9.net address fro", "FAQ: common questions Wh") (SR-2)  [390-rhythm-32-section-height.jpg]
+       fix: size each section for its content with every answer and tab open, so the tops below stay on whole screens
+  FAIL section-height  section#faq  "FAQ: common questions What people usuall"
+       with every answer and tab open the section is 1959px tall, not 897px: nothing in a section may change its height after load (SR-2)  [390-rhythm-33-section-height.jpg]
+       fix: show every answer and panel open from the start (no accordion, no tabs that resize), so nothing changes a section's height after load
+  FAIL section-height  main#main > section.closing  "Make a site that looks like yours. Pick "
+       with every answer and tab open the section is 440px tall, not 440px, and starts at 8411px, not 7349px: nothing in a section may change its height after load (SR-2)  [390-rhythm-34-section-height.jpg]
+       fix: show every answer and panel open from the start (no accordion, no tabs that resize), so nothing changes a section's height after load
+  FAIL section-height  footer.site-footer  "e9 9host by Echo9 A drag-and-drop websit"
+       with every answer and tab open the section is 941px tall, not 941px, and starts at 8851px, not 7789px: nothing in a section may change its height after load (and 8 more like it: "Do I need to know how to", "Can I use my own domain?", "Can I change my template") (SR-2)  [390-rhythm-35-section-height.jpg]
+       fix: show every answer and panel open from the start (no accordion, no tabs that resize), so nothing changes a section's height after load
+  WARN empty-visual    img (section-patterns-crop-720.webp)  "section-patterns-crop-720.webp"
+       on a phone over a slow mobile line (1.6 Mbit/s) the frame of section-patterns-crop-720.webp is still empty 1 s after a tap on "How it works" in the menu brings it on screen: the file is 54 KB, 358px wide for a 358px frame  [390-slow-01-empty-visual.jpg]
+       fix: serve the photograph at the size it is drawn (srcset and sizes: an 800px file for the phone), load it before it is reached (no loading=lazy on the next screen), or give the frame a blurred still of it
+  WARN empty-visual    img (site-style-crop-720.webp)  "site-style-crop-720.webp"
+       on a phone over a slow mobile line (1.6 Mbit/s) the frame of site-style-crop-720.webp is still empty 1 s after a tap on "Site style" in the menu brings it on screen: the file is 42 KB, 358px wide for a 358px frame  [390-slow-02-empty-visual.jpg]
+       fix: serve the photograph at the size it is drawn (srcset and sizes: an 800px file for the phone), load it before it is reached (no loading=lazy on the next screen), or give the frame a blurred still of it
+
+first screen at 1280, 1152, 1024, 896, 768  0 FAIL  0 WARN
+
+the page at 320x640, walked for what runs past the screen's edge  0 FAIL
+
+checks
+  PASS assets                 PASS shader-lint            PASS gl-fallback            
+  WARN empty-visual           FAIL hero-fill              PASS flush                  
+  PASS placeholder            PASS sample-label           PASS caption                
+  PASS credit-wall            WARN nav                    PASS nav-covers             
+  PASS spill                  PASS off-viewport           PASS fold-card              
+  PASS hover-spill            PASS overlap-text           PASS collide                
+  PASS tap-size               PASS row-gap                PASS cut-text               
+  PASS fold-cut               WARN marquee                PASS scroll-linked          
+  PASS scroll-reveal          PASS pinned                 FAIL loop-pause             
+  PASS reduced-motion         PASS hidden-content         PASS webgl                  
+  FAIL no-visual              WARN text-only              PASS card-visual            
+  PASS hidden-visual          PASS card-family            FAIL card-layout            
+  PASS nesting                PASS effect-repeat          PASS ui-fit                 
+  PASS ui-centre              PASS dark-ground            PASS button-styles          
+  PASS button-shape           PASS same-action            PASS button-picture         
+  PASS cta                    PASS pricing-tiers          PASS copy-headline          
+  PASS copy-fact              FAIL copy-headings          PASS copy-buttons           
+  PASS copy-actions           WARN heading-scale          PASS stagger                
+  PASS top-stagger            PASS off-grid               WARN col-edge               
+  PASS right-edge             PASS centre-axis            PASS tilt                   
+  PASS contrast               PASS text-contrast          PASS body-size              
+  PASS busy-ground            WARN section-gaps           PASS proximity              
+  WARN hole                   PASS links                  PASS forms                  
+  PASS photo-upscale          WARN photo-set              PASS photo-credit           
+  PASS nav-family             PASS nav-labels             PASS link-styles            
+  WARN heading-align          PASS label-centre           PASS fake-button            
+  PASS stranded-action        PASS orphan                 PASS unit-break             
+  PASS tab-wrap               PASS effects-fit            PASS fade-cut               
+  PASS photo-weight           WARN copy-length            WARN nav-current            
+  PASS progress-bar           WARN photo-repeat           PASS button-contrast        
+  PASS photo-print            PASS grounds                PASS split-align            
+  PASS fact-agree             PASS fold-action            WARN action-count           
+  WARN one-screen             PASS hover                  FAIL hover-move             
+  PASS product-shown          PASS same-object            PASS font-load              
+  WARN visual-caption         PASS visual-empty           PASS effect-kind            
+  WARN hero-enter             WARN moment-none            PASS street-number          
+  PASS postcode               PASS coordinates            PASS company-number         
+  PASS phone-number           FAIL hero-screen            FAIL section-height         
+  FAIL section-air            FAIL one-section            FAIL one-heading            
+  FAIL container-edges        FAIL row-lines              FAIL split-pair             
+  PASS motion-layer           PASS count-text             PASS loop-cycle             
+  WARN section-tile           PASS empty-area             PASS a11y-name              
+  PASS img-alt                FAIL field-label            PASS heading-order          
+  PASS tabindex               PASS focus-ring             FAIL focus-visible          
+  PASS focus-hidden           PASS skip-link              PASS menu-toggle            
+  PASS lang                   PASS page-meta              PASS share-meta             
+  WARN action-repeat          PASS map-link               PASS open-now               
+  PASS assumed                PASS run-on                 PASS form-fields            
+  PASS form-send              
+
+total  90 FAIL  42 WARN  (crops and report.json in /tmp/jin185-f2-run4/after3/shots-index-a)

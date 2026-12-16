@@ -41,6 +41,7 @@ import {
   type Option,
 } from "@/components/site-style/style-controls"
 import { StylePreview } from "@/components/site-style/style-preview"
+import { saveStatusText } from "@/lib/save-status"
 
 const COLOR_FIELDS = [
   { key: "primary", label: "Primary", hint: "Buttons, links, highlights" },
@@ -219,7 +220,7 @@ export function SiteStylePanel({
           canEdit && (
             <div className="flex flex-wrap items-center gap-2">
               <p aria-live="polite" className="text-sm text-muted-foreground">
-                {saving ? "Saving…" : dirty ? "Unsaved changes" : savedAt ? "Saved. Publish to update the live site." : ""}
+                {saveStatusText({ saving, dirty, savedAt })}
               </p>
               <Button
                 type="button"

@@ -25,7 +25,10 @@ function SwitcherLabel({ name, slug }: { name: string; slug: string }) {
     <>
       <BrandMark />
       <span className="grid min-w-0 flex-1 text-left leading-tight">
-        <span className="truncate text-sm font-semibold text-sidebar-foreground">{name}</span>
+        {/* JIN-185: long names wrap to two lines instead of being cut to "Acme Wid…". */}
+        <span className="line-clamp-2 text-sm font-semibold break-words text-sidebar-foreground" title={name}>
+          {name}
+        </span>
         <span className="truncate font-mono text-[0.6875rem] text-muted-foreground">{slug}</span>
       </span>
       <TierBadge tier={tier} loading={loading} className="group-data-[collapsible=icon]:hidden" />
@@ -72,7 +75,7 @@ function TenantSwitcher() {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              className="data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:p-0!"
+              className="h-auto min-h-12 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:p-0!"
             >
               <SwitcherLabel name={name} slug={tenantSlug} />
               <span className="sr-only">Switch tenant</span>

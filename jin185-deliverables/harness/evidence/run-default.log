@@ -1,0 +1,45 @@
+login-1440 /login | Sign in | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+login-390 /login | Sign in | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 0 | overflow false
+signup-1440 /signup | Create your account | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+signup-390 /signup | Create your account | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 0 | overflow false
+dashboard-1440 /northwind | Northwind Studio | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+dashboard-dark-1440 /northwind | Northwind Studio | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+dashboard-390 /northwind | Northwind Studio | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 5 | overflow false
+dashboard-dark-390 /northwind | Northwind Studio | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 5 | overflow false
+dashboard-navopen-390 /northwind | Northwind Studio | Sidebar | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 5 | overflow false
+sites-1440 /northwind/sites | Sites | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+sites-dark-1440 /northwind/sites | Sites | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+sites-390 /northwind/sites | Sites | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 6 | overflow false
+sites-dark-390 /northwind/sites | Sites | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 6 | overflow false
+site-edit-1440 /northwind/sites/site_7Hk2pQ/edit | Northwind Studio | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+site-edit-390 /northwind/sites/site_7Hk2pQ/edit | Northwind Studio | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 21 | overflow false
+site-template-1440 /northwind/sites/site_7Hk2pQ/template | Change template | Business | Personal (Tech) | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+site-template-390 /northwind/sites/site_7Hk2pQ/template | Change template | Business | Personal (Tech) | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 6 | overflow false
+site-style-1440 /northwind/sites/site_7Hk2pQ/style | Site style | Logo | Colours | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+site-style-dark-1440 /northwind/sites/site_7Hk2pQ/style | Site style | Logo | Colours | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+site-style-390 /northwind/sites/site_7Hk2pQ/style | Site style | Logo | Colours | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 14 | overflow false
+site-style-dark-390 /northwind/sites/site_7Hk2pQ/style | Site style | Logo | Colours | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 14 | overflow false
+site-menu-1440 /northwind/sites/site_7Hk2pQ/menu | Menu | Menu items | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+site-menu-390 /northwind/sites/site_7Hk2pQ/menu | Menu | Menu items | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 11 | overflow false
+site-header-footer-1440 /northwind/sites/site_7Hk2pQ/header-footer | Header & footer | Header | Footer | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+site-header-footer-390 /northwind/sites/site_7Hk2pQ/header-footer | Header & footer | Header | Footer | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 13 | overflow false
+page-editor-1440 /northwind/sites/site_7Hk2pQ/pages/about/edit | About /about/ | Outline | Page | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+page-editor-390 /northwind/sites/site_7Hk2pQ/pages/about/edit | About /about/ | Outline | Page | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 0 | overflow false
+page-editor-home-1440 /northwind/sites/site_7Hk2pQ/pages/_home/edit | Home / | Outline | Page | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+page-editor-home-390 /northwind/sites/site_7Hk2pQ/pages/_home/edit | Home / | Outline | Page | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 0 | overflow false
+domains-1440 /northwind/domains | Domains | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+domains-390 /northwind/domains | Domains | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 7 | overflow false
+users-1440 /northwind/users | Users & roles | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+users-390 /northwind/users | Users & roles | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 9 | overflow false
+modules-1440 /northwind/modules | Modules | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+modules-390 /northwind/modules | Modules | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 7 | overflow false
+settings-1440 /northwind/settings | Settings | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+settings-390 /northwind/settings | Settings | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 3 | overflow false
+analytics-1440 /northwind/analytics | Analytics | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+analytics-dark-1440 /northwind/analytics | Analytics | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 
+analytics-390 /northwind/analytics | Analytics | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 1 | overflow false
+analytics-dark-390 /northwind/analytics | Analytics | errs 0 | 403s 0 | admin/tenants 0  | lowC 0 | small 1 | overflow false
+
+[default] tenant screens: 37 | with a 403 console error: [] | /api/admin/tenants per load: [ 0 ]
+unhandled []
+blocked []
