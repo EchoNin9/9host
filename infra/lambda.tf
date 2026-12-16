@@ -87,7 +87,8 @@ resource "aws_iam_role_policy" "api_lambda" {
           "cognito-idp:AdminGetUser",
           "cognito-idp:AdminListGroupsForUser",
           "cognito-idp:ListUsers",
-          "cognito-idp:ListUsersInGroup"
+          "cognito-idp:ListUsersInGroup",
+          "cognito-idp:AdminDeleteUser" # JIN-269: superadmin deletes a user
         ]
         Resource = aws_cognito_user_pool.main.arn
       },

@@ -34,6 +34,7 @@ import { TenantSettings } from "@/pages/tenant-settings"
 import { TenantModules } from "@/pages/tenant-modules"
 import { TenantUsers } from "@/pages/tenant-users"
 import { SuperadminLayout } from "@/components/superadmin-layout"
+import { PendingDeletesHost } from "@/components/pending-deletes-host"
 import { SuperadminDashboard } from "@/pages/superadmin-dashboard"
 import { SuperadminTenantsPage } from "@/pages/superadmin-tenants"
 import { AdministerTenantPage } from "@/pages/administer-tenant"
@@ -356,7 +357,20 @@ function AppRoutes() {
  * Created once per App mount, so it reads the current URL (tests push a path, then render).
  */
 function App() {
-  const [router] = useState(() => createBrowserRouter([{ path: "*", element: <AppRoutes /> }]))
+  const [router] = useState(() =>
+    createBrowserRouter([
+      {
+        path: "*",
+        element: (
+          <>
+            <AppRoutes />
+            {/* JIN-269: deferred deletes keep counting down across route changes */}
+            <PendingDeletesHost />
+          </>
+        ),
+      },
+    ])
+  )
   return <RouterProvider router={router} />
 }
 

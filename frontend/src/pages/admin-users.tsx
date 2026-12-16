@@ -1,12 +1,16 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { Link } from "react-router-dom"
 import { ArrowDownAZ, KeyRound, Pencil, Plus, Search, ShieldCheck, Trash2, UserRound, Users } from "lucide-react"
 
 import {
+  deleteAdminSiteLogin,
+  deleteAdminUser,
   fetchAllTenants,
+  fetchDeleteCheck,
   getToken,
+  type DeleteCheck,
   loadAdminUsers,
   saveAdminUserMemberships,
   type AdminAccount,
@@ -25,6 +29,18 @@ import {
   siteLoginsFromResponse,
   type AccountFilter,
 } from "@/lib/admin-users"
+import { pendingDeletes } from "@/lib/pending-deletes"
+import { useAuth } from "@/hooks/use-auth"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -35,6 +51,11 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { EmptyState, FormField, LoadingState, Notice, Page, PageHeader } from "@/components/page"
 
 type SortDir = "a-z" | "z-a"
+
+type DeleteTarget = { kind: "account"; account: AdminAccount } | { kind: "site_login"; login: AdminSiteLogin }
+
+const accountDeleteId = (sub: string) => `account:${sub}`
+const loginDeleteId = (l: AdminSiteLogin) => `login:${l.tenant_slug}/${l.username}`
 
 const FILTERS: { value: AccountFilter; label: string }[] = [
   { value: "all", label: "All" },
@@ -52,9 +73,25 @@ function AdminUsersPage() {
   const [query, setQuery] = useState("")
   const [filter, setFilter] = useState<AccountFilter>("all")
   const [editing, setEditing] = useState<AdminAccount | null>(null)
+  const [deleting, setDeleting] = useState<DeleteTarget | null>(null)
+  const { userId: mySub } = useAuth()
+  // Rows waiting in the Undo window (or being deleted) are hidden at render time, so a reload
+  // can't bring them back early and Undo simply shows them again.
+  const deleteState = useSyncExternalStore(pendingDeletes.subscribe, pendingDeletes.getSnapshot)
+  const hidden = useMemo(
+    () => new Set([...deleteState.pending.map((p) => p.id), ...(deleteState.committing ? [deleteState.committing] : [])]),
+    [deleteState]
+  )
 
   const [reloadKey, setReloadKey] = useState(0)
   const reload = () => setReloadKey((k) => k + 1)
+
+  useEffect(() => {
+    const off = pendingDeletes.onSettled(() => setReloadKey((k) => k + 1))
+    return () => {
+      off()
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -76,8 +113,14 @@ function AdminUsersPage() {
     }
   }, [reloadKey])
 
-  const accounts = useMemo(() => accountsFromResponse(data), [data])
-  const siteLogins = useMemo(() => siteLoginsFromResponse(data), [data])
+  const accounts = useMemo(
+    () => accountsFromResponse(data).filter((a) => !hidden.has(accountDeleteId(a.sub))),
+    [data, hidden]
+  )
+  const siteLogins = useMemo(
+    () => siteLoginsFromResponse(data).filter((l) => !hidden.has(loginDeleteId(l))),
+    [data, hidden]
+  )
   const counts = useMemo(
     () => ({
       all: accounts.length,
@@ -178,7 +221,7 @@ function AdminUsersPage() {
       </div>
 
       {filter === "site_logins" ? (
-        <SiteLoginList logins={visibleLogins} />
+        <SiteLoginList logins={visibleLogins} onDelete={(login) => setDeleting({ kind: "site_login", login })} />
       ) : visibleAccounts.length === 0 ? (
         <EmptyState
           icon={Users}
@@ -189,7 +232,12 @@ function AdminUsersPage() {
         <Card className="gap-0 py-0">
           <CardContent className="divide-y p-0">
             {visibleAccounts.map((a) => (
-              <AccountRow key={a.sub} account={a} onEdit={() => setEditing(a)} />
+              <AccountRow
+                key={a.sub}
+                account={a}
+                onEdit={() => setEditing(a)}
+                onDelete={a.sub === mySub ? undefined : () => setDeleting({ kind: "account", account: a })}
+              />
             ))}
           </CardContent>
         </Card>
@@ -207,23 +255,42 @@ function AdminUsersPage() {
                 setEditing(null)
                 reload()
               }}
+              onDelete={
+                editing.sub === mySub
+                  ? undefined
+                  : () => {
+                      setDeleting({ kind: "account", account: editing })
+                      setEditing(null)
+                    }
+              }
             />
           )}
         </SheetContent>
       </Sheet>
+
+      <DeleteUserDialog target={deleting} onClose={() => setDeleting(null)} />
     </Page>
   )
 }
 
-function AccountRow({ account, onEdit }: { account: AdminAccount; onEdit: () => void }) {
+function AccountRow({
+  account,
+  onEdit,
+  onDelete,
+}: {
+  account: AdminAccount
+  onEdit: () => void
+  onDelete?: () => void
+}) {
   const label = accountLabel(account)
   return (
-    <button
-      type="button"
-      onClick={onEdit}
-      className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
-      aria-label={`Edit ${label}`}
-    >
+    <div className="flex items-center hover:bg-muted/50">
+      <button
+        type="button"
+        onClick={onEdit}
+        className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2 py-3 pl-4 text-left focus-visible:bg-muted/50 focus-visible:outline-none"
+        aria-label={`Edit ${label}`}
+      >
       <div className="min-w-0 flex-1 basis-56">
         <p className="flex items-center gap-2 truncate text-sm font-medium">
           {label}
@@ -254,12 +321,20 @@ function AccountRow({ account, onEdit }: { account: AdminAccount; onEdit: () => 
           ))
         )}
       </div>
-      <Pencil className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden />
-    </button>
+        <Pencil className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden />
+      </button>
+      <div className="flex w-12 shrink-0 justify-center">
+        {onDelete && (
+          <Button variant="ghost" size="icon" aria-label={`Delete ${label}`} onClick={onDelete}>
+            <Trash2 className="size-4" />
+          </Button>
+        )}
+      </div>
+    </div>
   )
 }
 
-function SiteLoginList({ logins }: { logins: AdminSiteLogin[] }) {
+function SiteLoginList({ logins, onDelete }: { logins: AdminSiteLogin[]; onDelete: (l: AdminSiteLogin) => void }) {
   if (logins.length === 0) {
     return <EmptyState icon={KeyRound} title="No site logins" />
   }
@@ -267,7 +342,8 @@ function SiteLoginList({ logins }: { logins: AdminSiteLogin[] }) {
     <Card className="gap-0 py-0">
       <CardContent className="divide-y p-0">
         <p className="px-4 py-3 text-xs text-muted-foreground">
-          Site logins are usernames that belong to one tenant. Manage them from that tenant&rsquo;s Users page.
+          Site logins are usernames that belong to one tenant. Edit them from that tenant&rsquo;s Users page; delete
+          them here or there.
         </p>
         {logins.map((l) => (
           <div key={`${l.tenant_slug}/${l.username}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
@@ -282,6 +358,14 @@ function SiteLoginList({ logins }: { logins: AdminSiteLogin[] }) {
             <Button variant="ghost" size="sm" asChild>
               <Link to={`/admin/tenants/${l.tenant_slug}`}>Administer</Link>
             </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`Delete ${l.display_name || l.username} (${l.tenant_slug})`}
+              onClick={() => onDelete(l)}
+            >
+              <Trash2 className="size-4" />
+            </Button>
           </div>
         ))}
       </CardContent>
@@ -294,11 +378,13 @@ function EditUserSheet({
   tenants,
   onClose,
   onSaved,
+  onDelete,
 }: {
   account: AdminAccount
   tenants: AdminTenant[]
   onClose: () => void
   onSaved: () => void
+  onDelete?: () => void
 }) {
   const [name, setName] = useState(account.name)
   const [draft, setDraft] = useState<AdminMembership[]>(account.memberships)
@@ -460,6 +546,19 @@ function EditUserSheet({
           </Notice>
         )}
         {error && <Notice tone="danger" title="Couldn't save">{error}</Notice>}
+
+        {onDelete && (
+          <section className="space-y-2 rounded-md border border-danger/30 p-3">
+            <h3 className="text-sm font-medium">Delete user</h3>
+            <p className="text-xs text-muted-foreground">
+              Removes their sign-in and every tenant membership. You get one minute to undo.
+            </p>
+            <Button variant="outline" size="sm" className="text-danger" onClick={onDelete}>
+              <Trash2 className="size-4" />
+              Delete user…
+            </Button>
+          </section>
+        )}
       </div>
 
       <SheetFooter>
@@ -470,6 +569,167 @@ function EditUserSheet({
           {saving ? "Saving…" : "Save changes"}
         </Button>
       </SheetFooter>
+    </>
+  )
+}
+
+
+function DeleteUserDialog({ target, onClose }: { target: DeleteTarget | null; onClose: () => void }) {
+  return (
+    <AlertDialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
+      <AlertDialogContent>
+        {target?.kind === "account" && (
+          <DeleteAccountBody key={target.account.sub} account={target.account} onClose={onClose} />
+        )}
+        {target?.kind === "site_login" && <DeleteSiteLoginBody login={target.login} onClose={onClose} />}
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+function DeleteAccountBody({ account, onClose }: { account: AdminAccount; onClose: () => void }) {
+  const label = accountLabel(account)
+  const [check, setCheck] = useState<DeleteCheck | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [allowNoAdmin, setAllowNoAdmin] = useState(false)
+  const [confirmAdmin, setConfirmAdmin] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      const r = await fetchDeleteCheck(await getToken(), account.sub)
+      if (cancelled) return
+      if (r.ok) setCheck(r.data)
+      else setError(r.error)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [account.sub])
+
+  const needsGuard = (check?.violations.length ?? 0) > 0
+  const ready =
+    check !== null && !check.is_self && (!needsGuard || allowNoAdmin) && (!check.is_superadmin || confirmAdmin)
+
+  function confirm() {
+    if (!check) return
+    const flags = { allowNoAdmin: needsGuard && allowNoAdmin, confirmSuperadmin: check.is_superadmin && confirmAdmin }
+    pendingDeletes.schedule({
+      id: accountDeleteId(account.sub),
+      label,
+      // The token is fetched when the timer fires, not now: it may have refreshed in the meantime.
+      commit: async () => deleteAdminUser(await getToken(), account.sub, flags),
+    })
+    onClose()
+  }
+
+  return (
+    <>
+      <AlertDialogHeader>
+        <AlertDialogTitle>Delete {label}?</AlertDialogTitle>
+        <AlertDialogDescription>
+          This removes their sign-in and all tenant memberships. The delete happens one minute after you confirm, and
+          you can undo it until then. The same email could sign up again later, as a new account with no access.
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+
+      {error && (
+        <Notice tone="danger" title="Couldn't check this user">
+          {error}
+        </Notice>
+      )}
+      {!check && !error && <LoadingState rows={1} label="Checking…" />}
+      {check && (
+        <div className="space-y-3 text-sm">
+          {check.is_self && <Notice tone="danger">You can&rsquo;t delete your own account.</Notice>}
+          <p>
+            {check.memberships.length === 0
+              ? "Not a member of any tenant."
+              : `Removed from: ${check.memberships.map((m) => `${m.tenant_slug} (${m.role})`).join(", ")}`}
+          </p>
+          {!check.cognito_exists && (
+            <p className="text-muted-foreground">
+              Their sign-in is already gone; only leftover memberships are removed.
+            </p>
+          )}
+          {needsGuard && (
+            <label className="flex items-start gap-2 rounded-md border border-warning/40 p-3">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={allowNoAdmin}
+                onChange={(e) => setAllowNoAdmin(e.target.checked)}
+              />
+              <span>
+                Leave these tenants without an admin or owner:{" "}
+                {check.violations
+                  .map((v) => `${v.tenant_slug} (${v.reason === "owner" ? "owner" : "only admin"})`)
+                  .join(", ")}
+              </span>
+            </label>
+          )}
+          {check.is_superadmin && (
+            <label className="flex items-start gap-2 rounded-md border border-danger/40 p-3">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={confirmAdmin}
+                onChange={(e) => setConfirmAdmin(e.target.checked)}
+              />
+              <span>I understand this deletes a platform admin. Restoring superadmin needs the AWS console.</span>
+            </label>
+          )}
+        </div>
+      )}
+
+      <AlertDialogFooter>
+        <AlertDialogCancel>Cancel</AlertDialogCancel>
+        <AlertDialogAction
+          disabled={!ready}
+          className="bg-danger text-white hover:bg-danger/90"
+          onClick={(e) => {
+            e.preventDefault()
+            confirm()
+          }}
+        >
+          Delete in 1 minute
+        </AlertDialogAction>
+      </AlertDialogFooter>
+    </>
+  )
+}
+
+function DeleteSiteLoginBody({ login, onClose }: { login: AdminSiteLogin; onClose: () => void }) {
+  const label = `${login.display_name || login.username} (${login.tenant_slug})`
+  function confirm() {
+    pendingDeletes.schedule({
+      id: loginDeleteId(login),
+      label,
+      commit: async () => deleteAdminSiteLogin(await getToken(), login.tenant_slug, login.username),
+    })
+    onClose()
+  }
+  return (
+    <>
+      <AlertDialogHeader>
+        <AlertDialogTitle>Delete site login {login.username}?</AlertDialogTitle>
+        <AlertDialogDescription>
+          Removes the login <span className="font-mono">{login.username}</span> from {login.tenant_slug}, with its
+          permissions. The delete happens one minute after you confirm, and you can undo it until then.
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel>Cancel</AlertDialogCancel>
+        <AlertDialogAction
+          className="bg-danger text-white hover:bg-danger/90"
+          onClick={(e) => {
+            e.preventDefault()
+            confirm()
+          }}
+        >
+          Delete in 1 minute
+        </AlertDialogAction>
+      </AlertDialogFooter>
     </>
   )
 }
