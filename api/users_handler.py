@@ -16,6 +16,7 @@ from urllib.parse import unquote
 
 import boto3
 
+from member_guard import conflict_body, guard_violations
 from request_context import RequestContext, respond
 from tenant_store import DynamoDBTenantStore
 from tenant_users_handler import create_tuser
@@ -132,6 +133,10 @@ def _update_member(store, tenant_slug: str, target: str, body: dict) -> dict:
     return respond(200, {"user": _tuser_out(store.put_tuser(tenant_slug, item))})
 
 
+def _allow_no_admin(ctx: RequestContext, body: dict) -> bool:
+    return body.get("allow_no_admin") is True or ctx.query("allow_no_admin").lower() in ("1", "true")
+
+
 def users_handler(ctx: RequestContext) -> dict:
     tenant_slug, _ = ctx.require_permission("users", MANAGE_ROLES)
     store = DynamoDBTenantStore()
@@ -156,8 +161,16 @@ def users_handler(ctx: RequestContext) -> dict:
 
     if len(parts) == 1 and method in ("PUT", "DELETE"):
         ctx.require_superadmin()
+        body = ctx.json_body() if method == "PUT" else {}
+        # JIN-269: refuse removing a tenant's last admin / its owner unless explicitly confirmed.
+        if store.get_member(tenant_slug, target) and not _allow_no_admin(ctx, body):
+            new_role = None if method == "DELETE" else (str(body.get("role", "")).lower() or None)
+            if method == "DELETE" or new_role in MEMBER_ROLES:
+                violations = guard_violations(store, target, {tenant_slug: new_role})
+                if violations:
+                    return respond(409, conflict_body(violations))
         if method == "PUT":
-            return _update_member(store, tenant_slug, target, ctx.json_body())
+            return _update_member(store, tenant_slug, target, body)
         if store.get_member(tenant_slug, target):
             store.delete_member(tenant_slug, target)
         elif store.get_tuser(tenant_slug, target):

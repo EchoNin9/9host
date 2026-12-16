@@ -23,7 +23,7 @@ from admin_handler import (
     patch_tenant_handler as admin_patch_tenant_handler,
 )
 from admin_templates_handler import admin_templates_handler
-from admin_users_handler import admin_stats_handler, admin_users_handler as admin_global_users_handler
+from admin_users_handler import admin_stats_handler, admin_user_routes, admin_users_handler as admin_global_users_handler
 from analytics_handler import get_analytics_handler
 from billing_handler import billing_checkout_handler, billing_portal_handler
 from content_handler import ENTITIES as CONTENT_ENTITIES, content_handler
@@ -208,6 +208,7 @@ _PREFIX_ROUTES = [
     ("/api/tenant/tusers", lambda e, c, p, m: run_with_context(e, tenant_users_handler)),
     ("/api/tenant/roles", lambda e, c, p, m: run_with_context(e, roles_handler)),
     ("/api/admin/tenants/", _route_admin_tenants),
+    ("/api/admin/users/", lambda e, c, p, m: run_with_context(e, admin_user_routes)),
     ("/api/admin/templates", lambda e, c, p, m: run_with_context(e, admin_templates_handler)),
     ("/api/templates/", _route_template_css),
 ]
