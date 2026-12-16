@@ -621,7 +621,7 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
   border-bottom: 1px solid var(--line-strong); font-size: 15px; font-weight: 500; text-decoration: none;
 }
 .page-toc a:hover { border-bottom-color: var(--ink); }
-.page-intro + .features { padding-top: clamp(32px, 4vw, 48px); }
+.page-intro + .features { padding-top: clamp(32px, 4vw, 56px); } /* 56px cap: the intro gap stays a step, not a hole, without the eyebrows (F2) */
 
 /* ------------------------------------------------------------------ closing */
 .closing { padding-block: clamp(32px, 5vw, 64px) clamp(64px, 10vw, 120px); } /* 64px floor: phone gap to the footer matches the others (F2) */
