@@ -1,0 +1,1052 @@
+{
+  "dashboard-1440": {
+    "url": "/northwind",
+    "finalUrl": "/northwind",
+    "heading": "Northwind Studio",
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "console403": 1,
+    "adminTenantsRequests": 1,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "dashboard-dark-1440": {
+    "url": "/northwind",
+    "finalUrl": "/northwind",
+    "heading": "Northwind Studio",
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "console403": 1,
+    "adminTenantsRequests": 1,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "dashboard-390": {
+    "url": "/northwind",
+    "finalUrl": "/northwind",
+    "heading": "Northwind Studio",
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "console403": 1,
+    "adminTenantsRequests": 1,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 36,
+        "label": "New site"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 95,
+        "h": 32,
+        "label": "View all"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 32,
+        "label": "Edit content"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 32,
+        "label": "Edit content"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"New site\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites21 live\"",
+        "outline": "2px solid oklab(0.484427 -0.0954414 0.0265515 / 0.984391)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Live1published on echo9.net\"",
+        "outline": "2px solid oklab(0.484427 -0.0954414 0.0265515 / 0.96038)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Custom domains21 active\"",
+        "outline": "2px solid oklab(0.484427 -0.0954414 0.0265515 / 0.984391)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"PlanProtier\"",
+        "outline": "2px solid oklab(0.484427 -0.0954414 0.0265515 / 0.96038)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "dashboard-dark-390": {
+    "url": "/northwind",
+    "finalUrl": "/northwind",
+    "heading": "Northwind Studio",
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "console403": 1,
+    "adminTenantsRequests": 1,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 36,
+        "label": "New site"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 95,
+        "h": 32,
+        "label": "View all"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 32,
+        "label": "Edit content"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 32,
+        "label": "Edit content"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"New site\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites21 live\"",
+        "outline": "2px solid oklab(0.826836 -0.136834 0.0463449 / 0.960407)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Live1published on echo9.net\"",
+        "outline": "2px solid oklab(0.826836 -0.136834 0.0463449 / 0.984393)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Custom domains21 active\"",
+        "outline": "2px solid oklab(0.826836 -0.136834 0.0463449 / 0.96038)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"PlanProtier\"",
+        "outline": "2px solid oklab(0.826836 -0.136834 0.0463449 / 0.96038)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "dashboard-navopen-390": {
+    "url": "/northwind",
+    "finalUrl": "/northwind",
+    "heading": "Northwind Studio | Sidebar",
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "console403": 1,
+    "adminTenantsRequests": 1,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 36,
+        "label": "New site"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 95,
+        "h": 32,
+        "label": "View all"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 32,
+        "label": "Edit content"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 32,
+        "label": "Edit content"
+      }
+    ]
+  },
+  "sites-1440": {
+    "url": "/northwind/sites",
+    "finalUrl": "/northwind/sites",
+    "heading": "Sites",
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "console403": 1,
+    "adminTenantsRequests": 1,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "sites-dark-1440": {
+    "url": "/northwind/sites",
+    "finalUrl": "/northwind/sites",
+    "heading": "Sites",
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "console403": 1,
+    "adminTenantsRequests": 1,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "sites-390": {
+    "url": "/northwind/sites",
+    "finalUrl": "/northwind/sites",
+    "heading": "Sites",
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "console403": 1,
+    "adminTenantsRequests": 1,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 36,
+        "label": "New site"
+      },
+      {
+        "el": "button#radix-_r_k_.tap-target.inline-flex.items-center",
+        "w": 32,
+        "h": 32,
+        "label": "More actions for Northwind Studio"
+      },
+      {
+        "el": "a.tap-target.inline-flex.items-center",
+        "w": 316,
+        "h": 32,
+        "label": "Edit content"
+      },
+      {
+        "el": "button#radix-_r_m_.tap-target.inline-flex.items-center",
+        "w": 32,
+        "h": 32,
+        "label": "More actions for Northwind Journal"
+      },
+      {
+        "el": "a.tap-target.inline-flex.items-center",
+        "w": 316,
+        "h": 32,
+        "label": "Edit content"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"New site\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"northwind.echo9.net(opens in a\"",
+        "outline": "2px solid rgb(12, 112, 80)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_k_ \"More actions for Northwind Stu\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Edit content\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_m_ \"More actions for Northwind Jou\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "sites-dark-390": {
+    "url": "/northwind/sites",
+    "finalUrl": "/northwind/sites",
+    "heading": "Sites",
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "console403": 1,
+    "adminTenantsRequests": 1,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 36,
+        "label": "New site"
+      },
+      {
+        "el": "button#radix-_r_k_.tap-target.inline-flex.items-center",
+        "w": 32,
+        "h": 32,
+        "label": "More actions for Northwind Studio"
+      },
+      {
+        "el": "a.tap-target.inline-flex.items-center",
+        "w": 316,
+        "h": 32,
+        "label": "Edit content"
+      },
+      {
+        "el": "button#radix-_r_m_.tap-target.inline-flex.items-center",
+        "w": 32,
+        "h": 32,
+        "label": "More actions for Northwind Journal"
+      },
+      {
+        "el": "a.tap-target.inline-flex.items-center",
+        "w": 316,
+        "h": 32,
+        "label": "Edit content"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"New site\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"northwind.echo9.net(opens in a\"",
+        "outline": "2px solid rgb(95, 227, 168)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_k_ \"More actions for Northwind Stu\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Edit content\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_m_ \"More actions for Northwind Jou\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "page-editor-1440": {
+    "url": "/northwind/sites/site_7Hk2pQ/pages/about/edit",
+    "finalUrl": "/northwind/sites/site_7Hk2pQ/pages/about/edit",
+    "heading": "About /about/ | Outline | Page",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button \"Toggle left sidebar\"",
+        "outline": "2px solid rgb(52, 121, 190)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Toggle right sidebar\"",
+        "outline": "2px solid rgb(52, 121, 190)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Back\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Preview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Publish\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_1d_ \"More publish options\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "page-editor-390": {
+    "url": "/northwind/sites/site_7Hk2pQ/pages/about/edit",
+    "finalUrl": "/northwind/sites/site_7Hk2pQ/pages/about/edit",
+    "heading": "About /about/ | Outline | Page",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [],
+    "focus": [
+      {
+        "el": "button \"Preview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Publish\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_1c_ \"More publish options\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Toggle menu bar\"",
+        "outline": "2px solid rgb(52, 121, 190)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Switch to Small viewport\"",
+        "outline": "2px solid rgb(52, 121, 190)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Switch to Medium viewport\"",
+        "outline": "2px solid rgb(52, 121, 190)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "analytics-1440": {
+    "url": "/northwind/analytics",
+    "finalUrl": "/northwind/analytics",
+    "heading": "Analytics",
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "console403": 1,
+    "adminTenantsRequests": 1,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "analytics-dark-1440": {
+    "url": "/northwind/analytics",
+    "finalUrl": "/northwind/analytics",
+    "heading": "Analytics",
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "console403": 1,
+    "adminTenantsRequests": 1,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "analytics-390": {
+    "url": "/northwind/analytics",
+    "finalUrl": "/northwind/analytics",
+    "heading": "Analytics",
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "console403": 1,
+    "adminTenantsRequests": 1,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "svg \"11-1711-2211-2712-0212-0712-13\"",
+        "outline": "5px auto oklab(0.484427 -0.0954414 0.0265515 / 0.5)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "svg \"0800160024003200//work/about/b\"",
+        "outline": "5px auto oklab(0.484427 -0.0954414 0.0265515 / 0.5)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      null,
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "svg \"11-1711-2211-2712-0212-0712-13\"",
+        "outline": "5px auto oklab(0.484427 -0.0954414 0.0265515 / 0.5)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "analytics-dark-390": {
+    "url": "/northwind/analytics",
+    "finalUrl": "/northwind/analytics",
+    "heading": "Analytics",
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "console403": 1,
+    "adminTenantsRequests": 1,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "svg \"11-1711-2211-2712-0212-0712-13\"",
+        "outline": "5px auto oklab(0.826836 -0.136834 0.0463449 / 0.5)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "svg \"0800160024003200//work/about/b\"",
+        "outline": "5px auto oklab(0.826836 -0.136834 0.0463449 / 0.5)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      null,
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "svg \"11-1711-2211-2712-0212-0712-13\"",
+        "outline": "5px auto oklab(0.826836 -0.136834 0.0463449 / 0.5)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "_meta": {
+    "base": "http://127.0.0.1:4186",
+    "variant": "default",
+    "unhandledApi": [],
+    "blockedRequests": []
+  }
+}

@@ -1,0 +1,3241 @@
+{
+  "login-1440": {
+    "url": "/login",
+    "finalUrl": "/login",
+    "heading": "Sign in",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "a \"Back to echo9.net\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "input#email",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "input#password",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Forgot password?\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Sign in\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Create one\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "login-390": {
+    "url": "/login",
+    "finalUrl": "/login",
+    "heading": "Sign in",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [],
+    "focus": [
+      {
+        "el": "a \"Back to echo9.net\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "input#email",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "input#password",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Forgot password?\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Sign in\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Create one\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "signup-1440": {
+    "url": "/signup",
+    "finalUrl": "/signup",
+    "heading": "Create your account",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "a \"Back to echo9.net\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "input#email",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "input#password",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Create account\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sign in\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      null
+    ]
+  },
+  "signup-390": {
+    "url": "/signup",
+    "finalUrl": "/signup",
+    "heading": "Create your account",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [],
+    "focus": [
+      {
+        "el": "a \"Back to echo9.net\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "input#email",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "input#password",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Create account\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sign in\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      null
+    ]
+  },
+  "dashboard-1440": {
+    "url": "/northwind",
+    "finalUrl": "/northwind",
+    "heading": "Northwind Studio",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "dashboard-dark-1440": {
+    "url": "/northwind",
+    "finalUrl": "/northwind",
+    "heading": "Northwind Studio",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "dashboard-390": {
+    "url": "/northwind",
+    "finalUrl": "/northwind",
+    "heading": "Northwind Studio",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 36,
+        "label": "New site"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 95,
+        "h": 32,
+        "label": "View all"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 32,
+        "label": "Edit content"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 32,
+        "label": "Edit content"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"New site\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites21 live\"",
+        "outline": "2px solid oklab(0.484427 -0.0954414 0.0265515 / 0.96038)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Drafts11 draft not yet publish\"",
+        "outline": "2px solid oklab(0.484427 -0.0954414 0.0265515 / 0.960403)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Custom domains21 pending valid\"",
+        "outline": "2px solid oklab(0.484427 -0.0954414 0.0265515 / 0.984393)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"View all\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "dashboard-dark-390": {
+    "url": "/northwind",
+    "finalUrl": "/northwind",
+    "heading": "Northwind Studio",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 36,
+        "label": "New site"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 95,
+        "h": 32,
+        "label": "View all"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 32,
+        "label": "Edit content"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 32,
+        "label": "Edit content"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"New site\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites21 live\"",
+        "outline": "2px solid oklab(0.826836 -0.136834 0.0463449 / 0.984391)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Drafts11 draft not yet publish\"",
+        "outline": "2px solid oklab(0.826836 -0.136834 0.0463449 / 0.96038)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Custom domains21 pending valid\"",
+        "outline": "2px solid oklab(0.826836 -0.136834 0.0463449 / 0.984391)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"View all\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "dashboard-navopen-390": {
+    "url": "/northwind",
+    "finalUrl": "/northwind",
+    "heading": "Northwind Studio | Sidebar",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 36,
+        "label": "New site"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 95,
+        "h": 32,
+        "label": "View all"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 32,
+        "label": "Edit content"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 32,
+        "label": "Edit content"
+      }
+    ]
+  },
+  "sites-1440": {
+    "url": "/northwind/sites",
+    "finalUrl": "/northwind/sites",
+    "heading": "Sites",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "sites-dark-1440": {
+    "url": "/northwind/sites",
+    "finalUrl": "/northwind/sites",
+    "heading": "Sites",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "sites-390": {
+    "url": "/northwind/sites",
+    "finalUrl": "/northwind/sites",
+    "heading": "Sites",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 36,
+        "label": "New site"
+      },
+      {
+        "el": "button#radix-_r_k_.tap-target.inline-flex.items-center",
+        "w": 32,
+        "h": 32,
+        "label": "More actions for Northwind Studio"
+      },
+      {
+        "el": "a.tap-target.inline-flex.items-center",
+        "w": 316,
+        "h": 32,
+        "label": "Edit content"
+      },
+      {
+        "el": "button#radix-_r_m_.tap-target.inline-flex.items-center",
+        "w": 32,
+        "h": 32,
+        "label": "More actions for Northwind Journal"
+      },
+      {
+        "el": "a.tap-target.inline-flex.items-center",
+        "w": 316,
+        "h": 32,
+        "label": "Edit content"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"New site\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"northwind.echo9.net(opens in a\"",
+        "outline": "2px solid rgb(12, 112, 80)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_k_ \"More actions for Northwind Stu\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Edit content\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_m_ \"More actions for Northwind Jou\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "sites-dark-390": {
+    "url": "/northwind/sites",
+    "finalUrl": "/northwind/sites",
+    "heading": "Sites",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 106,
+        "h": 36,
+        "label": "New site"
+      },
+      {
+        "el": "button#radix-_r_k_.tap-target.inline-flex.items-center",
+        "w": 32,
+        "h": 32,
+        "label": "More actions for Northwind Studio"
+      },
+      {
+        "el": "a.tap-target.inline-flex.items-center",
+        "w": 316,
+        "h": 32,
+        "label": "Edit content"
+      },
+      {
+        "el": "button#radix-_r_m_.tap-target.inline-flex.items-center",
+        "w": 32,
+        "h": 32,
+        "label": "More actions for Northwind Journal"
+      },
+      {
+        "el": "a.tap-target.inline-flex.items-center",
+        "w": 316,
+        "h": 32,
+        "label": "Edit content"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"New site\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"northwind.echo9.net(opens in a\"",
+        "outline": "2px solid rgb(95, 227, 168)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_k_ \"More actions for Northwind Stu\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Edit content\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_m_ \"More actions for Northwind Jou\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "site-edit-1440": {
+    "url": "/northwind/sites/site_7Hk2pQ/edit",
+    "finalUrl": "/northwind/sites/site_7Hk2pQ/edit",
+    "heading": "Northwind Studio",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "site-edit-390": {
+    "url": "/northwind/sites/site_7Hk2pQ/edit",
+    "finalUrl": "/northwind/sites/site_7Hk2pQ/edit",
+    "heading": "Northwind Studio",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 140,
+        "h": 36,
+        "label": "Preview draft"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 98,
+        "h": 36,
+        "label": "Publish"
+      },
+      {
+        "el": "button#radix-_r_13_.tap-target.inline-flex.shrink-0",
+        "w": 36,
+        "h": 36,
+        "label": "More publishing actions"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 117,
+        "h": 32,
+        "label": "Add page"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 92,
+        "h": 32,
+        "label": "Edit menu"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 71,
+        "h": 32,
+        "label": "Edit About"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 36,
+        "h": 36,
+        "label": "Search and social for About"
+      },
+      {
+        "el": "button#radix-_r_15_.tap-target.inline-flex.shrink-0",
+        "w": 36,
+        "h": 36,
+        "label": "More actions for About"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 71,
+        "h": 32,
+        "label": "Edit Work"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 36,
+        "h": 36,
+        "label": "Search and social for Work"
+      },
+      {
+        "el": "button#radix-_r_17_.tap-target.inline-flex.shrink-0",
+        "w": 36,
+        "h": 36,
+        "label": "More actions for Work"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 71,
+        "h": 32,
+        "label": "Edit Services"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 36,
+        "h": 36,
+        "label": "Search and social for Services"
+      },
+      {
+        "el": "button#radix-_r_19_.tap-target.inline-flex.shrink-0",
+        "w": 36,
+        "h": 36,
+        "label": "More actions for Services"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 71,
+        "h": 32,
+        "label": "Edit Contact"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 36,
+        "h": 36,
+        "label": "Search and social for Contact"
+      },
+      {
+        "el": "button#radix-_r_1b_.tap-target.inline-flex.shrink-0",
+        "w": 36,
+        "h": 36,
+        "label": "More actions for Contact"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 71,
+        "h": 32,
+        "label": "Edit Home"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 36,
+        "h": 36,
+        "label": "Search and social for Home"
+      },
+      {
+        "el": "button#radix-_r_1d_.tap-target.inline-flex.shrink-0",
+        "w": 36,
+        "h": 36,
+        "label": "More actions for Home"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Northwind Studio\"",
+        "outline": "2px solid rgb(12, 112, 80)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_b_ \"Site section: Pages\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": "2px solid rgb(12, 112, 80)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"northwind.echo9.net(opens in a\"",
+        "outline": "2px solid rgb(12, 112, 80)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Preview draft\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "site-template-1440": {
+    "url": "/northwind/sites/site_7Hk2pQ/template",
+    "finalUrl": "/northwind/sites/site_7Hk2pQ/template",
+    "heading": "Change template | Business | Personal (Tech)",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "site-template-390": {
+    "url": "/northwind/sites/site_7Hk2pQ/template",
+    "finalUrl": "/northwind/sites/site_7Hk2pQ/template",
+    "heading": "Change template | Business | Personal (Tech)",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 324,
+        "h": 36,
+        "label": "Use the Business template"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 324,
+        "h": 36,
+        "label": "Use the Personal (Tech) template"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 324,
+        "h": 36,
+        "label": "Use the Band template"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 324,
+        "h": 36,
+        "label": "Use the Résumé template"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 324,
+        "h": 36,
+        "label": "Use the Atelier template"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Northwind Studio\"",
+        "outline": "2px solid rgb(12, 112, 80)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_b_ \"Site section: Template\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Use the Personal (Tech) templa\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Use the Band template\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Use the Résumé template\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "site-style-1440": {
+    "url": "/northwind/sites/site_7Hk2pQ/style",
+    "finalUrl": "/northwind/sites/site_7Hk2pQ/style",
+    "heading": "Site style | Logo | Colours",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "site-style-dark-1440": {
+    "url": "/northwind/sites/site_7Hk2pQ/style",
+    "finalUrl": "/northwind/sites/site_7Hk2pQ/style",
+    "heading": "Site style | Logo | Colours",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "site-style-390": {
+    "url": "/northwind/sites/site_7Hk2pQ/style",
+    "finalUrl": "/northwind/sites/site_7Hk2pQ/style",
+    "heading": "Site style | Logo | Colours",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 229,
+        "h": 36,
+        "label": "Reset to template defaults"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 102,
+        "h": 36,
+        "label": "Save style"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 124,
+        "h": 32,
+        "label": "Upload logo"
+      },
+      {
+        "el": "input.absolute.inset-0.size-full",
+        "w": 42,
+        "h": 42,
+        "label": "Primary colour swatch"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 32,
+        "h": 32,
+        "label": "Use the template's primary colour"
+      },
+      {
+        "el": "input.absolute.inset-0.size-full",
+        "w": 42,
+        "h": 42,
+        "label": "Secondary colour swatch"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 32,
+        "h": 32,
+        "label": "Use the template's secondary colour"
+      },
+      {
+        "el": "input.absolute.inset-0.size-full",
+        "w": 42,
+        "h": 42,
+        "label": "Accent colour swatch"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 32,
+        "h": 32,
+        "label": "Use the template's accent colour"
+      },
+      {
+        "el": "input.absolute.inset-0.size-full",
+        "w": 42,
+        "h": 42,
+        "label": "Background colour swatch"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 32,
+        "h": 32,
+        "label": "Use the template's background colour"
+      },
+      {
+        "el": "input.absolute.inset-0.size-full",
+        "w": 42,
+        "h": 42,
+        "label": "Text colour swatch"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 32,
+        "h": 32,
+        "label": "Use the template's text colour"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Northwind Studio\"",
+        "outline": "2px solid rgb(12, 112, 80)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_b_ \"Site section: Style\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Reset to template defaults\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Upload logo\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "input \"Harbour palette\"",
+        "outline": "2px solid rgb(12, 112, 80)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "site-style-dark-390": {
+    "url": "/northwind/sites/site_7Hk2pQ/style",
+    "finalUrl": "/northwind/sites/site_7Hk2pQ/style",
+    "heading": "Site style | Logo | Colours",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 229,
+        "h": 36,
+        "label": "Reset to template defaults"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 102,
+        "h": 36,
+        "label": "Save style"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 124,
+        "h": 32,
+        "label": "Upload logo"
+      },
+      {
+        "el": "input.absolute.inset-0.size-full",
+        "w": 42,
+        "h": 42,
+        "label": "Primary colour swatch"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 32,
+        "h": 32,
+        "label": "Use the template's primary colour"
+      },
+      {
+        "el": "input.absolute.inset-0.size-full",
+        "w": 42,
+        "h": 42,
+        "label": "Secondary colour swatch"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 32,
+        "h": 32,
+        "label": "Use the template's secondary colour"
+      },
+      {
+        "el": "input.absolute.inset-0.size-full",
+        "w": 42,
+        "h": 42,
+        "label": "Accent colour swatch"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 32,
+        "h": 32,
+        "label": "Use the template's accent colour"
+      },
+      {
+        "el": "input.absolute.inset-0.size-full",
+        "w": 42,
+        "h": 42,
+        "label": "Background colour swatch"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 32,
+        "h": 32,
+        "label": "Use the template's background colour"
+      },
+      {
+        "el": "input.absolute.inset-0.size-full",
+        "w": 42,
+        "h": 42,
+        "label": "Text colour swatch"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 32,
+        "h": 32,
+        "label": "Use the template's text colour"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Northwind Studio\"",
+        "outline": "2px solid rgb(95, 227, 168)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_b_ \"Site section: Style\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Reset to template defaults\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Upload logo\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "input \"Harbour palette\"",
+        "outline": "2px solid rgb(95, 227, 168)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "site-menu-1440": {
+    "url": "/northwind/sites/site_7Hk2pQ/menu",
+    "finalUrl": "/northwind/sites/site_7Hk2pQ/menu",
+    "heading": "Menu | Menu items",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "site-menu-390": {
+    "url": "/northwind/sites/site_7Hk2pQ/menu",
+    "finalUrl": "/northwind/sites/site_7Hk2pQ/menu",
+    "heading": "Menu | Menu items",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 177,
+        "h": 36,
+        "label": "Reset to automatic"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 104,
+        "h": 36,
+        "label": "Save menu"
+      },
+      {
+        "el": "input",
+        "w": 13,
+        "h": 13,
+        "label": "Open Home in a new tab"
+      },
+      {
+        "el": "input",
+        "w": 13,
+        "h": 13,
+        "label": "Open Work in a new tab"
+      },
+      {
+        "el": "input",
+        "w": 13,
+        "h": 13,
+        "label": "Open About in the Studio dropdown in a n"
+      },
+      {
+        "el": "input",
+        "w": 13,
+        "h": 13,
+        "label": "Open Services in the Studio dropdown in "
+      },
+      {
+        "el": "input",
+        "w": 13,
+        "h": 13,
+        "label": "Open Blog in a new tab"
+      },
+      {
+        "el": "input",
+        "w": 13,
+        "h": 13,
+        "label": "Open Contact in a new tab"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 128,
+        "h": 32,
+        "label": "Add to menu"
+      },
+      {
+        "el": "button#menu-auto-add.peer.inline-flex.h-5",
+        "w": 36,
+        "h": 20,
+        "label": ""
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Northwind Studio\"",
+        "outline": "2px solid rgb(12, 112, 80)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_b_ \"Site section: Menu\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Reset to automatic\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "span \"Reorder Home\"",
+        "outline": "2px solid rgb(12, 112, 80)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "input \"Label for Home\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "site-header-footer-1440": {
+    "url": "/northwind/sites/site_7Hk2pQ/header-footer",
+    "finalUrl": "/northwind/sites/site_7Hk2pQ/header-footer",
+    "heading": "Header & footer | Header | Footer",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "site-header-footer-390": {
+    "url": "/northwind/sites/site_7Hk2pQ/header-footer",
+    "finalUrl": "/northwind/sites/site_7Hk2pQ/header-footer",
+    "heading": "Header & footer | Header | Footer",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 65,
+        "h": 36,
+        "label": "Save"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 182,
+        "h": 32,
+        "label": "Use template default"
+      },
+      {
+        "el": "button#header-sticky.peer.inline-flex.h-5",
+        "w": 36,
+        "h": 20,
+        "label": ""
+      },
+      {
+        "el": "button#header-logo.peer.inline-flex.h-5",
+        "w": 36,
+        "h": 20,
+        "label": ""
+      },
+      {
+        "el": "button#header-title.peer.inline-flex.h-5",
+        "w": 36,
+        "h": 20,
+        "label": ""
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 182,
+        "h": 32,
+        "label": "Use template default"
+      },
+      {
+        "el": "button#footer-copyright.peer.inline-flex.h-5",
+        "w": 36,
+        "h": 20,
+        "label": ""
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 143,
+        "h": 32,
+        "label": "Add social link"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 123,
+        "h": 32,
+        "label": "Add column"
+      },
+      {
+        "el": "input",
+        "w": 13,
+        "h": 13,
+        "label": ""
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 36,
+        "h": 36,
+        "label": "Remove link 1 (Instagram)"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 100,
+        "h": 32,
+        "label": "Add link"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Northwind Studio\"",
+        "outline": "2px solid rgb(12, 112, 80)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_b_ \"Site section: Header & footer\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Use template default\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "input \"Classic\"",
+        "outline": "2px solid rgb(12, 112, 80)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#header-sticky",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "page-editor-1440": {
+    "url": "/northwind/sites/site_7Hk2pQ/pages/about/edit",
+    "finalUrl": "/northwind/sites/site_7Hk2pQ/pages/about/edit",
+    "heading": "About /about/ | Outline | Page",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button \"Toggle left sidebar\"",
+        "outline": "2px solid rgb(52, 121, 190)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Toggle right sidebar\"",
+        "outline": "2px solid rgb(52, 121, 190)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Back\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Preview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Publish\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_1d_ \"More publish options\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "page-editor-390": {
+    "url": "/northwind/sites/site_7Hk2pQ/pages/about/edit",
+    "finalUrl": "/northwind/sites/site_7Hk2pQ/pages/about/edit",
+    "heading": "About /about/ | Outline | Page",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [],
+    "focus": [
+      {
+        "el": "button \"Preview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Publish\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_1c_ \"More publish options\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Toggle menu bar\"",
+        "outline": "2px solid rgb(52, 121, 190)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Switch to Small viewport\"",
+        "outline": "2px solid rgb(52, 121, 190)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Switch to Medium viewport\"",
+        "outline": "2px solid rgb(52, 121, 190)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "page-editor-home-1440": {
+    "url": "/northwind/sites/site_7Hk2pQ/pages/_home/edit",
+    "finalUrl": "/northwind/sites/site_7Hk2pQ/pages/_home/edit",
+    "heading": "Home / | Outline | Page",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button \"Toggle left sidebar\"",
+        "outline": "2px solid rgb(52, 121, 190)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Toggle right sidebar\"",
+        "outline": "2px solid rgb(52, 121, 190)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Back\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Preview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Publish\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_1d_ \"More publish options\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "page-editor-home-390": {
+    "url": "/northwind/sites/site_7Hk2pQ/pages/_home/edit",
+    "finalUrl": "/northwind/sites/site_7Hk2pQ/pages/_home/edit",
+    "heading": "Home / | Outline | Page",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [],
+    "focus": [
+      {
+        "el": "button \"Preview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Publish\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_1c_ \"More publish options\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Toggle menu bar\"",
+        "outline": "2px solid rgb(52, 121, 190)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Switch to Small viewport\"",
+        "outline": "2px solid rgb(52, 121, 190)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Switch to Medium viewport\"",
+        "outline": "2px solid rgb(52, 121, 190)",
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "domains-1440": {
+    "url": "/northwind/domains",
+    "finalUrl": "/northwind/domains",
+    "heading": "Domains",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "domains-390": {
+    "url": "/northwind/domains",
+    "finalUrl": "/northwind/domains",
+    "heading": "Domains",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 128,
+        "h": 36,
+        "label": "Add domain"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 125,
+        "h": 32,
+        "label": "DNS records"
+      },
+      {
+        "el": "button#radix-_r_k_.tap-target.inline-flex.shrink-0",
+        "w": 32,
+        "h": 32,
+        "label": "More actions for northwind.studio"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 133,
+        "h": 32,
+        "label": "Check status"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 125,
+        "h": 32,
+        "label": "DNS records"
+      },
+      {
+        "el": "button#radix-_r_m_.tap-target.inline-flex.shrink-0",
+        "w": 32,
+        "h": 32,
+        "label": "More actions for journal.northwind.studi"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Add domain\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"DNS records\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#radix-_r_k_ \"More actions for northwind.stu\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Check status\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"DNS records\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "users-1440": {
+    "url": "/northwind/users",
+    "finalUrl": "/northwind/users",
+    "heading": "Users & roles",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "users-390": {
+    "url": "/northwind/users",
+    "finalUrl": "/northwind/users",
+    "heading": "Users & roles",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 137,
+        "h": 36,
+        "label": "Add site user"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 124,
+        "h": 32,
+        "label": "Permissions"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 124,
+        "h": 32,
+        "label": "Permissions"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 69,
+        "h": 32,
+        "label": "Edit"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 32,
+        "h": 32,
+        "label": "Delete Front desk"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 102,
+        "h": 32,
+        "label": "New role"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 69,
+        "h": 32,
+        "label": "Edit"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 32,
+        "h": 32,
+        "label": "Delete role editor"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Add site user\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Permissions\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Permissions\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Edit\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Delete Front desk\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "modules-1440": {
+    "url": "/northwind/modules",
+    "finalUrl": "/northwind/modules",
+    "heading": "Modules",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "modules-390": {
+    "url": "/northwind/modules",
+    "finalUrl": "/northwind/modules",
+    "heading": "Modules",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "button#module-custom_domains.peer.inline-flex.h-5",
+        "w": 36,
+        "h": 20,
+        "label": ""
+      },
+      {
+        "el": "button#module-advanced_analytics.peer.inline-flex.h-5",
+        "w": 36,
+        "h": 20,
+        "label": ""
+      },
+      {
+        "el": "button#module-updates_blog.peer.inline-flex.h-5",
+        "w": 36,
+        "h": 20,
+        "label": ""
+      },
+      {
+        "el": "button#module-events_shows.peer.inline-flex.h-5",
+        "w": 36,
+        "h": 20,
+        "label": ""
+      },
+      {
+        "el": "button#module-media_gallery.peer.inline-flex.h-5",
+        "w": 36,
+        "h": 20,
+        "label": ""
+      },
+      {
+        "el": "button#module-branding.peer.inline-flex.h-5",
+        "w": 36,
+        "h": 20,
+        "label": ""
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#module-custom_domains",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#module-advanced_analytics",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#module-updates_blog",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#module-events_shows",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button#module-media_gallery",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "settings-1440": {
+    "url": "/northwind/settings",
+    "finalUrl": "/northwind/settings",
+    "heading": "Settings",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "settings-390": {
+    "url": "/northwind/settings",
+    "finalUrl": "/northwind/settings",
+    "heading": "Settings",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      },
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 81,
+        "h": 32,
+        "label": "Transfer"
+      },
+      {
+        "el": "a.tap-target.inline-flex.shrink-0",
+        "w": 97,
+        "h": 32,
+        "label": "Manage"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Transfer\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Manage\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      null,
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "button \"Transfer\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "analytics-1440": {
+    "url": "/northwind/analytics",
+    "finalUrl": "/northwind/analytics",
+    "heading": "Analytics",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "chartA11y": [
+      {
+        "name": "Page views over the last 30 days",
+        "description": "7,121 page views in total. Busiest day: Dec 6, with 359.",
+        "descriptionOutside": true,
+        "svgRole": null,
+        "tabStops": 0
+      },
+      {
+        "name": "Top pages",
+        "description": "Top 5 pages: / (3,120), /work (1,204), /about (811), /blog/designing-for-calm (640), /contact (302).",
+        "descriptionOutside": true,
+        "svgRole": null,
+        "tabStops": 0
+      }
+    ],
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "analytics-dark-1440": {
+    "url": "/northwind/analytics",
+    "finalUrl": "/northwind/analytics",
+    "heading": "Analytics",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "chartA11y": [
+      {
+        "name": "Page views over the last 30 days",
+        "description": "7,121 page views in total. Busiest day: Dec 6, with 359.",
+        "descriptionOutside": true,
+        "svgRole": null,
+        "tabStops": 0
+      },
+      {
+        "name": "Top pages",
+        "description": "Top 5 pages: / (3,120), /work (1,204), /about (811), /blog/designing-for-calm (640), /contact (302).",
+        "descriptionOutside": true,
+        "svgRole": null,
+        "tabStops": 0
+      }
+    ],
+    "lowContrast": [],
+    "focus": [
+      {
+        "el": "button#radix-_r_0_ \"e9Northwind StudionorthwindPro\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Overview\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Sites\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Domains\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Analytics\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      {
+        "el": "a \"Users & roles\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      }
+    ]
+  },
+  "analytics-390": {
+    "url": "/northwind/analytics",
+    "finalUrl": "/northwind/analytics",
+    "heading": "Analytics",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "chartA11y": [
+      {
+        "name": "Page views over the last 30 days",
+        "description": "7,121 page views in total. Busiest day: Dec 6, with 359.",
+        "descriptionOutside": true,
+        "svgRole": null,
+        "tabStops": 0
+      },
+      {
+        "name": "Top pages",
+        "description": "Top 5 pages: / (3,120), /work (1,204), /about (811), /blog/designing-for-calm (640), /contact (302).",
+        "descriptionOutside": true,
+        "svgRole": null,
+        "tabStops": 0
+      }
+    ],
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      null,
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      null,
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      null
+    ]
+  },
+  "analytics-dark-390": {
+    "url": "/northwind/analytics",
+    "finalUrl": "/northwind/analytics",
+    "heading": "Analytics",
+    "consoleErrors": [],
+    "console403": 0,
+    "adminTenantsRequests": 0,
+    "chartA11y": [
+      {
+        "name": "Page views over the last 30 days",
+        "description": "7,121 page views in total. Busiest day: Dec 6, with 359.",
+        "descriptionOutside": true,
+        "svgRole": null,
+        "tabStops": 0
+      },
+      {
+        "name": "Top pages",
+        "description": "Top 5 pages: / (3,120), /work (1,204), /about (811), /blog/designing-for-calm (640), /contact (302).",
+        "descriptionOutside": true,
+        "svgRole": null,
+        "tabStops": 0
+      }
+    ],
+    "lowContrast": [],
+    "overflow": false,
+    "smallTargets": [
+      {
+        "el": "button.tap-target.inline-flex.shrink-0",
+        "w": 28,
+        "h": 28,
+        "label": "Toggle navigation"
+      }
+    ],
+    "focus": [
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      null,
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      null,
+      {
+        "el": "button \"Toggle navigation\"",
+        "outline": null,
+        "ringShadow": null,
+        "styleChangedOnFocus": true,
+        "visibleInViewport": true,
+        "indicator": true
+      },
+      null
+    ]
+  },
+  "_meta": {
+    "base": "http://127.0.0.1:4185",
+    "variant": "default",
+    "unhandledApi": [],
+    "blockedRequests": []
+  }
+}

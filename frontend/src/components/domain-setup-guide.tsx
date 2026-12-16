@@ -111,6 +111,10 @@ export function DomainSetupGuideDialog({
                 <RecordField label="Target" value={target} />
               </div>
             ))}
+            <p className="mt-2 text-xs text-muted-foreground">
+              <span className="font-mono text-foreground">{target}</span> is Echo9&apos;s edge proxy, so
+              that&apos;s the right target.
+            </p>
           </div>
 
           <div className="rounded-lg border p-3 text-xs space-y-1">
