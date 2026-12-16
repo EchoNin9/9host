@@ -574,6 +574,10 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
   font-size: 17px; font-weight: 600; color: var(--accent); text-decoration: none;
   border-bottom: 2px solid currentColor;
 }
+/* With no eyebrow above it (JIN-185 F2), the h2 leads the band copy: a little more air under it and above the
+   link keeps the column's rhythm, and the copy stays about as tall as the picture beside it. */
+.band-copy .band-lede { margin-top: 28px; }
+.band-copy .band-link { margin-top: 40px; }
 .band-link span { transition: transform 160ms ease; }
 .band-link:hover span { transform: translateX(4px); }
 .band-media img {
@@ -620,7 +624,7 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 .page-intro + .features { padding-top: clamp(32px, 4vw, 48px); }
 
 /* ------------------------------------------------------------------ closing */
-.closing { padding-block: clamp(32px, 5vw, 64px) clamp(72px, 10vw, 120px); }
+.closing { padding-block: clamp(32px, 5vw, 64px) clamp(64px, 10vw, 120px); } /* 64px floor: phone gap to the footer matches the others (F2) */
 .closing-inner {
   display: grid; justify-items: center; text-align: center; gap: 18px;
   padding: clamp(56px, 8vw, 104px) var(--gutter); border-radius: 28px;
