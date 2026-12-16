@@ -7,7 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { EmptyState, LoadingState } from "@/components/page"
 import { TenantPage, TenantPageHeader } from "@/components/tenant-page"
 import { SiteStatusBadge, TierBadge } from "@/components/status-badges"
-import { siteLiveUrl, tierLabel } from "@/lib/site-format"
+import { siteLiveUrl } from "@/lib/site-format"
+import { isDomainPending, type Site } from "@/lib/api"
 import { useTenant } from "@/hooks/use-tenant"
 import { useTenants } from "@/hooks/use-tenants"
 import { useTenantRole } from "@/hooks/use-tenant-role"
@@ -16,13 +17,14 @@ import { useDomains } from "@/hooks/use-domains"
 import { useTenantMetadata } from "@/hooks/use-tenant-metadata"
 import { cn } from "@/lib/utils"
 
-function Stat({ label, value, detail, to, loading }: {
+function Stat({ label, value, detail, to, loading, className }: {
   label: string
   value: number | string
-  detail?: string
+  detail?: React.ReactNode
   to?: string
   /** Value not known yet: a skeleton instead of a placeholder value (T-58). */
   loading?: boolean
+  className?: string
 }) {
   const body = (
     <>
@@ -35,16 +37,30 @@ function Stat({ label, value, detail, to, loading }: {
       ) : (
         <p className="tabular mt-2 text-3xl font-light tracking-tight text-foreground">{value}</p>
       )}
-      {detail && <p className="mt-1 text-xs text-muted-foreground">{detail}</p>}
+      {detail && !loading && <p className="mt-1 text-xs text-muted-foreground">{detail}</p>}
     </>
   )
   return to ? (
-    <Link to={to} className="rounded-lg border bg-card p-4 shadow-card transition-colors hover:border-input hover:bg-accent/40">
+    <Link
+      to={to}
+      className={cn(
+        "rounded-lg border bg-card p-4 shadow-card transition-colors hover:border-input hover:bg-accent/40",
+        className
+      )}
+    >
       {body}
     </Link>
   ) : (
-    <div className="rounded-lg border bg-card p-4 shadow-card">{body}</div>
+    <div className={cn("rounded-lg border bg-card p-4 shadow-card", className)}>{body}</div>
   )
+}
+
+/** Newest activity first: `updated_at`, falling back to `created_at`. */
+const activityKey = (s: Pick<Site, "updated_at" | "created_at">) => s.updated_at || s.created_at || ""
+
+/** The card's call to action, styled like a link inside the single card-wide <Link>. */
+function Cta({ children }: { children: React.ReactNode }) {
+  return <span className="font-medium text-primary">{children}</span>
 }
 
 function Step({ done, title, children }: { done: boolean; title: string; children?: React.ReactNode }) {
@@ -77,18 +93,19 @@ function TenantDashboard() {
   const { tenant, loading: tenantLoading } = useTenantMetadata()
   const { canEdit } = useTenantRole()
   const { sites, loading: sitesLoading } = useSites()
-  const { domains } = useDomains()
+  const { domains, loading: domainsLoading, error: domainsError } = useDomains()
 
   const name = tenant?.name || tenants.find((t) => t.slug === tenantSlug)?.name || tenantSlug
   const live = sites.filter((s) => s.status === "published")
-  const activeDomains = domains.filter((d) => d.status === "ACTIVE").length
+  const drafts = sites.filter((s) => s.status !== "published")
+  const pendingDomains = domains.filter(isDomainPending).length
+  const showDrafts = !sitesLoading && drafts.length > 0
   const hasTemplate = sites.some((s) => !!s.template_id)
   const showChecklist = !sitesLoading && live.length === 0
 
   return (
     <TenantPage>
       <TenantPageHeader
-        eyebrow="Overview"
         title={name}
         meta={<TierBadge tier={tenant?.tier} loading={tenantLoading} />}
         description={
@@ -108,16 +125,60 @@ function TenantDashboard() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Sites" value={sites.length} detail={`${live.length} live`} to={`${base}/sites`} />
-        <Stat label="Live" value={live.length} detail="published on echo9.net" to={`${base}/sites`} />
+      <div className={cn("grid grid-cols-2 gap-3", showDrafts && "sm:grid-cols-3")}>
+        <Stat
+          label="Sites"
+          value={sites.length}
+          loading={sitesLoading}
+          detail={`${live.length} live`}
+          to={`${base}/sites`}
+        />
+        {showDrafts && (
+          <Stat
+            label="Drafts"
+            value={drafts.length}
+            detail={
+              <>
+                {drafts.length === 1 ? "1 draft" : `${drafts.length} drafts`} not yet published
+                {canEdit && (
+                  <>
+                    {" · "}
+                    <Cta>Publish →</Cta>
+                  </>
+                )}
+              </>
+            }
+            to={canEdit && drafts.length === 1 ? `${base}/sites/${drafts[0].id}/edit` : `${base}/sites`}
+          />
+        )}
         <Stat
           label="Custom domains"
-          value={domains.length}
-          detail={domains.length ? `${activeDomains} active` : "none connected"}
+          className={cn(showDrafts && "max-sm:col-span-2")}
+          value={domainsError ? "—" : domains.length}
+          loading={domainsLoading}
+          detail={
+            domainsError ? (
+              "Couldn't load domains"
+            ) : pendingDomains > 0 ? (
+              <>
+                {pendingDomains} pending validation · <Cta>Check status →</Cta>
+              </>
+            ) : domains.length === 0 ? (
+              <>
+                none connected
+                {canEdit && (
+                  <>
+                    {" · "}
+                    <Cta>Connect one →</Cta>
+                  </>
+                )}
+              </>
+            ) : (
+              `${domains.length - pendingDomains} active`
+            )
+          }
           to={`${base}/domains`}
         />
-        <Stat label="Plan" value={tierLabel(tenant?.tier)} loading={tenantLoading} detail="tier" to={`${base}/modules`} />
       </div>
 
       <div className={cn("grid gap-6", showChecklist && "lg:grid-cols-[1fr_20rem]")}>
@@ -125,7 +186,7 @@ function TenantDashboard() {
           <CardHeader className="flex flex-row items-center justify-between border-b py-4">
             <div>
               <CardTitle>Sites</CardTitle>
-              <CardDescription>Most recently created first.</CardDescription>
+              <CardDescription>Recently changed or published first.</CardDescription>
             </div>
             <Button asChild variant="ghost" size="sm">
               <Link to={`${base}/sites`}>
@@ -154,7 +215,7 @@ function TenantDashboard() {
             ) : (
               <ul className="divide-y">
                 {[...sites]
-                  .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""))
+                  .sort((a, b) => activityKey(b).localeCompare(activityKey(a)))
                   .slice(0, 6)
                   .map((site) => {
                     const url = siteLiveUrl(site)

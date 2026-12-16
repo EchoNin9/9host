@@ -125,6 +125,7 @@ describe("overview page", () => {
         <TenantDashboard />
       </MemoryRouter>
     )
-    expect(screen.getAllByText("Free").length).toBe(2)
+    // JIN-185: the Plan KPI card is gone; the header badge is the one place the tier shows.
+    expect(screen.getAllByText("Free").length).toBe(1)
   })
 })

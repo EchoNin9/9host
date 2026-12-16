@@ -7,7 +7,7 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { EmptyState, FormField, LoadingState, Notice } from "@/components/page"
 import { SiteStatusBadge } from "@/components/status-badges"
-import { siteLiveUrl } from "@/lib/site-format"
+import { siteLiveUrl, templateDisplayName } from "@/lib/site-format"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -30,7 +30,7 @@ import { useTenant } from "@/hooks/use-tenant"
 import { useTenantScope } from "@/context/tenant-scope-context"
 import { useTenantRole } from "@/hooks/use-tenant-role"
 import { useSites } from "@/hooks/use-sites"
-import { getToken, validateSlug, type Site } from "@/lib/api"
+import { fetchTemplates, getToken, validateSlug, type Site } from "@/lib/api"
 import { TenantPage, TenantPageHeader } from "@/components/tenant-page"
 import { NewSiteFlow } from "@/pages/new-site-flow"
 
@@ -39,10 +39,12 @@ const VALID_SLUG_RE = /^[a-z0-9-]*$/
 
 function SiteForm({
   site,
+  templateNames,
   onSubmit,
   onClose,
 }: {
   site: Site | null
+  templateNames: ReadonlyMap<string, string>
   onSubmit: (body: { name: string; slug?: string; status?: string; template_id?: string | null }) => Promise<Site | null>
   onClose: () => void
 }) {
@@ -165,7 +167,11 @@ function SiteForm({
         <Label>Template</Label>
         {site ? (
           <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
-            {site.template_id ? <Badge mono>{site.template_id}</Badge> : <Badge tone="warning">No template</Badge>}
+            {site.template_id ? (
+              <Badge>{templateDisplayName(site.template_id, templateNames)}</Badge>
+            ) : (
+              <Badge tone="warning">No template</Badge>
+            )}
             <Button asChild variant="outline" size="sm">
               <Link to={`${tenantBasePath || `/${tenantSlug}`}/sites/${site.id}/template`}>
                 <LayoutTemplate className="size-4" />
@@ -212,6 +218,25 @@ function SiteForm({
   )
 }
 
+/** slug → catalogue name, from one `/api/templates` call. Empty (slugs get humanised) until it lands or if it fails. */
+function useTemplateNames(): ReadonlyMap<string, string> {
+  const { api } = useTenantScope()
+  const [names, setNames] = useState<ReadonlyMap<string, string>>(() => new Map())
+  useEffect(() => {
+    let cancelled = false
+    getToken()
+      .then((token) => fetchTemplates(api, token))
+      .then((list) => {
+        if (!cancelled) setNames(new Map(list.map((t) => [t.slug, t.name])))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [api])
+  return names
+}
+
 function TenantSites() {
   const { tenantSlug, tenantBasePath } = useTenant()
   const base = tenantBasePath || `/${tenantSlug}`
@@ -221,6 +246,7 @@ function TenantSites() {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editingSite, setEditingSite] = useState<Site | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Site | null>(null)
+  const templateNames = useTemplateNames()
 
   // ?new=1 ("New site" here and on the Overview) opens the guided new-site flow (T-57).
   const wantsNew = searchParams.get("new") === "1" && canEdit
@@ -282,6 +308,7 @@ function TenantSites() {
           <SiteForm
             key={editingSite?.id ?? "new"}
             site={editingSite}
+            templateNames={templateNames}
             onSubmit={handleSubmit}
             onClose={handleSheetClose}
           />
@@ -375,7 +402,7 @@ function TenantSites() {
                 <CardContent className="flex flex-wrap items-center gap-2">
                   <SiteStatusBadge site={site} />
                   {site.template_id ? (
-                    <Badge mono>{site.template_id}</Badge>
+                    <Badge>{templateDisplayName(site.template_id, templateNames)}</Badge>
                   ) : (
                     <Badge tone="warning">No template</Badge>
                   )}

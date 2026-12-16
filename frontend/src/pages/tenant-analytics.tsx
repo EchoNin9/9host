@@ -1,3 +1,4 @@
+import { useId } from "react"
 import {
   Card,
   CardContent,
@@ -12,6 +13,7 @@ import { TenantPage, TenantPageHeader } from "@/components/tenant-page"
 import { useTenant } from "@/hooks/use-tenant"
 import { useTenantMetadata } from "@/hooks/use-tenant-metadata"
 import { useAnalytics } from "@/hooks/use-analytics"
+import { topPagesSummary, viewsSummary } from "@/lib/analytics-summary"
 import {
   AreaChart,
   Area,
@@ -34,6 +36,8 @@ const TOOLTIP_STYLE = {
 }
 
 function AnalyticsCharts() {
+  const viewsSummaryId = useId()
+  const pagesSummaryId = useId()
   const { data, loading, error } = useAnalytics()
 
   if (loading) {
@@ -73,9 +77,14 @@ function AnalyticsCharts() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="h-64">
+          <div
+            role="img"
+            aria-label="Page views over the last 30 days"
+            aria-describedby={viewsSummaryId}
+            className="h-64"
+          >
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={page_views_over_time}>
+              <AreaChart data={page_views_over_time} accessibilityLayer={false}>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
                 <XAxis
                   dataKey="date"
@@ -105,6 +114,9 @@ function AnalyticsCharts() {
               </AreaChart>
             </ResponsiveContainer>
           </div>
+          <p id={viewsSummaryId} className="mt-3 text-sm text-muted-foreground">
+            {viewsSummary(page_views_over_time)}
+          </p>
         </CardContent>
       </Card>
 
@@ -114,9 +126,10 @@ function AnalyticsCharts() {
           <CardDescription>Most viewed pages</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="h-48">
+          <div role="img" aria-label="Top pages" aria-describedby={pagesSummaryId} className="h-48">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
+                accessibilityLayer={false}
                 data={top_pages}
                 layout="vertical"
                 margin={{ left: 8, right: 16 }}
@@ -142,6 +155,9 @@ function AnalyticsCharts() {
               </BarChart>
             </ResponsiveContainer>
           </div>
+          <p id={pagesSummaryId} className="sr-only">
+            {topPagesSummary(top_pages)}
+          </p>
         </CardContent>
       </Card>
     </div>
