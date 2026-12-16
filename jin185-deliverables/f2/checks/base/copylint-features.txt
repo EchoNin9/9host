@@ -1,0 +1,17 @@
+
+== landing/features.html  (958 words)  0 FAIL, 2 WARN
+  WARN copy-stat-strip      stat strip x1
+       - 6 / 4 / 3 / 3 / 2 / 2 / 2 / 3 / 3 / 3 / 3 / 3
+       fix: a strip only of figures the brief gives (a price, hours, a count); otherwise put each number in the sentence it proves, or leave it out
+  WARN copy-eyebrows        10 eyebrow or kicker labels
+       fix: one or two a page; a heading that names the thing needs no label over it
+  INFO copy-two-fragment    two-fragment headings "X. Y.": 1 of 1
+       - 37 ready-made sections. 9 full-page layouts.
+  INFO copy-number-pair     number-pair headings "Four X, one Y": 1 of 1
+       - 37 ready-made sections. 9 full-page layouts.
+  INFO copy-triads          15 lists of three (about one in 64 words)
+       - the style panel, the templates and sections
+       - Stats, Team and more
+       - Gallery, Call to action and post
+       - corner radius, spacing and button
+  INFO copy-rhythm          38 sentences, mean 18.9 words, spread 18.2, 3% of 4 words or fewer
