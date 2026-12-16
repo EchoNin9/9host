@@ -5,11 +5,14 @@ Replaces the ACM certificate / CloudFront alias flow (Tasks 1.146, 1.147). Each
 custom domain is a DynamoDB row ``pk=TENANT#{slug}, sk=DOMAIN#{domain}`` that
 carries the Cloudflare ``cf_hostname_id``. Lifecycle:
 
-    register_domain(...)       -> row PENDING_VALIDATION with a random verify_token (no Cloudflare yet)
+    register_domain(...)       -> row PENDING_VALIDATION with a random verify_token (no Cloudflare yet);
+                                  ``www`` (JIN-272) says whether www.<domain> is served too
     refresh_domain_status(...) -> SEC-05: until TXT _9host-verify.<domain> = verify_token is seen in DNS,
-                                  nothing else happens. Then Cloudflare hostnames are created for the
-                                  apex and www.<apex>, each KVS-mapped once active; row ACTIVE with
-                                  the apex. Always stamps last_checked_at (poll throttle)
+                                  nothing else happens. Then a Cloudflare hostname is created for the
+                                  domain, plus www.<domain> on rows with ``www``, each KVS-mapped once
+                                  active; row ACTIVE with the domain. Always stamps last_checked_at
+                                  (poll throttle)
+    enable_www(...)            -> in-place "add www" on a row created without it (JIN-272)
     remove_domain(...)         -> Cloudflare hostnames deleted, KVS keys deleted, row deleted
 
 A dangling CNAME to proxy.echonin9.com is not enough to claim a domain: the TXT token is
@@ -132,9 +135,11 @@ def domain_to_response(item: dict) -> dict:
     return out
 
 
-def register_domain(table, tenant_slug: str, domain: str, site_id: str) -> dict:
-    """Persist a PENDING domain row (apex + www). Cloudflare is only called once the
-    ownership TXT verifies (SEC-05). Caller has validated input, uniqueness and site."""
+def register_domain(table, tenant_slug: str, domain: str, site_id: str, *, www: bool = True) -> dict:
+    """Persist a PENDING domain row (the domain, plus www.<domain> when ``www``). Cloudflare is only
+    called once the ownership TXT verifies (SEC-05). Caller has validated input, uniqueness and site.
+
+    ``www=False`` rows use one Cloudflare custom hostname instead of two (JIN-272)."""
     now = _now()
     item = {
         "pk": f"TENANT#{tenant_slug}",
@@ -145,7 +150,7 @@ def register_domain(table, tenant_slug: str, domain: str, site_id: str) -> dict:
         "site_id": site_id,
         "status": STATUS_PENDING,
         "verify_token": uuid.uuid4().hex,
-        "www": True,
+        "www": bool(www),
         "created_at": now,
         "updated_at": now,
     }
@@ -243,6 +248,30 @@ def refresh_domain_status(table, item: dict, *, raise_errors: bool = False) -> d
     if error and raise_errors:
         raise error
     return item
+
+
+WWW_FIELDS = ("www_cf_hostname_id", "www_status", "www_ssl_status", "www_validation_records")
+
+
+def enable_www(table, item: dict, *, raise_errors: bool = False) -> dict:
+    """Add www.<domain> to a row created without it (JIN-272), then advance it.
+
+    Sets ``www`` and clears any stale ``www_*`` fields; ``refresh_domain_status`` registers
+    www.<domain> with Cloudflare once ownership is verified and maps it to KVS when ACTIVE.
+    Caller has checked the row has no www and that no other tenant owns www.<domain>.
+    """
+    now = _now()
+    table.update_item(
+        Key={"pk": item["pk"], "sk": item["sk"]},
+        UpdateExpression="SET #www = :t, #updated_at = :now REMOVE " + ", ".join(f"#{k}" for k in WWW_FIELDS),
+        ConditionExpression="attribute_exists(pk) AND (attribute_not_exists(#www) OR #www = :f)",
+        ExpressionAttributeNames={"#www": "www", "#updated_at": "updated_at", **{f"#{k}": k for k in WWW_FIELDS}},
+        ExpressionAttributeValues={":t": True, ":f": False, ":now": now},
+    )
+    for k in WWW_FIELDS:
+        item.pop(k, None)
+    item.update({"www": True, "updated_at": now})
+    return refresh_domain_status(table, item, raise_errors=raise_errors)
 
 
 def remove_domain(table, item: dict) -> None:

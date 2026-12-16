@@ -1,8 +1,8 @@
 /**
  * Domain Setup Guide (DNS wizard) — Cloudflare for SaaS custom hostnames.
- * The tenant first adds the _9host-verify TXT ownership record (SEC-05), then CNAMEs for the
- * apex and www → proxy.echonin9.com, plus any TXT records Cloudflare asks for. Rendered inside the
- * custom_domains FeatureGate on the Domains page.
+ * The tenant first adds the _9host-verify TXT ownership record (SEC-05), then points the domain
+ * (and www.<domain>, only when the domain has www — JIN-272) at proxy.echonin9.com, plus any TXT
+ * records Cloudflare asks for. Rendered inside the custom_domains FeatureGate on the Domains page.
  */
 
 import { Copy, Check, Globe, Server, ShieldCheck } from "lucide-react"
@@ -115,6 +115,12 @@ export function DomainSetupGuideDialog({
               <span className="font-mono text-foreground">{target}</span> is Echo9&apos;s edge proxy, so
               that&apos;s the right target.
             </p>
+            {!domain.www_domain && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                <span className="font-mono text-foreground">www.{domain.domain}</span> isn&apos;t set up, so
+                don&apos;t point it at {target}. Use Add www on the Domains page if you want it.
+              </p>
+            )}
           </div>
 
           <div className="rounded-lg border p-3 text-xs space-y-1">
