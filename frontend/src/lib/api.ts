@@ -190,7 +190,48 @@ export interface AdminUsersResponse {
   platform_admins?: AdminUserItem[]
   users_by_tenant: Record<string, AdminUserItem[]>
   orphaned: AdminUserItem[]
+  /** JIN-269: one entry per Cognito account with all its tenant memberships; absent on older APIs. */
+  accounts?: AdminAccount[]
+  /** JIN-269: tenant-local site logins (TUSER); absent on older APIs. */
+  site_logins?: AdminSiteLogin[]
 }
+
+export interface AdminMembership {
+  tenant_slug: string
+  tenant_name?: string
+  role: string
+  /** False when the membership row points at a tenant that no longer exists. */
+  tenant_exists?: boolean
+}
+
+export interface AdminAccount {
+  sub: string
+  email: string
+  name: string
+  is_superadmin: boolean
+  memberships: AdminMembership[]
+  orphaned: boolean
+}
+
+export interface AdminSiteLogin {
+  tenant_slug: string
+  username: string
+  display_name: string
+  role: string
+}
+
+/** PUT /api/admin/users/{sub}/memberships body (JIN-269). Unmentioned memberships are left alone. */
+export interface AdminMembershipChanges {
+  set: { tenant_slug: string; role: string }[]
+  remove: string[]
+  name?: string
+  allow_no_admin?: boolean
+}
+
+export type SaveMembershipsResult =
+  | { ok: true; memberships: { tenant_slug: string; role: string }[] }
+  /** code "admin_guard" (409): the change removes a tenant's last admin or its owner; retry with allow_no_admin. */
+  | { ok: false; status: number; error: string; code?: string }
 
 /** Admin tenant detail (from GET /api/admin/tenants/{slug}) */
 export interface AdminTenantDetail {
@@ -229,6 +270,28 @@ export interface EdgeKvsResponse {
 
 export const fetchAdminUsers = (accessToken: string | null) =>
   call<AdminUsersResponse>(apiClient, "/api/admin/users", accessToken)
+
+/** Fetch the platform users list; the error message on failure (JIN-269: no silent "no users"). */
+export async function loadAdminUsers(
+  accessToken: string | null
+): Promise<{ ok: true; data: AdminUsersResponse } | { ok: false; error: string }> {
+  const r = await apiClient.request<AdminUsersResponse>("/api/admin/users", { token: accessToken })
+  return r.ok ? { ok: true, data: r.data } : { ok: false, error: r.error }
+}
+
+/** Superadmin: set/remove a Cognito user's tenant memberships in one atomic request (JIN-269). */
+export async function saveAdminUserMemberships(
+  accessToken: string | null,
+  sub: string,
+  body: AdminMembershipChanges
+): Promise<SaveMembershipsResult> {
+  const r = await apiClient.request<{ memberships: { tenant_slug: string; role: string }[] }>(
+    `/api/admin/users/${enc(sub)}/memberships`,
+    { token: accessToken, method: "PUT", body }
+  )
+  if (r.ok) return { ok: true, memberships: r.data?.memberships ?? [] }
+  return { ok: false, status: r.status, error: r.error, code: r.code }
+}
 
 export const fetchAdminStats = (accessToken: string | null) =>
   call<AdminStats>(apiClient, "/api/admin/stats", accessToken)

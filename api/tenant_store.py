@@ -404,16 +404,44 @@ class _StoreBase:
         item = self._get(pk_tenant(tenant_slug), sk_user_profile(sub))
         return {**_strip(item), "sub": sub} if item else None
 
-    def put_member(self, tenant_slug: str, member: dict) -> dict:
-        """Cognito member profile (USER#{sub}#PROFILE) + byUser/byEntity GSI attributes."""
+    @staticmethod
+    def _member_row(tenant_slug: str, member: dict) -> dict:
         sub = member["sub"]
-        body = {**_strip(member), "sub": sub}
-        self._put({
-            **body, "pk": pk_tenant(tenant_slug), "sk": sk_user_profile(sub),
+        return {
+            **_strip(member), "sub": sub, "pk": pk_tenant(tenant_slug), "sk": sk_user_profile(sub),
             "gsi1pk": gsi1pk_user(sub), "gsi1sk": gsi1sk_tenant_profile(tenant_slug),
             "gsi3pk": gsi3pk_entity_user(), "gsi3sk": gsi3sk_user(tenant_slug, sub),
-        })
-        return body
+        }
+
+    def put_member(self, tenant_slug: str, member: dict) -> dict:
+        """Cognito member profile (USER#{sub}#PROFILE) + byUser/byEntity GSI attributes."""
+        row = self._member_row(tenant_slug, member)
+        self._put(row)
+        return _strip(row)
+
+    def list_user_memberships(self, sub: str) -> list[dict]:
+        """Every tenant membership of Cognito user ``sub`` (byUser GSI): member rows plus "tenant_slug"."""
+        out = []
+        for r in self._query_user(sub):
+            gsi1sk = r.get("gsi1sk", "")
+            if r.get("sk", "").endswith("#PROFILE") and gsi1sk.startswith("TENANT#") and gsi1sk.endswith("#PROFILE"):
+                out.append({**_strip(r), "sub": sub, "tenant_slug": gsi1sk[len("TENANT#"):-len("#PROFILE")]})
+        return sorted(out, key=lambda m: m["tenant_slug"])
+
+    def apply_member_changes(self, sub: str, puts: dict[str, dict], removes: list[str]) -> None:
+        """JIN-269: atomically upsert ``puts`` ({tenant_slug: member}) and delete the memberships
+        (profile + permissions rows) of ``sub`` in ``removes``. All-or-nothing."""
+        rows = [self._member_row(slug, {**m, "sub": sub}) for slug, m in puts.items()]
+        keys = [(pk_tenant(s), sk) for s in removes for sk in (sk_user_profile(sub), sk_user_permissions(sub))]
+        self._transact(rows, keys)
+
+    def _query_user(self, sub: str) -> list[dict]:
+        """Rows in byUser partition USER#{sub}."""
+        raise NotImplementedError
+
+    def _transact(self, puts: list[dict], deletes: list[tuple[str, str]]) -> None:
+        """Write ``puts`` and delete ``deletes`` keys all-or-nothing."""
+        raise NotImplementedError
 
     def delete_member(self, tenant_slug: str, sub: str) -> None:
         self._delete(pk_tenant(tenant_slug), sk_user_profile(sub))
@@ -623,6 +651,20 @@ class DynamoDBTenantStore(_StoreBase):
     def _query_entity(self, entity: str) -> list[dict]:
         return self._query(IndexName="byEntity", KeyConditionExpression=Key("gsi3pk").eq(entity))
 
+    def _query_user(self, sub: str) -> list[dict]:
+        return self._query(IndexName="byUser", KeyConditionExpression=Key("gsi1pk").eq(gsi1pk_user(sub)))
+
+    def _transact(self, puts: list[dict], deletes: list[tuple[str, str]]) -> None:
+        items = [{"Put": {"TableName": self.table.name, "Item": row}} for row in puts]
+        items += [{"Delete": {"TableName": self.table.name, "Key": {"pk": pk, "sk": sk}}} for pk, sk in deletes]
+        for it in items:
+            key = it.get("Put", {}).get("Item") or it["Delete"]["Key"]
+            assert key["pk"].startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        if len(items) > 100:
+            raise ValueError("Too many changes in one request (DynamoDB transaction limit is 100 rows).")
+        if items:
+            self.table.meta.client.transact_write_items(TransactItems=items)
+
     def _scan_unindexed_entity_rows(self) -> list[dict]:
         kwargs: dict[str, Any] = {
             "FilterExpression": "begins_with(pk, :t) AND (sk = :tenant OR begins_with(sk, :d)) "
@@ -808,6 +850,19 @@ class InMemoryTenantStore(_StoreBase):
     def _query_entity(self, entity: str) -> list[dict]:
         rows = [dict(v) for v in self.items.values() if v.get("gsi3pk") == entity]
         return sorted(rows, key=lambda r: r.get("gsi3sk", ""))
+
+    def _query_user(self, sub: str) -> list[dict]:
+        rows = [dict(v) for v in self.items.values() if v.get("gsi1pk") == gsi1pk_user(sub)]
+        return sorted(rows, key=lambda r: r.get("gsi1sk", ""))
+
+    def _transact(self, puts: list[dict], deletes: list[tuple[str, str]]) -> None:
+        assert all(k[0].startswith("TENANT#") for k in [*((r["pk"], r["sk"]) for r in puts), *deletes])
+        if len(puts) + len(deletes) > 100:
+            raise ValueError("Too many changes in one request (DynamoDB transaction limit is 100 rows).")
+        for pk, sk in deletes:
+            self.items.pop((pk, sk), None)
+        for row in puts:
+            self._put(row)
 
     def _scan_unindexed_entity_rows(self) -> list[dict]:
         return [
