@@ -1,0 +1,14 @@
+
+== landing/index.html  (669 words)  0 FAIL, 0 WARN
+  INFO copy-two-fragment    two-fragment headings "X. Y.": 1 of 1
+       - Multiple templates. Endless ways to make them yours.
+  INFO copy-contrast        contrast frames ("X, not Y", isn't, rather than, instead of, without the): 1 of 2
+       - ", not w" in: Colours, fonts and layouts are picked from visual options, not written as code.
+  INFO copy-virtue          virtue words about the business (honest, calm, quiet, actually, simply...; a quiet room or calm water is literal and not counted): 1 of 2
+       - "calm" in: For a calm, one-page CV
+  INFO copy-triads          4 lists of three (about one in 167 words)
+       - For developers, makers and technical
+       - DJs, solo artists and venues
+       - Colours, fonts and layouts
+       - fonts, header and footer
+  INFO copy-rhythm          51 sentences, mean 10.6 words, spread 7.5, 16% of 4 words or fewer
