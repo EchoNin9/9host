@@ -154,6 +154,10 @@ def create_tenant_handler(ctx: RequestContext) -> dict:
             401,
             {"error": "Unauthorized. Provide Authorization: Bearer <access_token>."},
         )
+    from request_context import is_deleted_user  # JIN-269: token outlives a deleted account
+
+    if is_deleted_user(None, sub):
+        return _json_response(401, {"error": "This account has been deleted."})
 
     body = _parse_body(event) or {}
     slug = (body.get("slug") or "").strip().lower().replace(" ", "-")

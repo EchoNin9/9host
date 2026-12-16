@@ -231,14 +231,156 @@ def _bad(msg: str, status: int = 400) -> dict:
 
 
 def admin_user_routes(ctx: RequestContext) -> dict:
-    """/api/admin/users/{sub}/memberships (PUT)."""
+    """/api/admin/users/{sub}/memberships (PUT), /api/admin/users/{sub}/delete-check (GET),
+    /api/admin/users/{sub} (DELETE)."""
     ctx.require_superadmin()
     parts = [unquote(p) for p in ctx.path[len("/api/admin/users/"):].split("/") if p]
+    if len(parts) == 1:
+        if ctx.method != "DELETE":
+            return respond(405, {"error": "Method not allowed."})
+        return _delete_user(ctx, parts[0])
+    if len(parts) == 2 and parts[1] == "delete-check":
+        if ctx.method != "GET":
+            return respond(405, {"error": "Method not allowed."})
+        return _delete_check(ctx, parts[0])
     if len(parts) != 2 or parts[1] != "memberships":
         return respond(404, {"error": "Not found."})
     if ctx.method != "PUT":
         return respond(405, {"error": "Method not allowed."})
     return _put_memberships(ctx, parts[0])
+
+
+# ---------------------------------------------------------------------------
+# Delete a Cognito user (JIN-269 follow-up)
+# ---------------------------------------------------------------------------
+
+DELETE_FLAGS = ("allow_no_admin", "confirm_superadmin")
+
+
+class CognitoUnavailable(Exception):
+    pass
+
+
+def _cognito_client():
+    return boto3.client("cognito-idp", region_name=os.environ.get("AWS_REGION", "us-east-1"))
+
+
+def _error_code(e: Exception) -> str:
+    return (getattr(e, "response", None) or {}).get("Error", {}).get("Code", "")
+
+
+def _cognito_target(sub: str) -> dict:
+    """{"exists": bool, "is_superadmin": bool}. Raises CognitoUnavailable on any error other than
+    UserNotFoundException (never guess "gone" from a failed call)."""
+    pool = os.environ.get("USER_POOL_ID", "")
+    if not pool:
+        raise CognitoUnavailable("USER_POOL_ID not configured")
+    try:
+        groups = _cognito_client().admin_list_groups_for_user(UserPoolId=pool, Username=sub).get("Groups", [])
+    except Exception as e:  # noqa: BLE001
+        if _error_code(e) == "UserNotFoundException":
+            return {"exists": False, "is_superadmin": False}
+        raise CognitoUnavailable(str(e)) from e
+    return {"exists": True,
+            "is_superadmin": any((g.get("GroupName") or "").lower() == SUPERADMIN_GROUP for g in groups)}
+
+
+def _deletion_facts(store, sub: str) -> dict:
+    memberships = store.list_user_memberships(sub)
+    member_slugs = [m["tenant_slug"] for m in memberships]
+    owned = store.owned_tenants(sub)
+    violations = guard_violations(store, sub, {s: None for s in member_slugs})
+    flagged = {v["tenant_slug"] for v in violations}
+    violations += [{"tenant_slug": s, "reason": "owner"} for s in owned if s not in flagged]
+    return {"memberships": memberships, "owned": owned, "violations": sorted(violations, key=lambda v: v["tenant_slug"])}
+
+
+def _delete_check(ctx: RequestContext, sub: str) -> dict:
+    """Read-only preview for the confirm dialog: what a delete would remove and which guards apply."""
+    if not _SUB_RE.match(sub):
+        return _bad("Invalid user id.")
+    store = DynamoDBTenantStore()
+    facts = _deletion_facts(store, sub)
+    try:
+        target = _cognito_target(sub)
+    except CognitoUnavailable:
+        return _bad("Cognito is unavailable; try again.", 502)
+    if not target["exists"] and not facts["memberships"] and not facts["owned"]:
+        return _bad("User not found.", 404)
+    return respond(200, {
+        "sub": sub,
+        "is_self": ctx.principal.identifier == sub,
+        "cognito_exists": target["exists"],
+        "is_superadmin": target["is_superadmin"],
+        "memberships": [{"tenant_slug": m["tenant_slug"], "role": m.get("role") or "member"} for m in facts["memberships"]],
+        "owned_tenants": facts["owned"],
+        "violations": facts["violations"],
+    })
+
+
+def _flag(ctx: RequestContext, name: str) -> bool:
+    return ctx.query(name).lower() in ("1", "true")
+
+
+def _delete_user(ctx: RequestContext, sub: str) -> dict:
+    """DELETE /api/admin/users/{sub}[?allow_no_admin=1&confirm_superadmin=1].
+
+    Order: guards -> deleted-user marker -> Cognito AdminDeleteUser -> membership rows (one
+    transaction) -> clear owner_sub. A Cognito failure removes the marker and changes nothing else."""
+    if not _SUB_RE.match(sub):
+        return _bad("Invalid user id.")
+    unknown = set((ctx.event.get("queryStringParameters") or {})) - set(DELETE_FLAGS)
+    if unknown:
+        return _bad(f"Unknown parameter: {sorted(unknown)[0]}")
+    if ctx.principal.identifier == sub:
+        return _bad("You cannot delete your own account.", 403)
+
+    store = DynamoDBTenantStore()
+    facts = _deletion_facts(store, sub)
+    try:
+        target = _cognito_target(sub)
+    except CognitoUnavailable:
+        return _bad("Cognito is unavailable; nothing was deleted.", 502)
+    if not target["exists"] and not facts["memberships"] and not facts["owned"]:
+        return _bad("User not found.", 404)
+    if target["is_superadmin"] and not _flag(ctx, "confirm_superadmin"):
+        return respond(409, {"error": "This user is a platform admin. Confirm to delete them.",
+                             "code": "superadmin_target"})
+    if facts["violations"] and not _flag(ctx, "allow_no_admin"):
+        return respond(409, conflict_body(facts["violations"]))
+
+    member_slugs = [m["tenant_slug"] for m in facts["memberships"]]
+    snapshot = {
+        "deleted_at": datetime.now(timezone.utc).isoformat(),
+        "deleted_by": ctx.principal.identifier,
+        "was_superadmin": target["is_superadmin"],
+        "memberships": [
+            {**{k: v for k, v in m.items() if k != "sub"}, "permissions": store.get_permissions(m["tenant_slug"], sub)}
+            for m in facts["memberships"]
+        ],
+        "owned_tenants": facts["owned"],
+    }
+    store.put_deleted_user(sub, snapshot)  # before Cognito: its token stays valid for up to an hour
+    if target["exists"]:
+        try:
+            _cognito_client().admin_delete_user(UserPoolId=os.environ.get("USER_POOL_ID", ""), Username=sub)
+        except Exception as e:  # noqa: BLE001
+            if _error_code(e) != "UserNotFoundException":
+                store.drop_deleted_user(sub)
+                logger.error("admin_delete_user failed for %s: %s", sub, e)
+                return _bad("Cognito could not delete the user; nothing was deleted.", 502)
+
+    store.apply_member_changes(sub, {}, member_slugs)
+    for slug in facts["owned"]:
+        store.clear_owner_if(slug, sub)
+
+    logger.warning("audit: %s", json.dumps({
+        "event": "admin_user_deleted", "actor": ctx.principal.identifier, "target": sub,
+        "cognito_existed": target["exists"], "snapshot": snapshot,
+        "allow_no_admin": _flag(ctx, "allow_no_admin"),
+        "request_id": (ctx.event.get("requestContext") or {}).get("requestId"),
+    }, default=str))
+    return respond(200, {"deleted": sub, "removed_from": member_slugs, "cleared_owner": facts["owned"]})
 
 
 def _put_memberships(ctx: RequestContext, sub: str) -> dict:

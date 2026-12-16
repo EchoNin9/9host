@@ -1,5 +1,6 @@
 "use client"
 
+import { pendingDeletes } from "@/lib/pending-deletes"
 import { Link, useNavigate } from "react-router-dom"
 import { signOut } from "aws-amplify/auth"
 import { impersonationStorageSet } from "@/contexts/impersonation-context"
@@ -33,6 +34,7 @@ function SuperadminSidebar() {
 
   const handleSignOut = async () => {
     try {
+      pendingDeletes.cancelAll("you signed out")
       await signOut()
       impersonationStorageSet(null) // SEC-20
       navigate("/login")
