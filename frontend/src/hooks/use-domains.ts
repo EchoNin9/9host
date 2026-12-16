@@ -8,7 +8,9 @@ import {
   createDomain,
   deleteDomain as deleteDomainApi,
   activateDomain as activateDomainApi,
+  enableDomainWww,
   type ActivateDomainResponse,
+  type CreateDomainBody,
   type Domain,
 } from "@/lib/api"
 
@@ -18,10 +20,12 @@ export interface UseDomainsResult {
   error: string | null
   refetch: () => Promise<void>
   /** Throws with the backend error message on failure. */
-  add: (body: { domain: string; site_id: string }) => Promise<Domain>
+  add: (body: CreateDomainBody) => Promise<Domain>
   remove: (domain: string) => Promise<boolean>
   /** Re-checks Cloudflare status; throws with the backend error message on failure. */
   activate: (domain: string) => Promise<ActivateDomainResponse>
+  /** Adds www.<domain> to an apex-only domain (JIN-272); throws with the backend error message on failure. */
+  addWww: (domain: string) => Promise<Domain>
   /** True when any domain has PENDING_VALIDATION status and polling is active */
   polling: boolean
 }
@@ -105,7 +109,7 @@ export function useDomains(): UseDomainsResult {
   }, [load])
 
   const add = useCallback(
-    async (body: { domain: string; site_id: string }) => {
+    async (body: CreateDomainBody) => {
       const token = await getToken()
       const domain = await createDomain(api, token, body)
       void load()
@@ -135,5 +139,15 @@ export function useDomains(): UseDomainsResult {
     [api, load]
   )
 
-  return { domains, loading, error, refetch: load, add, remove, activate, polling }
+  const addWww = useCallback(
+    async (domain: string): Promise<Domain> => {
+      const token = await getToken()
+      const result = await enableDomainWww(api, token, domain)
+      void load()
+      return result.domain
+    },
+    [api, load]
+  )
+
+  return { domains, loading, error, refetch: load, add, remove, activate, addWww, polling }
 }

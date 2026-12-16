@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { GlobeLock, Loader2, MoreHorizontal, Plus, Settings2, ShieldCheck, Trash2 } from "lucide-react"
+import { Globe, GlobeLock, Loader2, MoreHorizontal, Plus, Settings2, ShieldCheck, Trash2 } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { NativeSelect } from "@/components/ui/native-select"
 import { ConfirmDialog } from "@/components/confirm-dialog"
@@ -8,6 +8,8 @@ import { EmptyState, FormField, LoadingState, Notice } from "@/components/page"
 import { DomainStatusBadge } from "@/components/status-badges"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import {
   Sheet,
   SheetContent,
@@ -27,7 +29,7 @@ import { DomainSetupGuideDialog } from "@/components/domain-setup-guide"
 import { useTenantRole } from "@/hooks/use-tenant-role"
 import { useDomains } from "@/hooks/use-domains"
 import { useSites } from "@/hooks/use-sites"
-import { isDomainPending, type Domain } from "@/lib/api"
+import { isDomainPending, type CreateDomainBody, type Domain } from "@/lib/api"
 import { TenantPage, TenantPageHeader } from "@/components/tenant-page"
 
 function DomainForm({
@@ -35,23 +37,28 @@ function DomainForm({
   onClose,
   sites,
 }: {
-  onSubmit: (body: { domain: string; site_id: string }) => Promise<Domain>
+  onSubmit: (body: CreateDomainBody) => Promise<Domain>
   onClose: () => void
   sites: { id: string; name: string }[]
 }) {
   const [domain, setDomain] = useState("")
   const [siteId, setSiteId] = useState("")
+  const [wantWww, setWantWww] = useState(false)
+  // JIN-272: www.<apex> is stored as the apex with www on (the API forces it), so show it that way.
+  const typed = domain.trim().toLowerCase()
+  const typedWww = typed.startsWith("www.")
+  const apex = typedWww ? typed.slice("www.".length) : typed
+  const includeWww = typedWww || wantWww
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const d = domain.trim().toLowerCase()
-    if (!d || !siteId) return
+    if (!apex || !siteId) return
     setSaving(true)
     setError(null)
     try {
-      await onSubmit({ domain: d, site_id: siteId })
+      await onSubmit({ domain: apex, site_id: siteId, include_www: includeWww })
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to add domain. Check format (e.g. example.com) or try again.")
@@ -62,7 +69,7 @@ function DomainForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-      <FormField label="Domain" htmlFor="domain" hint="Your apex domain (example.com). We set up www.example.com with it.">
+      <FormField label="Domain" htmlFor="domain" hint="The domain to serve, such as example.com or shop.example.com.">
         <Input
           id="domain"
           type="text"
@@ -87,6 +94,28 @@ function DomainForm({
           ))}
         </NativeSelect>
       </FormField>
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-3">
+          <Switch
+            id="include-www"
+            checked={includeWww}
+            onCheckedChange={setWantWww}
+            disabled={typedWww}
+            aria-describedby="include-www-hint"
+          />
+          <Label htmlFor="include-www" className="peer-disabled:cursor-default peer-disabled:opacity-100">
+            <span>
+              Also set up <span className="font-mono">www.{apex || "example.com"}</span>
+            </span>
+          </Label>
+        </div>
+        <p id="include-www-hint" className="text-xs text-muted-foreground">
+          {typedWww
+            ? "You typed a www address, so we add the domain with its www."
+            : "www uses a second hostname. Without it, www." + (apex || "example.com") +
+              " won't load, so don't point a www CNAME at proxy.echonin9.com. You can add www later."}
+        </p>
+      </div>
       {error && <Notice tone="danger">{error}</Notice>}
       <SheetFooter>
         <Button type="button" variant="outline" onClick={onClose}>
@@ -102,15 +131,16 @@ function DomainForm({
 
 function DomainsContent() {
   const { canEdit } = useTenantRole()
-  const { domains, loading, error, add, remove, activate, polling } = useDomains()
+  const { domains, loading, error, add, remove, activate, addWww, polling } = useDomains()
   const { sites } = useSites()
   const [sheetOpen, setSheetOpen] = useState(false)
   const [setupDomain, setSetupDomain] = useState<Domain | null>(null)
   const [activating, setActivating] = useState<string | null>(null)
+  const [addingWww, setAddingWww] = useState<string | null>(null)
   const [activateError, setActivateError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Domain | null>(null)
 
-  const handleSubmit = async (body: { domain: string; site_id: string }) => {
+  const handleSubmit = async (body: CreateDomainBody) => {
     const result = await add(body)
     if (result) {
       setSheetOpen(false)
@@ -138,6 +168,18 @@ function DomainsContent() {
     }
   }
 
+  const handleAddWww = async (d: Domain) => {
+    setAddingWww(d.domain)
+    setActivateError(null)
+    try {
+      setSetupDomain(await addWww(d.domain))  // show the new www CNAME to add
+    } catch (e) {
+      setActivateError(e instanceof Error ? e.message : `Could not add www.${d.domain}. Try again.`)
+    } finally {
+      setAddingWww(null)
+    }
+  }
+
   const handleSheetClose = () => {
     setSheetOpen(false)
   }
@@ -149,7 +191,8 @@ function DomainsContent() {
       title="Domains"
       description={
         <>
-          Serve a site from your own domain and its www. Prove ownership with a TXT record, then point both at{" "}
+          Serve a site from your own domain, with or without its www. Prove ownership with a TXT record, then
+          point the domain at{" "}
           <span className="font-mono text-foreground">proxy.echonin9.com</span>.
         </>
       }
@@ -204,7 +247,12 @@ function DomainsContent() {
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         title={`Remove ${deleteTarget?.domain ?? "domain"}?`}
-        description="The domain and its www stop serving your site. Also delete its CNAME and _9host-verify TXT records at your DNS provider. Adding it again later needs a new TXT record."
+        description={
+          (deleteTarget?.www_domain
+            ? "The domain and its www stop serving your site. "
+            : "The domain stops serving your site. ") +
+          "Also delete its ALIAS/CNAME and _9host-verify TXT records at your DNS provider. Adding it again later needs a new TXT record."
+        }
         confirmLabel="Remove domain"
         pendingLabel="Removing…"
         onConfirm={async () => {
@@ -282,6 +330,12 @@ function DomainsContent() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
+                        {!d.www_domain && (
+                          <DropdownMenuItem onSelect={() => void handleAddWww(d)} disabled={addingWww === d.domain}>
+                            <Globe className="size-4" />
+                            {addingWww === d.domain ? "Adding www…" : `Add www.${d.domain}`}
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem variant="destructive" onSelect={() => setDeleteTarget(d)}>
                           <Trash2 className="size-4" />
                           Remove domain
