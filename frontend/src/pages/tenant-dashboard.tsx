@@ -58,9 +58,16 @@ function Stat({ label, value, detail, to, loading, className }: {
 /** Newest activity first: `updated_at`, falling back to `created_at`. */
 const activityKey = (s: Pick<Site, "updated_at" | "created_at">) => s.updated_at || s.created_at || ""
 
-/** The card's call to action, styled like a link inside the single card-wide <Link>. */
+/** The card's call to action, styled like a link inside the single card-wide <Link>; the "·" stays with it when the line wraps. */
 function Cta({ children }: { children: React.ReactNode }) {
-  return <span className="font-medium text-primary">{children}</span>
+  return (
+    <>
+      {" "}
+      <span className="whitespace-nowrap">
+        · <span className="font-medium text-primary">{children}</span>
+      </span>
+    </>
+  )
 }
 
 function Step({ done, title, children }: { done: boolean; title: string; children?: React.ReactNode }) {
@@ -140,12 +147,7 @@ function TenantDashboard() {
             detail={
               <>
                 {drafts.length === 1 ? "1 draft" : `${drafts.length} drafts`} not yet published
-                {canEdit && (
-                  <>
-                    {" · "}
-                    <Cta>Publish →</Cta>
-                  </>
-                )}
+                {canEdit && <Cta>Publish →</Cta>}
               </>
             }
             to={canEdit && drafts.length === 1 ? `${base}/sites/${drafts[0].id}/edit` : `${base}/sites`}
@@ -161,17 +163,13 @@ function TenantDashboard() {
               "Couldn't load domains"
             ) : pendingDomains > 0 ? (
               <>
-                {pendingDomains} pending validation · <Cta>Check status →</Cta>
+                {pendingDomains} pending validation
+                <Cta>Check status →</Cta>
               </>
             ) : domains.length === 0 ? (
               <>
                 none connected
-                {canEdit && (
-                  <>
-                    {" · "}
-                    <Cta>Connect one →</Cta>
-                  </>
-                )}
+                {canEdit && <Cta>Connect one →</Cta>}
               </>
             ) : (
               `${domains.length - pendingDomains} active`
