@@ -25,12 +25,16 @@ That one-off backfill is the only Scan left in this module.
 
 T-55b: put_content(..., expected_updated_at=...) is a conditional write (DynamoDB
 ConditionExpression "updated_at = :expected"); a lost race raises StaleWriteError and writes nothing.
+
+JIN-264: touch_site bumps a site's updated_at after a content write, at most once per 60s per site
+(conditional on the stored stamp), so the Overview's updated_at order can lag the last edit by up to 60s.
 """
 
 from __future__ import annotations
 
 import os
 import uuid
+from datetime import datetime, timedelta
 from typing import Any, Protocol
 
 import boto3
@@ -88,6 +92,7 @@ class TenantStore(Protocol):
     def get_site(self, tenant_slug: str, site_id: str) -> dict | None: ...
     def put_site(self, tenant_slug: str, site: dict) -> dict: ...
     def update_site(self, tenant_slug: str, site_id: str, updates: dict) -> dict: ...
+    def touch_site(self, tenant_slug: str, site_id: str, now: str, min_interval_s: int = 60) -> bool: ...
     def mark_site_meta_migrated(self, tenant_slug: str) -> None: ...
     def delete_site_cascade(self, tenant_slug: str, site_id: str) -> None: ...
     def resolve_site_slug(self, site_slug: str) -> dict | None: ...
@@ -236,6 +241,11 @@ class _StoreBase:
         """Atomically SET `updates` on SITE_META#{id} and SITE#{id}. False if either row is missing."""
         raise NotImplementedError
 
+    def _touch_site_rows(self, pk: str, site_id: str, now: str, threshold: str) -> bool:
+        """Atomically SET updated_at = `now` on SITE_META#{id} and SITE#{id} when both exist and
+        neither has an updated_at at or after `threshold`. False (nothing written) otherwise."""
+        raise NotImplementedError
+
     def _query_entity(self, entity: str) -> list[dict]:
         """All rows in byEntity partition `entity`, ordered by gsi3sk."""
         raise NotImplementedError
@@ -347,6 +357,15 @@ class _StoreBase:
         if site is None:
             raise KeyError(site_id)
         return site
+
+    def touch_site(self, tenant_slug: str, site_id: str, now: str, min_interval_s: int = 60) -> bool:
+        """JIN-264: bump the site's updated_at to `now` after a content write, unless it was set less
+        than `min_interval_s` before `now` (editor autosave fires every 2s). True if both site rows were
+        written; False if throttled or the site (either row) is missing, e.g. deleted or legacy-only.
+        No re-read and no legacy backfill. Throttling means the site's updated_at can lag the true last
+        edit by up to `min_interval_s` (60s)."""
+        threshold = (datetime.fromisoformat(now) - timedelta(seconds=min_interval_s)).isoformat()
+        return self._touch_site_rows(pk_tenant(tenant_slug), site_id, now, threshold)
 
     def mark_site_meta_migrated(self, tenant_slug: str) -> None:
         """Write the MIGRATION#SITE_META marker (new tenants have no legacy SITE# rows)."""
@@ -744,6 +763,26 @@ class DynamoDBTenantStore(_StoreBase):
             raise
         return True
 
+    def _touch_site_rows(self, pk: str, site_id: str, now: str, threshold: str) -> bool:
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        update = {
+            "TableName": self.table.name,
+            "UpdateExpression": "SET updated_at = :now",
+            "ConditionExpression": "attribute_exists(pk) AND "
+                                   "(attribute_not_exists(updated_at) OR updated_at < :threshold)",
+            "ExpressionAttributeValues": {":now": now, ":threshold": threshold},
+        }
+        try:
+            self.table.meta.client.transact_write_items(TransactItems=[
+                {"Update": {**update, "Key": {"pk": pk, "sk": sk}}} for sk in (sk_site_meta(site_id), sk_site(site_id))
+            ])
+        except ClientError as e:
+            reasons = e.response.get("CancellationReasons") or []
+            if any(r.get("Code") == "ConditionalCheckFailed" for r in reasons):
+                return False
+            raise
+        return True
+
     def update_tenant(self, tenant_slug: str, updates: dict) -> dict:
         updates = {k: v for k, v in updates.items() if k not in _KEY_ATTRS}
         if not updates:
@@ -919,6 +958,16 @@ class InMemoryTenantStore(_StoreBase):
             return False
         for row in rows:
             row.update(updates)
+        return True
+
+    def _touch_site_rows(self, pk: str, site_id: str, now: str, threshold: str) -> bool:
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        rows = [self.items.get((pk, sk)) for sk in (sk_site_meta(site_id), sk_site(site_id))]
+        # Check both rows before mutating either, as the DynamoDB transaction does.
+        if any(r is None or ("updated_at" in r and not r["updated_at"] < threshold) for r in rows):
+            return False
+        for row in rows:
+            row["updated_at"] = now
         return True
 
     def update_tenant(self, tenant_slug: str, updates: dict) -> dict:
