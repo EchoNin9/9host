@@ -89,6 +89,8 @@ Every `/api/admin/tenants/{slug}/{sites|domains|users|tusers|roles}/…` route r
 
 **GET /api/tenant/sites** — List sites. Response: `{"sites": [{"id", "name", "slug", "status", "created_at", "updated_at"}, ...]}`
 
+A successful page, post, event or media write (POST, PUT, DELETE under `/api/tenant/sites/{id}/…`) also bumps the site's `updated_at`, at most once per 60s per site (JIN-264), so it can lag the last edit by up to a minute.
+
 **POST /api/tenant/sites** — Create site. Body: `{"name": "My Site", "slug": "my-site", "status": "draft"}`. slug optional (auto from name). status: draft | published.
 
 **GET /api/tenant/sites/{id}** — Get site. Response: `{"site": {...}}`. Single-site responses (GET and PUT) include the raw `style` when it is set. The list endpoint does not.

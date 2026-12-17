@@ -15,12 +15,16 @@ Pages (T-56, page_manager): POST/PUT take an optional ``seo`` (an object replace
 empty object removes it); responses carry ``seo`` and a demoted ``_home``'s ``public_path`` when set. A
 new page can't take a demoted ``_home``'s public path. Deleting a page drops it from the site's
 ``page_order`` and clears ``home_page`` when it named it.
+
+A successful POST, PUT or DELETE also bumps the site's ``updated_at`` (JIN-264), at most once per 60s
+per site (``TenantStore.touch_site``), best-effort: a failed bump is logged and never changes the response.
 """
 
 import json
+import logging
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import boto3
 from botocore.exceptions import ClientError
@@ -64,6 +68,9 @@ _CREATE_TEXT = {
     "events": ("title", "event_date", "venue", "location"), "media": ("caption",),
 }
 _CREATE_KEYS = {"pages": ("path",), "posts": ("slug",), "events": (), "media": ("s3_key",)}
+SITE_TOUCH_INTERVAL_S = 60  # JIN-264: at most one site updated_at bump per site per minute
+
+logger = logging.getLogger(__name__)
 
 
 def _out(item: dict, fields: tuple[str, ...]) -> dict:
@@ -191,14 +198,27 @@ def _apply_seo(store, tenant_slug: str, site_id: str, item: dict, body: dict) ->
     return None
 
 
-def _forget_page(store, tenant_slug: str, site_id: str, path: str) -> None:
+def _touch_site(store, tenant_slug: str, site: dict, now: str) -> None:
+    """Bump the site's ``updated_at`` after a successful content write (JIN-264), throttled to once per
+    ``SITE_TOUCH_INTERVAL_S`` per site. Best-effort: any error is logged and swallowed."""
+    try:
+        threshold = (datetime.fromisoformat(now) - timedelta(seconds=SITE_TOUCH_INTERVAL_S)).isoformat()
+        if (site.get("updated_at") or "") >= threshold:
+            return  # bumped recently: skip the store call
+        store.touch_site(tenant_slug, site["id"], now, SITE_TOUCH_INTERVAL_S)  # False (throttled/gone) is expected
+    except Exception:
+        logger.warning("site updated_at bump failed tenant=%s site=%s", tenant_slug, site.get("id"))
+
+
+def _forget_page(store, tenant_slug: str, site_id: str, path: str) -> bool:
     """After a page delete (T-56): drop it from the site's ``page_order`` and clear ``home_page`` if it
-    named it, so the page manager never shows a deleted page. Render ignores both anyway."""
+    named it, so the page manager never shows a deleted page. Render ignores both anyway. True if it
+    wrote the site (with a fresh ``updated_at``)."""
     site = store.get_site(tenant_slug, site_id) or {}
     order = site.get("page_order")
     in_order = isinstance(order, list) and path in order
     if not in_order and site.get("home_page") != path:
-        return
+        return False
     site = dict(site)
     if in_order:
         site["page_order"] = [p for p in order if p != path]
@@ -206,6 +226,7 @@ def _forget_page(store, tenant_slug: str, site_id: str, path: str) -> None:
         site.pop("home_page")
     site["updated_at"] = _now()
     store.put_site(tenant_slug, site)
+    return True
 
 
 def _validate_slug(value: str, field: str, reserved: frozenset) -> str | None:
@@ -327,6 +348,7 @@ def content_handler(ctx: RequestContext) -> dict:
         if err:
             return err
         item = store.put_content(tenant_slug, site_id, ctype, item)  # media bytes were reserved at upload-url (SEC-09)
+        _touch_site(store, tenant_slug, site, item.get("updated_at") or _now())
         return respond(201, {key: out(item)})
     if not item_id or method not in ("GET", "PUT", "DELETE"):
         return respond(405, {"error": "Method not allowed."})
@@ -346,12 +368,15 @@ def content_handler(ctx: RequestContext) -> dict:
     if method == "GET":
         return respond(200, {key: out(item)})
     if method == "DELETE":
+        site_written = False
         if entity == "media":
             _delete_media(store, s3, tenant_slug, site_id, item)
         else:
             store.delete_content(tenant_slug, site_id, ctype, item_id)
             if entity == "pages":
-                _forget_page(store, tenant_slug, site_id, item_id)
+                site_written = _forget_page(store, tenant_slug, site_id, item_id)
+        if not site_written:  # _forget_page already stamped a fresh updated_at
+            _touch_site(store, tenant_slug, site, _now())
         return respond(204)
 
     body = ctx.json_body()  # PUT
@@ -396,4 +421,5 @@ def content_handler(ctx: RequestContext) -> dict:
             return respond(404, {"error": f"{label} not found."})
         current.setdefault("path", item_id)
         return _page_conflict(current)
+    _touch_site(store, tenant_slug, site, item["updated_at"])
     return respond(200, {key: out(item)})
