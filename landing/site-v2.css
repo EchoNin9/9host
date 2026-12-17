@@ -263,12 +263,18 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
   --hero-bg: #0c0c0e; --hero-ink: #f5f4f0; --hero-muted: #c4c5cb; --hero-accent: #7ff0bd;
   position: relative; overflow: hidden; color: var(--hero-ink);
   padding-top: clamp(56px, 9vw, 112px); padding-bottom: clamp(48px, 7vw, 88px);
+  /* JIN-226: the dark hero reaches the bottom of the first screen at every width, with the
+     marquee as its bottom edge. Flex, not grid (grid sized .showcase to its max-content track).
+     68px header + its 1px border = var(--header-h) + 1px. svh after vh for browsers without it. */
+  display: flex; flex-direction: column;
+  min-height: calc(100vh - var(--header-h) - 1px);
+  min-height: calc(100svh - var(--header-h) - 1px);
   background:
     radial-gradient(60% 55% at 50% 0%, rgb(61 220 151 / 24%), transparent 70%),
     radial-gradient(40% 40% at 85% 100%, rgb(61 220 151 / 12%), transparent 70%),
     var(--hero-bg);
 }
-.hero-inner { display: grid; justify-items: center; text-align: center; }
+.hero-inner { flex: 1 0 auto; display: grid; align-content: center; justify-items: center; text-align: center; }
 .hero-copy { max-width: 900px; display: grid; justify-items: center; }
 .hero .eyebrow { color: var(--hero-accent); }
 .hero h1 { font-size: clamp(44px, 8vw, 104px); line-height: 1; letter-spacing: -0.05em; color: var(--hero-ink); }
@@ -310,6 +316,13 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 .showcase:focus-within .showcase-track,
 .showcase-pause:checked ~ .showcase .showcase-track { animation-play-state: paused; }
 @media (hover: hover) { .showcase:hover .showcase-track { animation-play-state: paused; } }
+/* The visually hidden checkbox sits where the visible button is (JIN-226, keyboard focus): with
+   no offsets it moved to the top of the flex hero, so focus scrolled the wrong place into view.
+   scroll-margin keeps the button clear of the sticky header (above 760px) on Shift+Tab. */
+.showcase-pause.sr-only {
+  left: 50%; bottom: calc((48px + clamp(48px, 7vw, 88px) - 44px) / 2);
+  scroll-margin-top: calc(var(--header-h) + 16px + 44px); scroll-margin-bottom: 16px;
+}
 .showcase-pause + label {
   position: absolute; z-index: 1; left: 50%; bottom: calc((48px + clamp(48px, 7vw, 88px) - 44px) / 2);
   display: grid; place-items: center; width: 44px; height: 44px; margin-left: -22px; border-radius: 50%;
