@@ -1,0 +1,68 @@
+{
+ "landing-index--menu-open@1024": {
+  "new": [],
+  "grew": [
+   {
+    "key": "document",
+    "axis": "y",
+    "was": 6193,
+    "now": 6595
+   }
+  ]
+ },
+ "landing-index--menu-open@390": {
+  "new": [],
+  "grew": [
+   {
+    "key": "document",
+    "axis": "y",
+    "was": 7886,
+    "now": 7926
+   }
+  ]
+ },
+ "landing-index--menu-open@744": {
+  "new": [],
+  "grew": [
+   {
+    "key": "document",
+    "axis": "y",
+    "was": 6418,
+    "now": 6740
+   }
+  ]
+ },
+ "landing-index@1024": {
+  "new": [],
+  "grew": [
+   {
+    "key": "document",
+    "axis": "y",
+    "was": 6193,
+    "now": 6595
+   }
+  ]
+ },
+ "landing-index@390": {
+  "new": [],
+  "grew": [
+   {
+    "key": "document",
+    "axis": "y",
+    "was": 7886,
+    "now": 7926
+   }
+  ]
+ },
+ "landing-index@744": {
+  "new": [],
+  "grew": [
+   {
+    "key": "document",
+    "axis": "y",
+    "was": 6418,
+    "now": 6740
+   }
+  ]
+ }
+}

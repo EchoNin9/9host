@@ -1,0 +1,50 @@
+{
+ "before 390x664": {
+  "active": "showcase-pause",
+  "labelTop": 735,
+  "labelBottom": 779,
+  "headerCovers": 0,
+  "innerH": 664,
+  "fullyVisible": false
+ },
+ "before 1024x768": {
+  "active": "showcase-pause",
+  "labelTop": 882,
+  "labelBottom": 926,
+  "headerCovers": 69,
+  "innerH": 768,
+  "fullyVisible": false
+ },
+ "before 1440x900": {
+  "active": "showcase-pause",
+  "labelTop": 1050,
+  "labelBottom": 1094,
+  "headerCovers": 69,
+  "innerH": 900,
+  "fullyVisible": false
+ },
+ "after 390x664": {
+  "active": "showcase-pause",
+  "labelTop": 344,
+  "labelBottom": 388,
+  "headerCovers": 0,
+  "innerH": 664,
+  "fullyVisible": true
+ },
+ "after 1024x768": {
+  "active": "showcase-pause",
+  "labelTop": 395,
+  "labelBottom": 439,
+  "headerCovers": 69,
+  "innerH": 768,
+  "fullyVisible": true
+ },
+ "after 1440x900": {
+  "active": "showcase-pause",
+  "labelTop": 462,
+  "labelBottom": 506,
+  "headerCovers": 69,
+  "innerH": 900,
+  "fullyVisible": true
+ }
+}

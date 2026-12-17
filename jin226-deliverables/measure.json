@@ -1,0 +1,2323 @@
+{
+ "geometry": {
+  "before 390x844": {
+   "innerH": 844,
+   "innerW": 390,
+   "scrollW": 390,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 390,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 804.6,
+    "left": 0,
+    "width": 390,
+    "height": 735.6
+   },
+   "copy": {
+    "top": 125,
+    "bottom": 457.6,
+    "left": 16,
+    "width": 358,
+    "height": 332.6
+   },
+   "h1": {
+    "top": 159.8,
+    "bottom": 291.8,
+    "left": 16,
+    "width": 358,
+    "height": 132
+   },
+   "actions": {
+    "top": 405.6,
+    "bottom": 457.6,
+    "left": 21.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 505.6,
+    "bottom": 756.6,
+    "left": 0,
+    "width": 390,
+    "height": 251
+   },
+   "label": {
+    "top": 734.6,
+    "bottom": 778.6,
+    "left": 173,
+    "width": 44,
+    "height": 44
+   },
+   "checkbox": {
+    "top": 456.6,
+    "bottom": 457.6,
+    "left": -1,
+    "width": 1,
+    "height": 1
+   },
+   "cardsBottom": 708.6,
+   "next": {
+    "top": 804.6,
+    "bottom": 2861.1,
+    "left": 0,
+    "width": 390,
+    "height": 2056.5
+   },
+   "templates": {
+    "top": 804.6,
+    "bottom": 2861.1,
+    "left": 0,
+    "width": 390,
+    "height": 2056.5
+   },
+   "footer": {
+    "top": 7789,
+    "bottom": 8668,
+    "left": 0,
+    "width": 390,
+    "height": 879
+   },
+   "docH": 8668
+  },
+  "before 390x844 reduced": {
+   "innerH": 844,
+   "innerW": 390,
+   "scrollW": 390,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 390,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 804.6,
+    "left": 0,
+    "width": 390,
+    "height": 735.6
+   },
+   "copy": {
+    "top": 125,
+    "bottom": 457.6,
+    "left": 16,
+    "width": 358,
+    "height": 332.6
+   },
+   "h1": {
+    "top": 159.8,
+    "bottom": 291.8,
+    "left": 16,
+    "width": 358,
+    "height": 132
+   },
+   "actions": {
+    "top": 405.6,
+    "bottom": 457.6,
+    "left": 21.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 505.6,
+    "bottom": 756.6,
+    "left": 0,
+    "width": 390,
+    "height": 251
+   },
+   "label": "hidden",
+   "checkbox": "hidden",
+   "cardsBottom": 708.6,
+   "next": {
+    "top": 804.6,
+    "bottom": 2861.1,
+    "left": 0,
+    "width": 390,
+    "height": 2056.5
+   },
+   "templates": {
+    "top": 804.6,
+    "bottom": 2861.1,
+    "left": 0,
+    "width": 390,
+    "height": 2056.5
+   },
+   "footer": {
+    "top": 7789,
+    "bottom": 8668,
+    "left": 0,
+    "width": 390,
+    "height": 879
+   },
+   "docH": 8668
+  },
+  "before 768x1024": {
+   "innerH": 1024,
+   "innerW": 768,
+   "scrollW": 768,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 768,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 821.1,
+    "left": 0,
+    "width": 768,
+    "height": 752.1
+   },
+   "copy": {
+    "top": 138.1,
+    "bottom": 462.6,
+    "left": 30.7,
+    "width": 706.6,
+    "height": 324.5
+   },
+   "h1": {
+    "top": 172.9,
+    "bottom": 296.8,
+    "left": 30.7,
+    "width": 706.6,
+    "height": 123.9
+   },
+   "actions": {
+    "top": 410.6,
+    "bottom": 462.6,
+    "left": 210.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 516.3,
+    "bottom": 767.3,
+    "left": 0,
+    "width": 768,
+    "height": 251
+   },
+   "label": {
+    "top": 748.2,
+    "bottom": 792.2,
+    "left": 362,
+    "width": 44,
+    "height": 44
+   },
+   "checkbox": {
+    "top": 461.6,
+    "bottom": 462.6,
+    "left": -1,
+    "width": 1,
+    "height": 1
+   },
+   "cardsBottom": 719.3,
+   "next": {
+    "top": 821.1,
+    "bottom": 2373.7,
+    "left": 0,
+    "width": 768,
+    "height": 1552.7
+   },
+   "templates": {
+    "top": 821.1,
+    "bottom": 2373.7,
+    "left": 0,
+    "width": 768,
+    "height": 1552.7
+   },
+   "footer": {
+    "top": 6973.3,
+    "bottom": 7653,
+    "left": 0,
+    "width": 768,
+    "height": 679.7
+   },
+   "docH": 7653
+  },
+  "before 768x1024 reduced": {
+   "innerH": 1024,
+   "innerW": 768,
+   "scrollW": 768,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 768,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 821.1,
+    "left": 0,
+    "width": 768,
+    "height": 752.1
+   },
+   "copy": {
+    "top": 138.1,
+    "bottom": 462.6,
+    "left": 30.7,
+    "width": 706.6,
+    "height": 324.5
+   },
+   "h1": {
+    "top": 172.9,
+    "bottom": 296.8,
+    "left": 30.7,
+    "width": 706.6,
+    "height": 123.9
+   },
+   "actions": {
+    "top": 410.6,
+    "bottom": 462.6,
+    "left": 210.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 516.3,
+    "bottom": 767.3,
+    "left": 0,
+    "width": 768,
+    "height": 251
+   },
+   "label": "hidden",
+   "checkbox": "hidden",
+   "cardsBottom": 719.3,
+   "next": {
+    "top": 821.1,
+    "bottom": 2373.7,
+    "left": 0,
+    "width": 768,
+    "height": 1552.7
+   },
+   "templates": {
+    "top": 821.1,
+    "bottom": 2373.7,
+    "left": 0,
+    "width": 768,
+    "height": 1552.7
+   },
+   "footer": {
+    "top": 6973.3,
+    "bottom": 7653,
+    "left": 0,
+    "width": 768,
+    "height": 679.7
+   },
+   "docH": 7653
+  },
+  "before 820x1180": {
+   "innerH": 1180,
+   "innerW": 820,
+   "scrollW": 820,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 820,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 841.3,
+    "left": 0,
+    "width": 820,
+    "height": 772.3
+   },
+   "copy": {
+    "top": 142.8,
+    "bottom": 475.6,
+    "left": 32,
+    "width": 756,
+    "height": 332.8
+   },
+   "h1": {
+    "top": 177.6,
+    "bottom": 309.8,
+    "left": 32,
+    "width": 756,
+    "height": 132.2
+   },
+   "actions": {
+    "top": 423.6,
+    "bottom": 475.6,
+    "left": 236.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 533,
+    "bottom": 784,
+    "left": 0,
+    "width": 820,
+    "height": 251
+   },
+   "label": {
+    "top": 766.7,
+    "bottom": 810.7,
+    "left": 388,
+    "width": 44,
+    "height": 44
+   },
+   "checkbox": {
+    "top": 474.6,
+    "bottom": 475.6,
+    "left": -1,
+    "width": 1,
+    "height": 1
+   },
+   "cardsBottom": 736,
+   "next": {
+    "top": 841.3,
+    "bottom": 2482.6,
+    "left": 0,
+    "width": 820,
+    "height": 1641.2
+   },
+   "templates": {
+    "top": 841.3,
+    "bottom": 2482.6,
+    "left": 0,
+    "width": 820,
+    "height": 1641.2
+   },
+   "footer": {
+    "top": 7288.2,
+    "bottom": 7967.9,
+    "left": 0,
+    "width": 820,
+    "height": 679.7
+   },
+   "docH": 7968
+  },
+  "before 820x1180 reduced": {
+   "innerH": 1180,
+   "innerW": 820,
+   "scrollW": 820,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 820,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 841.3,
+    "left": 0,
+    "width": 820,
+    "height": 772.3
+   },
+   "copy": {
+    "top": 142.8,
+    "bottom": 475.6,
+    "left": 32,
+    "width": 756,
+    "height": 332.8
+   },
+   "h1": {
+    "top": 177.6,
+    "bottom": 309.8,
+    "left": 32,
+    "width": 756,
+    "height": 132.2
+   },
+   "actions": {
+    "top": 423.6,
+    "bottom": 475.6,
+    "left": 236.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 533,
+    "bottom": 784,
+    "left": 0,
+    "width": 820,
+    "height": 251
+   },
+   "label": "hidden",
+   "checkbox": "hidden",
+   "cardsBottom": 736,
+   "next": {
+    "top": 841.3,
+    "bottom": 2482.6,
+    "left": 0,
+    "width": 820,
+    "height": 1641.2
+   },
+   "templates": {
+    "top": 841.3,
+    "bottom": 2482.6,
+    "left": 0,
+    "width": 820,
+    "height": 1641.2
+   },
+   "footer": {
+    "top": 7288.2,
+    "bottom": 7967.9,
+    "left": 0,
+    "width": 820,
+    "height": 679.7
+   },
+   "docH": 7968
+  },
+  "before 1024x1366": {
+   "innerH": 1366,
+   "innerW": 1024,
+   "scrollW": 1024,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 1024,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 964,
+    "left": 0,
+    "width": 1024,
+    "height": 895
+   },
+   "copy": {
+    "top": 161.2,
+    "bottom": 534.3,
+    "left": 62,
+    "width": 900,
+    "height": 373.1
+   },
+   "h1": {
+    "top": 196,
+    "bottom": 360.8,
+    "left": 62,
+    "width": 900,
+    "height": 164.8
+   },
+   "actions": {
+    "top": 482.3,
+    "bottom": 534.3,
+    "left": 338.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 606,
+    "bottom": 892.4,
+    "left": 0,
+    "width": 1024,
+    "height": 286.4
+   },
+   "label": {
+    "top": 882.2,
+    "bottom": 926.2,
+    "left": 490,
+    "width": 44,
+    "height": 44
+   },
+   "checkbox": {
+    "top": 533.3,
+    "bottom": 534.3,
+    "left": -1,
+    "width": 1,
+    "height": 1
+   },
+   "cardsBottom": 844.4,
+   "next": {
+    "top": 964,
+    "bottom": 2958.4,
+    "left": 0,
+    "width": 1024,
+    "height": 1994.3
+   },
+   "templates": {
+    "top": 964,
+    "bottom": 2958.4,
+    "left": 0,
+    "width": 1024,
+    "height": 1994.3
+   },
+   "footer": {
+    "top": 6839.3,
+    "bottom": 7519,
+    "left": 0,
+    "width": 1024,
+    "height": 679.7
+   },
+   "docH": 7519
+  },
+  "before 1024x1366 reduced": {
+   "innerH": 1366,
+   "innerW": 1024,
+   "scrollW": 1024,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 1024,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 964,
+    "left": 0,
+    "width": 1024,
+    "height": 895
+   },
+   "copy": {
+    "top": 161.2,
+    "bottom": 534.3,
+    "left": 62,
+    "width": 900,
+    "height": 373.1
+   },
+   "h1": {
+    "top": 196,
+    "bottom": 360.8,
+    "left": 62,
+    "width": 900,
+    "height": 164.8
+   },
+   "actions": {
+    "top": 482.3,
+    "bottom": 534.3,
+    "left": 338.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 606,
+    "bottom": 892.4,
+    "left": 0,
+    "width": 1024,
+    "height": 286.4
+   },
+   "label": "hidden",
+   "checkbox": "hidden",
+   "cardsBottom": 844.4,
+   "next": {
+    "top": 964,
+    "bottom": 2958.4,
+    "left": 0,
+    "width": 1024,
+    "height": 1994.3
+   },
+   "templates": {
+    "top": 964,
+    "bottom": 2958.4,
+    "left": 0,
+    "width": 1024,
+    "height": 1994.3
+   },
+   "footer": {
+    "top": 6839.3,
+    "bottom": 7519,
+    "left": 0,
+    "width": 1024,
+    "height": 679.7
+   },
+   "docH": 7519
+  },
+  "before 1440x900": {
+   "innerH": 900,
+   "innerW": 1440,
+   "scrollW": 1440,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 1440,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 1139.9,
+    "left": 0,
+    "width": 1440,
+    "height": 1070.9
+   },
+   "copy": {
+    "top": 181,
+    "bottom": 600.9,
+    "left": 270,
+    "width": 900,
+    "height": 419.9
+   },
+   "h1": {
+    "top": 215.8,
+    "bottom": 425.8,
+    "left": 270,
+    "width": 900,
+    "height": 210
+   },
+   "actions": {
+    "top": 548.9,
+    "bottom": 600.9,
+    "left": 546.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 680.9,
+    "bottom": 1051.9,
+    "left": 0,
+    "width": 1440,
+    "height": 371
+   },
+   "label": {
+    "top": 1049.9,
+    "bottom": 1093.9,
+    "left": 698,
+    "width": 44,
+    "height": 44
+   },
+   "checkbox": {
+    "top": 599.9,
+    "bottom": 600.9,
+    "left": -1,
+    "width": 1,
+    "height": 1
+   },
+   "cardsBottom": 1003.9,
+   "next": {
+    "top": 1139.9,
+    "bottom": 2540.3,
+    "left": 0,
+    "width": 1440,
+    "height": 1400.4
+   },
+   "templates": {
+    "top": 1139.9,
+    "bottom": 2540.3,
+    "left": 0,
+    "width": 1440,
+    "height": 1400.4
+   },
+   "footer": {
+    "top": 6985.3,
+    "bottom": 7361.3,
+    "left": 0,
+    "width": 1440,
+    "height": 376
+   },
+   "docH": 7361
+  },
+  "before 1440x900 reduced": {
+   "innerH": 900,
+   "innerW": 1440,
+   "scrollW": 1440,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 1440,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 1139.9,
+    "left": 0,
+    "width": 1440,
+    "height": 1070.9
+   },
+   "copy": {
+    "top": 181,
+    "bottom": 600.9,
+    "left": 270,
+    "width": 900,
+    "height": 419.9
+   },
+   "h1": {
+    "top": 215.8,
+    "bottom": 425.8,
+    "left": 270,
+    "width": 900,
+    "height": 210
+   },
+   "actions": {
+    "top": 548.9,
+    "bottom": 600.9,
+    "left": 546.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 680.9,
+    "bottom": 1051.9,
+    "left": 0,
+    "width": 1440,
+    "height": 371
+   },
+   "label": "hidden",
+   "checkbox": "hidden",
+   "cardsBottom": 1003.9,
+   "next": {
+    "top": 1139.9,
+    "bottom": 2540.3,
+    "left": 0,
+    "width": 1440,
+    "height": 1400.4
+   },
+   "templates": {
+    "top": 1139.9,
+    "bottom": 2540.3,
+    "left": 0,
+    "width": 1440,
+    "height": 1400.4
+   },
+   "footer": {
+    "top": 6985.3,
+    "bottom": 7361.3,
+    "left": 0,
+    "width": 1440,
+    "height": 376
+   },
+   "docH": 7361
+  },
+  "before 1920x1200": {
+   "innerH": 1200,
+   "innerW": 1920,
+   "scrollW": 1920,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 1920,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 1139.9,
+    "left": 0,
+    "width": 1920,
+    "height": 1070.9
+   },
+   "copy": {
+    "top": 181,
+    "bottom": 600.9,
+    "left": 510,
+    "width": 900,
+    "height": 419.9
+   },
+   "h1": {
+    "top": 215.8,
+    "bottom": 425.8,
+    "left": 510,
+    "width": 900,
+    "height": 210
+   },
+   "actions": {
+    "top": 548.9,
+    "bottom": 600.9,
+    "left": 786.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 680.9,
+    "bottom": 1051.9,
+    "left": 0,
+    "width": 1920,
+    "height": 371
+   },
+   "label": {
+    "top": 1049.9,
+    "bottom": 1093.9,
+    "left": 938,
+    "width": 44,
+    "height": 44
+   },
+   "checkbox": {
+    "top": 599.9,
+    "bottom": 600.9,
+    "left": -1,
+    "width": 1,
+    "height": 1
+   },
+   "cardsBottom": 1003.9,
+   "next": {
+    "top": 1139.9,
+    "bottom": 2540.3,
+    "left": 0,
+    "width": 1920,
+    "height": 1400.4
+   },
+   "templates": {
+    "top": 1139.9,
+    "bottom": 2540.3,
+    "left": 0,
+    "width": 1920,
+    "height": 1400.4
+   },
+   "footer": {
+    "top": 6983.9,
+    "bottom": 7359.9,
+    "left": 0,
+    "width": 1920,
+    "height": 376
+   },
+   "docH": 7360
+  },
+  "before 1920x1200 reduced": {
+   "innerH": 1200,
+   "innerW": 1920,
+   "scrollW": 1920,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 1920,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 1139.9,
+    "left": 0,
+    "width": 1920,
+    "height": 1070.9
+   },
+   "copy": {
+    "top": 181,
+    "bottom": 600.9,
+    "left": 510,
+    "width": 900,
+    "height": 419.9
+   },
+   "h1": {
+    "top": 215.8,
+    "bottom": 425.8,
+    "left": 510,
+    "width": 900,
+    "height": 210
+   },
+   "actions": {
+    "top": 548.9,
+    "bottom": 600.9,
+    "left": 786.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 680.9,
+    "bottom": 1051.9,
+    "left": 0,
+    "width": 1920,
+    "height": 371
+   },
+   "label": "hidden",
+   "checkbox": "hidden",
+   "cardsBottom": 1003.9,
+   "next": {
+    "top": 1139.9,
+    "bottom": 2540.3,
+    "left": 0,
+    "width": 1920,
+    "height": 1400.4
+   },
+   "templates": {
+    "top": 1139.9,
+    "bottom": 2540.3,
+    "left": 0,
+    "width": 1920,
+    "height": 1400.4
+   },
+   "footer": {
+    "top": 6983.9,
+    "bottom": 7359.9,
+    "left": 0,
+    "width": 1920,
+    "height": 376
+   },
+   "docH": 7360
+  },
+  "before 1024x768": {
+   "innerH": 768,
+   "innerW": 1024,
+   "scrollW": 1024,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 1024,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 964,
+    "left": 0,
+    "width": 1024,
+    "height": 895
+   },
+   "copy": {
+    "top": 161.2,
+    "bottom": 534.3,
+    "left": 62,
+    "width": 900,
+    "height": 373.1
+   },
+   "h1": {
+    "top": 196,
+    "bottom": 360.8,
+    "left": 62,
+    "width": 900,
+    "height": 164.8
+   },
+   "actions": {
+    "top": 482.3,
+    "bottom": 534.3,
+    "left": 338.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 606,
+    "bottom": 892.4,
+    "left": 0,
+    "width": 1024,
+    "height": 286.4
+   },
+   "label": {
+    "top": 882.2,
+    "bottom": 926.2,
+    "left": 490,
+    "width": 44,
+    "height": 44
+   },
+   "checkbox": {
+    "top": 533.3,
+    "bottom": 534.3,
+    "left": -1,
+    "width": 1,
+    "height": 1
+   },
+   "cardsBottom": 844.4,
+   "next": {
+    "top": 964,
+    "bottom": 2958.4,
+    "left": 0,
+    "width": 1024,
+    "height": 1994.3
+   },
+   "templates": {
+    "top": 964,
+    "bottom": 2958.4,
+    "left": 0,
+    "width": 1024,
+    "height": 1994.3
+   },
+   "footer": {
+    "top": 6839,
+    "bottom": 7518.7,
+    "left": 0,
+    "width": 1024,
+    "height": 679.7
+   },
+   "docH": 7519
+  },
+  "before 1024x768 reduced": {
+   "innerH": 768,
+   "innerW": 1024,
+   "scrollW": 1024,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 1024,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 964,
+    "left": 0,
+    "width": 1024,
+    "height": 895
+   },
+   "copy": {
+    "top": 161.2,
+    "bottom": 534.3,
+    "left": 62,
+    "width": 900,
+    "height": 373.1
+   },
+   "h1": {
+    "top": 196,
+    "bottom": 360.8,
+    "left": 62,
+    "width": 900,
+    "height": 164.8
+   },
+   "actions": {
+    "top": 482.3,
+    "bottom": 534.3,
+    "left": 338.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 606,
+    "bottom": 892.4,
+    "left": 0,
+    "width": 1024,
+    "height": 286.4
+   },
+   "label": "hidden",
+   "checkbox": "hidden",
+   "cardsBottom": 844.4,
+   "next": {
+    "top": 964,
+    "bottom": 2958.4,
+    "left": 0,
+    "width": 1024,
+    "height": 1994.3
+   },
+   "templates": {
+    "top": 964,
+    "bottom": 2958.4,
+    "left": 0,
+    "width": 1024,
+    "height": 1994.3
+   },
+   "footer": {
+    "top": 6839,
+    "bottom": 7518.7,
+    "left": 0,
+    "width": 1024,
+    "height": 679.7
+   },
+   "docH": 7519
+  },
+  "after 390x844": {
+   "innerH": 844,
+   "innerW": 390,
+   "scrollW": 390,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 390,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 844,
+    "left": 0,
+    "width": 390,
+    "height": 775
+   },
+   "copy": {
+    "top": 144.7,
+    "bottom": 477.3,
+    "left": 16,
+    "width": 358,
+    "height": 332.6
+   },
+   "h1": {
+    "top": 179.5,
+    "bottom": 311.5,
+    "left": 16,
+    "width": 358,
+    "height": 132
+   },
+   "actions": {
+    "top": 425.3,
+    "bottom": 477.3,
+    "left": 21.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 545,
+    "bottom": 796,
+    "left": 0,
+    "width": 390,
+    "height": 251
+   },
+   "label": {
+    "top": 774,
+    "bottom": 818,
+    "left": 173,
+    "width": 44,
+    "height": 44
+   },
+   "checkbox": {
+    "top": 818,
+    "bottom": 819,
+    "left": 194,
+    "width": 1,
+    "height": 1
+   },
+   "cardsBottom": 748,
+   "next": {
+    "top": 844,
+    "bottom": 2900.5,
+    "left": 0,
+    "width": 390,
+    "height": 2056.5
+   },
+   "templates": {
+    "top": 844,
+    "bottom": 2900.5,
+    "left": 0,
+    "width": 390,
+    "height": 2056.5
+   },
+   "footer": {
+    "top": 7828.4,
+    "bottom": 8707.4,
+    "left": 0,
+    "width": 390,
+    "height": 879
+   },
+   "docH": 8707
+  },
+  "after 390x844 reduced": {
+   "innerH": 844,
+   "innerW": 390,
+   "scrollW": 390,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 390,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 844,
+    "left": 0,
+    "width": 390,
+    "height": 775
+   },
+   "copy": {
+    "top": 144.7,
+    "bottom": 477.3,
+    "left": 16,
+    "width": 358,
+    "height": 332.6
+   },
+   "h1": {
+    "top": 179.5,
+    "bottom": 311.5,
+    "left": 16,
+    "width": 358,
+    "height": 132
+   },
+   "actions": {
+    "top": 425.3,
+    "bottom": 477.3,
+    "left": 21.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 545,
+    "bottom": 796,
+    "left": 0,
+    "width": 390,
+    "height": 251
+   },
+   "label": "hidden",
+   "checkbox": "hidden",
+   "cardsBottom": 748,
+   "next": {
+    "top": 844,
+    "bottom": 2900.5,
+    "left": 0,
+    "width": 390,
+    "height": 2056.5
+   },
+   "templates": {
+    "top": 844,
+    "bottom": 2900.5,
+    "left": 0,
+    "width": 390,
+    "height": 2056.5
+   },
+   "footer": {
+    "top": 7828.4,
+    "bottom": 8707.4,
+    "left": 0,
+    "width": 390,
+    "height": 879
+   },
+   "docH": 8707
+  },
+  "after 768x1024": {
+   "innerH": 1024,
+   "innerW": 768,
+   "scrollW": 768,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 768,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 1024,
+    "left": 0,
+    "width": 768,
+    "height": 955
+   },
+   "copy": {
+    "top": 239.6,
+    "bottom": 564,
+    "left": 30.7,
+    "width": 706.6,
+    "height": 324.5
+   },
+   "h1": {
+    "top": 274.4,
+    "bottom": 398.3,
+    "left": 30.7,
+    "width": 706.6,
+    "height": 123.9
+   },
+   "actions": {
+    "top": 512,
+    "bottom": 564,
+    "left": 210.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 719.3,
+    "bottom": 970.3,
+    "left": 0,
+    "width": 768,
+    "height": 251
+   },
+   "label": {
+    "top": 951.1,
+    "bottom": 995.1,
+    "left": 362,
+    "width": 44,
+    "height": 44
+   },
+   "checkbox": {
+    "top": 995.1,
+    "bottom": 996.1,
+    "left": 383,
+    "width": 1,
+    "height": 1
+   },
+   "cardsBottom": 922.3,
+   "next": {
+    "top": 1024,
+    "bottom": 2576.7,
+    "left": 0,
+    "width": 768,
+    "height": 1552.7
+   },
+   "templates": {
+    "top": 1024,
+    "bottom": 2576.7,
+    "left": 0,
+    "width": 768,
+    "height": 1552.7
+   },
+   "footer": {
+    "top": 7176.3,
+    "bottom": 7855.9,
+    "left": 0,
+    "width": 768,
+    "height": 679.7
+   },
+   "docH": 7856
+  },
+  "after 768x1024 reduced": {
+   "innerH": 1024,
+   "innerW": 768,
+   "scrollW": 768,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 768,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 1024,
+    "left": 0,
+    "width": 768,
+    "height": 955
+   },
+   "copy": {
+    "top": 239.6,
+    "bottom": 564,
+    "left": 30.7,
+    "width": 706.6,
+    "height": 324.5
+   },
+   "h1": {
+    "top": 274.4,
+    "bottom": 398.3,
+    "left": 30.7,
+    "width": 706.6,
+    "height": 123.9
+   },
+   "actions": {
+    "top": 512,
+    "bottom": 564,
+    "left": 210.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 719.3,
+    "bottom": 970.3,
+    "left": 0,
+    "width": 768,
+    "height": 251
+   },
+   "label": "hidden",
+   "checkbox": "hidden",
+   "cardsBottom": 922.3,
+   "next": {
+    "top": 1024,
+    "bottom": 2576.7,
+    "left": 0,
+    "width": 768,
+    "height": 1552.7
+   },
+   "templates": {
+    "top": 1024,
+    "bottom": 2576.7,
+    "left": 0,
+    "width": 768,
+    "height": 1552.7
+   },
+   "footer": {
+    "top": 7176.3,
+    "bottom": 7855.9,
+    "left": 0,
+    "width": 768,
+    "height": 679.7
+   },
+   "docH": 7856
+  },
+  "after 820x1180": {
+   "innerH": 1180,
+   "innerW": 820,
+   "scrollW": 820,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 820,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 1180,
+    "left": 0,
+    "width": 820,
+    "height": 1111
+   },
+   "copy": {
+    "top": 312.1,
+    "bottom": 644.9,
+    "left": 32,
+    "width": 756,
+    "height": 332.8
+   },
+   "h1": {
+    "top": 346.9,
+    "bottom": 479.1,
+    "left": 32,
+    "width": 756,
+    "height": 132.2
+   },
+   "actions": {
+    "top": 592.9,
+    "bottom": 644.9,
+    "left": 236.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 871.6,
+    "bottom": 1122.6,
+    "left": 0,
+    "width": 820,
+    "height": 251
+   },
+   "label": {
+    "top": 1105.3,
+    "bottom": 1149.3,
+    "left": 388,
+    "width": 44,
+    "height": 44
+   },
+   "checkbox": {
+    "top": 1149.3,
+    "bottom": 1150.3,
+    "left": 409,
+    "width": 1,
+    "height": 1
+   },
+   "cardsBottom": 1074.6,
+   "next": {
+    "top": 1180,
+    "bottom": 2821.2,
+    "left": 0,
+    "width": 820,
+    "height": 1641.2
+   },
+   "templates": {
+    "top": 1180,
+    "bottom": 2821.2,
+    "left": 0,
+    "width": 820,
+    "height": 1641.2
+   },
+   "footer": {
+    "top": 7626.8,
+    "bottom": 8306.5,
+    "left": 0,
+    "width": 820,
+    "height": 679.7
+   },
+   "docH": 8307
+  },
+  "after 820x1180 reduced": {
+   "innerH": 1180,
+   "innerW": 820,
+   "scrollW": 820,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 820,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 1180,
+    "left": 0,
+    "width": 820,
+    "height": 1111
+   },
+   "copy": {
+    "top": 312.1,
+    "bottom": 644.9,
+    "left": 32,
+    "width": 756,
+    "height": 332.8
+   },
+   "h1": {
+    "top": 346.9,
+    "bottom": 479.1,
+    "left": 32,
+    "width": 756,
+    "height": 132.2
+   },
+   "actions": {
+    "top": 592.9,
+    "bottom": 644.9,
+    "left": 236.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 871.6,
+    "bottom": 1122.6,
+    "left": 0,
+    "width": 820,
+    "height": 251
+   },
+   "label": "hidden",
+   "checkbox": "hidden",
+   "cardsBottom": 1074.6,
+   "next": {
+    "top": 1180,
+    "bottom": 2821.2,
+    "left": 0,
+    "width": 820,
+    "height": 1641.2
+   },
+   "templates": {
+    "top": 1180,
+    "bottom": 2821.2,
+    "left": 0,
+    "width": 820,
+    "height": 1641.2
+   },
+   "footer": {
+    "top": 7626.8,
+    "bottom": 8306.5,
+    "left": 0,
+    "width": 820,
+    "height": 679.7
+   },
+   "docH": 8307
+  },
+  "after 1024x1366": {
+   "innerH": 1366,
+   "innerW": 1024,
+   "scrollW": 1024,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 1024,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 1366,
+    "left": 0,
+    "width": 1024,
+    "height": 1297
+   },
+   "copy": {
+    "top": 362.1,
+    "bottom": 735.3,
+    "left": 62,
+    "width": 900,
+    "height": 373.1
+   },
+   "h1": {
+    "top": 396.9,
+    "bottom": 561.8,
+    "left": 62,
+    "width": 900,
+    "height": 164.8
+   },
+   "actions": {
+    "top": 683.3,
+    "bottom": 735.3,
+    "left": 338.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 1007.9,
+    "bottom": 1294.3,
+    "left": 0,
+    "width": 1024,
+    "height": 286.4
+   },
+   "label": {
+    "top": 1284.2,
+    "bottom": 1328.2,
+    "left": 490,
+    "width": 44,
+    "height": 44
+   },
+   "checkbox": {
+    "top": 1328.2,
+    "bottom": 1329.2,
+    "left": 511,
+    "width": 1,
+    "height": 1
+   },
+   "cardsBottom": 1246.3,
+   "next": {
+    "top": 1366,
+    "bottom": 3360.3,
+    "left": 0,
+    "width": 1024,
+    "height": 1994.3
+   },
+   "templates": {
+    "top": 1366,
+    "bottom": 3360.3,
+    "left": 0,
+    "width": 1024,
+    "height": 1994.3
+   },
+   "footer": {
+    "top": 7241,
+    "bottom": 7920.6,
+    "left": 0,
+    "width": 1024,
+    "height": 679.7
+   },
+   "docH": 7921
+  },
+  "after 1024x1366 reduced": {
+   "innerH": 1366,
+   "innerW": 1024,
+   "scrollW": 1024,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 1024,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 1366,
+    "left": 0,
+    "width": 1024,
+    "height": 1297
+   },
+   "copy": {
+    "top": 362.1,
+    "bottom": 735.3,
+    "left": 62,
+    "width": 900,
+    "height": 373.1
+   },
+   "h1": {
+    "top": 396.9,
+    "bottom": 561.8,
+    "left": 62,
+    "width": 900,
+    "height": 164.8
+   },
+   "actions": {
+    "top": 683.3,
+    "bottom": 735.3,
+    "left": 338.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 1007.9,
+    "bottom": 1294.3,
+    "left": 0,
+    "width": 1024,
+    "height": 286.4
+   },
+   "label": "hidden",
+   "checkbox": "hidden",
+   "cardsBottom": 1246.3,
+   "next": {
+    "top": 1366,
+    "bottom": 3360.3,
+    "left": 0,
+    "width": 1024,
+    "height": 1994.3
+   },
+   "templates": {
+    "top": 1366,
+    "bottom": 3360.3,
+    "left": 0,
+    "width": 1024,
+    "height": 1994.3
+   },
+   "footer": {
+    "top": 7241,
+    "bottom": 7920.6,
+    "left": 0,
+    "width": 1024,
+    "height": 679.7
+   },
+   "docH": 7921
+  },
+  "after 1440x900": {
+   "innerH": 900,
+   "innerW": 1440,
+   "scrollW": 1440,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 1440,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 1139.9,
+    "left": 0,
+    "width": 1440,
+    "height": 1070.9
+   },
+   "copy": {
+    "top": 181,
+    "bottom": 600.9,
+    "left": 270,
+    "width": 900,
+    "height": 419.9
+   },
+   "h1": {
+    "top": 215.8,
+    "bottom": 425.8,
+    "left": 270,
+    "width": 900,
+    "height": 210
+   },
+   "actions": {
+    "top": 548.9,
+    "bottom": 600.9,
+    "left": 546.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 680.9,
+    "bottom": 1051.9,
+    "left": 0,
+    "width": 1440,
+    "height": 371
+   },
+   "label": {
+    "top": 1049.9,
+    "bottom": 1093.9,
+    "left": 698,
+    "width": 44,
+    "height": 44
+   },
+   "checkbox": {
+    "top": 1093.9,
+    "bottom": 1094.9,
+    "left": 719,
+    "width": 1,
+    "height": 1
+   },
+   "cardsBottom": 1003.9,
+   "next": {
+    "top": 1139.9,
+    "bottom": 2540.3,
+    "left": 0,
+    "width": 1440,
+    "height": 1400.4
+   },
+   "templates": {
+    "top": 1139.9,
+    "bottom": 2540.3,
+    "left": 0,
+    "width": 1440,
+    "height": 1400.4
+   },
+   "footer": {
+    "top": 6985.3,
+    "bottom": 7361.3,
+    "left": 0,
+    "width": 1440,
+    "height": 376
+   },
+   "docH": 7361
+  },
+  "after 1440x900 reduced": {
+   "innerH": 900,
+   "innerW": 1440,
+   "scrollW": 1440,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 1440,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 1139.9,
+    "left": 0,
+    "width": 1440,
+    "height": 1070.9
+   },
+   "copy": {
+    "top": 181,
+    "bottom": 600.9,
+    "left": 270,
+    "width": 900,
+    "height": 419.9
+   },
+   "h1": {
+    "top": 215.8,
+    "bottom": 425.8,
+    "left": 270,
+    "width": 900,
+    "height": 210
+   },
+   "actions": {
+    "top": 548.9,
+    "bottom": 600.9,
+    "left": 546.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 680.9,
+    "bottom": 1051.9,
+    "left": 0,
+    "width": 1440,
+    "height": 371
+   },
+   "label": "hidden",
+   "checkbox": "hidden",
+   "cardsBottom": 1003.9,
+   "next": {
+    "top": 1139.9,
+    "bottom": 2540.3,
+    "left": 0,
+    "width": 1440,
+    "height": 1400.4
+   },
+   "templates": {
+    "top": 1139.9,
+    "bottom": 2540.3,
+    "left": 0,
+    "width": 1440,
+    "height": 1400.4
+   },
+   "footer": {
+    "top": 6985.3,
+    "bottom": 7361.3,
+    "left": 0,
+    "width": 1440,
+    "height": 376
+   },
+   "docH": 7361
+  },
+  "after 1920x1200": {
+   "innerH": 1200,
+   "innerW": 1920,
+   "scrollW": 1920,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 1920,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 1200,
+    "left": 0,
+    "width": 1920,
+    "height": 1131
+   },
+   "copy": {
+    "top": 211,
+    "bottom": 630.9,
+    "left": 510,
+    "width": 900,
+    "height": 419.9
+   },
+   "h1": {
+    "top": 245.8,
+    "bottom": 455.8,
+    "left": 510,
+    "width": 900,
+    "height": 210
+   },
+   "actions": {
+    "top": 578.9,
+    "bottom": 630.9,
+    "left": 786.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 741,
+    "bottom": 1112,
+    "left": 0,
+    "width": 1920,
+    "height": 371
+   },
+   "label": {
+    "top": 1110,
+    "bottom": 1154,
+    "left": 938,
+    "width": 44,
+    "height": 44
+   },
+   "checkbox": {
+    "top": 1154,
+    "bottom": 1155,
+    "left": 959,
+    "width": 1,
+    "height": 1
+   },
+   "cardsBottom": 1064,
+   "next": {
+    "top": 1200,
+    "bottom": 2600.4,
+    "left": 0,
+    "width": 1920,
+    "height": 1400.4
+   },
+   "templates": {
+    "top": 1200,
+    "bottom": 2600.4,
+    "left": 0,
+    "width": 1920,
+    "height": 1400.4
+   },
+   "footer": {
+    "top": 7044,
+    "bottom": 7420,
+    "left": 0,
+    "width": 1920,
+    "height": 376
+   },
+   "docH": 7420
+  },
+  "after 1920x1200 reduced": {
+   "innerH": 1200,
+   "innerW": 1920,
+   "scrollW": 1920,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 1920,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 1200,
+    "left": 0,
+    "width": 1920,
+    "height": 1131
+   },
+   "copy": {
+    "top": 211,
+    "bottom": 630.9,
+    "left": 510,
+    "width": 900,
+    "height": 419.9
+   },
+   "h1": {
+    "top": 245.8,
+    "bottom": 455.8,
+    "left": 510,
+    "width": 900,
+    "height": 210
+   },
+   "actions": {
+    "top": 578.9,
+    "bottom": 630.9,
+    "left": 786.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 741,
+    "bottom": 1112,
+    "left": 0,
+    "width": 1920,
+    "height": 371
+   },
+   "label": "hidden",
+   "checkbox": "hidden",
+   "cardsBottom": 1064,
+   "next": {
+    "top": 1200,
+    "bottom": 2600.4,
+    "left": 0,
+    "width": 1920,
+    "height": 1400.4
+   },
+   "templates": {
+    "top": 1200,
+    "bottom": 2600.4,
+    "left": 0,
+    "width": 1920,
+    "height": 1400.4
+   },
+   "footer": {
+    "top": 7044,
+    "bottom": 7420,
+    "left": 0,
+    "width": 1920,
+    "height": 376
+   },
+   "docH": 7420
+  },
+  "after 1024x768": {
+   "innerH": 768,
+   "innerW": 1024,
+   "scrollW": 1024,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 1024,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 964,
+    "left": 0,
+    "width": 1024,
+    "height": 895
+   },
+   "copy": {
+    "top": 161.2,
+    "bottom": 534.3,
+    "left": 62,
+    "width": 900,
+    "height": 373.1
+   },
+   "h1": {
+    "top": 196,
+    "bottom": 360.8,
+    "left": 62,
+    "width": 900,
+    "height": 164.8
+   },
+   "actions": {
+    "top": 482.3,
+    "bottom": 534.3,
+    "left": 338.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 606,
+    "bottom": 892.4,
+    "left": 0,
+    "width": 1024,
+    "height": 286.4
+   },
+   "label": {
+    "top": 882.2,
+    "bottom": 926.2,
+    "left": 490,
+    "width": 44,
+    "height": 44
+   },
+   "checkbox": {
+    "top": 926.2,
+    "bottom": 927.2,
+    "left": 511,
+    "width": 1,
+    "height": 1
+   },
+   "cardsBottom": 844.4,
+   "next": {
+    "top": 964,
+    "bottom": 2958.4,
+    "left": 0,
+    "width": 1024,
+    "height": 1994.3
+   },
+   "templates": {
+    "top": 964,
+    "bottom": 2958.4,
+    "left": 0,
+    "width": 1024,
+    "height": 1994.3
+   },
+   "footer": {
+    "top": 6839,
+    "bottom": 7518.7,
+    "left": 0,
+    "width": 1024,
+    "height": 679.7
+   },
+   "docH": 7519
+  },
+  "after 1024x768 reduced": {
+   "innerH": 768,
+   "innerW": 1024,
+   "scrollW": 1024,
+   "header": {
+    "top": 0,
+    "bottom": 69,
+    "left": 0,
+    "width": 1024,
+    "height": 69
+   },
+   "hero": {
+    "top": 69,
+    "bottom": 964,
+    "left": 0,
+    "width": 1024,
+    "height": 895
+   },
+   "copy": {
+    "top": 161.2,
+    "bottom": 534.3,
+    "left": 62,
+    "width": 900,
+    "height": 373.1
+   },
+   "h1": {
+    "top": 196,
+    "bottom": 360.8,
+    "left": 62,
+    "width": 900,
+    "height": 164.8
+   },
+   "actions": {
+    "top": 482.3,
+    "bottom": 534.3,
+    "left": 338.5,
+    "width": 347,
+    "height": 52
+   },
+   "showcase": {
+    "top": 606,
+    "bottom": 892.4,
+    "left": 0,
+    "width": 1024,
+    "height": 286.4
+   },
+   "label": "hidden",
+   "checkbox": "hidden",
+   "cardsBottom": 844.4,
+   "next": {
+    "top": 964,
+    "bottom": 2958.4,
+    "left": 0,
+    "width": 1024,
+    "height": 1994.3
+   },
+   "templates": {
+    "top": 964,
+    "bottom": 2958.4,
+    "left": 0,
+    "width": 1024,
+    "height": 1994.3
+   },
+   "footer": {
+    "top": 6839,
+    "bottom": 7518.7,
+    "left": 0,
+    "width": 1024,
+    "height": 679.7
+   },
+   "docH": 7519
+  }
+ },
+ "keyboard": {
+  "before 390x664": {
+   "forward": {
+    "tabs": 7,
+    "active": "showcase-pause",
+    "scrollY": 0,
+    "labelTop": 735,
+    "labelBottom": 779,
+    "headerCovers": 0,
+    "innerH": 664,
+    "fullyVisible": false
+   },
+   "shiftTabBack": {
+    "shiftTabs": 1,
+    "active": "showcase-pause",
+    "scrollY": 125,
+    "labelTop": 610,
+    "labelBottom": 654,
+    "headerCovers": 0,
+    "innerH": 664,
+    "fullyVisible": true
+   }
+  },
+  "before 1024x768": {
+   "forward": {
+    "tabs": 8,
+    "active": "showcase-pause",
+    "scrollY": 0,
+    "labelTop": 882,
+    "labelBottom": 926,
+    "headerCovers": 69,
+    "innerH": 768,
+    "fullyVisible": false
+   },
+   "shiftTabBack": {
+    "shiftTabs": 1,
+    "active": "showcase-pause",
+    "scrollY": 150,
+    "labelTop": 732,
+    "labelBottom": 776,
+    "headerCovers": 69,
+    "innerH": 768,
+    "fullyVisible": false
+   }
+  },
+  "before 1440x900": {
+   "forward": {
+    "tabs": 13,
+    "active": "showcase-pause",
+    "scrollY": 0,
+    "labelTop": 1050,
+    "labelBottom": 1094,
+    "headerCovers": 69,
+    "innerH": 900,
+    "fullyVisible": false
+   },
+   "shiftTabBack": {
+    "shiftTabs": 1,
+    "active": "showcase-pause",
+    "scrollY": 150,
+    "labelTop": 900,
+    "labelBottom": 944,
+    "headerCovers": 69,
+    "innerH": 900,
+    "fullyVisible": false
+   }
+  },
+  "after 390x664": {
+   "forward": {
+    "tabs": 7,
+    "active": "showcase-pause",
+    "scrollY": 391,
+    "labelTop": 344,
+    "labelBottom": 388,
+    "headerCovers": 0,
+    "innerH": 664,
+    "fullyVisible": true
+   },
+   "shiftTabBack": {
+    "shiftTabs": 1,
+    "active": "showcase-pause",
+    "scrollY": 391,
+    "labelTop": 344,
+    "labelBottom": 388,
+    "headerCovers": 0,
+    "innerH": 664,
+    "fullyVisible": true
+   }
+  },
+  "after 1024x768": {
+   "forward": {
+    "tabs": 8,
+    "active": "showcase-pause",
+    "scrollY": 487,
+    "labelTop": 395,
+    "labelBottom": 439,
+    "headerCovers": 69,
+    "innerH": 768,
+    "fullyVisible": true
+   },
+   "shiftTabBack": {
+    "shiftTabs": 1,
+    "active": "showcase-pause",
+    "scrollY": 487,
+    "labelTop": 395,
+    "labelBottom": 439,
+    "headerCovers": 69,
+    "innerH": 768,
+    "fullyVisible": true
+   }
+  },
+  "after 1440x900": {
+   "forward": {
+    "tabs": 13,
+    "active": "showcase-pause",
+    "scrollY": 588,
+    "labelTop": 462,
+    "labelBottom": 506,
+    "headerCovers": 69,
+    "innerH": 900,
+    "fullyVisible": true
+   },
+   "shiftTabBack": {
+    "shiftTabs": 1,
+    "active": "showcase-pause",
+    "scrollY": 588,
+    "labelTop": 462,
+    "labelBottom": 506,
+    "headerCovers": 69,
+    "innerH": 900,
+    "fullyVisible": true
+   }
+  }
+ },
+ "webkit": "not run: browserType.launch: "
+}
