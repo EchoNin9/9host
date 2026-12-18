@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""
+Reconcile tenant storage_used_bytes counters with the bytes in 9host-media (JIN-288).
+
+The default run is a **dry run that writes nothing** (DynamoDB Query/GetItem, S3 ListObjectsV2, plus
+STS GetCallerIdentity for the account id). It prints one row per tenant and, with --json-out, saves
+the report that --apply needs. Column meanings: api/storage_reconcile.py.
+
+--apply writes only what an approved report says, per tenant, and only if the tenant's counter, its
+actual bytes and its object count all still equal the report (otherwise it skips with a reason:
+counter_changed / objects_changed / tenant_gone / increase_not_allowed). The report must be for
+the same account, table and bucket and be 65 min to 24 h old. Lowering is the default; raising a
+counter also needs --allow-increase. Every apply writes reconcile-apply-<ts>.json (rewritten after
+each tenant) with the old and new value of each tenant.
+
+Usage:
+  python scripts/reconcile_storage_bytes.py --profile echo9 --json-out reconcile-dry-run.json
+  python scripts/reconcile_storage_bytes.py --profile echo9 --tenant acme
+  # >= 65 min later, after approval:
+  python scripts/reconcile_storage_bytes.py --profile echo9 --apply --from-report reconcile-dry-run.json
+  python scripts/reconcile_storage_bytes.py --profile echo9 --apply --from-report r.json --allow-increase
+
+Manual restore of one tenant from the apply artifact (status "applied"; "old" is the value to put back):
+  aws dynamodb update-item --profile echo9 --region us-east-1 --table-name 9host-main \\
+    --key '{"pk":{"S":"TENANT#<slug>"},"sk":{"S":"TENANT"}}' --condition-expression 'attribute_exists(pk)' \\
+    --update-expression 'SET storage_used_bytes = :old' --expression-attribute-values '{":old":{"N":"<old>"}}'
+  (if "old" is null, use --update-expression 'REMOVE storage_used_bytes' and no attribute values)
+
+IAM:
+  dry run: dynamodb:Query on the table and its index/byEntity, dynamodb:GetItem on the table,
+           s3:ListBucket on 9host-media (sts:GetCallerIdentity needs no permission)
+  apply:   the above plus dynamodb:UpdateItem on the table
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+from datetime import datetime, timezone
+
+# Allow importing api modules
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
+
+import boto3
+
+from storage_reconcile import ROW_FIELDS, ReportError, apply_report, build_report
+from tenant_store import DynamoDBTenantStore
+
+COLUMNS = (
+    ("tenant", "tenant"), ("tier", "tier"), ("quota", "quota"), ("counter", "counter"), ("actual", "actual"),
+    ("drift", "drift"), ("object_count", "objs"), ("fonts_bytes", "fonts"), ("orphan_bytes", "orphan"),
+    ("other_bytes", "other"), ("unreferenced_bytes", "unref"), ("pct_after", "pct"),
+    ("over_quota_after", "over"), ("direction", "dir"), ("newest_object_at", "newest_object_at"),
+)
+
+
+def _cell(value) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    return str(value)
+
+
+def print_report(report: dict) -> None:
+    rows = [[_cell(r.get(k)) for k, _ in COLUMNS] for r in report["rows"]]
+    totals = report["totals"]
+    rows.append(["TOTAL"] + ["" for _ in COLUMNS[1:]])
+    for i, (k, _) in enumerate(COLUMNS):
+        if k in totals:
+            rows[-1][i] = _cell(totals[k])
+    header = [h for _, h in COLUMNS]
+    widths = [max(len(header[i]), *(len(r[i]) for r in rows)) for i in range(len(COLUMNS))]
+    print(f"Storage reconcile (dry run) account={report['account_id']} table={report['table']} "
+          f"bucket={report['bucket']} generated_at={report['generated_at']}")
+    print("  ".join(h.ljust(w) for h, w in zip(header, widths)))
+    for r in rows:
+        print("  ".join(c.ljust(w) for c, w in zip(r, widths)))
+    lower = [r["tenant"] for r in report["rows"] if r["direction"] == "lower"]
+    raise_ = [r["tenant"] for r in report["rows"] if r["direction"] == "raise"]
+    print(f"{len(report['rows'])} tenant(s): {len(lower)} to lower, {len(raise_)} to raise "
+          f"(needs --allow-increase). Bytes are current S3 object sizes.")
+    if report["tenantless_prefixes"]:
+        print("Bucket prefixes with no tenant row: " + ", ".join(report["tenantless_prefixes"]))
+    for w in report["warnings"]:
+        print(f"WARNING: {w}")
+    print("Dry run: nothing was written.")
+
+
+def print_apply(artifact: dict, path: str) -> None:
+    for r in artifact["results"]:
+        detail = f" ({r['reason']})" if r["reason"] else ""
+        print(f"{r['tenant']}: {r['status']}{detail}  {_cell(r['old'])} -> {r['new']}")
+    applied = sum(1 for r in artifact["results"] if r["status"] == "applied")
+    print(f"Applied {applied} of {len(artifact['results'])} tenant(s). Rollback record: {path}")
+
+
+def _write_json(path: str, data: dict) -> None:
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, sort_keys=True)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="Reconcile tenant storage_used_bytes with 9host-media (dry run by default)")
+    parser.add_argument("--table", default=os.environ.get("DYNAMODB_TABLE", "9host-main"))
+    parser.add_argument("--bucket", default="9host-media")
+    parser.add_argument("--profile", default=None, help="AWS profile, e.g. echo9 (default: boto3 chain)")
+    parser.add_argument("--region", default="us-east-1")
+    parser.add_argument("--tenant", action="append", default=None, help="limit to this tenant (repeatable)")
+    parser.add_argument("--json-out", default=None, help="dry run: write the report JSON here")
+    parser.add_argument("--apply", action="store_true", help="write counters from --from-report")
+    parser.add_argument("--from-report", default=None, help="approved dry-run report JSON (required by --apply)")
+    parser.add_argument("--allow-increase", action="store_true", help="--apply may also raise counters")
+    parser.add_argument("--out-dir", default=".", help="--apply: where reconcile-apply-<ts>.json goes")
+    args = parser.parse_args(argv)
+    if args.apply != bool(args.from_report):
+        parser.error("--apply and --from-report go together")
+    if args.apply and args.json_out:
+        parser.error("--json-out is for the dry run")
+    if args.allow_increase and not args.apply:
+        parser.error("--allow-increase needs --apply")
+
+    session = boto3.Session(profile_name=args.profile, region_name=args.region)
+    store = DynamoDBTenantStore(session.resource("dynamodb").Table(args.table))
+    s3 = session.client("s3")
+    account_id = session.client("sts").get_caller_identity()["Account"]
+
+    if not args.apply:
+        report = build_report(store, s3, bucket=args.bucket, table_name=args.table, account_id=account_id,
+                              tenants=args.tenant)
+        print_report(report)
+        if args.json_out:
+            _write_json(args.json_out, report)
+            print(f"Report: {args.json_out}")
+        return 0
+
+    with open(args.from_report, "rb") as f:
+        raw = f.read()
+    report = json.loads(raw)
+    now = datetime.now(timezone.utc)
+    path = os.path.join(args.out_dir, f"reconcile-apply-{now.strftime('%Y%m%dT%H%M%SZ')}.json")
+    try:
+        artifact = apply_report(
+            report, store, s3, account_id=account_id, table_name=args.table, bucket=args.bucket,
+            report_sha256=hashlib.sha256(raw).hexdigest(), allow_increase=args.allow_increase,
+            tenants=args.tenant, now=now, checkpoint=lambda a: _write_json(path, a),
+        )
+    except ReportError as e:
+        print(f"Refusing to apply: {e}", file=sys.stderr)
+        return 2
+    _write_json(path, artifact)
+    print_apply(artifact, path)
+    return 0
+
+
+assert {k for k, _ in COLUMNS} == set(ROW_FIELDS)
+
+if __name__ == "__main__":
+    sys.exit(main())
