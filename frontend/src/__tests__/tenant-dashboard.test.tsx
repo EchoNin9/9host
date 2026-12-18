@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, render, screen, within } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import type { Domain, Site, TenantMetadata } from "@/lib/api"
-import { formatBytes } from "@/lib/plan-usage"
+import { formatBytes, planUsageParts } from "@/lib/plan-usage"
 
 vi.hoisted(() => {
   window.matchMedia = ((query: string) => ({
@@ -229,7 +229,7 @@ describe("overview plan usage card (JIN-265)", () => {
       usage: { sites: 1, domains: 4, storage_bytes: 0 },
     })
     renderDashboard()
-    expect(planCard()!.textContent).toContain("1 site · unlimited · 4 domains · unlimited · 0 B of 20 GB")
+    expect(planCard()!.textContent).toBe("Plan usage1 site (unlimited) · 4 domains (unlimited) · 0 B of 20 GB")
   })
 
   it("custom_domains off: the domains part is hidden", () => {
@@ -270,6 +270,18 @@ describe("overview plan usage card (JIN-265)", () => {
     state.tenantLoading = true
     renderDashboard()
     expect(within(planCard()!).getByRole("status").textContent).toContain("Loading plan usage")
+  })
+})
+
+describe("planUsageParts", () => {
+  it("an unlimited storage quota uses the same '(unlimited)' form", () => {
+    const parts = planUsageParts(
+      tenantWith("VIP", {
+        limits: { max_sites: null, max_domains: null, storage_quota_bytes: null },
+        usage: { sites: 2, domains: 1, storage_bytes: 1.5 * GB },
+      })
+    )
+    expect(parts).toEqual(["2 sites (unlimited)", "1 domain (unlimited)", "1.5 GB (unlimited)"])
   })
 })
 

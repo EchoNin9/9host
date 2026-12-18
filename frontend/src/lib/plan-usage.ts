@@ -31,14 +31,16 @@ export function formatBytes(bytes: number): string {
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 
 function countPart(used: number, limit: number | null, one: string, many: string): string {
-  if (limit === null) return `${used} ${plural(used, one, many)} · unlimited`
+  // "(unlimited)", not "· unlimited": " · " already separates the parts (JIN-289 review).
+  if (limit === null) return `${used} ${plural(used, one, many)} (unlimited)`
   return `${used} of ${limit} ${plural(limit, one, many)}`
 }
 
 /**
- * The card's parts ("2 of 10 sites", "1 of 10 domains", "120 MB of 1 GB"), or null when the API
- * is too old to send `limits`/`usage` (the card is then hidden). Domains appear only when the
- * tenant has `custom_domains`. Over-limit counts (after a downgrade) are shown as-is.
+ * The card's parts ("2 of 10 sites", "1 of 10 domains", "120 MB of 1 GB"; a null limit reads
+ * "2 sites (unlimited)"), or null when the API is too old to send `limits`/`usage` (the card is
+ * then hidden). Domains appear only when the tenant has `custom_domains`. Over-limit counts
+ * (after a downgrade) are shown as-is.
  */
 export function planUsageParts(tenant: TenantMetadata | null | undefined): string[] | null {
   const limits = tenant?.limits
@@ -50,7 +52,7 @@ export function planUsageParts(tenant: TenantMetadata | null | undefined): strin
   }
   const used = formatBytes(usage.storage_bytes)
   parts.push(
-    limits.storage_quota_bytes === null ? `${used} · unlimited` : `${used} of ${formatBytes(limits.storage_quota_bytes)}`
+    limits.storage_quota_bytes === null ? `${used} (unlimited)` : `${used} of ${formatBytes(limits.storage_quota_bytes)}`
   )
   return parts
 }
