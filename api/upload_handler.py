@@ -59,11 +59,15 @@ def _safe_filename(filename: str) -> str:
     return safe
 
 
+def _new_key(tenant_slug: str, site_id: str, filename: str) -> str:
+    return f"{tenant_slug}/{site_id}/{str(uuid.uuid4())[:8]}-{_safe_filename(filename)}"
+
+
 def _reserve(store, tenant_slug: str, site_id: str, filename: str, n: int, quota: int, now: int) -> tuple[str, str]:
     """Reserve ``n`` bytes with a fresh key; a key collision regenerates the key. (outcome, key)."""
     created_at = datetime.fromtimestamp(now, timezone.utc).isoformat()
     for _ in range(KEY_ATTEMPTS):
-        key = f"{tenant_slug}/{site_id}/{str(uuid.uuid4())[:8]}-{_safe_filename(filename)}"
+        key = _new_key(tenant_slug, site_id, filename)
         outcome = store.reserve_upload(tenant_slug, site_id, key, n, quota, expires_at=now + UPLOAD_URL_TTL_SECONDS,
                                        created_at=created_at, now_epoch=now)
         if outcome != KEY_TAKEN:

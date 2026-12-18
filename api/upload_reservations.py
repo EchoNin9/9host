@@ -26,9 +26,16 @@ a quota failure and ``GET /api/tenant`` (``sweep_best_effort``: at most ``SWEEP_
 ``SWEEP_BUDGET_S`` of wall clock checked between rows, boto clients with short timeouts), and
 ``scripts/reconcile_storage_bytes.py --sweep`` (no limit).
 
-Residuals (also in docs/BATCH_JOBS.md): no scheduled job (dormant tenants settle on next use or
-``--sweep``); a crash between claim and adjust; an upload landing more than 24 h after expiry is not
-accounted; an upload landing after a tenant delete stays in the bucket.
+Residuals (also in docs/BATCH_JOBS.md):
+
+- No scheduled job: a dormant tenant settles on its next ``GET /api/tenant`` / quota failure, or ``--sweep``.
+- A crash between claim and adjust over-counts on a release, or under-counts by one file on a charge-back.
+- The site delete lease is advisory (``put_site`` ignores it); the reserve transaction checks it atomically.
+- Unreferenced objects on live sites stay counted and are not user-deletable (a cancelled picker, a
+  replaced logo, a media delete whose S3 delete failed).
+- An upload landing more than 24 h after its URL expired is not accounted (S3's behaviour for a POST that
+  spans the expiry is untested); an upload landing after a tenant delete stays in the bucket.
+- Existing drift needs a separate approved reconcile run.
 """
 
 from __future__ import annotations

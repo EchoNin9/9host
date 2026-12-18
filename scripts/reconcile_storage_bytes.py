@@ -6,17 +6,29 @@ The default run is a **dry run that writes nothing** (DynamoDB Query/GetItem, S3
 STS GetCallerIdentity for the account id). It prints one row per tenant and, with --json-out, saves
 the report that --apply needs. Column meanings: api/storage_reconcile.py.
 
---apply writes only what an approved report says, per tenant, and only if the tenant's counter, its
-actual bytes and its object count all still equal the report (otherwise it skips with a reason:
-counter_changed / objects_changed / tenant_gone / increase_not_allowed). The report must be for
-the same account, table and bucket and be 65 min to 24 h old. Lowering is the default; raising a
-counter also needs --allow-increase. Every apply writes reconcile-apply-<ts>.json (rewritten after
-each tenant) with the old and new value of each tenant.
+--apply writes only what an approved report says, per tenant, and only if the tenant has no open
+upload reservation (JIN-297: apply never sweeps) and its counter, actual bytes and object count all
+still equal the report (otherwise it skips with a reason: open_reservations / counter_changed /
+objects_changed / tenant_gone / increase_not_allowed). The report must be for the same account,
+table and bucket and be 15 min (the 600 s upload-URL lifetime + 5 min) to 24 h old. Lowering is the
+default; raising a counter also needs --allow-increase. Every apply writes reconcile-apply-<ts>.json
+(rewritten after each tenant) with the old and new value of each tenant.
+
+--sweep (JIN-297) settles every due upload reservation row of each tenant (api/upload_reservations.py:
+pass 1 from 5 min after the URL expired, pass 2 and row removal from 24 h after), with no limit. On its
+own it is a dry run (Query / GetItem / HeadObject only); --sweep --apply writes. Both write
+reconcile-sweep-<ts>.json (counter before/after and each row's result per tenant).
+
+Operator order: --sweep --apply, then a dry run (--json-out), wait >= 15 min, approve, then --apply.
+Deploy note: URLs issued before JIN-297 live 3600 s and have no reservation row: do not run --apply
+within 65 min of deploying JIN-297.
 
 Usage:
+  python scripts/reconcile_storage_bytes.py --profile echo9 --sweep            # preview
+  python scripts/reconcile_storage_bytes.py --profile echo9 --sweep --apply    # settle reservations
   python scripts/reconcile_storage_bytes.py --profile echo9 --json-out reconcile-dry-run.json
   python scripts/reconcile_storage_bytes.py --profile echo9 --tenant acme
-  # >= 65 min later, after approval:
+  # >= 15 min later, after approval:
   python scripts/reconcile_storage_bytes.py --profile echo9 --apply --from-report reconcile-dry-run.json
   python scripts/reconcile_storage_bytes.py --profile echo9 --apply --from-report r.json --allow-increase
 
@@ -30,6 +42,9 @@ IAM:
   dry run: dynamodb:Query on the table and its index/byEntity, dynamodb:GetItem on the table,
            s3:ListBucket on 9host-media (sts:GetCallerIdentity needs no permission)
   apply:   the above plus dynamodb:UpdateItem on the table
+  --sweep: dynamodb:Query (table + index/byEntity) and dynamodb:GetItem on the table, s3:GetObject on
+           9host-media/* (HeadObject); --sweep --apply also dynamodb:UpdateItem and dynamodb:DeleteItem
+           on the table and s3:DeleteObject on 9host-media/* (objects of deleted sites)
 """
 
 import argparse
@@ -44,14 +59,15 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
 
 import boto3
 
-from storage_reconcile import ROW_FIELDS, ReportError, apply_report, build_report
+from storage_reconcile import ROW_FIELDS, ReportError, apply_report, build_report, sweep_tenants
 from tenant_store import DynamoDBTenantStore
 
 COLUMNS = (
     ("tenant", "tenant"), ("tier", "tier"), ("quota", "quota"), ("counter", "counter"), ("actual", "actual"),
     ("drift", "drift"), ("object_count", "objs"), ("fonts_bytes", "fonts"), ("orphan_bytes", "orphan"),
     ("other_bytes", "other"), ("unreferenced_bytes", "unref"), ("pct_after", "pct"),
-    ("over_quota_after", "over"), ("direction", "dir"), ("newest_object_at", "newest_object_at"),
+    ("over_quota_after", "over"), ("direction", "dir"), ("open_reservations", "open_res"),
+    ("reserved_pending_bytes", "pending"), ("newest_object_at", "newest_object_at"),
 )
 
 
@@ -96,6 +112,17 @@ def print_apply(artifact: dict, path: str) -> None:
     print(f"Applied {applied} of {len(artifact['results'])} tenant(s). Rollback record: {path}")
 
 
+def print_sweep(artifact: dict, path: str) -> None:
+    mode = "dry run, nothing written" if artifact["dry_run"] else "applied"
+    for r in artifact["results"]:
+        print(f"{r['tenant']}: due {r['due']}, settled {r['settled']}  counter "
+              f"{_cell(r['counter_before'])} -> {_cell(r['counter_after'])}")
+        for row in r["rows"]:
+            detail = f" ({row['reason']})" if row.get("reason") else ""
+            print(f"  {row['key']}: {row['status']}{detail}  {_cell(row.get('old'))} -> {_cell(row.get('new'))}")
+    print(f"Sweep ({mode}). Record: {path}")
+
+
 def _write_json(path: str, data: dict) -> None:
     tmp = f"{path}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -115,9 +142,13 @@ def main(argv=None) -> int:
     parser.add_argument("--apply", action="store_true", help="write counters from --from-report")
     parser.add_argument("--from-report", default=None, help="approved dry-run report JSON (required by --apply)")
     parser.add_argument("--allow-increase", action="store_true", help="--apply may also raise counters")
-    parser.add_argument("--out-dir", default=".", help="--apply: where reconcile-apply-<ts>.json goes")
+    parser.add_argument("--sweep", action="store_true",
+                        help="settle due upload reservations (preview; with --apply: write)")
+    parser.add_argument("--out-dir", default=".", help="--apply / --sweep: where the <kind>-<ts>.json record goes")
     args = parser.parse_args(argv)
-    if args.apply != bool(args.from_report):
+    if args.sweep and (args.from_report or args.json_out or args.allow_increase):
+        parser.error("--sweep takes only --apply, --tenant and --out-dir")
+    if not args.sweep and args.apply != bool(args.from_report):
         parser.error("--apply and --from-report go together")
     if args.apply and args.json_out:
         parser.error("--json-out is for the dry run")
@@ -128,6 +159,16 @@ def main(argv=None) -> int:
     store = DynamoDBTenantStore(session.resource("dynamodb").Table(args.table))
     s3 = session.client("s3")
     account_id = session.client("sts").get_caller_identity()["Account"]
+
+    if args.sweep:
+        now = datetime.now(timezone.utc)
+        path = os.path.join(args.out_dir, f"reconcile-sweep-{now.strftime('%Y%m%dT%H%M%SZ')}.json")
+        artifact = sweep_tenants(store, s3, account_id=account_id, table_name=args.table, bucket=args.bucket,
+                                 dry_run=not args.apply, tenants=args.tenant, now=now,
+                                 checkpoint=lambda a: _write_json(path, a))
+        _write_json(path, artifact)
+        print_sweep(artifact, path)
+        return 0
 
     if not args.apply:
         report = build_report(store, s3, bucket=args.bucket, table_name=args.table, account_id=account_id,

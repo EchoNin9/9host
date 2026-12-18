@@ -26,7 +26,7 @@ This file has two parts:
 | `scripts/golden_sites.py` | check, no AWS | `--write` (repo file only) | default; `--from-table` | indirectly (pytest) |
 | `scripts/csp_scan_sites.py` | read-only | none | always | no (pytest only) |
 | `scripts/check_csp_headers.sh <phase>` | read-only (public curl) | none | always | no (pytest only) |
-| `scripts/reconcile_storage_bytes.py` | dry run (read-only) | `--apply --from-report <json>` (`storage_used_bytes`) | default | no |
+| `scripts/reconcile_storage_bytes.py` | dry run (read-only) | `--apply --from-report <json>` (`storage_used_bytes`); `--sweep --apply` (upload reservations) | default; `--sweep` | no |
 
 ### `scripts/seed_templates.py`
 
@@ -137,7 +137,7 @@ Post-deploy check of the CSP response headers on every surface, with public `cur
 
 ### `scripts/reconcile_storage_bytes.py`
 
-Compares each tenant's `storage_used_bytes` with the bytes of the current objects under `{tenant}/{site_id}/` of its current sites in `9host-media`, and on `--apply` sets the counter to that value (JIN-288). Core: `api/storage_reconcile.py`.
+Compares each tenant's `storage_used_bytes` with the bytes of the current objects under `{tenant}/{site_id}/` of its current sites in `9host-media`, and on `--apply` sets the counter to that value (JIN-288). `--sweep` settles upload reservation rows (JIN-297). Core: `api/storage_reconcile.py` and `api/upload_reservations.py`.
 
 | Flag | Default | Meaning |
 |---|---|---|
@@ -149,14 +149,32 @@ Compares each tenant's `storage_used_bytes` with the bytes of the current object
 | `--json-out <path>` | off | Dry run: save the report (needed by `--apply`). |
 | `--apply --from-report <path>` | off | Write the report's `actual` per tenant (see below). |
 | `--allow-increase` | off | `--apply` may also raise a counter. |
-| `--out-dir` | `.` | Where `--apply` writes `reconcile-apply-<ts>.json`. |
+| `--sweep` | off | Settle every due upload reservation, no limit (JIN-297). Alone: dry run. With `--apply`: writes. Takes only `--apply`, `--tenant`, `--out-dir`. |
+| `--out-dir` | `.` | Where `--apply` writes `reconcile-apply-<ts>.json` and `--sweep` writes `reconcile-sweep-<ts>.json`. |
 
 - **Dry run writes nothing:** DynamoDB `Query` (byEntity tenants, `SITE_META#` / `SITE#` rows) and consistent `GetItem`, S3 `ListObjectsV2`, STS `GetCallerIdentity`. It never calls the store's lazy backfills (`list_all_tenants`, `list_sites`). Pinned by `api/tests/test_storage_reconcile.py`.
-- **Columns:** `counter`, `actual`, `drift = counter - actual`, `direction` (`lower` / `raise` / `none`), `object_count`, `pct_after` / `over_quota_after` (if set to `actual`), `newest_object_at`. Not counted but reported: `fonts_bytes` (`_fonts/`), `orphan_bytes` (prefixes of deleted sites), `other_bytes` (loose keys, other `_` folders), `unreferenced_bytes` (part of `actual`: live-site objects with no MEDIA row and no `logo_s3_key`). Bucket prefixes with no tenant row are listed.
-- **`--apply` is bound to the report:** same account, table and bucket; the report must be **65 min to 24 h old** (upload URLs live 1 h). Per tenant it re-reads the counter and re-lists, and writes only if counter, actual and object count all still equal the report (conditional on the counter); otherwise it skips with `counter_changed`, `objects_changed` or `tenant_gone`. **Lower-only** unless `--allow-increase` (`increase_not_allowed`). A second apply of the same report is a no-op.
-- **Rollback:** `reconcile-apply-<ts>.json` (account, table, bucket, ts, report SHA-256, per tenant `old` / `new` / `status`). The restore one-liner is in the script's docstring.
-- **IAM:** dry run `dynamodb:Query` (table and `index/byEntity`), `dynamodb:GetItem`, `s3:ListBucket`; apply adds `dynamodb:UpdateItem`.
-- **Residual drift it fixes:** uploads that reserve more than they store or never complete, uploads that land after their site was deleted, and the double release of up to one delete batch when two deletes of the same site overlap.
+- **Columns:** `counter`, `actual`, `drift = counter - actual`, `direction` (`lower` / `raise` / `none`), `object_count`, `pct_after` / `over_quota_after` (if set to `actual`), `newest_object_at`. Not counted but reported: `fonts_bytes` (`_fonts/`), `orphan_bytes` (prefixes of deleted sites), `other_bytes` (loose keys, other `_` folders), `unreferenced_bytes` (part of `actual`: live-site objects with no MEDIA row and no `logo_s3_key`). JIN-297: `open_reservations` (`open_res`: the tenant's `UPLOADRES#` rows) and `reserved_pending_bytes` (`pending`: the sum over those rows of `charged_bytes` minus the key's current listed size, 0 if absent; what a sweep would still change). Bucket prefixes with no tenant row are listed.
+- **`--apply` is bound to the report:** same account, table and bucket; the report must be **15 min to 24 h old** (upload URLs live **600 s** since JIN-297, plus 5 min margin; `MIN_REPORT_AGE` is derived from `upload_handler.UPLOAD_URL_TTL_SECONDS`). Per tenant it first skips a tenant with **any** `UPLOADRES#` row at apply time (`open_reservations`: apply never sweeps), then re-reads the counter and re-lists, and writes only if counter, actual and object count all still equal the report (conditional on the counter); otherwise it skips with `counter_changed`, `objects_changed` or `tenant_gone`. **Lower-only** unless `--allow-increase` (`increase_not_allowed`). A second apply of the same report is a no-op.
+- **`--sweep` (JIN-297):** runs `upload_reservations.settle_reservations` per tenant with no limit or time budget. Pass 1 (from `expires_at + 5 min`): charge each key its current S3 size (HEAD 200: size, 404: 0); if the site is gone, delete the object and charge 0. Pass 2 (from `expires_at + 24 h`): the same, then delete the row. A HEAD error defers the row 5 min; a site under a delete lease is skipped. Alone it is a dry run (DynamoDB `Query` / `GetItem`, S3 `HeadObject`, STS; pinned by tests). It writes `reconcile-sweep-<ts>.json` (per tenant: counter before and after, rows due and settled, each row's `old` / `new` / `status`), rewritten after each tenant.
+- **Operator order:** `--sweep --apply` (settle reservations), then a dry run with `--json-out`, wait at least 15 min, get approval, then `--apply --from-report`. Tenants still holding rows (uploads in the last 24 h) are skipped by `--apply`; run again later.
+- **Deploy note (JIN-297):** upload URLs issued by the code before JIN-297 live **3600 s** and have no reservation row. **Do not run `--apply` within 65 min of deploying JIN-297.**
+- **Rollback:** `reconcile-apply-<ts>.json` (account, table, bucket, ts, report SHA-256, per tenant `old` / `new` / `status`). The restore one-liner is in the script's docstring. A sweep has no rollback record beyond `reconcile-sweep-<ts>.json`'s before/after counters: it only moves counters to measured sizes.
+- **IAM:** dry run `dynamodb:Query` (table and `index/byEntity`), `dynamodb:GetItem`, `s3:ListBucket`; apply adds `dynamodb:UpdateItem`. `--sweep`: `dynamodb:Query`, `dynamodb:GetItem`, `s3:GetObject` (HeadObject); `--sweep --apply` adds `dynamodb:UpdateItem`, `dynamodb:DeleteItem` and `s3:DeleteObject` on `9host-media/*`.
+- **What it fixes:** drift from before JIN-297 (uploads that reserved more than they stored or never completed, uploads that landed after their site was deleted, the double release of up to one delete batch when two deletes of the same site overlapped). It needs its own approved run.
+
+#### Upload reservations (JIN-297)
+
+Every `upload-url` writes an `UPLOADRES#{s3_key}` row in the same transaction as the counter reservation (docs/SCHEMA.md). While the row exists the key's share of `storage_used_bytes` is exactly its `charged_bytes`; media create, media delete, site delete and the sweep change it by claim-then-adjust (a conditional write on the row, then a separate counter adjust). Size-based releases (HEAD, listed size) apply only to keys with no row. The request-path sweep runs on `GET /api/tenant` (up to 10 due rows, about 1 s) and on an `upload-url` quota failure (up to 10 rows), with 2 s boto timeouts and 2 attempts, and never fails the request.
+
+**Residuals** (also in `api/upload_reservations.py`):
+- **No scheduled job.** A dormant tenant is settled on its next `GET /api/tenant` or quota failure, or by `--sweep`.
+- **Crash between claim and adjust.** It over-counts on a release (the safe direction), or under-counts by at most one file on a charge-back.
+- **The site delete lease is advisory.** `put_site` and other site writers ignore it; a media delete that started before the lease can race the site delete (one key, at most a double release, clamped at 0). The reservation transaction itself checks the lease atomically.
+- **Unreferenced objects on live sites stay counted and are not user-deletable:** a cancelled picker, a replaced logo, or a media delete whose S3 delete failed (still swallowed).
+- **An upload landing more than 24 h after its URL expired** is not accounted (the row is gone). S3's behaviour for a POST that spans the expiry is untested.
+- **An upload that lands after a tenant delete** stays in the bucket (its row went with the tenant partition).
+- **Concurrent media deletes of two MEDIA rows for one key with no reservation row** can both HEAD 200 before either deletes (a new duplicate is refused with 409; legacy duplicates remain).
+- **Existing drift** needs a separate approved reconcile run (above).
 
 ### Other scripts that write
 

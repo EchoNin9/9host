@@ -43,6 +43,7 @@
 | Site Template version | `TENANT#_platform` | `TEMPLATE#{slug}#V#{nnnn}` | Immutable template version, e.g. `#V#0005` (T-32a) |
 | Tenant User (non-Cognito) | `TENANT#{slug}`  | `TUSER#{username}`   | DB-authenticated tenant user (Task 1.42) |
 | Custom Role | `TENANT#{slug}`  | `ROLE#{name}`   | Tenant-defined role with permissions (Task 1.43) |
+| Upload Reservation | `TENANT#{slug}`  | `UPLOADRES#{s3_key}`   | One per issued upload URL; settles the storage counter (JIN-297) |
 
 **Slug rules:** Lowercase, alphanumeric + hyphen. Example: `acme-corp`, `my-band`.
 
@@ -61,9 +62,11 @@ tier: string           # FREE | PRO | BUSINESS | VIP
 owner_sub: string      # Cognito sub of primary tenantadmin (Task 1.26)
 module_overrides: map  # (optional) Task 1.28. Override tier features: { custom_domains: true, advanced_analytics: true }
 storage_used_bytes: N  # (optional) Task 1.88. Bytes in 9host-media. SEC-09: reserved atomically when an
-                       #   upload URL is issued (conditional ADD, capped at the tier quota); subtracted on media delete
-                       #   and, per delete batch, on site delete (JIN-288; never below 0). Drift from abandoned or
-                       #   short uploads is corrected by scripts/reconcile_storage_bytes.py
+                       #   upload URL is issued (conditional ADD, capped at the tier quota). JIN-297: a key with an
+                       #   Upload Reservation row counts exactly that row's charged_bytes, settled by media create,
+                       #   media delete, site delete and the sweep; keys with no row are released by size on media
+                       #   delete and, per delete batch, on site delete (JIN-288). Never below 0, and no write ever
+                       #   creates this row (conditional on attribute_exists(pk)). Older drift: reconcile script
 stripe_customer_id: S      # (optional) Stripe customer ID (Task 3.1)
 stripe_subscription_id: S # (optional) Active subscription ID
 stripe_event_created: N   # (optional) SEC-22. Stripe `event.created` of the last applied subscription event;
@@ -111,9 +114,19 @@ page_order: list       # (optional) T-56 stored page paths, in page-manager orde
 home_page: string      # (optional) T-56 stored path of the page served at / — see below
 branding: map          # (optional) logo_s3_key; legacy primary_color / font_family (see style)
 style: map             # (optional) T-41 site style (ADR-0004 §1.1), strings only — see below
+deleting_until: N      # (optional) JIN-297 site delete lease: epoch seconds, now + 45. Never in API responses
+delete_token: string   # (optional) JIN-297 lease owner (uuid4); the lease is released only by its owner
 created_at: string
 updated_at: string
 ```
+
+**Site delete lease (JIN-297).** `DELETE /api/tenant/sites/{id}` sets `deleting_until` / `delete_token` with
+one conditional `UpdateItem` on `SITE_META#{id}` (on `SITE#{id}` for a legacy-only site) when the row exists and
+has no unexpired lease, and removes both in `finally`, conditional on its token. 45 s is above the 30 s Lambda
+timeout and below the 60 s UI undo window. While it is held a second site delete, `upload-url` and media
+POST/DELETE return `409`; the upload reservation transaction also checks it atomically. It is advisory:
+`put_site` and other site writers ignore it. The serializer allow-list (`_site_to_response`) and the publish
+output never carry these fields.
 
 **Site rows.** Site metadata lives on `SITE_META#{id}` and is mirrored to the legacy `SITE#{id}` row (Bug #3,
 expand-contract). `update_site` sets changed fields on both rows atomically. **SEC-14:** only a site row may
@@ -502,6 +515,37 @@ updated_at: string
 
 **Access:** Query PK=`TENANT#{slug}`, SK begins_with `SITE#{id}#PAGE`, `SITE#{id}#POST`, etc.
 
+### Upload Reservation (JIN-297)
+
+One row per issued upload URL, written in the same transaction as the storage counter reservation
+(`TenantStore.reserve_upload`). No GSI attributes. `s3_key` is `{tenant}/{site_id}/{8 hex}-{name}`, so
+`UPLOADRES#{tenant}/{site_id}/` is a per-site prefix.
+
+```
+PK: TENANT#acme
+SK: UPLOADRES#acme/{site_id}/1a2b3c4d-photo.jpg
+---
+site_id: string        # the site the upload URL was issued for
+s3_key: string         # the media object key (also the SK suffix)
+reserved_bytes: N      # content_length declared at upload-url
+charged_bytes: N       # this key's whole share of storage_used_bytes while the row exists
+expires_at: N          # epoch seconds: the presigned POST's expiry (issue time + 600)
+created_at: string     # ISO8601
+pass1_done: bool       # the sweep's first pass ran
+sweep_retry_at: N      # (optional) epoch seconds; the sweep skips the row until then (HEAD error)
+```
+
+**Invariant.** While the row exists, the key's share of `storage_used_bytes` is exactly `charged_bytes`. Every
+change is claim-then-adjust: a conditional write on the row (`charged_bytes = :old` to `:new`), then a separate
+counter adjust by `new - old`. Media create sets it to the object's size, media delete and site delete to 0.
+The sweep (`api/upload_reservations.py`) sets it to the object's current size (0 if absent, or if the site is
+gone, after deleting the object): pass 1 from `expires_at + 5 min` (sets `pass1_done`), pass 2 from
+`expires_at + 24 h`, which deletes the row (conditional on `charged_bytes`). Site delete keeps the rows (charged
+0) so the sweep deletes late landers. Tenant delete removes them with the partition.
+
+**Access:** GetItem PK=`TENANT#{slug}`, SK=`UPLOADRES#{s3_key}` (strongly consistent); Query SK begins_with
+`UPLOADRES#` (tenant) or `UPLOADRES#{tenant}/{site_id}/` (site).
+
 ---
 
 ## Access Patterns
@@ -526,6 +570,8 @@ updated_at: string
 | Get template version | GetItem | PK=`TENANT#_platform`, SK=`TEMPLATE#{slug}#V#{nnnn}` |
 | List template versions | Query | PK=`TENANT#_platform`, SK begins_with `TEMPLATE#{slug}#V#` |
 | List site content (pages, posts, etc.) | Query | PK=`TENANT#{slug}`, SK begins_with `SITE#{id}#` |
+| Get upload reservation | GetItem (consistent) | PK=`TENANT#{slug}`, SK=`UPLOADRES#{s3_key}` |
+| List upload reservations (tenant / site) | Query | PK=`TENANT#{slug}`, SK begins_with `UPLOADRES#` / `UPLOADRES#{slug}/{site_id}/` |
 
 ---
 

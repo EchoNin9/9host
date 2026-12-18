@@ -3,9 +3,10 @@ Storage counter reconcile (JIN-288): compare each tenant's ``storage_used_bytes`
 really held in the 9host-media bucket, and optionally set the counter to that value.
 
 The counter is raised when an upload URL is issued (the *claimed* size, upload_handler) and lowered
-by media delete and, since JIN-288, site delete. It still drifts: abandoned or short uploads keep
-their reservation, and before JIN-288 site delete never released anything. This module is the core
-of ``scripts/reconcile_storage_bytes.py`` (the CLI documents usage, IAM and the restore command).
+by media delete and, since JIN-288, site delete. Since JIN-297 every upload has a reservation row
+(``UPLOADRES#``) that the sweep (upload_reservations.py) settles to what actually landed, so new drift
+only comes from the documented residuals; older drift needs this reconcile. This module is the core of
+``scripts/reconcile_storage_bytes.py`` (the CLI documents usage, IAM and the restore command).
 
 **Dry run (``build_report``) is strictly read-only:** DynamoDB ``Query`` / ``GetItem`` and S3
 ``ListObjectsV2`` only (pinned by tests/test_storage_reconcile.py). In particular it never calls
@@ -32,13 +33,23 @@ backfill), which can write.
   ``unreferenced_bytes`` (informational, a subset of ``actual``): objects of live sites with no MEDIA
   row and no ``logo_s3_key`` reference (abandoned uploads, or images only used inside page docs).
 - **Bucket root:** top-level prefixes with no tenant row are listed as ``tenantless_prefixes``.
+- **Reservations (JIN-297):** ``open_reservations`` is the tenant's count of ``UPLOADRES#`` rows and
+  ``reserved_pending_bytes`` is the sum over them of ``charged_bytes`` minus the key's current listed
+  size (0 when absent): what the sweep would still change. Read with the same ``Query``.
 
 **Apply (``apply_report``) writes only what an approved dry-run report says.** The report must be for
-the same account, table and bucket, and between 65 minutes (the 1 h upload-URL lifetime plus margin,
-so no reservation issued before the report can still land) and 24 hours old. Per tenant it re-reads
-the counter (consistent) and re-lists the objects, and writes ``actual`` only if counter, actual and
-object_count all still equal the report, with ``set_storage_bytes_if`` (conditional on the counter).
-Anything else is skipped with a reason. Raising a counter needs ``allow_increase``.
+the same account, table and bucket, and between ``MIN_REPORT_AGE`` (15 minutes: the 600 s upload-URL
+lifetime, ``upload_handler.UPLOAD_URL_TTL_SECONDS``, plus 5 minutes margin, so no URL issued before the
+report can still land) and 24 hours old. Per tenant it first skips a tenant with any ``UPLOADRES#`` row
+(reason ``open_reservations``: apply never sweeps; run ``--sweep`` first), then re-reads the counter
+(consistent) and re-lists the objects, and writes ``actual`` only if counter, actual and object_count
+all still equal the report, with ``set_storage_bytes_if`` (conditional on the counter). Anything else is
+skipped with a reason. Raising a counter needs ``allow_increase``.
+
+**Sweep (``sweep_tenants``, CLI ``--sweep``)** runs ``upload_reservations.settle_reservations`` for each
+tenant with no limit or budget; with ``dry_run`` it only reports what it would settle (Query / GetItem /
+HeadObject). Deploy note: URLs issued before JIN-297 live 3600 s and have no row, so do not ``--apply``
+within 65 minutes of deploying it.
 """
 
 from __future__ import annotations
@@ -46,14 +57,17 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Iterable
 
+import upload_reservations
 from dynamodb_helpers import PLATFORM_TENANT, SITE_META_PREFIX, pk_tenant, sk_tenant
-from tenant_store import BY_ENTITY_MIGRATION_SK, ENTITY_TENANT, _is_legacy_site_row
+from tenant_store import BY_ENTITY_MIGRATION_SK, ENTITY_TENANT, UPLOADRES_PREFIX, _is_legacy_site_row
 from tier_config import storage_quota_bytes
+from upload_handler import UPLOAD_URL_TTL_SECONDS
 
 REPORT_KIND = "9host-storage-reconcile"
 APPLY_KIND = "9host-storage-reconcile-apply"
+SWEEP_KIND = "9host-storage-reconcile-sweep"
 REPORT_VERSION = 1
-MIN_REPORT_AGE = timedelta(minutes=65)
+MIN_REPORT_AGE = timedelta(seconds=UPLOAD_URL_TTL_SECONDS) + timedelta(minutes=5)  # 15 min
 MAX_REPORT_AGE = timedelta(hours=24)
 FONTS_DIR = "_fonts"
 LIST_PAGE_SIZE = 1000
@@ -61,15 +75,16 @@ LIST_PAGE_SIZE = 1000
 ROW_FIELDS = (
     "tenant", "tier", "quota", "counter", "actual", "drift", "object_count", "fonts_bytes",
     "orphan_bytes", "other_bytes", "unreferenced_bytes", "newest_object_at", "pct_after",
-    "over_quota_after", "direction",
+    "over_quota_after", "direction", "open_reservations", "reserved_pending_bytes",
 )
 TOTAL_FIELDS = ("counter", "actual", "drift", "object_count", "fonts_bytes", "orphan_bytes", "other_bytes",
-                "unreferenced_bytes")
+                "unreferenced_bytes", "open_reservations", "reserved_pending_bytes")
 
 # Apply statuses / skip reasons
 APPLIED, UNCHANGED, SKIPPED = "applied", "unchanged", "skipped"
 COUNTER_CHANGED, OBJECTS_CHANGED, TENANT_GONE = "counter_changed", "objects_changed", "tenant_gone"
 INCREASE_NOT_ALLOWED = "increase_not_allowed"
+OPEN_RESERVATIONS = "open_reservations"
 
 
 class ReportError(ValueError):
@@ -110,17 +125,26 @@ def read_sites(store, tenant_slug: str) -> tuple[set[str], set[str]]:
     return set(sites), refs
 
 
+def read_reservations(store, tenant_slug: str) -> dict[str, int]:
+    """{s3_key: charged_bytes} of the tenant's upload reservation rows (one Query, read-only)."""
+    return {str(r["s3_key"]): int(r.get("charged_bytes") or 0)
+            for r in store._query_prefix(pk_tenant(tenant_slug), UPLOADRES_PREFIX) if r.get("s3_key")}
+
+
 def scan_objects(s3, bucket: str, tenant_slug: str, site_ids: set[str], refs: set[str],
-                 page_size: int = LIST_PAGE_SIZE) -> dict:
-    """Classify the current objects under ``{tenant}/`` (see the module docstring)."""
+                 page_size: int = LIST_PAGE_SIZE, watch: set[str] | frozenset = frozenset()) -> dict:
+    """Classify the current objects under ``{tenant}/`` (see the module docstring). ``watch``: keys
+    whose listed size is also returned in ``watched_sizes``."""
     prefix = f"{tenant_slug}/"
     out = {"actual": 0, "object_count": 0, "fonts_bytes": 0, "orphan_bytes": 0, "other_bytes": 0,
-           "unreferenced_bytes": 0, "newest_object_at": None, "orphan_site_ids": []}
+           "unreferenced_bytes": 0, "newest_object_at": None, "orphan_site_ids": [], "watched_sizes": {}}
     newest, orphans = None, set()
     paginator = s3.get_paginator("list_objects_v2")
     for page in paginator.paginate(Bucket=bucket, Prefix=prefix, PaginationConfig={"PageSize": page_size}):
         for obj in page.get("Contents", []):
             key, size = obj["Key"], int(obj.get("Size") or 0)
+            if key in watch:
+                out["watched_sizes"][key] = size
             head, sep, _ = key[len(prefix):].partition("/")
             if not sep:
                 out["other_bytes"] += size
@@ -166,8 +190,10 @@ def reconcile_tenant(store, s3, bucket: str, tenant_slug: str, page_size: int = 
     tier = str(item.get("tier") or "FREE").upper()
     quota = storage_quota_bytes(tier)
     site_ids, refs = read_sites(store, tenant_slug)
-    objs = scan_objects(s3, bucket, tenant_slug, site_ids, refs, page_size)
+    charged = read_reservations(store, tenant_slug)
+    objs = scan_objects(s3, bucket, tenant_slug, site_ids, refs, page_size, watch=set(charged))
     actual = objs["actual"]
+    pending = sum(c - objs["watched_sizes"].get(k, 0) for k, c in charged.items())
     drift = (counter or 0) - actual
     return {
         "tenant": tenant_slug, "tier": tier, "quota": quota, "counter": counter, "actual": actual,
@@ -177,6 +203,7 @@ def reconcile_tenant(store, s3, bucket: str, tenant_slug: str, page_size: int = 
         "pct_after": round(actual * 100 / quota, 1) if quota else None,
         "over_quota_after": actual > quota,
         "direction": "lower" if drift > 0 else "raise" if drift < 0 else "none",
+        "open_reservations": len(charged), "reserved_pending_bytes": pending,
         "site_count": len(site_ids), "orphan_site_ids": objs["orphan_site_ids"],
     }
 
@@ -217,7 +244,8 @@ def build_report(store, s3, *, bucket: str, table_name: str, account_id: str,
 
 
 def check_report(report: dict, *, account_id: str, table_name: str, bucket: str, now: datetime | None = None) -> None:
-    """Raise ReportError unless ``report`` is a reconcile report for this target, 65 min to 24 h old."""
+    """Raise ReportError unless ``report`` is a reconcile report for this target, MIN_REPORT_AGE (15 min)
+    to 24 h old."""
     if not isinstance(report, dict) or report.get("kind") != REPORT_KIND or report.get("version") != REPORT_VERSION:
         raise ReportError("not a storage reconcile report (kind/version mismatch)")
     for field, want in (("account_id", account_id), ("table", table_name), ("bucket", bucket)):
@@ -260,6 +288,8 @@ def apply_report(report: dict, store, s3, *, account_id: str, table_name: str, b
             status = UNCHANGED  # no drift (an absent counter reads as 0)
         elif new > (old or 0) and not allow_increase:
             reason = INCREASE_NOT_ALLOWED
+        elif store._query_prefix(pk_tenant(slug), UPLOADRES_PREFIX):
+            reason = OPEN_RESERVATIONS  # apply never sweeps: run --sweep, a fresh dry run, then apply
         else:
             current = reconcile_tenant(store, s3, bucket, slug, page_size)
             if current is None:
@@ -276,3 +306,39 @@ def apply_report(report: dict, store, s3, *, account_id: str, table_name: str, b
         if checkpoint is not None:
             checkpoint(artifact)
     return artifact
+
+
+# ---------------------------------------------------------------------------
+# Sweep (JIN-297)
+# ---------------------------------------------------------------------------
+
+
+def sweep_tenants(store, s3, *, account_id: str, table_name: str, bucket: str, dry_run: bool,
+                  tenants: Iterable[str] | None = None, now: datetime | None = None,
+                  checkpoint: Callable[[dict], None] | None = None) -> dict:
+    """Settle every due upload reservation of each tenant (no limit, no budget). Returns the artifact
+    (per tenant: counter before and after, rows settled and each row's result); ``checkpoint`` is
+    called after every tenant. ``dry_run``: read-only, reports what would be settled."""
+    now = now or datetime.now(timezone.utc)
+    epoch = int(now.timestamp())
+    artifact = {"kind": SWEEP_KIND, "account_id": account_id, "table": table_name, "bucket": bucket,
+                "ts": _iso(now), "dry_run": bool(dry_run), "results": []}
+    all_slugs = list_tenant_slugs(store)
+    for slug in (sorted(set(tenants) & set(all_slugs)) if tenants else all_slugs):
+        before = store.get_tenant(slug, consistent=True)
+        if before is None:
+            continue
+        summary = upload_reservations.settle_reservations(store, s3, slug, epoch, dry_run=dry_run)
+        after = before if dry_run else (store.get_tenant(slug, consistent=True) or {})
+        artifact["results"].append({
+            "tenant": slug, "counter_before": _int_or_none(before.get("storage_used_bytes")),
+            "counter_after": _int_or_none(after.get("storage_used_bytes")), "due": summary["due"],
+            "settled": summary["settled"], "rows": summary["results"],
+        })
+        if checkpoint is not None:
+            checkpoint(artifact)
+    return artifact
+
+
+def _int_or_none(v):
+    return int(v) if v is not None else None
