@@ -440,6 +440,12 @@ export interface TenantMetadata {
   tier_defaults?: Record<string, boolean>
   /** JIN-168: minimum tier per module key ("FREE" | "PRO" | "BUSINESS"), server billing rule applied. */
   required_tier?: Record<string, string>
+  /** Media storage used, in bytes (same value as `usage.storage_bytes`). */
+  storage_used_bytes?: number
+  /** JIN-265: plan caps from the server tier config; null = unlimited. Absent on older APIs. */
+  limits?: { max_sites: number | null; max_domains: number | null; storage_quota_bytes: number | null }
+  /** JIN-265: server-side counts the caps are enforced on (domains = pending + active rows). */
+  usage?: { sites: number; domains: number; storage_bytes: number }
   created_at?: string
   updated_at?: string
 }

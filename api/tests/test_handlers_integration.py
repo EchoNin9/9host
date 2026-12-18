@@ -938,6 +938,88 @@ def test_jin168_get_tenant_exposes_tier_defaults_and_required_tier(api, monkeypa
     assert detail["tier_defaults_by_tier"]["PRO"]["advanced_analytics"] is True
 
 
+# ---------------------------------------------------------------------------
+# JIN-265: plan limits + usage on GET /api/tenant
+# ---------------------------------------------------------------------------
+
+_GiB = 1024 * 1024 * 1024
+_EXISTING_TENANT_FIELDS = (
+    "tenant_slug", "name", "tier", "owner_sub", "owner_email", "module_overrides", "resolved_features",
+    "tier_defaults", "required_tier", "storage_used_bytes", "created_at", "updated_at",
+)
+
+
+def _set_tier(api, tier):
+    api.table.update_item(Key={"pk": "TENANT#acme", "sk": "TENANT"}, UpdateExpression="SET tier = :t",
+                          ExpressionAttributeValues={":t": tier})
+
+
+def _billing(monkeypatch, billing):
+    if billing:
+        monkeypatch.setenv("BILLING_ENABLED", billing)
+    else:
+        monkeypatch.delenv("BILLING_ENABLED", raising=False)
+
+
+@pytest.mark.parametrize("billing", [None, "true"])
+@pytest.mark.parametrize("tier, limits", [
+    ("FREE", {"max_sites": 3, "max_domains": 3, "storage_quota_bytes": 104857600}),
+    ("PRO", {"max_sites": 10, "max_domains": 10, "storage_quota_bytes": _GiB}),
+    ("BUSINESS", {"max_sites": 50, "max_domains": 50, "storage_quota_bytes": 5 * _GiB}),
+    ("VIP", {"max_sites": None, "max_domains": None, "storage_quota_bytes": 20 * _GiB}),
+    ("GOLD", {"max_sites": 3, "max_domains": 3, "storage_quota_bytes": 104857600}),  # unknown -> FREE
+])
+def test_jin265_get_tenant_limits_by_tier_same_with_billing_on_or_off(api, monkeypatch, billing, tier, limits):
+    _billing(monkeypatch, billing)
+    _set_tier(api, tier)
+    code, body = call("GET", "/api/tenant", owner(api))
+    assert code == 200
+    assert body["limits"] == limits
+    assert body["usage"] == {"sites": 0, "domains": 0, "storage_bytes": 0}
+    for field in _EXISTING_TENANT_FIELDS:
+        assert field in body, field
+
+
+def test_jin265_missing_tier_falls_back_to_free_limits(api):
+    api.table.put_item(Item={"pk": "TENANT#acme", "sk": "TENANT", "name": "Acme"})  # no tier attribute
+    code, body = call("GET", "/api/tenant", owner(api))
+    assert code == 200 and body["tier"] == "FREE"
+    assert body["limits"] == {"max_sites": 3, "max_domains": 3, "storage_quota_bytes": 104857600}
+
+
+@pytest.mark.parametrize("billing", [None, "true"])
+def test_jin265_get_tenant_usage_counts_sites_domains_and_storage(api, monkeypatch, billing):
+    _billing(monkeypatch, billing)
+    tok = owner(api)  # acme is PRO
+    site_a = create_site(api, tok, slug="band")
+    create_site(api, tok, slug="band-two")
+    api.table.update_item(Key={"pk": "TENANT#acme", "sk": "TENANT"}, UpdateExpression="SET storage_used_bytes = :b",
+                          ExpressionAttributeValues={":b": 120 * 1024 * 1024})
+    for tenant, domain, site, status in [("acme", "myband.com", site_a, "ACTIVE"),
+                                         ("acme", "pending.com", site_a, "PENDING_VALIDATION"),
+                                         ("zeta", "zeta.org", "z1", "ACTIVE")]:  # zeta's row is not counted
+        api.table.put_item(Item={"pk": f"TENANT#{tenant}", "sk": f"DOMAIN#{domain}", "site_id": site,
+                                 "status": status, **entity_keys_domain(tenant, domain)})
+    code, body = call("GET", "/api/tenant", tok)
+    assert code == 200
+    assert body["usage"] == {"sites": 2, "domains": 2, "storage_bytes": 120 * 1024 * 1024}
+    assert body["usage"]["storage_bytes"] == body["storage_used_bytes"]
+    assert body["limits"] == {"max_sites": 10, "max_domains": 10, "storage_quota_bytes": _GiB}
+    # Counts match what the caps enforce on (same store calls as sites_handler / domains_handler).
+    store = DynamoDBTenantStore(api.table)
+    assert body["usage"]["sites"] == len(store.list_sites("acme"))
+    assert body["usage"]["domains"] == len(store.list_domains("acme"))
+
+
+def test_jin265_over_limit_after_downgrade_reports_numbers_as_is(api):
+    tok = owner(api)
+    for slug in ("s-one", "s-two", "s-three", "s-four"):
+        create_site(api, tok, slug=slug)
+    _set_tier(api, "FREE")
+    body = call("GET", "/api/tenant", tok)[1]
+    assert body["usage"]["sites"] == 4 and body["limits"]["max_sites"] == 3
+
+
 def test_jin168_free_tenant_can_enable_granted_module_but_not_analytics(api):
     _set_free(api)
     tok = owner(api)
