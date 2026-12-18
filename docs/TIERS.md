@@ -40,6 +40,6 @@ Backend uses `api/tier_config.py`:
 - `tier_has_feature(tier, feature)` / `tier_has_module(tier, key)` — check if tier grants a feature / content module (billing rule applied)
 - `billing_enabled()` — the `BILLING_ENABLED` rule; `BILLING_OFF_GRANTS` — keys every tier gets while billing is off
 - `required_tier(key)` / `required_tiers()` and `tier_defaults(tier)` — what `GET /api/tenant` returns as `required_tier` / `tier_defaults`
-- `MAX_SITES` / `max_sites(tier)`, `MAX_DOMAINS` / `max_domains(tier)` — per-tenant caps
+- `MAX_SITES` / `max_sites(tier)`, `MAX_DOMAINS` / `max_domains(tier)`, `STORAGE_QUOTA_BYTES` / `storage_quota_bytes(tier)` — per-tenant caps (FREE 3 / 3 / 100 MB, PRO 10 / 10 / 1 GB, BUSINESS 50 / 50 / 5 GB, VIP unlimited / unlimited / 20 GB). `GET /api/tenant` returns them as `limits`, next to the server-side `usage` counts (JIN-265), which the Overview "Plan usage" card shows. The frontend never hard-codes the caps.
 - `is_valid_tier(tier)` — validation
 - `is_payable_tier(tier)` — whether tier is Stripe-purchasable
