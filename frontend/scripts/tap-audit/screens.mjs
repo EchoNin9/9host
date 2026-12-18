@@ -139,6 +139,11 @@ export const APP_SCREENS = [
   { name: "site-edit--section-menu", path: EDIT, action: sectionMenu },
   // Puck 0.24's open menu bar (CSS-module class) overlays its viewport controls while open.
   { name: "page-editor--menu-bar", path: `${T}/sites/${SITE}/pages/about/edit`, action: puckMenuBar, overlay: '[class*="_MenuBar--menuOpen_"]' },
+  // --- JIN-201: the Puck editors in the dark theme ---
+  { name: "page-editor-dark", path: `${T}/sites/${SITE}/pages/about/edit`, theme: "dark" },
+  { name: "page-editor-home-dark", path: `${T}/sites/${SITE}/pages/_home/edit`, theme: "dark" },
+  { name: "admin-template-editor-dark", path: "/admin/templates/business-generic/edit", superadmin: true, theme: "dark" },
+  { name: "page-editor--menu-bar-dark", path: `${T}/sites/${SITE}/pages/about/edit`, action: puckMenuBar, overlay: '[class*="_MenuBar--menuOpen_"]', theme: "dark" },
 ]
 
 // The CSS-only burger menu (<details class=nav-menu>) only shows at narrow widths; where it
