@@ -1,11 +1,13 @@
 /**
  * JIN-185 F1: the overview's stat cards point at next steps (drafts to publish, domains to
  * check or connect) instead of repeating numbers, and the site list leads with recent activity.
+ * JIN-265: a "Plan usage" card built only from GET /api/tenant `limits` + `usage`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, render, screen, within } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
-import type { Domain, Site } from "@/lib/api"
+import type { Domain, Site, TenantMetadata } from "@/lib/api"
+import { formatBytes } from "@/lib/plan-usage"
 
 vi.hoisted(() => {
   window.matchMedia = ((query: string) => ({
@@ -23,6 +25,8 @@ const state = vi.hoisted(() => ({
   domainsLoading: false,
   domainsError: null as string | null,
   canEdit: true,
+  tenant: null as unknown,
+  tenantLoading: false,
 }))
 
 vi.mock("@/hooks/use-sites", () => ({ useSites: () => ({ sites: state.sites, loading: state.sitesLoading }) }))
@@ -31,7 +35,7 @@ vi.mock("@/hooks/use-domains", () => ({
 }))
 vi.mock("@/hooks/use-tenant-role", () => ({ useTenantRole: () => ({ canEdit: state.canEdit }) }))
 vi.mock("@/hooks/use-tenant-metadata", () => ({
-  useTenantMetadata: () => ({ tenant: { tier: "PRO", name: "Acme" }, loading: false, error: null, refetch: vi.fn() }),
+  useTenantMetadata: () => ({ tenant: state.tenant, loading: state.tenantLoading, error: null, refetch: vi.fn() }),
 }))
 vi.mock("@/hooks/use-tenant", () => ({
   useTenant: () => ({ tenantSlug: "acme", tenantBasePath: "/acme", getSwitchTenantUrl: (s: string) => `/${s}` }),
@@ -61,6 +65,8 @@ beforeEach(() => {
   state.domainsLoading = false
   state.domainsError = null
   state.canEdit = true
+  state.tenant = { tier: "PRO", name: "Acme" }
+  state.tenantLoading = false
 })
 afterEach(cleanup)
 
@@ -75,7 +81,7 @@ const renderDashboard = () =>
 const card = (label: string) => screen.getByText(label, { selector: "p.eyebrow" }).closest("a")!
 
 describe("overview stat cards", () => {
-  it("has no Overview eyebrow and no Plan card", () => {
+  it("has no Overview eyebrow and no bare Plan card", () => {
     renderDashboard()
     expect(screen.queryByText("Overview")).toBeNull()
     expect(screen.queryByText("Plan", { selector: "p.eyebrow" })).toBeNull()
@@ -176,5 +182,114 @@ describe("overview site list", () => {
     expect(screen.getByText("Recently changed or published first.")).toBeTruthy()
     const names = [...document.querySelectorAll("ul.divide-y > li p.font-medium")].map((p) => p.textContent)
     expect(names).toEqual(["Site edited", "Site new-no-update", "Site old"])
+  })
+})
+
+const MB = 1024 * 1024
+const GB = 1024 * MB
+
+type TenantPlan = Partial<TenantMetadata> & Pick<TenantMetadata, "limits" | "usage">
+const tenantWith = (tier: string, plan: TenantPlan, customDomains = true): TenantMetadata =>
+  ({
+    tenant_slug: "acme",
+    name: "Acme",
+    tier,
+    owner_sub: "owner-1",
+    resolved_features: { custom_domains: customDomains },
+    ...plan,
+  }) as TenantMetadata
+
+const planCard = () => screen.queryByText("Plan usage", { selector: "p.eyebrow" })?.closest("a") ?? null
+
+describe("overview plan usage card (JIN-265)", () => {
+  it("FREE with custom domains: sites, domains and storage against the plan", () => {
+    state.tenant = tenantWith("FREE", {
+      limits: { max_sites: 3, max_domains: 3, storage_quota_bytes: 100 * MB },
+      usage: { sites: 2, domains: 1, storage_bytes: 12 * MB },
+    })
+    renderDashboard()
+    const c = planCard()!
+    expect(c.textContent).toBe("Plan usage2 of 3 sites · 1 of 3 domains · 12 MB of 100 MB")
+    expect(c.getAttribute("href")).toBe("/acme/modules")
+  })
+
+  it("PRO: the server's caps and counts, not the client's site/domain lists", () => {
+    state.sites = [] // the card must not count from useSites/useDomains
+    state.tenant = tenantWith("PRO", {
+      limits: { max_sites: 10, max_domains: 10, storage_quota_bytes: GB },
+      usage: { sites: 2, domains: 1, storage_bytes: 120 * MB },
+    })
+    renderDashboard()
+    expect(planCard()!.textContent).toContain("2 of 10 sites · 1 of 10 domains · 120 MB of 1 GB")
+  })
+
+  it("VIP: null limits read as unlimited", () => {
+    state.tenant = tenantWith("VIP", {
+      limits: { max_sites: null, max_domains: null, storage_quota_bytes: 20 * GB },
+      usage: { sites: 1, domains: 4, storage_bytes: 0 },
+    })
+    renderDashboard()
+    expect(planCard()!.textContent).toContain("1 site · unlimited · 4 domains · unlimited · 0 B of 20 GB")
+  })
+
+  it("custom_domains off: the domains part is hidden", () => {
+    state.tenant = tenantWith(
+      "FREE",
+      {
+        limits: { max_sites: 3, max_domains: 3, storage_quota_bytes: 100 * MB },
+        usage: { sites: 1, domains: 0, storage_bytes: 0 },
+      },
+      false
+    )
+    renderDashboard()
+    const text = planCard()!.textContent!
+    expect(text).toContain("1 of 3 sites · 0 B of 100 MB")
+    expect(text).not.toContain("domain")
+  })
+
+  it("older API without limits/usage: no card, and no client tier-table fallback", () => {
+    state.tenant = { tier: "FREE", name: "Acme", resolved_features: { custom_domains: true } }
+    renderDashboard()
+    expect(planCard()).toBeNull()
+    expect(screen.queryByText(/of 3 sites/)).toBeNull()
+  })
+
+  it("over the limit after a downgrade: numbers as-is", () => {
+    state.tenant = tenantWith("PRO", {
+      limits: { max_sites: 10, max_domains: 10, storage_quota_bytes: GB },
+      usage: { sites: 12, domains: 11, storage_bytes: 1.5 * GB },
+    })
+    renderDashboard()
+    const text = planCard()!.textContent!
+    expect(text).toContain("12 of 10 sites · 11 of 10 domains · 1.5 GB of 1 GB")
+    expect(text).not.toMatch(/-\d/)
+  })
+
+  it("shows a loading state while the tenant loads", () => {
+    state.tenant = null
+    state.tenantLoading = true
+    renderDashboard()
+    expect(within(planCard()!).getByRole("status").textContent).toContain("Loading plan usage")
+  })
+})
+
+describe("formatBytes", () => {
+  it.each([
+    [0, "0 B"],
+    [512, "512 B"],
+    [1536, "2 KB"],
+    [120 * MB, "120 MB"],
+    [100 * MB, "100 MB"],
+    [1023.6 * MB, "1 GB"],
+    [GB, "1 GB"],
+    [1.25 * GB, "1.3 GB"],
+    [20 * GB, "20 GB"],
+  ])("%d bytes → %s", (bytes, expected) => {
+    expect(formatBytes(bytes)).toBe(expected)
+  })
+
+  it("treats negative or non-finite input as 0 B", () => {
+    expect(formatBytes(-5)).toBe("0 B")
+    expect(formatBytes(Number.NaN)).toBe("0 B")
   })
 })

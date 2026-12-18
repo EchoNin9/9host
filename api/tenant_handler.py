@@ -5,6 +5,16 @@ Fetches tenant from DynamoDB. Returns name, tier, owner_sub, module_overrides, r
 GET and PATCH also return ``tier_defaults`` ({key: bool}, what the tier grants with no override) and
 ``required_tier`` ({key: "FREE"|"PRO"|"BUSINESS"}), both from ``tier_config`` with the billing rule
 applied (JIN-168), so the frontend does not mirror the tier table.
+
+GET also returns plan caps and current usage (JIN-265), so the Overview "Plan usage" card needs no
+client tier table:
+
+- ``limits``: ``{"max_sites", "max_domains", "storage_quota_bytes"}`` from ``tier_config``
+  (``null`` = unlimited; an unknown tier falls back to FREE, as enforcement does).
+- ``usage``: ``{"sites", "domains", "storage_bytes"}``. Sites and domains are counted server-side
+  exactly as the create handlers count them for the cap (``len(store.list_sites(...))``,
+  ``len(store.list_domains(...))``: pending + active domain rows). ``storage_bytes`` is the same
+  value as ``storage_used_bytes``, which is kept.
 """
 
 from tier_config import (
@@ -15,6 +25,9 @@ from tier_config import (
     tier_rank as _tier_rank,
     required_tiers as _required_tiers,
     tier_defaults as _tier_defaults,
+    max_domains as _max_domains,
+    max_sites as _max_sites,
+    storage_quota_bytes as _storage_quota_bytes,
 )
 
 import json
@@ -84,10 +97,11 @@ def _owner_email(owner_sub: str, region: str) -> str:
 def get_tenant_handler(ctx: RequestContext) -> dict:
     """
     GET /api/tenant — tenant metadata. Requires tenant membership.
-    Returns name, tier, owner_sub (Task 1.26), etc.
+    Returns name, tier, owner_sub (Task 1.26), etc., plus ``limits`` / ``usage`` (JIN-265).
     """
     tenant_slug, _ = ctx.require_tenant_member()
-    table = DynamoDBTenantStore().table
+    store = DynamoDBTenantStore()
+    table = store.table
     region = os.environ.get("AWS_REGION", "us-east-1")
 
     resp = table.get_item(Key=get_tenant_item(tenant_slug))
@@ -120,6 +134,7 @@ def get_tenant_handler(ctx: RequestContext) -> dict:
         else:
             resolved_features[mk] = _tier_has_module(tier, mk)
 
+    storage_used = int(item.get("storage_used_bytes") or 0)
     body = {
         "tenant_slug": tenant_slug,
         "name": str(item.get("name") or tenant_slug),
@@ -130,7 +145,18 @@ def get_tenant_handler(ctx: RequestContext) -> dict:
         "resolved_features": resolved_features,
         "tier_defaults": _tier_defaults(tier),
         "required_tier": _required_tiers(),
-        "storage_used_bytes": int(item.get("storage_used_bytes") or 0),
+        "storage_used_bytes": storage_used,
+        "limits": {
+            "max_sites": _max_sites(tier),
+            "max_domains": _max_domains(tier),
+            "storage_quota_bytes": _storage_quota_bytes(tier),
+        },
+        # Same counts the create handlers enforce the caps on (sites_handler / domains_handler).
+        "usage": {
+            "sites": len(store.list_sites(tenant_slug)),
+            "domains": len(store.list_domains(tenant_slug)),
+            "storage_bytes": storage_used,
+        },
         "created_at": item.get("created_at"),
         "updated_at": item.get("updated_at"),
     }

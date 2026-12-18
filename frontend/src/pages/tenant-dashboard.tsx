@@ -1,3 +1,4 @@
+import { Fragment } from "react"
 import { Link } from "react-router-dom"
 import { ArrowUpRight, Check, Globe, Plus } from "lucide-react"
 
@@ -8,6 +9,7 @@ import { EmptyState, LoadingState } from "@/components/page"
 import { TenantPage, TenantPageHeader } from "@/components/tenant-page"
 import { SiteStatusBadge, TierBadge } from "@/components/status-badges"
 import { siteLiveUrl } from "@/lib/site-format"
+import { planUsageParts } from "@/lib/plan-usage"
 import { isDomainPending, type Site } from "@/lib/api"
 import { useTenant } from "@/hooks/use-tenant"
 import { useTenants } from "@/hooks/use-tenants"
@@ -52,6 +54,38 @@ function Stat({ label, value, detail, to, loading, className }: {
     </Link>
   ) : (
     <div className={cn("rounded-lg border bg-card p-4 shadow-card", className)}>{body}</div>
+  )
+}
+
+/**
+ * JIN-265: "2 of 10 sites · 1 of 10 domains · 120 MB of 1 GB", from `GET /api/tenant` only
+ * (server counts + server caps). Hidden when the API sends no `limits`/`usage`.
+ */
+function PlanUsage({ to, loading, parts }: { to: string; loading: boolean; parts: string[] | null }) {
+  if (!loading && !parts) return null
+  return (
+    <Link
+      to={to}
+      className="flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-lg border bg-card px-4 py-3 shadow-card transition-colors hover:border-input hover:bg-accent/40"
+    >
+      <p className="eyebrow">Plan usage</p>
+      {loading ? (
+        <p role="status" className="flex h-5 items-center">
+          <Skeleton aria-hidden className="h-4 w-48" />
+          <span className="sr-only">Loading plan usage</span>
+        </p>
+      ) : (
+        <p className="tabular min-w-0 text-sm text-foreground">
+          {/* Each part stays on one line; the line may wrap only at the separators. */}
+          {parts!.map((part, i) => (
+            <Fragment key={i}>
+              {i > 0 && <span className="text-muted-foreground"> · </span>}
+              <span className="whitespace-nowrap">{part}</span>
+            </Fragment>
+          ))}
+        </p>
+      )}
+    </Link>
   )
 }
 
@@ -178,6 +212,8 @@ function TenantDashboard() {
           to={`${base}/domains`}
         />
       </div>
+
+      <PlanUsage to={`${base}/modules`} loading={tenantLoading} parts={planUsageParts(tenant)} />
 
       <div className={cn("grid gap-6", showChecklist && "lg:grid-cols-[1fr_20rem]")}>
         <Card className="gap-0 py-0">
