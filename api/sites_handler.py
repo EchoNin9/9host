@@ -20,6 +20,7 @@ delete also tears down the site's custom domains (Cloudflare + KVS + row).
 """
 
 import json
+import logging
 import os
 import re
 import uuid
@@ -43,12 +44,14 @@ from site_compiler import chrome_preview, renderer_slug
 from reserved_slugs import is_reserved_slug, reserved_slug_error
 from site_style import validate_style
 from template_schema import presets_from_store
-from tenant_store import DynamoDBTenantStore
+import upload_reservations
+from tenant_store import LEASE_HELD, SITE_MISSING, DynamoDBTenantStore
 from tier_config import max_sites, tier_rank
 
 SITE_SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]$")
 BASE_PATH = "/api/tenant/sites"
 MANAGE_ROLES = ("admin", "manager")
+logger = logging.getLogger(__name__)
 EDITORS = ("blocks", "richtext")  # site.editor (ADR-0003 §4); absent = "richtext"
 # Legacy branding colour/font keys: ignored at render once a site has `style`, removed on a style write
 # (ADR-0004 §1.4). logo_s3_key stays in branding (identity, not style).
@@ -432,29 +435,54 @@ def _release_storage(store, tenant_slug: str, freed: int) -> None:
         store.adjust_storage_bytes(tenant_slug, -freed)
 
 
+def _zero_site_reservations(store, tenant_slug: str, site_id: str) -> set[str]:
+    """JIN-297: charge every upload reservation row of the site 0 (claim-then-adjust) and return their
+    keys. Rows are kept: the sweep later deletes late landers (site gone) and removes the rows."""
+    keys = set()
+    for row in store.list_upload_reservations(tenant_slug, site_id):
+        keys.add(row["s3_key"])
+        upload_reservations.settle_charge(store, tenant_slug, row["s3_key"], 0, row=row)
+    return keys
+
+
 def _delete_site(store, tenant_slug: str, site_id: str) -> dict:
     site = store.get_site(tenant_slug, site_id)
     if not site:
         return respond(404, {"error": "Site not found."})
-    for row in store.list_domains(tenant_slug):
-        if row.get("site_id") != site_id:
-            continue
+    # JIN-297: a lease (45 s, released in finally) makes a second delete, and upload-url / media
+    # POST/DELETE, answer 409 meanwhile. Advisory: put_site and other writers ignore it.
+    status, token = store.acquire_site_delete_lease(tenant_slug, site_id, upload_reservations.now_epoch())
+    if status == LEASE_HELD:
+        return respond(409, {"error": "Site delete already in progress."})
+    if status == SITE_MISSING:
+        return respond(404, {"error": "Site not found."})
+    try:
+        for row in store.list_domains(tenant_slug):
+            if row.get("site_id") != site_id:
+                continue
+            try:
+                remove_domain(store.table, row)  # Cloudflare hostname + KVS key + row
+            except CloudflareAPIError as e:  # SEC-21: stop; nothing orphaned, the delete is retryable
+                return respond(e.http_status, e.to_response_body())
+        site_storage.default_storage().delete_files(tenant_slug, site_id)  # before rows: a failure stays retryable
+        # SEC-28: uploads go with the site. JIN-297: keys with a reservation row are settled through
+        # the row (charged 0 here); JIN-288: each delete batch releases the listed bytes of the keys
+        # with no row. A late lander after this delete is deleted by the sweep, with no extra release.
+        reserved_keys = _zero_site_reservations(store, tenant_slug, site_id)
+        site_storage.media_storage().delete_files(
+            tenant_slug, site_id, release=lambda b: _release_storage(store, tenant_slug, b),
+            skip_release_keys=reserved_keys)
+        store.delete_site_cascade(tenant_slug, site_id)
+        slug = site.get("slug", "")
+        if slug:
+            site_storage.delete_host_mapping(f"{slug}.{_base_domain()}")
+            delete_site_cname(slug)
+        return respond(204)
+    finally:
         try:
-            remove_domain(store.table, row)  # Cloudflare hostname + KVS key + row
-        except CloudflareAPIError as e:  # SEC-21: stop; nothing orphaned, the delete is retryable
-            return respond(e.http_status, e.to_response_body())
-    site_storage.default_storage().delete_files(tenant_slug, site_id)  # before rows: a failure stays retryable
-    # SEC-28: uploads go with the site. JIN-288: each delete batch releases the bytes it removed from
-    # the tenant's storage counter (reserved at upload-url time), so the counter stops drifting up.
-    # Residual: an upload whose presigned POST lands after this delete is an orphan whose reservation
-    # is never released; scripts/reconcile_storage_bytes.py reports and corrects it.
-    site_storage.media_storage().delete_files(tenant_slug, site_id, release=lambda b: _release_storage(store, tenant_slug, b))
-    store.delete_site_cascade(tenant_slug, site_id)
-    slug = site.get("slug", "")
-    if slug:
-        site_storage.delete_host_mapping(f"{slug}.{_base_domain()}")
-        delete_site_cname(slug)
-    return respond(204)
+            store.release_site_delete_lease(tenant_slug, site_id, token)
+        except Exception:  # never mask the outcome; the lease expires on its own after 45 s
+            logger.warning("site delete lease release failed tenant=%s site=%s", tenant_slug, site_id)
 
 
 def _preview_site(store, tenant_slug: str, site_id: str, template_override: str) -> dict:

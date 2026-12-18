@@ -22,7 +22,7 @@ import json
 import logging
 import os
 from datetime import datetime, timezone
-from typing import Callable, Protocol
+from typing import AbstractSet, Callable, Protocol
 
 import boto3
 from botocore.exceptions import ClientError
@@ -170,7 +170,8 @@ class SiteStoragePort(Protocol):
     def sync_host_mapping(self, tenant_slug: str, site_id: str, hostnames: list[str]) -> None: ...
     def remove_host_mapping(self, hostnames: list[str]) -> None: ...
     def delete_files(self, tenant_slug: str, site_id: str | None = None,
-                     release: Callable[[int], None] | None = None) -> int: ...
+                     release: Callable[[int], None] | None = None,
+                     skip_release_keys: AbstractSet[str] = frozenset()) -> int: ...
 
 
 class FontStoragePort(Protocol):
@@ -207,9 +208,11 @@ class _SiteStorageBase:
     def _list_versions(self, published_prefix: str) -> list[int]:
         raise NotImplementedError
 
-    def _delete_prefix(self, prefix: str, release: Callable[[int], None] | None = None) -> int:
+    def _delete_prefix(self, prefix: str, release: Callable[[int], None] | None = None,
+                       skip_release_keys: AbstractSet[str] = frozenset()) -> int:
         """Delete every object under ``prefix``; return the count. ``release(bytes)`` is called after
-        each delete batch with the size of the objects that batch actually removed."""
+        each delete batch with the size of the objects that batch actually removed, leaving out keys
+        in ``skip_release_keys``."""
         raise NotImplementedError
 
     # --- shared flow ---
@@ -297,7 +300,8 @@ class _SiteStorageBase:
             delete_host_mapping(hostname)
 
     def delete_files(self, tenant_slug: str, site_id: str | None = None,
-                     release: Callable[[int], None] | None = None) -> int:
+                     release: Callable[[int], None] | None = None,
+                     skip_release_keys: AbstractSet[str] = frozenset()) -> int:
         """Delete every object under {tenant}/{site_id}/ (site delete) or {tenant}/ (tenant
         delete, incl. the legacy default/ copy). Returns the number of objects removed.
 
@@ -308,10 +312,15 @@ class _SiteStorageBase:
         releases only what remains. Residual: two overlapping deletes of the same prefix can both
         list a key before either deletes it (a versioned bucket's delete_objects succeeds on a key
         that is already gone), so up to one batch can be released twice; the counter's clamp at 0
-        stops it going negative and scripts/reconcile_storage_bytes.py corrects it."""
+        stops it going negative and scripts/reconcile_storage_bytes.py corrects it.
+
+        JIN-297: keys in ``skip_release_keys`` (keys with an upload reservation row, whose share of the
+        counter is the row's ``charged_bytes`` and is settled through the row) are deleted but never
+        released by size; every other key keeps the per-batch semantics above."""
         if not tenant_slug or "/" in tenant_slug or (site_id is not None and (not site_id or "/" in site_id)):
             raise ValueError("tenant_slug and site_id must be non-empty path segments")
-        return self._delete_prefix(f"{tenant_slug}/{site_id}/" if site_id else f"{tenant_slug}/", release)
+        return self._delete_prefix(f"{tenant_slug}/{site_id}/" if site_id else f"{tenant_slug}/", release,
+                                   skip_release_keys)
 
     def ensure_fonts(self, tenant_slug: str, files) -> int:
         """Copy catalogue woff2 files from the Lambda package to {tenant}/_fonts/{version}/{file}
@@ -380,7 +389,7 @@ class S3SiteStorageAdapter(_SiteStorageBase):
                     versions.append(int(name[1:]))
         return versions
 
-    def _delete_prefix(self, prefix, release=None):
+    def _delete_prefix(self, prefix, release=None, skip_release_keys=frozenset()):
         deleted = 0
         paginator = self.s3.get_paginator("list_objects_v2")
         pages = paginator.paginate(Bucket=self.bucket, Prefix=prefix, PaginationConfig={"PageSize": self.LIST_PAGE_SIZE})
@@ -395,7 +404,7 @@ class S3SiteStorageAdapter(_SiteStorageBase):
             failed = {e.get("Key") for e in errors}
             done = [k for k in sizes if k not in failed]
             deleted += len(done)
-            freed = sum(sizes[k] for k in done)
+            freed = sum(sizes[k] for k in done if k not in skip_release_keys)
             if release is not None and freed > 0:
                 release(freed)  # per batch, before raising: these bytes are gone either way
             if errors:
@@ -434,9 +443,9 @@ class InMemorySiteStorage(_SiteStorageBase):
                     versions.add(int(name[1:]))
         return sorted(versions)
 
-    def _delete_prefix(self, prefix, release=None):
+    def _delete_prefix(self, prefix, release=None, skip_release_keys=frozenset()):
         keys = [k for k in self.objects if k.startswith(prefix)]
-        freed = sum(len(self.objects[k][0]) for k in keys)
+        freed = sum(len(self.objects[k][0]) for k in keys if k not in skip_release_keys)
         for key in keys:
             del self.objects[key]
         if release is not None and freed > 0:

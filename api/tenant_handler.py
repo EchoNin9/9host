@@ -15,6 +15,10 @@ client tier table:
   exactly as the create handlers count them for the cap (``len(store.list_sites(...))``,
   ``len(store.list_domains(...))``: pending + active domain rows). ``storage_bytes`` is the same
   value as ``storage_used_bytes``, which is kept.
+
+JIN-297: GET first runs the upload-reservation sweep for the tenant (``upload_reservations.
+sweep_best_effort``: at most 10 due rows, about 1 s, short boto timeouts). It is best effort: a failure
+or timeout is logged and never changes the response.
 """
 
 from tier_config import (
@@ -36,6 +40,7 @@ import time
 
 import boto3
 
+import upload_reservations
 from dynamodb_helpers import get_tenant_item
 from request_context import RequestContext
 from tenant_store import DynamoDBTenantStore
@@ -103,6 +108,9 @@ def get_tenant_handler(ctx: RequestContext) -> dict:
     store = DynamoDBTenantStore()
     table = store.table
     region = os.environ.get("AWS_REGION", "us-east-1")
+    # JIN-297: settle a few due upload reservations first (best effort, ~1 s budget, never fails the
+    # request), so the usage below reflects what actually landed.
+    upload_reservations.sweep_best_effort(store, tenant_slug)
 
     resp = table.get_item(Key=get_tenant_item(tenant_slug))
     item = resp.get("Item")

@@ -4,9 +4,18 @@ Content CRUD API (Task 1.95) — GET/POST/PUT/DELETE
 
 Reads require tenant membership; writes require admin/manager or a custom role with
 the 'sites' permission (T-15; an impersonating
-superadmin is "admin", Bug #5). All rows go through TenantStore. MEDIA create/delete adjusts
-tenant storage via TenantStore.adjust_storage_bytes (floor at 0, Bug #4); bytes are added when
-the upload URL is issued (SEC-09, upload_handler), not when the media row is created.
+superadmin is "admin", Bug #5). All rows go through TenantStore. Bytes are reserved when the upload
+URL is issued (SEC-09, upload_handler), not when the media row is created.
+
+JIN-297 media storage accounting (upload_reservations.py has the invariant):
+- POST media HEADs the object (404: "not found"; any other S3 error is a 500, never "absent"), refuses
+  a second MEDIA row for an ``s3_key`` (409), and, if the key has a reservation row, settles its charge
+  to the object's actual size (claim-then-adjust). With no row (legacy uploads) the counter is unchanged.
+- DELETE media first claims the MEDIA row (conditional delete: a caller that loses releases nothing),
+  then deletes the object. With a reservation row (expired or not) it releases exactly ``charged_bytes``,
+  never the HEAD size; with no row it releases the HEAD size (taken before the delete) only on a 200.
+  A failed S3 delete is still swallowed: the object stays counted (residual, docs/BATCH_JOBS.md).
+- Media POST/DELETE return 409 while the site's delete lease is held (advisory).
 
 Page PUT takes an optional ``if_updated_at`` (T-55b): when set, the write is a conditional put on
 the stored ``updated_at`` and a mismatch returns 409 ``code: "conflict"`` with the current page.
@@ -36,7 +45,9 @@ from page_manager import public_page_paths, public_slug, validate_seo
 from publish_handler import _collect_content
 from request_context import RequestContext, respond
 from reserved_slugs import HOME_PAGE_PATH, RESERVED_PAGE_PATHS
-from tenant_store import DynamoDBTenantStore, StaleWriteError
+import upload_reservations
+from tenant_store import DynamoDBTenantStore, StaleWriteError, site_delete_leased
+from upload_reservations import GAVE_UP, NO_ROW, head_size, settle_charge
 
 S3_MEDIA_BUCKET = "9host-media"
 CONTENT_ROLES = ("admin", "manager")
@@ -288,30 +299,55 @@ def _new_item(store, tenant_slug: str, site_id: str, entity: str, body: dict, s3
             return None, respond(400, {"error": "s3_key is required. Upload via POST /upload-url first."})
         if not s3_key.startswith(f"{tenant_slug}/{site_id}/"):
             return None, respond(400, {"error": "s3_key must start with {tenant}/{site_id}/."})
-        try:
-            size = s3.head_object(Bucket=S3_MEDIA_BUCKET, Key=s3_key).get("ContentLength", 0) or 0
-        except ClientError:
+        size = head_size(s3, s3_key)  # a non-404 error raises (500), never "not found"
+        if size is None:
             return None, respond(404, {"error": "S3 object not found. Upload via POST /upload-url first."})
+        if any(m.get("s3_key") == s3_key for m in store.list_content(tenant_slug, site_id, "MEDIA")):
+            return None, respond(409, {"error": "Media for this s3_key already exists."})
         item.update(id=str(uuid.uuid4()), s3_key=s3_key, caption=texts["caption"], size_bytes=int(size))
         _apply_fields(item, body, ("sort_order",))
     return item, None
 
 
-def _delete_media(store, s3, tenant_slug: str, site_id: str, item: dict) -> None:
-    s3_key = item.get("s3_key", "")
-    size = 0
+def _settle_created_media(store, tenant_slug: str, item: dict) -> None:
+    """JIN-297: a new MEDIA row's key with a reservation row is charged its actual size (claim-then-
+    adjust); no row: no counter change. A crash here leaves the reservation charged; the sweep settles it."""
+    s3_key, size = item.get("s3_key") or "", int(item.get("size_bytes") or 0)
     if s3_key:
+        settle_charge(store, tenant_slug, s3_key, size)  # NO_ROW (legacy) / GAVE_UP: nothing to do
+
+
+def _delete_media(store, s3, tenant_slug: str, site_id: str, item_id: str) -> None:
+    """JIN-297: claim the row, delete the object, release (see the module docstring)."""
+    item = store.claim_content_delete(tenant_slug, site_id, "MEDIA", item_id)
+    if item is None:
+        return  # another delete won the claim: it releases, we release nothing
+    s3_key = item.get("s3_key") or ""
+    if not s3_key:
+        return
+    row = store.get_upload_reservation(tenant_slug, s3_key)
+    size = 0
+    if row is None:
         try:
-            size = s3.head_object(Bucket=S3_MEDIA_BUCKET, Key=s3_key).get("ContentLength", 0) or 0
-        except ClientError:
-            size = int(item.get("size_bytes") or 0)
-        try:
-            s3.delete_object(Bucket=S3_MEDIA_BUCKET, Key=s3_key)
-        except ClientError:
-            pass  # still delete the row
-    store.delete_content(tenant_slug, site_id, "MEDIA", item["id"])
-    if size > 0:
-        store.adjust_storage_bytes(tenant_slug, -int(size))
+            size = head_size(s3, s3_key) or 0  # 404: nothing to release
+        except Exception:
+            logger.warning("media delete HEAD failed tenant=%s key=%s; releasing nothing", tenant_slug, s3_key)
+    try:
+        s3.delete_object(Bucket=S3_MEDIA_BUCKET, Key=s3_key)
+    except ClientError:
+        pass  # still release: residual, the object stays and is counted again by the next settle/reconcile
+    if row is not None:
+        status, _ = settle_charge(store, tenant_slug, s3_key, 0, row=row)
+        if status in (NO_ROW, GAVE_UP):  # the sweep settled and removed the row meanwhile: over-count, safe
+            logger.info("media delete lost the reservation claim tenant=%s key=%s", tenant_slug, s3_key)
+    elif size > 0:
+        store.adjust_storage_bytes(tenant_slug, -size)
+
+
+def _site_deleting(site: dict) -> dict | None:
+    if site_delete_leased(site, upload_reservations.now_epoch()):
+        return respond(409, {"error": "Site delete in progress."})
+    return None
 
 
 def content_handler(ctx: RequestContext) -> dict:
@@ -343,11 +379,17 @@ def content_handler(ctx: RequestContext) -> dict:
     summary = _page_summary if entity == "pages" else (lambda i: _out(i, fields))
     if method == "GET" and not item_id:
         return respond(200, {entity: [summary(i) for i in store.list_content(tenant_slug, site_id, ctype)]})
+    if entity == "media" and method in ("POST", "DELETE") and not is_url:
+        err = _site_deleting(site)
+        if err:
+            return err
     if method == "POST" and not item_id:
         item, err = _new_item(store, tenant_slug, site_id, entity, ctx.json_body(), s3, site)
         if err:
             return err
         item = store.put_content(tenant_slug, site_id, ctype, item)  # media bytes were reserved at upload-url (SEC-09)
+        if entity == "media":
+            _settle_created_media(store, tenant_slug, item)
         _touch_site(store, tenant_slug, site, item.get("updated_at") or _now())
         return respond(201, {key: out(item)})
     if not item_id or method not in ("GET", "PUT", "DELETE"):
@@ -370,7 +412,7 @@ def content_handler(ctx: RequestContext) -> dict:
     if method == "DELETE":
         site_written = False
         if entity == "media":
-            _delete_media(store, s3, tenant_slug, site_id, item)
+            _delete_media(store, s3, tenant_slug, site_id, item_id)
         else:
             store.delete_content(tenant_slug, site_id, ctype, item_id)
             if entity == "pages":
