@@ -22,7 +22,7 @@ import json
 import logging
 import os
 from datetime import datetime, timezone
-from typing import Protocol
+from typing import Callable, Protocol
 
 import boto3
 from botocore.exceptions import ClientError
@@ -169,7 +169,8 @@ class SiteStoragePort(Protocol):
     def rollback(self, tenant_slug: str, site_id: str, version: int, now: str | None = None) -> dict | None: ...
     def sync_host_mapping(self, tenant_slug: str, site_id: str, hostnames: list[str]) -> None: ...
     def remove_host_mapping(self, hostnames: list[str]) -> None: ...
-    def delete_files(self, tenant_slug: str, site_id: str | None = None) -> int: ...
+    def delete_files(self, tenant_slug: str, site_id: str | None = None,
+                     release: Callable[[int], None] | None = None) -> int: ...
 
 
 class FontStoragePort(Protocol):
@@ -206,7 +207,9 @@ class _SiteStorageBase:
     def _list_versions(self, published_prefix: str) -> list[int]:
         raise NotImplementedError
 
-    def _delete_prefix(self, prefix: str) -> int:
+    def _delete_prefix(self, prefix: str, release: Callable[[int], None] | None = None) -> int:
+        """Delete every object under ``prefix``; return the count. ``release(bytes)`` is called after
+        each delete batch with the size of the objects that batch actually removed."""
         raise NotImplementedError
 
     # --- shared flow ---
@@ -293,12 +296,22 @@ class _SiteStorageBase:
         for hostname in hostnames:
             delete_host_mapping(hostname)
 
-    def delete_files(self, tenant_slug: str, site_id: str | None = None) -> int:
+    def delete_files(self, tenant_slug: str, site_id: str | None = None,
+                     release: Callable[[int], None] | None = None) -> int:
         """Delete every object under {tenant}/{site_id}/ (site delete) or {tenant}/ (tenant
-        delete, incl. the legacy default/ copy). Returns the number of objects removed."""
+        delete, incl. the legacy default/ copy). Returns the number of objects removed.
+
+        JIN-288: ``release(bytes)`` is called once per delete batch (<= 1000 keys), right after that
+        batch, with the total size of the keys it actually deleted (keys S3 reported in ``Errors``
+        are excluded). Site delete passes a callback that lowers the tenant's storage counter, so a
+        Lambda timeout or a partial failure leaves the counter matching what is gone, and a retry
+        releases only what remains. Residual: two overlapping deletes of the same prefix can both
+        list a key before either deletes it (a versioned bucket's delete_objects succeeds on a key
+        that is already gone), so up to one batch can be released twice; the counter's clamp at 0
+        stops it going negative and scripts/reconcile_storage_bytes.py corrects it."""
         if not tenant_slug or "/" in tenant_slug or (site_id is not None and (not site_id or "/" in site_id)):
             raise ValueError("tenant_slug and site_id must be non-empty path segments")
-        return self._delete_prefix(f"{tenant_slug}/{site_id}/" if site_id else f"{tenant_slug}/")
+        return self._delete_prefix(f"{tenant_slug}/{site_id}/" if site_id else f"{tenant_slug}/", release)
 
     def ensure_fonts(self, tenant_slug: str, files) -> int:
         """Copy catalogue woff2 files from the Lambda package to {tenant}/_fonts/{version}/{file}
@@ -321,6 +334,8 @@ class _SiteStorageBase:
 
 
 class S3SiteStorageAdapter(_SiteStorageBase):
+    LIST_PAGE_SIZE = 1000  # list_objects_v2 page = one delete_objects batch (S3 max 1000 keys)
+
     def __init__(self, s3_client, bucket: str = S3_SITES_BUCKET):
         self.s3 = s3_client
         self.bucket = bucket
@@ -365,16 +380,26 @@ class S3SiteStorageAdapter(_SiteStorageBase):
                     versions.append(int(name[1:]))
         return versions
 
-    def _delete_prefix(self, prefix):
+    def _delete_prefix(self, prefix, release=None):
         deleted = 0
         paginator = self.s3.get_paginator("list_objects_v2")
-        for page in paginator.paginate(Bucket=self.bucket, Prefix=prefix):  # <= 1000 keys per page
-            keys = [{"Key": obj["Key"]} for obj in page.get("Contents", [])]
-            if keys:
-                resp = self.s3.delete_objects(Bucket=self.bucket, Delete={"Objects": keys, "Quiet": True})
-                if resp.get("Errors"):
-                    raise RuntimeError(f"S3 delete_objects failed under {prefix}: {resp['Errors'][:3]}")
-                deleted += len(keys)
+        pages = paginator.paginate(Bucket=self.bucket, Prefix=prefix, PaginationConfig={"PageSize": self.LIST_PAGE_SIZE})
+        for page in pages:  # <= 1000 keys per page
+            sizes = {obj["Key"]: int(obj.get("Size") or 0) for obj in page.get("Contents", [])}
+            if not sizes:
+                continue
+            resp = self.s3.delete_objects(
+                Bucket=self.bucket, Delete={"Objects": [{"Key": k} for k in sizes], "Quiet": True},
+            )
+            errors = resp.get("Errors") or []
+            failed = {e.get("Key") for e in errors}
+            done = [k for k in sizes if k not in failed]
+            deleted += len(done)
+            freed = sum(sizes[k] for k in done)
+            if release is not None and freed > 0:
+                release(freed)  # per batch, before raising: these bytes are gone either way
+            if errors:
+                raise RuntimeError(f"S3 delete_objects failed under {prefix}: {errors[:3]}")
         return deleted
 
 
@@ -409,10 +434,13 @@ class InMemorySiteStorage(_SiteStorageBase):
                     versions.add(int(name[1:]))
         return sorted(versions)
 
-    def _delete_prefix(self, prefix):
+    def _delete_prefix(self, prefix, release=None):
         keys = [k for k in self.objects if k.startswith(prefix)]
+        freed = sum(len(self.objects[k][0]) for k in keys)
         for key in keys:
             del self.objects[key]
+        if release is not None and freed > 0:
+            release(freed)  # one batch: every key is deleted at once
         return len(keys)
 
     def sync_host_mapping(self, tenant_slug, site_id, hostnames):

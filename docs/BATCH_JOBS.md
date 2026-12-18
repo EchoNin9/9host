@@ -26,6 +26,7 @@ This file has two parts:
 | `scripts/golden_sites.py` | check, no AWS | `--write` (repo file only) | default; `--from-table` | indirectly (pytest) |
 | `scripts/csp_scan_sites.py` | read-only | none | always | no (pytest only) |
 | `scripts/check_csp_headers.sh <phase>` | read-only (public curl) | none | always | no (pytest only) |
+| `scripts/reconcile_storage_bytes.py` | dry run (read-only) | `--apply --from-report <json>` (`storage_used_bytes`) | default | no |
 
 ### `scripts/seed_templates.py`
 
@@ -133,6 +134,29 @@ Post-deploy check of the CSP response headers on every surface, with public `cur
 - **Environment:** `SITE_HOST` (default `jinks4.echo9.net`), `CUSTOM_HOST` (default `jinks.ca`), `STAGE_RSMS` (0), `MAX_WAIT` (600 s), `RETRY_EVERY` (30 s).
 - **Asserts:** only the expected header is present (`Content-Security-Policy` or `-Report-Only`); no `report-uri`/`report-to`; `object-src 'none'`; per surface `script-src` (`'self'` on the apps, `'none'` on sites and landing, one `sha256` hash on `/preview`) and `frame-ancestors`; the Google Fonts and `rsms.me` hosts only on the prod app while it is Report-Only.
 - **Output:** retries until `MAX_WAIT` for CloudFront propagation, then `PASS (phase)` (exit 0) or `FAIL (phase) after Ns` (exit 1) with the headers received.
+
+### `scripts/reconcile_storage_bytes.py`
+
+Compares each tenant's `storage_used_bytes` with the bytes of the current objects under `{tenant}/{site_id}/` of its current sites in `9host-media`, and on `--apply` sets the counter to that value (JIN-288). Core: `api/storage_reconcile.py`.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--profile` | default boto3 chain | e.g. `echo9`. |
+| `--region` | `us-east-1` | |
+| `--table` | `$DYNAMODB_TABLE` or `9host-main` | |
+| `--bucket` | `9host-media` | |
+| `--tenant` | all | Repeatable. Also limits `--apply`. |
+| `--json-out <path>` | off | Dry run: save the report (needed by `--apply`). |
+| `--apply --from-report <path>` | off | Write the report's `actual` per tenant (see below). |
+| `--allow-increase` | off | `--apply` may also raise a counter. |
+| `--out-dir` | `.` | Where `--apply` writes `reconcile-apply-<ts>.json`. |
+
+- **Dry run writes nothing:** DynamoDB `Query` (byEntity tenants, `SITE_META#` / `SITE#` rows) and consistent `GetItem`, S3 `ListObjectsV2`, STS `GetCallerIdentity`. It never calls the store's lazy backfills (`list_all_tenants`, `list_sites`). Pinned by `api/tests/test_storage_reconcile.py`.
+- **Columns:** `counter`, `actual`, `drift = counter - actual`, `direction` (`lower` / `raise` / `none`), `object_count`, `pct_after` / `over_quota_after` (if set to `actual`), `newest_object_at`. Not counted but reported: `fonts_bytes` (`_fonts/`), `orphan_bytes` (prefixes of deleted sites), `other_bytes` (loose keys, other `_` folders), `unreferenced_bytes` (part of `actual`: live-site objects with no MEDIA row and no `logo_s3_key`). Bucket prefixes with no tenant row are listed.
+- **`--apply` is bound to the report:** same account, table and bucket; the report must be **65 min to 24 h old** (upload URLs live 1 h). Per tenant it re-reads the counter and re-lists, and writes only if counter, actual and object count all still equal the report (conditional on the counter); otherwise it skips with `counter_changed`, `objects_changed` or `tenant_gone`. **Lower-only** unless `--allow-increase` (`increase_not_allowed`). A second apply of the same report is a no-op.
+- **Rollback:** `reconcile-apply-<ts>.json` (account, table, bucket, ts, report SHA-256, per tenant `old` / `new` / `status`). The restore one-liner is in the script's docstring.
+- **IAM:** dry run `dynamodb:Query` (table and `index/byEntity`), `dynamodb:GetItem`, `s3:ListBucket`; apply adds `dynamodb:UpdateItem`.
+- **Residual drift it fixes:** uploads that reserve more than they store or never complete, uploads that land after their site was deleted, and the double release of up to one delete batch when two deletes of the same site overlap.
 
 ### Other scripts that write
 

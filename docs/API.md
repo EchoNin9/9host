@@ -277,7 +277,7 @@ These are already live on the shared API and edge (they merged to `develop` befo
 
 **Deletes**
 - **Stop on routing failure (SEC-21):** domain, site and tenant deletes stop at the first Cloudflare or KVS error (`502`, see Domains) instead of leaving a live mapping behind.
-- **Media with its owner (SEC-28):** deleting a site or tenant also deletes its `9host-media` objects.
+- **Media with its owner (SEC-28):** deleting a site or tenant also deletes its `9host-media` objects. A site delete also lowers the tenant's `storage_used_bytes` by the size of the objects it removed (JIN-288), so `usage.storage_bytes` drops with it.
 
 **Content**
 - **Legacy RichText (SEC-19):** RichText HTML is sanitized on save, legacy-wrapped bodies included; a page `body` `PUT` re-wraps the sanitized body into `doc`. No response shape change.

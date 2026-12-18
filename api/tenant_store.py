@@ -26,6 +26,10 @@ That one-off backfill is the only Scan left in this module.
 T-55b: put_content(..., expected_updated_at=...) is a conditional write (DynamoDB
 ConditionExpression "updated_at = :expected"); a lost race raises StaleWriteError and writes nothing.
 
+JIN-288: adjust_storage_bytes' clamp-to-0 fallback is conditional on the tenant row existing, so a
+release for a deleted tenant never creates a phantom row; set_storage_bytes_if is the compare-and-set
+used by scripts/reconcile_storage_bytes.py --apply.
+
 JIN-264: touch_site bumps a site's updated_at after a content write, at most once per 60s per site
 (conditional on the stored stamp), so the Overview's updated_at order can lag the last edit by up to 60s.
 """
@@ -85,6 +89,7 @@ class TenantStore(Protocol):
     def get_tenant(self, tenant_slug: str) -> dict | None: ...
     def update_tenant(self, tenant_slug: str, updates: dict) -> dict: ...
     def adjust_storage_bytes(self, tenant_slug: str, delta_bytes: int) -> int: ...
+    def set_storage_bytes_if(self, tenant_slug: str, expected: int | None, new: int) -> bool: ...
     def reserve_storage_bytes(self, tenant_slug: str, n: int, quota: int) -> bool: ...
 
     # Sites (fixes Bug #3: never scans PAGE/POST/EVENT/MEDIA items)
@@ -216,7 +221,7 @@ def _site_out(item: dict) -> dict:
 class _StoreBase:
     """Shared logic over four storage primitives implemented per backend."""
 
-    def _get(self, pk: str, sk: str) -> dict | None:
+    def _get(self, pk: str, sk: str, consistent: bool = False) -> dict | None:
         raise NotImplementedError
 
     def _put(self, item: dict) -> None:
@@ -259,8 +264,9 @@ class _StoreBase:
         raise NotImplementedError
 
     # Tenant
-    def get_tenant(self, tenant_slug: str) -> dict | None:
-        item = self._get(pk_tenant(tenant_slug), sk_tenant())
+    def get_tenant(self, tenant_slug: str, consistent: bool = False) -> dict | None:
+        """Tenant metadata row. ``consistent``: strongly consistent read (JIN-288 reconcile)."""
+        item = self._get(pk_tenant(tenant_slug), sk_tenant(), consistent)
         return {**_strip(item), "slug": tenant_slug} if item else None
 
     def put_tenant(self, tenant_slug: str, tenant: dict) -> dict:
@@ -645,8 +651,9 @@ class DynamoDBTenantStore(_StoreBase):
             table = boto3.resource("dynamodb").Table(os.environ.get("DYNAMODB_TABLE", "9host-main"))
         self.table = table
 
-    def _get(self, pk: str, sk: str) -> dict | None:
-        return self.table.get_item(Key={"pk": pk, "sk": sk}).get("Item")
+    def _get(self, pk: str, sk: str, consistent: bool = False) -> dict | None:
+        kwargs = {"ConsistentRead": True} if consistent else {}
+        return self.table.get_item(Key={"pk": pk, "sk": sk}, **kwargs).get("Item")
 
     def _put(self, item: dict) -> None:
         self.table.put_item(Item=item)
@@ -846,12 +853,40 @@ class DynamoDBTenantStore(_StoreBase):
         except ClientError as e:
             if e.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
                 raise
-        self.table.update_item(
-            Key=key,
-            UpdateExpression="SET storage_used_bytes = :zero",
-            ExpressionAttributeValues={":zero": 0},
-        )
-        return 0
+        try:
+            # Clamp at 0. Conditional on the row so a release for a deleted tenant (e.g. a site
+            # delete racing a tenant delete) never upserts a phantom tenant row (JIN-288).
+            self.table.update_item(
+                Key=key,
+                UpdateExpression="SET storage_used_bytes = :zero",
+                ConditionExpression="attribute_exists(pk)",
+                ExpressionAttributeValues={":zero": 0},
+            )
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
+                raise
+        return 0  # clamped, or the tenant is gone
+
+    def set_storage_bytes_if(self, tenant_slug: str, expected: int | None, new: int) -> bool:
+        """JIN-288: SET storage_used_bytes = ``new`` only if the tenant row exists and its counter
+        still equals ``expected`` (``None``: the attribute is absent). False (nothing written) if
+        the counter moved or the tenant is gone."""
+        if expected is None:
+            cond, values = "attribute_exists(pk) AND attribute_not_exists(storage_used_bytes)", {":new": int(new)}
+        else:
+            cond, values = "attribute_exists(pk) AND storage_used_bytes = :expected", {":new": int(new), ":expected": int(expected)}
+        try:
+            self.table.update_item(
+                Key={"pk": pk_tenant(tenant_slug), "sk": sk_tenant()},
+                UpdateExpression="SET storage_used_bytes = :new",
+                ConditionExpression=cond,
+                ExpressionAttributeValues=values,
+            )
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+                return False
+            raise
+        return True
 
     def resolve_site_slug(self, site_slug: str) -> dict | None:
         slug = (site_slug or "").strip().lower()
@@ -889,7 +924,7 @@ class InMemoryTenantStore(_StoreBase):
     def __init__(self):
         self.items: dict[tuple[str, str], dict] = {}
 
-    def _get(self, pk: str, sk: str) -> dict | None:
+    def _get(self, pk: str, sk: str, consistent: bool = False) -> dict | None:
         item = self.items.get((pk, sk))
         return dict(item) if item else None
 
@@ -988,9 +1023,25 @@ class InMemoryTenantStore(_StoreBase):
 
     def adjust_storage_bytes(self, tenant_slug: str, delta_bytes: int) -> int:
         pk, sk = pk_tenant(tenant_slug), sk_tenant()
-        item = self.items.setdefault((pk, sk), {"pk": pk, "sk": sk})  # ADD upserts, like DynamoDB
-        item["storage_used_bytes"] = max(int(item.get("storage_used_bytes") or 0) + int(delta_bytes), 0)
+        delta = int(delta_bytes)
+        if delta >= 0:
+            item = self.items.setdefault((pk, sk), {"pk": pk, "sk": sk})  # ADD upserts, like DynamoDB
+        else:
+            item = self.items.get((pk, sk))
+            if item is None:
+                return 0  # the conditional decrement / clamp never creates a row (JIN-288)
+        item["storage_used_bytes"] = max(int(item.get("storage_used_bytes") or 0) + delta, 0)
         return item["storage_used_bytes"]
+
+    def set_storage_bytes_if(self, tenant_slug: str, expected: int | None, new: int) -> bool:
+        item = self.items.get((pk_tenant(tenant_slug), sk_tenant()))
+        if item is None:
+            return False
+        current = item.get("storage_used_bytes")
+        if (current is None) != (expected is None) or (expected is not None and int(current) != int(expected)):
+            return False
+        item["storage_used_bytes"] = int(new)
+        return True
 
     def resolve_site_slug(self, site_slug: str) -> dict | None:
         slug = (site_slug or "").strip().lower()

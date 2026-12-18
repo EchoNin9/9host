@@ -62,6 +62,8 @@ owner_sub: string      # Cognito sub of primary tenantadmin (Task 1.26)
 module_overrides: map  # (optional) Task 1.28. Override tier features: { custom_domains: true, advanced_analytics: true }
 storage_used_bytes: N  # (optional) Task 1.88. Bytes in 9host-media. SEC-09: reserved atomically when an
                        #   upload URL is issued (conditional ADD, capped at the tier quota); subtracted on media delete
+                       #   and, per delete batch, on site delete (JIN-288; never below 0). Drift from abandoned or
+                       #   short uploads is corrected by scripts/reconcile_storage_bytes.py
 stripe_customer_id: S      # (optional) Stripe customer ID (Task 3.1)
 stripe_subscription_id: S # (optional) Active subscription ID
 stripe_event_created: N   # (optional) SEC-22. Stripe `event.created` of the last applied subscription event;
