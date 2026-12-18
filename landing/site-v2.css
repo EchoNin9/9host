@@ -621,6 +621,20 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
   .band-inner, .band-reverse .band-inner { grid-template-columns: 1fr; }
   .band-reverse .band-copy { order: 0; }
 }
+/* JIN-236: on phones each product band (editor, design, how) fills one screen. Tighter padding and gaps bring
+   the stacked copy and picture under a screen; min-height then centres them in exactly one (svh where supported).
+   Domains keeps its own spacing, and nothing changes above 640 px. */
+@media (max-width: 640px) {
+  .band:not(.band-domains) {
+    padding-block: 64px;
+    min-height: 100vh;
+    min-height: 100svh;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .band-inner { gap: 20px; }
+  .band-inner .band-copy .band-lede { margin-top: 12px; }
+  .band-inner .band-copy .band-link { margin-top: 12px; }
+}
 
 /* features page intro */
 .page-intro { padding-block: clamp(56px, 8vw, 104px) clamp(24px, 4vw, 40px); }

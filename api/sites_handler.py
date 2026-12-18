@@ -427,6 +427,11 @@ def _update_site(store, tenant_slug: str, site_id: str, body: dict) -> dict:
     return respond(200, out)
 
 
+def _release_storage(store, tenant_slug: str, freed: int) -> None:
+    if freed > 0:
+        store.adjust_storage_bytes(tenant_slug, -freed)
+
+
 def _delete_site(store, tenant_slug: str, site_id: str) -> dict:
     site = store.get_site(tenant_slug, site_id)
     if not site:
@@ -439,7 +444,11 @@ def _delete_site(store, tenant_slug: str, site_id: str) -> dict:
         except CloudflareAPIError as e:  # SEC-21: stop; nothing orphaned, the delete is retryable
             return respond(e.http_status, e.to_response_body())
     site_storage.default_storage().delete_files(tenant_slug, site_id)  # before rows: a failure stays retryable
-    site_storage.media_storage().delete_files(tenant_slug, site_id)  # SEC-28: uploads go with the site
+    # SEC-28: uploads go with the site. JIN-288: each delete batch releases the bytes it removed from
+    # the tenant's storage counter (reserved at upload-url time), so the counter stops drifting up.
+    # Residual: an upload whose presigned POST lands after this delete is an orphan whose reservation
+    # is never released; scripts/reconcile_storage_bytes.py reports and corrects it.
+    site_storage.media_storage().delete_files(tenant_slug, site_id, release=lambda b: _release_storage(store, tenant_slug, b))
     store.delete_site_cascade(tenant_slug, site_id)
     slug = site.get("slug", "")
     if slug:
