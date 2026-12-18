@@ -264,6 +264,21 @@ def test_slug_change_and_delete_remove_kvs_mappings(api):
     assert api.table.get_item(Key={"pk": "TENANT#acme", "sk": "DOMAIN#myband.com"}).get("Item") is None
 
 
+def test_site_delete_removes_apex_only_and_www_domains(api):
+    """JIN-272: an apex-only row frees one KVS key; a www row frees both."""
+    tok = owner(api)
+    site_id = create_site(api, slug="both-kinds")
+    for domain, www in (("apex.com", False), ("both.com", True)):
+        api.table.put_item(Item={
+            "pk": "TENANT#acme", "sk": f"DOMAIN#{domain}", "gsi2pk": f"DOMAIN#{domain}", "gsi2sk": "TENANT#acme",
+            "site_id": site_id, "status": "ACTIVE", "www": www,
+        })
+    assert call("DELETE", f"/api/tenant/sites/{site_id}", tok) == (204, None)
+    assert sorted(api.removed_mappings) == ["apex.com", "both-kinds.echo9.net", "both.com", "www.both.com"]
+    for domain in ("apex.com", "both.com"):
+        assert api.table.get_item(Key={"pk": "TENANT#acme", "sk": f"DOMAIN#{domain}"}).get("Item") is None
+
+
 # ---------------------------------------------------------------------------
 # T-14: S3 cleanup on site / tenant delete; migration marker on tenant create
 # ---------------------------------------------------------------------------

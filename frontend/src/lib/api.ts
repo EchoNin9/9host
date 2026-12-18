@@ -877,7 +877,8 @@ export interface Domain {
   ssl_status?: string
   validation_records?: DomainValidationRecord[]
   verification_errors?: string[]
-  /** www.<domain>, provisioned alongside the apex (absent on older single-host domains) */
+  /** www.<domain>, when the domain was added with www or had it added later (JIN-272); absent on
+   * apex-only domains, which use one Cloudflare hostname */
   www_domain?: string
   www_status?: DomainStatus
   /** Always "proxy.echonin9.com" (kept by the backend for compatibility) */
@@ -904,11 +905,19 @@ export async function fetchDomains(api: TenantApi, accessToken: string | null): 
   return (await call<DomainsResponse>(api, "/api/tenant/domains", accessToken))?.domains ?? []
 }
 
+export interface CreateDomainBody {
+  domain: string
+  site_id: string
+  /** Also serve www.<domain> (a second Cloudflare hostname). The API treats a missing field as true,
+   * so the SPA always sends it (JIN-272). A `www.` domain forces it on server-side. */
+  include_www: boolean
+}
+
 /** Add a custom domain (201 {domain, message}). Throws with the backend `error` on failure. */
 export async function createDomain(
   api: TenantApi,
   accessToken: string | null,
-  body: { domain: string; site_id: string }
+  body: CreateDomainBody
 ): Promise<Domain> {
   const data = await callOrThrow<{ domain: Domain; message?: string }>(api, "/api/tenant/domains", accessToken, {
     method: "POST",
@@ -923,6 +932,12 @@ export const deleteDomain = (api: TenantApi, accessToken: string | null, domain:
 /** Re-check Cloudflare hostname status. Throws with the backend `error` on failure. */
 export const activateDomain = (api: TenantApi, accessToken: string | null, domain: string) =>
   callOrThrow<ActivateDomainResponse>(api, `/api/tenant/domains/${enc(domain)}/activate`, accessToken, {
+    method: "POST",
+  })
+
+/** Add www.<domain> to a domain set up without it (JIN-272). Throws with the backend `error` on failure. */
+export const enableDomainWww = (api: TenantApi, accessToken: string | null, domain: string) =>
+  callOrThrow<{ domain: Domain; message: string }>(api, `/api/tenant/domains/${enc(domain)}/www`, accessToken, {
     method: "POST",
   })
 

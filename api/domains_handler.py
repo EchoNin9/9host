@@ -1,5 +1,5 @@
 """
-Domains API — GET/POST/DELETE /api/tenant/domains[/{domain}[/activate]]
+Domains API — GET/POST/DELETE /api/tenant/domains[/{domain}[/activate|/www]]
 (also serves /api/admin/tenants/{slug}/domains).
 
 Custom domains require the ``custom_domains`` feature: Pro+ tier with billing on, every tier while
@@ -8,17 +8,25 @@ impersonating superadmin bypasses the tier gate. A tenant may hold at most
 ``tier_config.max_domains(tier)`` domain rows, pending and active (JIN-168, billing on or off).
 A superadmin ``false`` override is not a durable kill switch (the tenant can switch the module back
 on while its tier grants it); for abuse, remove the tenant's domains. Domains are Cloudflare for SaaS custom
-hostnames (``CNAME -> proxy.echonin9.com``, apex + www, SEC-05 TXT proof first) managed through ``custom_domain_handler``, which keeps
+hostnames (``CNAME -> proxy.echonin9.com``, SEC-05 TXT proof first) managed through ``custom_domain_handler``, which keeps
 Cloudflare, HostMappingKVS and the DOMAIN# row in sync.
+
+www is optional (JIN-272): ``POST`` takes ``include_www`` (a JSON boolean; absent or null means
+true, for older clients). A domain typed as ``www.<apex>`` is stored as the apex with www forced on,
+even if ``include_www`` is false. Without www a row uses one Cloudflare custom hostname instead of
+two. ``POST /{domain}/www`` adds www to an existing row in place; removing it in place is not
+supported.
 """
 
 from datetime import datetime, timedelta, timezone
 from urllib.parse import unquote
 
+from botocore.exceptions import ClientError
+
 from cloudflare_saas import CloudflareAPIError, InvalidDomainError, validate_domain
 from custom_domain_handler import (
-    CNAME_TARGET, STATUS_ACTIVE, VERIFY_PREFIX, domain_to_response, needs_refresh, refresh_domain_status,
-    register_domain, remove_domain,
+    CNAME_TARGET, STATUS_ACTIVE, VERIFY_PREFIX, domain_to_response, enable_www, needs_refresh,
+    refresh_domain_status, register_domain, remove_domain,
 )
 from request_context import HttpError, RequestContext, respond
 from tenant_store import DynamoDBTenantStore
@@ -67,16 +75,29 @@ def _refresh_pending(table, items: list[dict]) -> list[dict]:
     return items
 
 
+def _point_message(domain: str, www: bool, target: str = CNAME_TARGET) -> str:
+    """The DNS step for a domain row: point the domain (and www.<domain> if it has www) at the proxy."""
+    if www:
+        return f"point {domain} and www.{domain} at {target} (ALIAS/ANAME for the apex, CNAME for www)"
+    return f"point {domain} at {target} (ALIAS/ANAME for an apex, CNAME for a subdomain)"
+
+
 def _create_domain(store, tenant_slug: str, body: dict) -> dict:
     site_id = (body.get("site_id") or "").strip()
     if not (body.get("domain") or "").strip():
         return respond(400, {"error": "domain is required."})
     if not site_id:
         return respond(400, {"error": "site_id is required."})
+    include_www = body.get("include_www")
+    if include_www is None:
+        include_www = True  # JIN-272: older clients don't send it; keep apex + www
+    elif not isinstance(include_www, bool):
+        return respond(400, {"error": "include_www must be true or false."})
     try:
         domain = validate_domain(body.get("domain"))
-        if domain.startswith("www."):  # the apex is what's entered; www.<apex> comes with it
+        if domain.startswith("www."):  # stored as the apex; typing www.<apex> means www is wanted
             domain = validate_domain(domain[len("www."):])
+            include_www = True
     except InvalidDomainError as e:
         return respond(400, {"error": str(e)})
     if store.get_site(tenant_slug, site_id) is None:
@@ -89,10 +110,10 @@ def _create_domain(store, tenant_slug: str, body: dict) -> dict:
         return respond(403, {"error": f"{tier.title()} tier allows {cap} custom domains.", "upgrade_required": True})
     if store.domain_owner(domain) or store.domain_owner(f"www.{domain}"):
         return respond(409, {"error": "Domain is already in use by another site."})
-    out = domain_to_response(register_domain(store.table, tenant_slug, domain, site_id))
+    out = domain_to_response(register_domain(store.table, tenant_slug, domain, site_id, www=include_www))
     return respond(201, {"domain": out, "message": (
-        f"Add TXT {VERIFY_PREFIX}.{domain} = {out['validation_records'][0]['value']}, then point {domain} "
-        f"and www.{domain} at {CNAME_TARGET} (ALIAS/ANAME for the apex, CNAME for www)."
+        f"Add TXT {VERIFY_PREFIX}.{domain} = {out['validation_records'][0]['value']}, then "
+        f"{_point_message(domain, include_www)}."
     )})
 
 
@@ -109,8 +130,8 @@ def _activate_domain(store, item: dict, domain: str) -> dict:
         message = "Domain is active."
     else:
         message = (
-            f"Add the {VERIFY_PREFIX} TXT record, then point {domain} and www.{domain} at {out['cname_target']} "
-            "(ALIAS/ANAME for the apex, CNAME for www). SSL is issued automatically once verified."
+            f"Add the {VERIFY_PREFIX} TXT record, then {_point_message(domain, bool(item.get('www')), out['cname_target'])}. "
+            "SSL is issued automatically once verified."
         )
     return respond(200, {
         "domain": out,
@@ -118,6 +139,31 @@ def _activate_domain(store, item: dict, domain: str) -> dict:
         "acm_validation_records": out["validation_records"],
         "message": message,
     })
+
+
+def _add_www(store, tenant_slug: str, item: dict, domain: str) -> dict:
+    """JIN-272: add www.<domain> to a row created without it, keeping the domain in place."""
+    if item.get("www"):
+        return respond(400, {"error": f"www.{domain} is already set up for this domain."})
+    try:
+        validate_domain(f"www.{domain}")
+    except InvalidDomainError as e:
+        return respond(400, {"error": str(e)})
+    owner = store.domain_owner(f"www.{domain}")
+    if owner and owner != tenant_slug:
+        return respond(409, {"error": "Domain is already in use by another site."})
+    try:
+        enable_www(store.table, item, raise_errors=True)
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return respond(400, {"error": f"www.{domain} is already set up for this domain."})
+        raise
+    except CloudflareAPIError as e:
+        return _cf_error(e)
+    out = domain_to_response(item)
+    return respond(200, {"domain": out, "message": (
+        f"Point www.{domain} at {CNAME_TARGET} (CNAME). SSL is issued automatically once verified."
+    )})
 
 
 def domains_handler(ctx: RequestContext) -> dict:
@@ -169,4 +215,8 @@ def domains_handler(ctx: RequestContext) -> dict:
         if not item:
             return respond(404, {"error": "Domain not found."})
         return _activate_domain(store, item, domain)
+    if method == "POST" and suffix == "www":
+        if not item:
+            return respond(404, {"error": "Domain not found."})
+        return _add_www(store, tenant_slug, item, domain)
     return respond(405, {"error": "Method not allowed."})

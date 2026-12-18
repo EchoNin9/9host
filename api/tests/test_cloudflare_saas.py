@@ -602,3 +602,196 @@ class TestDeletionFailures:
         monkeypatch.setattr(site_storage, "delete_host_mapping", lambda h: True, raising=False)
         assert _call("DELETE", "/api/tenant/domains/myband.com", "tenanta")[0] == 204  # CF delete idempotent
         assert _row(env.table, "tenanta", "myband.com") is None
+
+
+# ---------------------------------------------------------------------------
+# JIN-272: www is optional; add it in place
+# ---------------------------------------------------------------------------
+
+
+def _post_hostnames(env):
+    return [c["payload"]["hostname"] for c in env.cf.calls if c["method"] == "POST"]
+
+
+def _verify(env, domain="myband.com", tenant="tenanta"):
+    env.dns[f"_9host-verify.{domain}"] = {_row(env.table, tenant, domain)["verify_token"]}
+    return _call("POST", f"/api/tenant/domains/{domain}/activate", tenant)
+
+
+class TestOptionalWww:
+    def _create(self, env, domain="myband.com", tenant="tenanta", **extra):
+        return _call("POST", "/api/tenant/domains", tenant, body={"domain": domain, "site_id": "site1", **extra})
+
+    def test_no_flag_keeps_www(self, env):
+        code, body = self._create(env)
+        assert code == 201 and body["domain"]["www_domain"] == "www.myband.com"
+        assert _row(env.table, "tenanta", "myband.com")["www"] is True
+        assert "www.myband.com" in body["message"]
+
+    def test_null_flag_keeps_www(self, env):
+        code, body = self._create(env, include_www=None)
+        assert code == 201 and body["domain"]["www_domain"] == "www.myband.com"
+
+    def test_apex_only_one_hostname_one_kvs_key(self, env, monkeypatch):
+        code, body = self._create(env, include_www=False)
+        assert code == 201
+        d = body["domain"]
+        assert "www_domain" not in d and "www_status" not in d
+        assert "www." not in body["message"] and "point myband.com at proxy.echonin9.com" in body["message"]
+        assert _row(env.table, "tenanta", "myband.com")["www"] is False
+
+        code, body = _verify(env)
+        assert code == 200 and "www." not in body["message"]
+        assert _post_hostnames(env) == ["myband.com"]
+        row = _row(env.table, "tenanta", "myband.com")
+        assert "www_cf_hostname_id" not in row and "www_status" not in row
+
+        env.cf.activate("cfh-0001")
+        _advance_clock(monkeypatch, 31)
+        code, body = _call("GET", "/api/tenant/domains", "tenanta")
+        assert body["domains"][0]["status"] == "ACTIVE" and "www_domain" not in body["domains"][0]
+        assert env.kvs.store == {"myband.com": {"tenant": "tenanta", "site_id": "site1"}}
+        n = len(env.cf.calls)  # fully ACTIVE without www: no more polling
+        _advance_clock(monkeypatch, 62)
+        _call("GET", "/api/tenant/domains", "tenanta")
+        assert len(env.cf.calls) == n
+        assert _call("POST", "/api/tenant/domains/myband.com/activate", "tenanta")[0] == 400
+
+    def test_explicit_true_registers_two(self, env):
+        assert self._create(env, include_www=True)[0] == 201
+        _verify(env)
+        assert _post_hostnames(env) == ["myband.com", "www.myband.com"]
+
+    def test_www_input_forces_www_on(self, env):
+        code, body = self._create(env, domain="www.MyBand.com", include_www=False)
+        assert code == 201 and body["domain"]["domain"] == "myband.com"
+        assert body["domain"]["www_domain"] == "www.myband.com"
+        assert _row(env.table, "tenanta", "myband.com")["www"] is True
+
+    @pytest.mark.parametrize("bad", [1, 0, "true", "false", "", [], {}])
+    def test_non_bool_flag_rejected(self, env, bad):
+        code, body = self._create(env, include_www=bad)
+        assert code == 400 and body["error"] == "include_www must be true or false."
+        assert _row(env.table, "tenanta", "myband.com") is None
+
+    def test_other_tenant_cannot_take_www_of_apex_only_domain(self, env):
+        self._create(env, include_www=False)
+        _verify(env)
+        for d in ("myband.com", "www.myband.com"):
+            for flag in (True, False):
+                code, body = self._create(env, domain=d, tenant="tenantb", include_www=flag)
+                assert code == 409 and "tenanta" not in json.dumps(body)
+
+    def test_remove_apex_only(self, env, monkeypatch):
+        self._create(env, include_www=False)
+        _verify(env)
+        env.cf.activate("cfh-0001")
+        _call("POST", "/api/tenant/domains/myband.com/activate", "tenanta")
+        assert env.kvs.store.keys() == {"myband.com"}
+        assert _call("DELETE", "/api/tenant/domains/myband.com", "tenanta")[0] == 204
+        assert env.cf.hostnames == {} and env.kvs.store == {}
+        assert ("delete", "www.myband.com") not in env.kvs.calls
+        assert [c["url"].rsplit("/", 1)[-1] for c in env.cf.calls if c["method"] == "DELETE"] == ["cfh-0001"]
+        assert _row(env.table, "tenanta", "myband.com") is None
+
+
+class TestAddWww:
+    def _apex_only_active(self, env, monkeypatch, domain="myband.com"):
+        assert _call("POST", "/api/tenant/domains", "tenanta",
+                     body={"domain": domain, "site_id": "site1", "include_www": False})[0] == 201
+        _verify(env, domain)
+        env.cf.activate("cfh-0001")
+        assert _call("POST", f"/api/tenant/domains/{domain}/activate", "tenanta")[1]["domain"]["status"] == "ACTIVE"
+
+    def test_adds_www_registers_and_maps_it(self, env, monkeypatch):
+        self._apex_only_active(env, monkeypatch)
+        code, body = _call("POST", "/api/tenant/domains/myband.com/www", "tenanta")
+        assert code == 200, body
+        d = body["domain"]
+        assert d["status"] == "ACTIVE" and d["www_domain"] == "www.myband.com" and d["www_status"] == "PENDING_VALIDATION"
+        assert "www.myband.com" in body["message"]
+        assert _post_hostnames(env) == ["myband.com", "www.myband.com"]
+        row = _row(env.table, "tenanta", "myband.com")
+        assert row["www"] is True and row["www_cf_hostname_id"] == "cfh-0002" and row["cf_hostname_id"] == "cfh-0001"
+        assert env.kvs.store.keys() == {"myband.com"}
+
+        env.cf.activate("cfh-0002")
+        _advance_clock(monkeypatch, 31)
+        code, body = _call("GET", "/api/tenant/domains", "tenanta")
+        assert body["domains"][0]["www_status"] == "ACTIVE"
+        assert env.kvs.store["www.myband.com"] == {"tenant": "tenanta", "site_id": "site1"}
+
+        assert _call("DELETE", "/api/tenant/domains/myband.com", "tenanta")[0] == 204
+        assert env.cf.hostnames == {} and env.kvs.store == {}
+
+    def test_add_www_before_ownership_verified_waits_for_txt(self, env):
+        _call("POST", "/api/tenant/domains", "tenanta", body={"domain": "myband.com", "site_id": "site1", "include_www": False})
+        code, body = _call("POST", "/api/tenant/domains/myband.com/www", "tenanta")
+        assert code == 200 and body["domain"]["www_domain"] == "www.myband.com"
+        assert env.cf.calls == []
+        _verify(env)
+        assert _post_hostnames(env) == ["myband.com", "www.myband.com"]
+
+    def test_already_on_is_400(self, env):
+        _call("POST", "/api/tenant/domains", "tenanta", body={"domain": "myband.com", "site_id": "site1"})
+        code, body = _call("POST", "/api/tenant/domains/myband.com/www", "tenanta")
+        assert code == 400 and "already" in body["error"]
+        assert env.cf.calls == []
+
+    def test_unknown_domain_is_404(self, env):
+        assert _call("POST", "/api/tenant/domains/nope.com/www", "tenanta")[0] == 404
+
+    def test_cross_tenant_www_owner_is_409(self, env, monkeypatch):
+        self._apex_only_active(env, monkeypatch)
+        # A legacy row for www.myband.com held (and proven) by another tenant.
+        env.table.put_item(Item={
+            "pk": "TENANT#tenantb", "sk": "DOMAIN#www.myband.com", "gsi2pk": "DOMAIN#www.myband.com",
+            "gsi2sk": "TENANT#tenantb", "site_id": "site1", "status": "ACTIVE", "ownership_verified": True,
+        })
+        n = len(env.cf.calls)
+        code, body = _call("POST", "/api/tenant/domains/myband.com/www", "tenanta")
+        assert code == 409 and "tenantb" not in json.dumps(body)
+        assert len(env.cf.calls) == n
+        assert _row(env.table, "tenanta", "myband.com")["www"] is False
+
+    def test_clears_stale_www_fields(self, env, monkeypatch):
+        self._apex_only_active(env, monkeypatch)
+        env.table.update_item(Key={"pk": "TENANT#tenanta", "sk": "DOMAIN#myband.com"},
+                              UpdateExpression="SET www_status = :s, www_cf_hostname_id = :i",
+                              ExpressionAttributeValues={":s": "ACTIVE", ":i": "cfh-stale"})
+        code, body = _call("POST", "/api/tenant/domains/myband.com/www", "tenanta")
+        assert code == 200 and body["domain"]["www_status"] == "PENDING_VALIDATION"
+        assert _row(env.table, "tenanta", "myband.com")["www_cf_hostname_id"] == "cfh-0002"
+
+    def test_cloudflare_error_surfaces_and_keeps_www_for_retry(self, env, monkeypatch):
+        self._apex_only_active(env, monkeypatch)
+        env.cf.fail_next = (500, {"success": False, "errors": [{"code": 1000, "message": "internal"}]})
+        code, body = _call("POST", "/api/tenant/domains/myband.com/www", "tenanta")
+        assert code == 502 and body["code"] == "cloudflare_upstream_error"
+        assert _row(env.table, "tenanta", "myband.com")["www"] is True
+        _advance_clock(monkeypatch, 31)
+        _call("GET", "/api/tenant/domains", "tenanta")
+        assert _post_hostnames(env)[-1] == "www.myband.com"
+
+    def test_tenant_isolation_and_permissions(self, env, monkeypatch):
+        self._apex_only_active(env, monkeypatch)
+        assert _call("POST", "/api/tenant/domains/myband.com/www", "tenantb")[0] == 404
+        assert _call("POST", "/api/tenant/domains/myband.com/www", "tenanta", token="tok-tenantb")[0] == 403
+        assert _call("POST", "/api/tenant/domains/myband.com/www", "tenanta", token=False)[0] == 401
+        assert _row(env.table, "tenanta", "myband.com")["www"] is False
+
+    def test_feature_gate_applies(self, env, billing_on):
+        assert _call("POST", "/api/tenant/domains/x.com/www", "freebie")[0] == 403
+
+
+def test_publish_maps_one_key_for_apex_only_row(dynamodb_table):
+    import publish_handler
+    from tenant_store import DynamoDBTenantStore
+
+    dynamodb_table.put_item(Item={"pk": "TENANT#acme", "sk": "DOMAIN#apex.com", "site_id": "s1",
+                                  "status": "ACTIVE", "www": False})
+    dynamodb_table.put_item(Item={"pk": "TENANT#acme", "sk": "DOMAIN#both.com", "site_id": "s1",
+                                  "status": "ACTIVE", "www": True, "www_status": "ACTIVE"})
+    assert publish_handler._active_custom_domains(DynamoDBTenantStore(), "acme", "s1") == [
+        "apex.com", "both.com", "www.both.com",
+    ]

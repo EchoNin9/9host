@@ -301,7 +301,7 @@ updated_at: string
 
 ### Custom Domain (Pro+)
 
-Custom domains go through Cloudflare for SaaS (T-07); the ACM fields from Task 1.99 are legacy. SEC-05 stores one row per **apex** (a leading `www.` is stripped) and tracks `www.{apex}` on the same row.
+Custom domains go through Cloudflare for SaaS (T-07); the ACM fields from Task 1.99 are legacy. SEC-05 stores one row per **apex** (a leading `www.` is stripped) and, when the row has `www`, tracks `www.{apex}` on the same row. www is optional since JIN-272: each served host is one Cloudflare for SaaS custom hostname.
 
 ```
 PK: TENANT#acme
@@ -314,18 +314,20 @@ status: string              # PENDING_VALIDATION | ACTIVE (older rows may still 
 verify_token: string        # SEC-05: random hex; the tenant publishes TXT _9host-verify.{apex} = verify_token
 ownership_verified: bool    # SEC-05: true once the TXT matched (legacy ACTIVE rows were grandfathered to true).
                             #   Only verified or ACTIVE rows count as "in use" for another tenant's claim
-www: bool                   # SEC-05: www.{apex} is managed with the apex (true on new rows)
+www: bool                   # www.{apex} is served too. JIN-272: set from include_www on create (default true
+                            #   when the client omits it; forced true for a www. input) or by POST .../www.
+                            #   Rows created before SEC-05 have no flag and stay apex-only. No migration
 cf_hostname_id: string      # Cloudflare custom hostname for the apex (created only after the TXT proof)
 cf_status, ssl_status: string
 validation_records: string  # JSON list of Cloudflare validation records for the apex
 verification_errors: ...    # Cloudflare's verification errors, if any
-www_cf_hostname_id, www_status, www_ssl_status, www_validation_records   # the same for www.{apex}
+www_cf_hostname_id, www_status, www_ssl_status, www_validation_records   # the same for www.{apex} (rows with www)
 last_checked_at: string     # last status poll; GETs poll at most every 30 s per row
 created_at / updated_at: string
 verification_cname_target, verification_txt_record, acm_certificate_arn  # legacy (Task 1.81 / 1.99)
 ```
 
-The row is `ACTIVE` once the apex is active on Cloudflare and its KVS host mapping was written; `www` is tracked separately and is mapped in the KVS on publish once `www_status` is `ACTIVE`. Responses: [API.md](API.md) "Domains API".
+The row is `ACTIVE` once the apex is active on Cloudflare and its KVS host mapping was written; on rows with `www`, www is tracked separately and is mapped in the KVS on publish once `www_status` is `ACTIVE`. A row without `www` uses one Cloudflare hostname and one KVS key. Responses: [API.md](API.md) "Domains API".
 
 ### User Permissions (Task 1.25)
 
