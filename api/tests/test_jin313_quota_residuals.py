@@ -403,3 +403,67 @@ def test_tenant_row_writers_give_up_after_persistent_conflicts(env, fail_ops):
     with pytest.raises(tenant_store.StorageBusyError):
         billing_handler._update_tenant_stripe_customer(env.api.table, "acme", "cus_123")
     assert fail_ops.calls.count("UpdateItem") == tenant_store.CONFLICT_ATTEMPTS
+
+
+# ---------------------------------------------------------------------------
+# Item 4: the adopted row lives 900 s; eligible_after in the reconcile reports
+# ---------------------------------------------------------------------------
+
+ACCOUNT = "123456789012"
+
+
+def _dt(epoch):
+    from datetime import datetime, timezone
+    return datetime.fromtimestamp(epoch, timezone.utc)
+
+
+def _reconcile_run(env, epoch):
+    """--sweep --apply, a dry run, then --apply --from-report 16 min later (the report's minimum age)."""
+    from datetime import timedelta
+    import storage_reconcile as sr
+    kw = dict(account_id=ACCOUNT, table_name=env.api.table.name, bucket=MEDIA)
+    sr.sweep_tenants(env.store, env.s3, dry_run=False, now=_dt(epoch), tenants=["acme"], **kw)
+    rep = sr.build_report(env.store, env.s3, now=_dt(epoch), tenants=["acme"], **kw)
+    out = sr.apply_report(rep, env.store, env.s3, report_sha256="x", now=_dt(epoch) + timedelta(minutes=16), **kw)
+    return rep, out
+
+
+def test_d1_adopted_row_lets_apply_act_after_about_16_minutes(env):
+    """Probe d1. A media delete of a legacy key leaves an adopted row; --apply skips the tenant only
+    until pass 2 (900 s) plus a sweep. At develop the row lives about 23 h 45 min, so it is still skipped
+    at 16 min."""
+    import storage_reconcile as sr
+    env.store.update_tenant("acme", {"name": "Acme"})   # fixture row has no byEntity keys; this adds them
+    legacy, mid = legacy_media(env)
+    delete_media(env, mid)                       # no row -> adopted, settled to 0
+    row = res(env, legacy)
+    assert row["adopted"] is True and row["charged_bytes"] == 0 and counter(env) == BASE
+    # BASE (5000) is pure drift here: nothing is stored.
+    rep1, out1 = _reconcile_run(env, T0 + 60)
+    assert [(r["status"], r["reason"]) for r in out1["results"]] == [(sr.SKIPPED, sr.OPEN_RESERVATIONS)]
+    assert counter(env) == BASE
+    rep, out = _reconcile_run(env, T0 + 16 * 60)  # the sweep's pass 2 removes the row first
+    assert [(r["status"], r["reason"]) for r in out["results"]] == [(sr.APPLIED, None)] and counter(env) == 0
+    assert res(env, legacy) is None and rep["rows"][0]["eligible_after"] is None
+    assert "eligible_after" not in out["results"][0]
+    eligible = _dt(T0 + 901).isoformat()          # eligible_after in both reports of the 1-minute run
+    assert rep1["rows"][0]["eligible_after"] == eligible and out1["results"][0]["eligible_after"] == eligible
+    assert any(f"eligible_after={eligible}" in w for w in rep1["warnings"])
+    assert row["expires_at"] == T0 - 86_400 + 900 == T0 - ur.PASS2_AFTER_S + ur.ADOPTED_ROW_LIFE_S
+    assert not ur.in_upload_window(row, T0) and ur.due_pass(row, T0 + 900) is None
+    assert ur.due_pass(row, T0 + 901) == 2
+
+
+def test_eligible_after_is_the_latest_pass_2_due_time_of_the_tenants_rows(env):
+    import storage_reconcile as sr
+    env.store.update_tenant("acme", {"name": "Acme"})
+    upload(env, 100, "a.jpg")                    # expires T0 + 600
+    env.clock["now"] = T0 + 1000
+    upload(env, 100, "b.jpg")                    # expires T0 + 1600: the later one wins
+    rows = sr.read_reservation_rows(env.store, "acme")
+    assert sr.eligible_after(rows) == _dt(T0 + 1600 + ur.PASS2_AFTER_S + 1).isoformat()
+    assert sr.eligible_after([]) is None
+    rep, _ = _reconcile_run(env, T0 + 1000)
+    assert rep["rows"][0]["open_reservations"] == 2
+    assert rep["rows"][0]["eligible_after"] == _dt(T0 + 1600 + ur.PASS2_AFTER_S + 1).isoformat()
+    assert "eligible_after" not in sr.ROW_FIELDS   # the CLI's column table is unchanged (scripts/ untouched)

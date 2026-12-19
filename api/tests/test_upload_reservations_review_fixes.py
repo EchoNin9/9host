@@ -247,9 +247,9 @@ def test_m2_adopted_row_needs_head_200_and_pass_2_removes_it(env, fail_ops):
     delete_media(env, create_media(env, legacy))
     row = res(env, legacy)
     assert (row["charged_bytes"], row["reserved_bytes"], row["pass1_done"]) == (0, 300, True)
-    assert row["expires_at"] == T0 - ur.UPLOAD_URL_TTL_SECONDS - ur.PASS1_GRACE_S - 1
+    assert row["expires_at"] == T0 - ur.PASS2_AFTER_S + ur.ADOPTED_ROW_LIFE_S   # JIN-313: pass 2 in 15 min
     assert counter(env) == BASE
-    assert sweep(env, T0 + 3600)["due"] == 0     # no pass 1 for an adopted row
+    assert sweep(env, T0 + ur.ADOPTED_ROW_LIFE_S)["due"] == 0   # no pass 1 for an adopted row, pass 2 not yet
     sweep(env, row["expires_at"] + ur.PASS2_AFTER_S + 1)
     assert res(env, legacy) is None and counter(env) == BASE
 

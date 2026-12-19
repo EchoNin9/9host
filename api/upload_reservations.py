@@ -24,6 +24,15 @@ key (``adopt_key``: a conditional Put of a row charged the HEAD size, already ex
 then settles it to 0 like any row, so concurrent deletes of one key release it once. Site delete
 releases the listed size of keys with no row (JIN-288).
 
+**Adopted rows live 15 min (JIN-313).** ``expires_at = now - PASS2_AFTER_S + ADOPTED_ROW_LIFE_S`` with
+``pass1_done`` set: outside the upload window at once, never due for pass 1, due for pass 2 900 s later.
+Reconcile ``--apply`` still skips any tenant with an ``UPLOADRES#`` row (a row-aware target is unsafe);
+its reports carry ``eligible_after`` (the latest pass-2 due time among the tenant's rows). Operator
+order: ``--sweep --apply``, a fresh dry run, wait until ``eligible_after``, ``--sweep --apply`` again if
+rows remain, then ``--apply --from-report`` (docs/BATCH_JOBS.md). Pass 2 deletes the row before its
+adjust, so "no rows" does not prove that no adjust is in flight (closed by the claim + adjust
+transaction follow-up).
+
 **Media delete order (JIN-313, N1).** Every check comes before anything irreversible: read the MEDIA row,
 read the key's reservation row; with none, HEAD the key and (200, size > 0) adopt it. The adoption is one
 transaction with the site-lease ConditionCheck the reserve uses (``SITE_META#`` exists, no active
@@ -106,6 +115,9 @@ S3_MEDIA_BUCKET = "9host-media"
 UPLOAD_URL_TTL_SECONDS = 600  # presigned POST lifetime (upload_handler); storage_reconcile.MIN_REPORT_AGE derives from it
 PASS1_GRACE_S = 300
 PASS2_AFTER_S = 24 * 3600
+# JIN-313: an adopted row only has to outlive concurrent deletes of its key (at most the 30 s Lambda
+# timeout) and the 45 s site delete lease; no upload URL exists for it (upload-url always writes a row).
+ADOPTED_ROW_LIFE_S = 900
 RETRY_DELAY_S = 300
 CLAIM_ATTEMPTS = 4
 SWEEP_LIMIT = 10
@@ -218,7 +230,8 @@ def adopt_key(store, tenant_slug: str, site_id: str, s3_key: str, size: int,
               now: int | None = None) -> tuple[str, dict | None]:
     """Give a key with no reservation row one, charged ``size`` (its HEAD size, already in the counter),
     so its release goes through ``settle_charge`` and happens once however many callers race. The row
-    is already expired and past pass 1 (no window, pass 2 removes it about 24 h later).
+    is already expired and past pass 1 (no window); JIN-313: pass 2 is due ``ADOPTED_ROW_LIFE_S``
+    (15 min) later, so reconcile ``--apply`` skips the tenant for about that long, not a day.
 
     JIN-313: the Put is one transaction with a check that the site exists and holds no delete lease.
     Returns ``(ADOPTED, our row)``, ``(KEY_TAKEN, the existing row)`` (a concurrent adopter or an
@@ -226,7 +239,7 @@ def adopt_key(store, tenant_slug: str, site_id: str, s3_key: str, size: int,
     ``(SITE_UNAVAILABLE, None)`` (nothing written: the site delete owns the key). A persistent
     conflict raises StorageBusyError, with nothing written."""
     now = now_epoch() if now is None else int(now)
-    expires_at = now - UPLOAD_URL_TTL_SECONDS - PASS1_GRACE_S - 1
+    expires_at = now - PASS2_AFTER_S + ADOPTED_ROW_LIFE_S
     created_at = datetime.fromtimestamp(now, timezone.utc).isoformat()
     outcome = store.adopt_upload_reservation(tenant_slug, site_id, s3_key, int(size), expires_at, created_at, now)
     if outcome == SITE_UNAVAILABLE:

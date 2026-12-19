@@ -554,9 +554,10 @@ the partition.
 writes one with a conditional Put (`attribute_not_exists`), in one transaction with a ConditionCheck that
 `SITE_META#{site_id}` exists and holds no active lease (JIN-313; a failed check is `409`, nothing written), before
 it claims the MEDIA row or deletes the object: `charged_bytes = reserved_bytes` = the HEAD size,
-`expires_at = now - 600 - 300 - 1`, `pass1_done = true`, `adopted = true`, then settles it to 0. A deleter that
+`expires_at = now - 86400 + 900` (JIN-313; before: `now - 901`), `pass1_done = true`, `adopted = true`, then
+settles it to 0. A deleter that
 loses the Put takes the row path, so N concurrent deletes of one key release it once. Pass 2 removes the row
-about 24 h later (until then `--apply` skips the tenant as `open_reservations`).
+15 min later (until then `--apply` skips the tenant as `open_reservations`; reports give `eligible_after`).
 
 **Access:** GetItem PK=`TENANT#{slug}`, SK=`UPLOADRES#{s3_key}` (strongly consistent); Query SK begins_with
 `UPLOADRES#` (tenant) or `UPLOADRES#{tenant}/{site_id}/` (site; strongly consistent on site delete).

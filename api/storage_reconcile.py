@@ -35,13 +35,17 @@ backfill), which can write.
 - **Bucket root:** top-level prefixes with no tenant row are listed as ``tenantless_prefixes``.
 - **Reservations (JIN-297):** ``open_reservations`` is the tenant's count of ``UPLOADRES#`` rows and
   ``reserved_pending_bytes`` is the sum over them of ``charged_bytes`` minus the key's current listed
-  size (0 when absent): what the sweep would still change. Read with the same ``Query``.
+  size (0 when absent): what the sweep would still change. Read with the same ``Query``. JIN-313:
+  ``eligible_after`` (ISO, or None) is the latest pass-2 due time among those rows: the earliest time a
+  ``--sweep --apply`` can remove them all, and so the earliest an ``--apply`` can act on the tenant. Also
+  in the report's ``warnings`` (printed by the CLI) and in an ``open_reservations`` apply result.
 
 **Apply (``apply_report``) writes only what an approved dry-run report says.** The report must be for
 the same account, table and bucket, and between ``MIN_REPORT_AGE`` (15 minutes: the 600 s upload-URL
 lifetime, ``upload_reservations.UPLOAD_URL_TTL_SECONDS``, plus 5 minutes margin, so no URL issued before the
 report can still land) and 24 hours old. Per tenant it first skips a tenant with any ``UPLOADRES#`` row
-(reason ``open_reservations``: apply never sweeps; run ``--sweep`` first), then re-reads the counter
+(reason ``open_reservations`` with ``eligible_after``: apply never sweeps; run ``--sweep`` first), then
+re-reads the counter
 (consistent) and re-lists the objects, and writes ``actual`` only if counter, actual and object_count
 all still equal the report, with ``set_storage_bytes_if`` (conditional on the counter). Anything else is
 skipped with a reason. Raising a counter needs ``allow_increase``.
@@ -63,7 +67,7 @@ import upload_reservations
 from dynamodb_helpers import PLATFORM_TENANT, SITE_META_PREFIX, pk_tenant, sk_tenant
 from tenant_store import BY_ENTITY_MIGRATION_SK, ENTITY_TENANT, UPLOADRES_PREFIX, _is_legacy_site_row
 from tier_config import storage_quota_bytes
-from upload_reservations import UPLOAD_URL_TTL_SECONDS
+from upload_reservations import PASS2_AFTER_S, UPLOAD_URL_TTL_SECONDS
 
 REPORT_KIND = "9host-storage-reconcile"
 APPLY_KIND = "9host-storage-reconcile-apply"
@@ -127,10 +131,22 @@ def read_sites(store, tenant_slug: str) -> tuple[set[str], set[str]]:
     return set(sites), refs
 
 
-def read_reservations(store, tenant_slug: str) -> dict[str, int]:
+def read_reservation_rows(store, tenant_slug: str) -> list[dict]:
+    """The tenant's upload reservation rows (one Query, read-only)."""
+    return store._query_prefix(pk_tenant(tenant_slug), UPLOADRES_PREFIX)
+
+
+def read_reservations(store, tenant_slug: str, rows: list[dict] | None = None) -> dict[str, int]:
     """{s3_key: charged_bytes} of the tenant's upload reservation rows (one Query, read-only)."""
-    return {str(r["s3_key"]): int(r.get("charged_bytes") or 0)
-            for r in store._query_prefix(pk_tenant(tenant_slug), UPLOADRES_PREFIX) if r.get("s3_key")}
+    rows = read_reservation_rows(store, tenant_slug) if rows is None else rows
+    return {str(r["s3_key"]): int(r.get("charged_bytes") or 0) for r in rows if r.get("s3_key")}
+
+
+def eligible_after(rows: list[dict]) -> str | None:
+    """JIN-313: the latest pass-2 due time among ``rows`` (``expires_at + 24 h + 1 s``), ISO; None for
+    no rows. A ``--sweep --apply`` from then removes every row, so ``--apply`` can act on the tenant."""
+    due = [int(r.get("expires_at") or 0) + PASS2_AFTER_S + 1 for r in rows]
+    return _iso(datetime.fromtimestamp(max(due), timezone.utc)) if due else None
 
 
 def scan_objects(s3, bucket: str, tenant_slug: str, site_ids: set[str], refs: set[str],
@@ -192,7 +208,8 @@ def reconcile_tenant(store, s3, bucket: str, tenant_slug: str, page_size: int = 
     tier = str(item.get("tier") or "FREE").upper()
     quota = storage_quota_bytes(tier)
     site_ids, refs = read_sites(store, tenant_slug)
-    charged = read_reservations(store, tenant_slug)
+    res_rows = read_reservation_rows(store, tenant_slug)
+    charged = read_reservations(store, tenant_slug, res_rows)
     objs = scan_objects(s3, bucket, tenant_slug, site_ids, refs, page_size, watch=set(charged))
     actual = objs["actual"]
     pending = sum(c - objs["watched_sizes"].get(k, 0) for k, c in charged.items())
@@ -206,6 +223,7 @@ def reconcile_tenant(store, s3, bucket: str, tenant_slug: str, page_size: int = 
         "over_quota_after": actual > quota,
         "direction": "lower" if drift > 0 else "raise" if drift < 0 else "none",
         "open_reservations": len(charged), "reserved_pending_bytes": pending,
+        "eligible_after": eligible_after(res_rows),
         "site_count": len(site_ids), "orphan_site_ids": objs["orphan_site_ids"],
     }
 
@@ -230,6 +248,9 @@ def build_report(store, s3, *, bucket: str, table_name: str, account_id: str,
         if row is None:
             warnings.append(f"tenant {slug!r} was deleted during the run; skipped.")
             continue
+        if row["open_reservations"]:
+            warnings.append(f"tenant {slug!r} has {row['open_reservations']} open upload reservation(s): --apply "
+                            f"skips it until a --sweep --apply after eligible_after={row['eligible_after']}.")
         rows.append(row)
     totals = {f: sum(int(r[f] or 0) for r in rows) for f in TOTAL_FIELDS}
     return {
@@ -285,13 +306,14 @@ def apply_report(report: dict, store, s3, *, account_id: str, table_name: str, b
         if only is not None and slug not in only:
             continue
         old, new = row["counter"], int(row["actual"])
-        status, reason = SKIPPED, None
+        status, reason, extra = SKIPPED, None, {}
         if new == (old or 0):
             status = UNCHANGED  # no drift (an absent counter reads as 0)
         elif new > (old or 0) and not allow_increase:
             reason = INCREASE_NOT_ALLOWED
-        elif store._query_prefix(pk_tenant(slug), UPLOADRES_PREFIX):
-            reason = OPEN_RESERVATIONS  # apply never sweeps: run --sweep, a fresh dry run, then apply
+        elif open_rows := read_reservation_rows(store, slug):
+            # apply never sweeps: --sweep --apply after eligible_after, a fresh dry run, then apply
+            reason, extra = OPEN_RESERVATIONS, {"eligible_after": eligible_after(open_rows)}
         else:
             current = reconcile_tenant(store, s3, bucket, slug, page_size)
             if current is None:
@@ -304,7 +326,8 @@ def apply_report(report: dict, store, s3, *, account_id: str, table_name: str, b
                 status = APPLIED
             else:  # lost a race between the re-read and the write
                 reason = TENANT_GONE if store.get_tenant(slug, consistent=True) is None else COUNTER_CHANGED
-        artifact["results"].append({"tenant": slug, "old": old, "new": new, "status": status, "reason": reason})
+        artifact["results"].append({"tenant": slug, "old": old, "new": new, "status": status, "reason": reason,
+                                    **extra})
         if checkpoint is not None:
             checkpoint(artifact)
     return artifact
