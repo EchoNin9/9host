@@ -131,3 +131,121 @@ resource "aws_s3_bucket_policy" "landing" {
 
   depends_on = [aws_s3_bucket_public_access_block.landing]
 }
+
+# ------------------------------------------------------------------------------
+# T-33 (JIN-227): separate preview bucket + distribution for develop's landing/.
+# PR-1 is additive: no aliases yet (default *.cloudfront.net cert), so nothing user-visible
+# changes. PR-2 moves preview.{domain} here from aws_cloudfront_distribution.landing.
+# Field-for-field copy of "landing"; infra/tests/landing-preview.test.mjs pins that.
+# Its headers policy serves the same CSP as "landing" plus X-Robots-Tag: noindex, nofollow.
+# ------------------------------------------------------------------------------
+
+resource "aws_s3_bucket" "landing_preview" {
+  bucket        = "9host-landing-preview"
+  force_destroy = true
+
+  tags = {
+    Name = "9host-landing-preview"
+  }
+}
+
+resource "aws_s3_bucket_ownership_controls" "landing_preview" {
+  bucket = aws_s3_bucket.landing_preview.id
+
+  rule {
+    object_ownership = "BucketOwnerEnforced"
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "landing_preview" {
+  bucket = aws_s3_bucket.landing_preview.id
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_cloudfront_distribution" "landing_preview" {
+  provider = aws.us_east_1
+
+  enabled             = true
+  is_ipv6_enabled     = true
+  comment             = "9host-landing-preview"
+  default_root_object = "index.html"
+  price_class         = "PriceClass_100"
+  wait_for_deployment = false
+
+  origin {
+    domain_name              = aws_s3_bucket.landing_preview.bucket_regional_domain_name
+    origin_id                = "S3-9host-landing-preview"
+    origin_access_control_id = aws_cloudfront_origin_access_control.frontend.id
+  }
+
+  default_cache_behavior {
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    target_origin_id           = "S3-9host-landing-preview"
+    compress                   = true
+    viewer_protocol_policy     = "redirect-to-https"
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.landing_preview.id # landing CSP + noindex
+    cache_policy_id            = local.managed_caching_optimized_policy_id
+  }
+
+  # Same as "landing": S3 answers 403 for a missing key (no ListBucket), so map both to /404.html.
+  custom_error_response {
+    error_code            = 403
+    response_code         = 404
+    response_page_path    = "/404.html"
+    error_caching_min_ttl = 60
+  }
+
+  custom_error_response {
+    error_code            = 404
+    response_code         = 404
+    response_page_path    = "/404.html"
+    error_caching_min_ttl = 60
+  }
+
+  # No alias until PR-2: CloudFront's default certificate for d….cloudfront.net.
+  viewer_certificate {
+    cloudfront_default_certificate = true
+  }
+
+  restrictions {
+    geo_restriction {
+      restriction_type = "none"
+    }
+  }
+
+  tags = {
+    Name = "9host-landing-preview"
+  }
+}
+
+# Only the 9host-landing-preview distribution may read the bucket (OAC, SigV4).
+resource "aws_s3_bucket_policy" "landing_preview" {
+  bucket = aws_s3_bucket.landing_preview.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "AllowCloudFrontLandingPreview"
+        Effect = "Allow"
+        Principal = {
+          Service = "cloudfront.amazonaws.com"
+        }
+        Action   = "s3:GetObject"
+        Resource = "${aws_s3_bucket.landing_preview.arn}/*"
+        Condition = {
+          StringEquals = {
+            "AWS:SourceArn" = aws_cloudfront_distribution.landing_preview.arn
+          }
+        }
+      }
+    ]
+  })
+
+  depends_on = [aws_s3_bucket_public_access_block.landing_preview]
+}

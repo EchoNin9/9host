@@ -526,6 +526,7 @@ resource "aws_cloudfront_distribution" "sites" {
 #               responses reach tenant custom domains via Cloudflare, and a pinned HSTS would outlive them.
 #   site_preview — /preview*: as site, but script-src allows the hashed draft-token script.
 #   landing   — echo9.net, www., preview.: nosniff + referrer policy + CSP.
+#   landing_preview — the 9host-landing-preview distribution (T-33): landing's CSP + X-Robots-Tag noindex.
 #   media     — /media/* uploads: nosniff + CSP sandbox, so an upload opened directly can't run script.
 #
 # JIN-135 / T-59 F-1: Content-Security-Policy, per the CSP rollout plan rev 3 (JIN-130).
@@ -800,6 +801,46 @@ resource "aws_cloudfront_response_headers_policy" "landing" {
       items {
         header   = "Content-Security-Policy-Report-Only"
         value    = custom_headers_config.value
+        override = true
+      }
+    }
+  }
+}
+
+# T-33 (JIN-227): preview.{domain} (develop's landing/). The same CSP value and mode as
+# "landing" (read from local.csp_policies["landing"], never a copy), plus X-Robots-Tag so
+# unreleased landing content is not indexed. Only aws_cloudfront_distribution.landing_preview uses it.
+resource "aws_cloudfront_response_headers_policy" "landing_preview" {
+  name = "9host-landing-preview-security-headers"
+  security_headers_config {
+    content_type_options {
+      override = true
+    }
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+    dynamic "content_security_policy" {
+      for_each = local.csp_policies["landing"].mode == "enforce" ? [local.csp_policies["landing"].value] : []
+      content {
+        content_security_policy = content_security_policy.value
+        override                = true
+      }
+    }
+  }
+  # A policy has at most one custom_headers_config, so the report-only CSP is a dynamic item
+  # next to the fixed X-Robots-Tag rather than a dynamic custom_headers_config block.
+  custom_headers_config {
+    items {
+      header   = "X-Robots-Tag"
+      value    = "noindex, nofollow"
+      override = true
+    }
+    dynamic "items" {
+      for_each = local.csp_policies["landing"].mode == "report_only" ? [local.csp_policies["landing"].value] : []
+      content {
+        header   = "Content-Security-Policy-Report-Only"
+        value    = items.value
         override = true
       }
     }

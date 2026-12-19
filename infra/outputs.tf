@@ -188,3 +188,19 @@ output "cloudfront_landing_domain" {
   description = "CloudFront 9host-landing domain (CNAME preview.{domain} -> this in CloudNS)"
   value       = aws_cloudfront_distribution.landing.domain_name
 }
+
+# T-33 (JIN-227): landing preview (develop's landing/, separate from the apex bucket)
+output "s3_landing_preview_bucket" {
+  description = "S3 bucket for the landing preview (dev.yml: aws s3 sync landing/ s3://this-bucket/ --delete)"
+  value       = aws_s3_bucket.landing_preview.id
+}
+
+output "cloudfront_landing_preview_distribution_id" {
+  description = "CloudFront 9host-landing-preview distribution ID (cache invalidation)"
+  value       = aws_cloudfront_distribution.landing_preview.id
+}
+
+output "cloudfront_landing_preview_domain" {
+  description = "CloudFront 9host-landing-preview domain (after PR-2: CNAME preview.{domain} -> this in CloudNS)"
+  value       = aws_cloudfront_distribution.landing_preview.domain_name
+}

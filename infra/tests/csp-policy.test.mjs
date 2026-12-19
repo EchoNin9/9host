@@ -19,7 +19,11 @@ const REFS = {
   media: 'https://9host-media.s3.amazonaws.com https://9host-media.s3.ap-southeast-2.amazonaws.com',
 };
 const MAX_CSP = 1783; // CloudFront's limit for a header value in a response headers policy
-const POLICIES = ['app_stage', 'app', 'site', 'site_preview', 'landing'];
+const POLICIES = ['app_stage', 'app', 'site', 'site_preview', 'landing', 'landing_preview'];
+// Policies that render another policy's csp_policies entry instead of their own (T-33: preview
+// serves exactly the apex landing CSP, plus X-Robots-Tag).
+const CSP_SOURCE = { landing_preview: 'landing' };
+const cspSource = (n) => CSP_SOURCE[n] ?? n;
 const MODES = ['off', 'report_only', 'enforce'];
 
 // --- tiny HCL helpers -------------------------------------------------------------------------
@@ -96,6 +100,13 @@ for (const [n, p] of Object.entries(inputs)) {
 rendered.site = { mode: siteMode('site'), value: siteTemplate.map((d) => d.replace('SCRIPT_SRC', "'none'")).join('; ') };
 rendered.site_preview = { mode: siteMode('site_preview'), value: siteTemplate.map((d) => d.replace('SCRIPT_SRC', L.csp_preview_script_hash)).join('; ') };
 rendered.landing = { mode: siteMode('landing'), value: landingTemplate.join('; ') };
+// landing_preview has no csp_policies entry: it renders whichever entry its resource reads.
+{
+  const r = block(cf, 'resource "aws_cloudfront_response_headers_policy" "landing_preview" {');
+  const refs = new Set([...r.matchAll(/local\.csp_policies\["(\w+)"\]/g)].map((m) => m[1]));
+  assert.equal(refs.size, 1, `landing_preview reads ${[...refs]}`);
+  rendered.landing_preview = { ...rendered[[...refs][0]] };
+}
 
 if (process.env.CSP_PRINT) console.log(JSON.stringify(rendered, null, 1)); // CSP_PRINT=1 to see the rendered policies
 
@@ -113,7 +124,7 @@ test('every policy has a valid mode and a rendered CSP', () => {
 });
 
 test('script-src: no unsafe-eval, wildcards, schemes or inline; exactly self / none / one hash', () => {
-  const want = { app_stage: ["'self'"], app: ["'self'"], site: ["'none'"], landing: ["'none'"] };
+  const want = { app_stage: ["'self'"], app: ["'self'"], site: ["'none'"], landing: ["'none'"], landing_preview: ["'none'"] };
   for (const [n, { value }] of Object.entries(rendered)) {
     assert.ok(!value.includes("'unsafe-eval'"), `${n}: unsafe-eval`);
     const s = directives(value)['script-src'];
@@ -137,7 +148,7 @@ test('no wildcard sources anywhere', () => {
 });
 
 test("object-src 'none' everywhere; frame-ancestors 'none' (app, landing) or 'self' (sites)", () => {
-  const fa = { app_stage: "'none'", app: "'none'", landing: "'none'", site: "'self'", site_preview: "'self'" };
+  const fa = { app_stage: "'none'", app: "'none'", landing: "'none'", landing_preview: "'none'", site: "'self'", site_preview: "'self'" };
   for (const [n, { value }] of Object.entries(rendered)) {
     const d = directives(value);
     assert.deepEqual(d['object-src'], ["'none'"], n);
@@ -190,9 +201,10 @@ test('app_stage and app take separate mode and extra-host inputs (plan §2 condi
     const r = block(cf, `resource "aws_cloudfront_response_headers_policy" "${n}" {`);
     const refs = [...r.matchAll(/local\.csp_policies\["(\w+)"\]/g)].map((m) => m[1]);
     assert.equal(refs.length, 4, `${n}: expected 4 csp_policies refs`);
-    assert.ok(refs.every((x) => x === n), `${n} reads ${refs}`);
+    assert.ok(refs.every((x) => x === cspSource(n)), `${n} reads ${refs}`);
     assert.match(r, /dynamic "content_security_policy"[\s\S]*?mode == "enforce"/);
-    assert.match(r, /dynamic "custom_headers_config"[\s\S]*?mode == "report_only"[\s\S]*?header\s*=\s*"Content-Security-Policy-Report-Only"/);
+    // landing_preview: one custom_headers_config (X-Robots-Tag) holding a dynamic report-only item.
+    assert.match(r, /dynamic "(custom_headers_config|items)"[\s\S]*?mode == "report_only"[\s\S]*?header\s*=\s*"Content-Security-Policy-Report-Only"/);
   }
 });
 
@@ -235,7 +247,7 @@ test('PR-B enforces the same directive values that were live as Report-Only', ()
 });
 
 test('site keeps script-src \'none\' with no Cloudflare beacon host (owner decision; allowing it is JIN-140)', () => {
-  for (const n of ['site', 'site_preview', 'landing']) {
+  for (const n of ['site', 'site_preview', 'landing', 'landing_preview']) {
     assert.ok(!/cloudflareinsights\.com/.test(rendered[n].value), `${n} allows cloudflareinsights.com`);
   }
   assert.deepEqual(directives(rendered.site.value)['script-src'], ["'none'"]);
@@ -261,6 +273,22 @@ test('attachments: staging→app_stage, production→app, sites→site/site_prev
   assert.deepEqual(behaviours(cf, 'sites'),
     { default: 'site', '/media/*': 'media', '/preview*': 'site_preview', '/site/*': 'site' });
   assert.deepEqual(behaviours(landingTf, 'landing'), { default: 'landing' });
+  assert.deepEqual(behaviours(landingTf, 'landing_preview'), { default: 'landing_preview' });
+});
+
+// T-33 (JIN-227): preview serves exactly the apex landing CSP; the only extra header is noindex.
+test('landing_preview renders the same CSP and mode as landing, plus X-Robots-Tag noindex', () => {
+  assert.deepEqual(rendered.landing_preview, rendered.landing);
+  const norm = (n) => block(cf, `resource "aws_cloudfront_response_headers_policy" "${n}" {`)
+    .replace(/^\s*#.*$/gm, '').replace(/\s+/g, ' ');
+  const lp = norm('landing_preview');
+  // The security headers (nosniff, referrer policy, CSP) are text-identical to landing's.
+  const sec = (t) => block(t, 'security_headers_config {');
+  assert.equal(sec(lp), sec(norm('landing')));
+  assert.match(lp, /name = "9host-landing-preview-security-headers"/);
+  assert.match(lp, /items \{ header = "X-Robots-Tag" value = "noindex, nofollow" override = true \}/);
+  // The apex landing policy carries no robots header.
+  assert.ok(!/X-Robots-Tag/.test(norm('landing')), 'landing policy must not send X-Robots-Tag');
 });
 
 test('media policy keeps nosniff (content_type_options override) and its sandbox CSP', () => {
