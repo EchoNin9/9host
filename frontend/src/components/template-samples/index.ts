@@ -13,6 +13,7 @@ import musicianBand from "./musician-band.html?raw"
 import personalResume from "./personal-resume.html?raw"
 import personalTech from "./personal-tech.html?raw"
 import professionalServices from "./professional-services.html?raw"
+import writerJournal from "./writer-journal.html?raw"
 
 export interface TemplateSample {
   /** Block markup for <main>, as the published site renders it. */
@@ -27,6 +28,7 @@ const SAMPLES: Record<string, TemplateSample> = {
   "personal-resume": { html: personalResume, nav: ["Experience", "Skills", "Contact"] },
   "musician-band": { html: musicianBand, nav: ["Tour", "Music", "News", "Contact"] },
   "professional-services": { html: professionalServices, nav: ["Services", "Team", "Fees", "Insights", "Contact"] },
+  "writer-journal": { html: writerJournal, nav: ["Essays", "Books", "About", "Contact"] },
 }
 
 const FALLBACK = "business-generic"

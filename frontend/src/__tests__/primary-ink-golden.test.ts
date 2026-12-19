@@ -30,8 +30,8 @@ const cases = inkJson as unknown as InkCase[]
 const HEADER = "\n/* Primary ink (T-60a, ADR-0004 §1.2) */\n"
 
 describe("primaryInkCss (shared fixture)", () => {
-  it("covers all five templates, colour set and unset, and outline", () => {
-    expect(new Set(cases.map((c) => c.template)).size).toBe(5)
+  it("covers all templates, colour set and unset, and outline", () => {
+    expect(new Set(cases.map((c) => c.template)).size).toBe(Object.keys(TEMPLATE_DEFAULT_COLORS).length)
     expect(cases.some((c) => c.css === "")).toBe(true)
     expect(cases.some((c) => c.css === HEADER + OUTLINE_BORDER_RULE)).toBe(true)
     expect(cases.some((c) => c.css.includes(PRIMARY_INK_RULES) && c.css.endsWith(OUTLINE_BORDER_RULE))).toBe(true)

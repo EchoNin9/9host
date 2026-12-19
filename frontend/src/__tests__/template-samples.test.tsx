@@ -11,6 +11,7 @@ import type { TenantApi } from "@/lib/api-client"
 import { TenantScopeContext } from "@/context/tenant-scope-context"
 import { previewCss } from "@/editor/style-form"
 import { SAMPLE_RENDERERS, sampleFor, templateSampleDocument } from "@/components/template-samples"
+import { BASE_RENDERERS } from "@/lib/template-tokens"
 
 const fixtureHtml = import.meta.glob("../../../api/tests/fixtures/blocks/template_sample_*.live.html", {
   eager: true,
@@ -68,7 +69,7 @@ describe("template sample HTML", () => {
   it("SAMPLE_RENDERERS is the set of template_sample_* fixtures (live and draft)", () => {
     const fromFixtures = new Set(Object.keys(fixtureJson).map(rendererOf))
     expect([...SAMPLE_RENDERERS].sort()).toEqual([...fromFixtures].sort())
-    expect(SAMPLE_RENDERERS.length).toBe(5)
+    expect(SAMPLE_RENDERERS.length).toBe(BASE_RENDERERS.length)
     for (const r of SAMPLE_RENDERERS) {
       expect(Object.keys(fixtureJson).some((p) => p.endsWith(`template_sample_${r}.draft.json`)), r).toBe(true)
     }
