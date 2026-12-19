@@ -57,6 +57,18 @@ function resolves(file: string): boolean {
   return fs.existsSync(path.join(p, "index.html"))
 }
 
+/** Every `[[` in a page, with a little context: any token, closed or not, not only `[[DATE]]`. */
+const placeholders = (html: string) => [...html.matchAll(/\[\[[^[]{0,30}/g)].map((m) => m[0])
+
+describe("placeholder guard (JIN-167)", () => {
+  it("catches any [[…]] token, not only [[DATE]]", () => {
+    expect(placeholders("<p>Last updated: [[DATE]]</p>")).toHaveLength(1)
+    expect(placeholders("<p>[[COMPANY]] and [[ADDRESS]]</p>")).toHaveLength(2)
+    expect(placeholders("<p>[[unclosed</p>")).toHaveLength(1)
+    expect(placeholders("<p>a [b] c</p>")).toEqual([])
+  })
+})
+
 describe("landing/*.html lint (JIN-167)", () => {
   it("finds the five landing pages", () => {
     for (const f of ["index.html", "features.html", "404.html", "privacy.html", "terms.html"]) {
@@ -126,8 +138,7 @@ describe("landing/*.html lint (JIN-167)", () => {
     })
 
     it("has no unfilled [[…]] placeholder", () => {
-      const found = [...html.matchAll(/\[\[.{0,30}/g)].map((m) => m[0])
-      expect(found).toEqual([])
+      expect(placeholders(html)).toEqual([])
     })
 
     it("links to Privacy and Terms in the footer-base line", () => {
