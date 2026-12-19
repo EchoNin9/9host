@@ -40,7 +40,12 @@ Standards, test commands, commit format and the directory table are in **[`CLAUD
 
 ### Privacy and terms
 
-- Changes to data collection, logging, retention or third-party services require an owner-approved update to landing/privacy.html (and terms.html where relevant). Adam approves the exact text before it merges, because `develop` deploys `landing/` straight to production (JIN-167).
+- Changes to data collection, logging, retention or third-party services require an owner-approved update to landing/privacy.html (and terms.html where relevant). Adam approves the exact text before it merges (JIN-167): a `develop` merge publishes `landing/` on `preview.echo9.net`, and the next `develop` → `main` release publishes it on `echo9.net` and `www` (T-33).
+
+### Landing deploys (T-33)
+
+- `develop` (`dev.yml`) deploys `landing/` only to `preview.echo9.net` (bucket and distribution `9host-landing-preview`, `X-Robots-Tag: noindex, nofollow`). `main` (`main.yml`) deploys it only to `echo9.net` and `www` (`9host-landing`). `infra/tests/landing-split.test.mjs` pins this.
+- Both distributions serve the same landing CSP (`local.csp_policies["landing"]`), and a `develop` merge applies infra to both at once. **Loosen the landing CSP before content needs it; tighten it only after that content is released.**
 
 ## Site builder conventions
 

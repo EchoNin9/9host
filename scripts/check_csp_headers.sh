@@ -118,6 +118,7 @@ TARGETS=(
   "$SITE_HOST /preview (no token)|https://$SITE_HOST/preview/|site|preview"
   "$CUSTOM_HOST /|https://$CUSTOM_HOST/|site|site"
   "echo9.net|https://echo9.net/|landing|landing"
+  "www.echo9.net|https://www.echo9.net/|landing|landing"
   "preview.echo9.net|https://preview.echo9.net/|landing|landing"
 )
 

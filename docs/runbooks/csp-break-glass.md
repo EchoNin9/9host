@@ -10,7 +10,7 @@ Use this when an **enforcing** Content-Security-Policy breaks a live surface and
 
 | Incident on | Policies to change | Policy ID |
 |---|---|---|
-| Tenant sites or landing (after PR-B) | `site`, `site_preview` **and** `landing` (all three) | see below |
+| Tenant sites or landing (after PR-B) | `site`, `site_preview`, `landing` **and** `landing_preview` (all four) | see below |
 | stage.echo9.net (after PR-C) | `app_stage` | see below |
 | app.echo9.net (after PR-D) | `app` | see below |
 
@@ -19,6 +19,7 @@ Use this when an **enforcing** Content-Security-Policy breaks a live surface and
 | `aws_cloudfront_response_headers_policy.site` | `9host-site-security-headers` | `4af84f68-67f8-4a6e-a041-df403e92e169` |
 | `aws_cloudfront_response_headers_policy.site_preview` | `9host-site-preview-security-headers` | `18020284-7965-4e1a-9f82-09fd57c2d11a` |
 | `aws_cloudfront_response_headers_policy.landing` | `9host-landing-security-headers` | `571d5f69-6fe3-4862-abac-dfabb16341b3` |
+| `aws_cloudfront_response_headers_policy.landing_preview` | `9host-landing-preview-security-headers` | created by T-33 PR-1; read it with the `list-response-headers-policies` command below |
 | `aws_cloudfront_response_headers_policy.app_stage` | `9host-app-stage-security-headers` | `3cdaacfa-b78b-4cad-a3e4-a58e5f00539a` |
 | `aws_cloudfront_response_headers_policy.app` | `9host-app-security-headers` | `0b951adc-fc18-4795-b07c-dfd617f00aa1` |
 
@@ -30,6 +31,13 @@ aws cloudfront list-response-headers-policies --type custom --profile echo9 \
 ```
 
 Never touch `9host-media-security-headers`: its CSP is the `/media` sandbox and is not part of this rollout.
+
+**Landing is on two policies and two distributions since T-33 (JIN-227).**
+- `landing` is on distribution `9host-landing` (`echo9.net`, `www`).
+- `landing_preview` is on `9host-landing-preview` (`preview.echo9.net`).
+- Both render the same `local.csp_policies["landing"]`, so a landing CSP incident means changing **both** policies.
+- `landing_preview` also carries a custom `X-Robots-Tag: noindex, nofollow` header. Filters 2a and 2b keep it (they remove only the CSP headers). Check that the `diff` in step 2 still shows it.
+- **Rule:** loosen the landing CSP before content needs it, and tighten it only after that content is released to `main`. A `develop` merge applies the shared CSP to the apex too, while the apex still serves `main`'s `landing/`.
 
 ## Step 0: freeze merges and clear deploys
 
@@ -120,7 +128,8 @@ Manual check for the site surfaces (2a: no `content-security-policy` line at all
 
 ```bash
 curl -sSI https://echo9.net/ | grep -i content-security
-curl -sSI https://preview.echo9.net/ | grep -i content-security
+curl -sSI https://www.echo9.net/ | grep -i content-security
+curl -sSI https://preview.echo9.net/ | grep -iE 'content-security|x-robots-tag'   # x-robots-tag must remain
 curl -sSI https://<site>.echo9.net/ | grep -i content-security
 curl -sSI https://<site>.echo9.net/preview/ | grep -i content-security   # 403 without a token; still carries the header
 curl -sSI https://<custom-domain>/ | grep -i content-security            # e.g. jinks.ca

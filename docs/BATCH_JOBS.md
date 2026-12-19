@@ -130,7 +130,7 @@ Post-deploy check of the CSP response headers on every surface, with public `cur
   | `pr-c` | enforce | Report-Only | enforce | enforce |
   | `pr-d` | enforce | enforce | enforce | enforce |
 
-- **Targets:** `stage.echo9.net`, `app.echo9.net`, `https://$SITE_HOST/` and `/preview/`, `https://$CUSTOM_HOST/`, `echo9.net`, `preview.echo9.net`.
+- **Targets:** `stage.echo9.net`, `app.echo9.net`, `https://$SITE_HOST/` and `/preview/`, `https://$CUSTOM_HOST/`, `echo9.net`, `www.echo9.net`, `preview.echo9.net`. After T-33 the apex and `www` are served by the `landing` distribution and `preview` by `landing-preview`. Both use the same landing CSP, and `preview` also sends `X-Robots-Tag: noindex, nofollow`, which the script ignores.
 - **Environment:** `SITE_HOST` (default `jinks4.echo9.net`), `CUSTOM_HOST` (default `jinks.ca`), `STAGE_RSMS` (0), `MAX_WAIT` (600 s), `RETRY_EVERY` (30 s).
 - **Asserts:** only the expected header is present (`Content-Security-Policy` or `-Report-Only`); no `report-uri`/`report-to`; `object-src 'none'`; per surface `script-src` (`'self'` on the apps, `'none'` on sites and landing, one `sha256` hash on `/preview`) and `frame-ancestors`; the Google Fonts and `rsms.me` hosts only on the prod app while it is Report-Only.
 - **Output:** retries until `MAX_WAIT` for CloudFront propagation, then `PASS (phase)` (exit 0) or `FAIL (phase) after Ns` (exit 1) with the headers received.
