@@ -735,3 +735,40 @@ def test_boutique_studio_seed_and_business_tier_gating(api, dynamodb_table):
             "template_id": "boutique-studio",
         })
         assert code == 201 and res["site"]["template_id"] == "boutique-studio"
+
+
+def test_cafe_restaurant_seed_and_pro_tier_gating(api, dynamodb_table):
+    store = DynamoDBTenantStore(dynamodb_table)
+    seed_templates.seed(store)
+    head = store.get_template("cafe-restaurant")
+    assert head["tier_required"] == "PRO"
+    assert head["published_version"] == 0
+    # Unpublished draft is hidden from tenant gallery until superadmin publishes V1.
+    assert "cafe-restaurant" not in _tenant_templates(api)
+    code, _ = sa(api, "POST", f"{T}/cafe-restaurant/publish", {"version": 1})
+    assert code == 200
+
+    # FREE tenants cannot see or select cafe-restaurant.
+    store.update_tenant("acme", {"tier": "FREE"})
+    assert "cafe-restaurant" not in _tenant_templates(api)
+    code, body = call("POST", "/api/tenant/sites", owner(api), body={
+        "name": "Cafe Free",
+        "slug": "cafe-free",
+        "template_id": "cafe-restaurant",
+    })
+    assert code == 403 and "PRO" in body["error"]
+
+    # PRO, BUSINESS, and VIP tenants can see and select cafe-restaurant once published.
+    for tier in ("PRO", "BUSINESS", "VIP"):
+        store.update_tenant("acme", {"tier": tier})
+        code, body = call("GET", "/api/templates", owner(api))
+        assert code == 200
+        match = next(t for t in body["templates"] if t["slug"] == "cafe-restaurant")
+        assert match["tier_required"] == "PRO"
+        assert match["published_version"] == 1
+        code, res = call("POST", "/api/tenant/sites", owner(api), body={
+            "name": f"Cafe {tier}",
+            "slug": f"cafe-{tier.lower()}",
+            "template_id": "cafe-restaurant",
+        })
+        assert code == 201 and res["site"]["template_id"] == "cafe-restaurant"

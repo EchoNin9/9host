@@ -634,6 +634,275 @@ V2_TEMPLATES = [
             },
         },
     },
+    {
+        "slug": "cafe-restaurant",
+        "name": "Café & Restaurant",
+        "description": "Warm hospitality template for cafés, bakeries and restaurants: menu showcase, hours, catering and reservations",
+        "tier_required": "PRO",
+        "components": {
+            "pages": ["home", "menu", "catering", "visit", "contact"],
+            "sections": {
+                "home": ["banner", "hero", "features", "testimonials", "cta"],
+                "menu": ["menu-items", "dietary-notes"],
+                "catering": ["overview", "packages", "cta"],
+                "visit": ["hours", "map"],
+                "contact": ["reservations", "social"],
+            },
+            "defaults": {"theme": "default", "layout": "single-column"},
+        },
+        "header": {"layout": "split", "sticky": True, "show_logo": True, "show_title": True},
+        "footer": {
+            "layout": "columns",
+            "text": "Fresh seasonal cooking, baked in-house daily.",
+            "show_copyright": True,
+            "columns": [
+                {
+                    "heading": "Visit",
+                    "links": [
+                        {"label": "Hours & location", "link": {"kind": "page", "path": "visit", "url": "", "new_tab": False}},
+                        {"label": "Contact", "link": {"kind": "page", "path": "contact", "url": "", "new_tab": False}},
+                    ],
+                },
+                {
+                    "heading": "Kitchen",
+                    "links": [
+                        {"label": "Menu", "link": {"kind": "page", "path": "menu", "url": "", "new_tab": False}},
+                        {"label": "Private catering", "link": {"kind": "page", "path": "catering", "url": "", "new_tab": False}},
+                    ],
+                },
+            ],
+        },
+        "page_presets": {
+            "_home": {
+                "schema": 1,
+                "root": {"props": {"title": "Home"}},
+                "content": [
+                    {
+                        "type": "Banner",
+                        "props": {
+                            "text": "Weekend brunch bookings are now open — reserve early for Saturday mornings.",
+                            "tone": "accent",
+                            "button": {"label": "Book a table", "link": {"kind": "page", "path": "visit"}},
+                        },
+                    },
+                    {
+                        "type": "Hero",
+                        "props": {
+                            "align": "center",
+                            "heading": "Seasonal plates & morning bakes",
+                            "subheading": "Wood-fired sourdough, small-lot coffee and neighbourhood dinners from Wednesday to Sunday.",
+                            "cta": {"label": "View menu", "link": {"kind": "page", "path": "menu"}},
+                            "cta2": {"label": "Hours & visit", "link": {"kind": "page", "path": "visit"}},
+                        },
+                    },
+                    {
+                        "type": "Features",
+                        "props": {
+                            "heading": "From our kitchen",
+                            "columns": 3,
+                            "items": [
+                                {
+                                    "icon": "coffee",
+                                    "title": "Specialty coffee",
+                                    "text": "Single-origin espresso and pour-over roasted weekly by local partners.",
+                                },
+                                {
+                                    "icon": "leaf",
+                                    "title": "Local farm produce",
+                                    "text": "Vegetables, herbs and cheeses sourced directly from regional growers.",
+                                },
+                                {
+                                    "icon": "clock",
+                                    "title": "Baked fresh daily",
+                                    "text": "Naturally leavened loaves, croissants and tarts out of the oven at 7am.",
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        "type": "Testimonials",
+                        "props": {
+                            "heading": "From our guests",
+                            "layout": "grid",
+                            "items": [
+                                {
+                                    "quote": "The cardamom buns are still warm at eight in the morning, and Friday dinner feels like eating in a friend's dining room.",
+                                    "name": "Hannah Mercer",
+                                    "role": "Neighbourhood regular",
+                                },
+                                {
+                                    "quote": "Thoughtful seasonal cooking without any fuss — our favourite spot for weekend brunch.",
+                                    "name": "David Patel",
+                                    "role": "Local food writer",
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        "type": "CallToAction",
+                        "props": {
+                            "heading": "Hosting a gathering?",
+                            "text": "Our kitchen prepares grazing boards, pastry boxes and private dinners for 12 to 80 guests.",
+                            "layout": "split",
+                            "tone": "accent",
+                            "button": {"label": "Explore catering", "link": {"kind": "page", "path": "catering"}},
+                        },
+                    },
+                ],
+            },
+            "menu": {
+                "schema": 1,
+                "root": {"props": {"title": "Menu"}},
+                "content": [
+                    {
+                        "type": "RichText",
+                        "props": {
+                            "html": (
+                                "<h2>Morning pastries</h2>"
+                                "<p>Country sourdough loaf, brown-butter cardamom bun, almond croissant, and seasonal fruit galette.</p>"
+                                "<h2>All-day plates</h2>"
+                                "<p>Soft-scrambled eggs on toasted brioche, roasted squash tartine with whipped ricotta, and braised white beans with sourdough.</p>"
+                                "<h2>Drinks</h2>"
+                                "<p>House espresso, filter coffee, cold-pressed apple juice, and a short list of natural wines by the glass.</p>"
+                            ),
+                        },
+                    },
+                    {
+                        "type": "FAQ",
+                        "props": {
+                            "heading": "Dietary notes",
+                            "items": [
+                                {
+                                    "question": "Do you offer vegan and dairy-free options?",
+                                    "answer": "<p>Yes — oat milk is available at no extra charge, and we bake a daily vegan focaccia and seasonal grain bowl.</p>",
+                                },
+                                {
+                                    "question": "How do you handle food allergens?",
+                                    "answer": "<p>Please let our counter team know before ordering. Full allergen charts are available at the bar, though all pastries are baked in a kitchen that handles wheat and nuts.</p>",
+                                },
+                            ],
+                        },
+                    },
+                ],
+            },
+            "catering": {
+                "schema": 1,
+                "root": {"props": {"title": "Catering"}},
+                "content": [
+                    {
+                        "type": "RichText",
+                        "props": {
+                            "html": "<p>Bring our bakery and kitchen to your studio breakfast, team lunch, or evening celebration with 48 hours' notice.</p>",
+                        },
+                    },
+                    {
+                        "type": "PricingTable",
+                        "props": {
+                            "heading": "Catering packages",
+                            "plans": [
+                                {
+                                    "name": "Morning Pastry Box",
+                                    "price": "$48",
+                                    "period": "serves 10",
+                                    "features": [
+                                        "Assorted croissants & buns",
+                                        "Seasonal fruit galettes",
+                                        "Optional batch-brew coffee flask",
+                                    ],
+                                    "button": {"label": "Enquire now", "link": {"kind": "page", "path": "contact"}},
+                                },
+                                {
+                                    "name": "Working Lunch",
+                                    "price": "$24",
+                                    "period": "per guest",
+                                    "highlighted": True,
+                                    "features": [
+                                        "Sourdough tartines & focaccia",
+                                        "Two seasonal market salads",
+                                        "Afternoon cookies & brownies",
+                                    ],
+                                    "button": {"label": "Enquire now", "link": {"kind": "page", "path": "contact"}},
+                                },
+                                {
+                                    "name": "Evening Supper",
+                                    "price": "$65",
+                                    "period": "per guest",
+                                    "features": [
+                                        "Shared antipasti & sourdough",
+                                        "Choice of two seasonal mains",
+                                        "Dedicated table service",
+                                    ],
+                                    "button": {"label": "Enquire now", "link": {"kind": "page", "path": "contact"}},
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        "type": "CallToAction",
+                        "props": {
+                            "heading": "Custom menus for larger events",
+                            "text": "Tell us your date, guest count and dietary needs and our head chef will reply within one business day.",
+                            "layout": "boxed",
+                            "button": {"label": "Get in touch", "link": {"kind": "page", "path": "contact"}},
+                        },
+                    },
+                ],
+            },
+            "visit": {
+                "schema": 1,
+                "root": {"props": {"title": "Visit"}},
+                "content": [
+                    {
+                        "type": "RichText",
+                        "props": {
+                            "html": (
+                                "<h2>Opening hours</h2>"
+                                "<p>Wednesday – Friday: 7:30am – 3:00pm &amp; 5:30pm – 10:00pm<br>"
+                                "Saturday – Sunday: 8:00am – 4:00pm &amp; 5:30pm – 10:30pm<br>"
+                                "Monday &amp; Tuesday: Closed</p>"
+                                "<h2>Neighbourhood directions</h2>"
+                                "<p>42 Oak Street, two blocks east of Central Station. Bike racks out front and step-free entry through the courtyard.</p>"
+                            ),
+                        },
+                    },
+                    {
+                        "type": "Embed",
+                        "props": {
+                            "provider": "google_maps",
+                            "embed_id": "Main Street Bakery",
+                            "title": "Map to our café",
+                        },
+                    },
+                ],
+            },
+            "contact": {
+                "schema": 1,
+                "root": {"props": {"title": "Contact"}},
+                "content": [
+                    {
+                        "type": "RichText",
+                        "props": {
+                            "html": (
+                                "<h2>Reservations &amp; private hire</h2>"
+                                "<p>Counter seats are walk-in only. For tables of six or more, catering orders, or private evening hire, email "
+                                "<a href=\"mailto:hello@example.com\">hello@example.com</a> or call (555) 014-8920.</p>"
+                            ),
+                        },
+                    },
+                    {
+                        "type": "SocialLinks",
+                        "props": {
+                            "links": [
+                                {"network": "instagram", "url": "https://instagram.com/example"},
+                                {"network": "email", "url": "mailto:hello@example.com"},
+                            ],
+                            "style": "icons_labels",
+                        },
+                    },
+                ],
+            },
+        },
+    },
 ]
 
 
