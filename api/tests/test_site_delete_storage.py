@@ -182,9 +182,15 @@ def test_release_for_missing_tenant_creates_no_row(store):
     assert store._get("TENANT#ghost", "TENANT") is None
 
 
-def test_positive_adjust_still_upserts(store):
-    assert store.adjust_storage_bytes("newco", 5) == 5  # ADD semantics kept (upload reservation path)
-    assert store.get_tenant("newco")["storage_used_bytes"] == 5
+def test_positive_adjust_never_upserts(store):
+    """JIN-297 (deliberately replaces JIN-288's "positive adjust still upserts"): a charge-back for a
+    deleted tenant is ADD conditional on attribute_exists(pk), so it never creates a phantom row."""
+    assert store.adjust_storage_bytes("newco", 5) == 0
+    assert store.get_tenant("newco") is None
+    assert store._get("TENANT#newco", "TENANT") is None
+    store.put_tenant("newco", {"name": "New"})
+    assert store.adjust_storage_bytes("newco", 5) == 5  # ADD on an existing row, attribute absent
+    assert store.adjust_storage_bytes("newco", 7) == 12
 
 
 def test_set_storage_bytes_if(store):

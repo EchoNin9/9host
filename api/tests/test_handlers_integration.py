@@ -216,7 +216,7 @@ def test_list_sites_only_sites_and_consistent_after_crud(api, monkeypatch):
     prefixes: list[str] = []
     real = DynamoDBTenantStore._query_prefix
     monkeypatch.setattr(
-        DynamoDBTenantStore, "_query_prefix", lambda self, pk, p: prefixes.append(p) or real(self, pk, p)
+        DynamoDBTenantStore, "_query_prefix", lambda self, pk, p, **kw: prefixes.append(p) or real(self, pk, p, **kw)
     )
     code, body = call("GET", "/api/tenant/sites", tok)
     assert code == 200
@@ -337,7 +337,9 @@ def _storage(api):
     return int(api.table.get_item(Key={"pk": "TENANT#acme", "sk": "TENANT"})["Item"].get("storage_used_bytes", 0))
 
 
-def test_media_storage_accounting_floor_at_zero(api):
+def test_media_storage_accounting_floor_at_zero(api, monkeypatch):
+    import upload_reservations
+
     tok = owner(api)
     site_id = create_site(api)
     s3 = boto3.client("s3", region_name="us-east-1")
@@ -352,6 +354,8 @@ def test_media_storage_accounting_floor_at_zero(api):
         Key={"pk": "TENANT#acme", "sk": "TENANT"}, UpdateExpression="SET storage_used_bytes = :v",
         ExpressionAttributeValues={":v": 120},
     )
+    later = int(time.time()) + 3600  # past the upload window (JIN-311): the delete releases at once
+    monkeypatch.setattr(upload_reservations, "now_epoch", lambda: later)
     assert call("DELETE", f"/api/tenant/sites/{site_id}/media/{media_id}", tok) == (204, None)
     assert _storage(api) == 0
     assert "Contents" not in s3.list_objects_v2(Bucket="9host-media")
