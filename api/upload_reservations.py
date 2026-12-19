@@ -53,13 +53,28 @@ A HEAD error or timeout defers the row (``sweep_retry_at = now + 5 min``, best e
 site under a delete lease is skipped. Triggers (best effort, never fail the request): ``upload-url`` on
 a quota failure and ``GET /api/tenant`` (``sweep_best_effort``: at most ``SWEEP_LIMIT`` rows, about
 ``SWEEP_BUDGET_S`` of wall clock checked between rows, stops at the first deferred or failed row; the
-row Query and every call use boto clients with 2 s timeouts and no retry), and
+row Query and every call use boto clients with 2 s timeouts, see N2 below), and
 ``scripts/reconcile_storage_bytes.py --sweep`` (no limit).
+
+**Request-path retries (JIN-313, N2).** The idempotent DynamoDB calls of the request-path sweep (the row
+Query, the GetItems, the conditional claim and the conditional delete) get 2 attempts
+(``SWEEP_DDB_CONFIG``); a retry of any of them is harmless. The counter adjust is not idempotent (a
+read timeout can hide a committed write), so it goes through a separate one-attempt table handle
+(``SWEEP_COUNTER_CONFIG``, ``DynamoDBTenantStore(counter_table=...)``), and ``settle_charge`` retries it
+in code only on errors that prove nothing was written: throttling (``ProvisionedThroughputExceededException``,
+``ThrottlingException``, ``RequestLimitExceeded``) and connect-phase failures (``EndpointConnectionError``,
+``ConnectTimeoutError``). Any other adjust failure after a won claim (a read timeout, say) is logged at
+ERROR with the tenant, key and delta, and re-raised. S3 stays at one attempt. This *narrows* N2, it does
+not close it: a lost response on the claim itself, or an adjust that fails for another reason, still
+leaves the row settled and the counter not (an over-count on a release) until a reconcile. Closing it
+needs the claim and the adjust in one transaction (a named follow-up).
 
 Residuals (also in docs/BATCH_JOBS.md):
 
 - No scheduled job: a dormant tenant settles on its next ``GET /api/tenant`` / quota failure, or ``--sweep``.
-- A crash between claim and adjust over-counts on a release, or under-counts by one file on a charge-back.
+- A crash between claim and adjust over-counts on a release, or under-counts by one file on a charge-back;
+  so does an adjust that fails with anything but throttling or a connect error, or a lost claim response
+  (N2, narrowed by JIN-313; the fix is claim and adjust in one transaction, a follow-up).
 - The site delete lease is advisory: ``put_site`` rewrites the whole site row from an earlier read, so a site
   update racing a site delete can erase the lease (and with it N1's protection for that delete). The
   reserve and adopt transactions check it atomically. A tiny race remains between ``get_site``'s lazy
@@ -83,7 +98,7 @@ from typing import Callable
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import ClientError
+from botocore.exceptions import ClientError, ConnectTimeoutError, EndpointConnectionError
 
 from tenant_store import SITE_UNAVAILABLE, DynamoDBTenantStore
 
@@ -95,9 +110,17 @@ RETRY_DELAY_S = 300
 CLAIM_ATTEMPTS = 4
 SWEEP_LIMIT = 10
 SWEEP_BUDGET_S = 1.0
-# Request path: one attempt each, 2 s timeouts. The CLI (--sweep) allows 2 attempts and longer timeouts.
-SWEEP_BOTO_CONFIG = Config(connect_timeout=2, read_timeout=2, retries={"total_max_attempts": 1})
+# Request path, 2 s timeouts (JIN-313 N2): 2 attempts for the idempotent DynamoDB calls (row Query, GetItems,
+# conditional claim / delete); one attempt for the counter adjust (retried in code only when nothing was
+# written) and for S3. The CLI (--sweep) allows 2 attempts and longer timeouts.
+SWEEP_DDB_CONFIG = Config(connect_timeout=2, read_timeout=2, retries={"total_max_attempts": 2})
+SWEEP_COUNTER_CONFIG = Config(connect_timeout=2, read_timeout=2, retries={"total_max_attempts": 1})
+SWEEP_S3_CONFIG = Config(connect_timeout=2, read_timeout=2, retries={"total_max_attempts": 1})
 CLI_BOTO_CONFIG = Config(connect_timeout=5, read_timeout=10, retries={"total_max_attempts": 2})
+# Adjust errors that prove nothing was written (safe to retry the non-idempotent counter adjust).
+NOTHING_WRITTEN_CODES = frozenset({"ProvisionedThroughputExceededException", "ThrottlingException",
+                                   "RequestLimitExceeded"})
+ADJUST_ATTEMPTS = 2
 
 # settle_charge outcomes
 SETTLED, NO_ROW, GAVE_UP, DEFERRED_TO_SWEEP = "settled", "no_row", "gave_up", "deferred_to_sweep"
@@ -110,6 +133,36 @@ logger = logging.getLogger(__name__)
 def now_epoch() -> int:
     """Wall clock in epoch seconds (patchable in tests)."""
     return int(time.time())
+
+
+_sleep = time.sleep  # patchable in tests
+
+
+def nothing_written(e: BaseException) -> bool:
+    """True only for errors that prove a DynamoDB write was not applied: throttling, or a failure to
+    connect at all. A read timeout (or anything else) may hide a committed write."""
+    if isinstance(e, ClientError):
+        return e.response.get("Error", {}).get("Code") in NOTHING_WRITTEN_CODES
+    return isinstance(e, (EndpointConnectionError, ConnectTimeoutError))
+
+
+def adjust_after_claim(store, tenant_slug: str, s3_key: str, delta: int) -> None:
+    """The adjust half of claim-then-adjust, after a won claim (JIN-313 N2). Retried only while the error
+    proves nothing was written; any other failure is logged at ERROR (the counter now drifts by
+    ``-delta`` until a reconcile) and re-raised."""
+    for attempt in range(ADJUST_ATTEMPTS):
+        try:
+            store.adjust_storage_bytes(tenant_slug, delta)
+            return
+        except Exception as e:
+            if attempt + 1 < ADJUST_ATTEMPTS and nothing_written(e):
+                logger.warning("storage adjust not applied tenant=%s key=%s delta=%s (%s); retrying",
+                               tenant_slug, s3_key, delta, type(e).__name__)
+                _sleep(0.05)
+                continue
+            logger.error("storage adjust failed after a won claim tenant=%s key=%s delta=%s (%s); the row is "
+                         "settled, the counter is not: reconcile", tenant_slug, s3_key, delta, type(e).__name__)
+            raise
 
 
 def head_size(s3, key: str, bucket: str = S3_MEDIA_BUCKET) -> int | None:
@@ -156,7 +209,7 @@ def settle_charge(store, tenant_slug: str, s3_key: str, new: int, *, row: dict |
             claimed = store.claim_upload_reservation(tenant_slug, s3_key, old, new, mark_pass1=mark_pass1)
         if claimed:
             if new != old:
-                store.adjust_storage_bytes(tenant_slug, new - old)
+                adjust_after_claim(store, tenant_slug, s3_key, new - old)
             return SETTLED, old
     return GAVE_UP, None
 
@@ -291,18 +344,23 @@ def settle_reservations(store, s3, tenant_slug: str, now: int, limit: int | None
 
 
 def sweep_store() -> DynamoDBTenantStore:
-    table = boto3.resource("dynamodb", config=SWEEP_BOTO_CONFIG).Table(os.environ.get("DYNAMODB_TABLE", "9host-main"))
-    return DynamoDBTenantStore(table)
+    """The request-path sweep's store: 2 attempts for its idempotent calls, a one-attempt handle for the
+    counter adjust (JIN-313 N2)."""
+    name = os.environ.get("DYNAMODB_TABLE", "9host-main")
+    table = boto3.resource("dynamodb", config=SWEEP_DDB_CONFIG).Table(name)
+    counter_table = boto3.resource("dynamodb", config=SWEEP_COUNTER_CONFIG).Table(name)
+    return DynamoDBTenantStore(table, counter_table=counter_table)
 
 
 def sweep_s3():
-    return boto3.client("s3", region_name=os.environ.get("AWS_REGION", "us-east-1"), config=SWEEP_BOTO_CONFIG)
+    return boto3.client("s3", region_name=os.environ.get("AWS_REGION", "us-east-1"), config=SWEEP_S3_CONFIG)
 
 
 def sweep_best_effort(tenant_slug: str, *, limit: int = SWEEP_LIMIT, budget_s: float = SWEEP_BUDGET_S) -> dict | None:
     """Request-path trigger: settle up to ``limit`` due rows within about ``budget_s``, stopping at the
-    first deferred or failed row. Everything, including the due-row Query, uses the short-timeout,
-    no-retry clients (the S3 one is created only when a row is due). Never raises: any failure is
+    first deferred or failed row. Everything, including the due-row Query, uses the short-timeout
+    clients (N2: 2 attempts for the idempotent DynamoDB calls, one for the counter adjust and S3; the S3
+    one is created only when a row is due). Never raises: any failure is
     logged and returns None."""
     try:
         now = now_epoch()

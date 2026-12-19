@@ -18,7 +18,8 @@ client tier table:
 
 JIN-297: GET first runs the upload-reservation sweep for the tenant (``upload_reservations.
 sweep_best_effort``: at most 10 due rows, about 1 s, stops at the first deferred or failed row; the
-row Query and every call use 2 s timeouts with no retry). It is best effort: a failure or timeout is
+row Query and every call use 2 s timeouts; JIN-313: 2 attempts for the idempotent DynamoDB calls, one for
+the counter adjust and S3). It is best effort: a failure or timeout is
 logged and never changes the response.
 """
 

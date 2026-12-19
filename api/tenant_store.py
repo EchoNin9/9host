@@ -922,10 +922,13 @@ class _StoreBase:
 class DynamoDBTenantStore(_StoreBase):
     """boto3-backed store over the 9host-main table."""
 
-    def __init__(self, table=None):
+    def __init__(self, table=None, counter_table=None):
+        """``counter_table``: the handle ``adjust_storage_bytes`` writes through (JIN-313: the request-path
+        sweep passes a one-attempt one, see upload_reservations.sweep_store). Default: ``table``."""
         if table is None:
             table = boto3.resource("dynamodb").Table(os.environ.get("DYNAMODB_TABLE", "9host-main"))
         self.table = table
+        self.counter_table = table if counter_table is None else counter_table
 
     def _get(self, pk: str, sk: str, consistent: bool = False) -> dict | None:
         kwargs = {"ConsistentRead": True} if consistent else {}
@@ -1216,7 +1219,7 @@ class DynamoDBTenantStore(_StoreBase):
 
         def update(**kw) -> bool:
             def write():
-                result["resp"] = self.table.update_item(Key=key, **kw)
+                result["resp"] = self.counter_table.update_item(Key=key, **kw)
             return self._conditional(write)
 
         if delta >= 0:

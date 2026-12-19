@@ -468,11 +468,16 @@ def test_minor4_sweep_heads_and_deletes_in_the_given_bucket(env, monkeypatch):
 
 
 def test_minor5_boto_configs():
-    assert ur.SWEEP_BOTO_CONFIG.retries["total_max_attempts"] == 1  # no retry (botocore adds mode=standard)
-    assert (ur.SWEEP_BOTO_CONFIG.connect_timeout, ur.SWEEP_BOTO_CONFIG.read_timeout) == (2, 2)
+    """JIN-313 N2: 2 attempts for the idempotent sweep DynamoDB calls, 1 for the counter adjust and S3."""
+    assert ur.SWEEP_DDB_CONFIG.retries["total_max_attempts"] == 2
+    assert ur.SWEEP_COUNTER_CONFIG.retries["total_max_attempts"] == 1  # (botocore adds mode=standard)
+    assert ur.SWEEP_S3_CONFIG.retries["total_max_attempts"] == 1
+    for cfg in (ur.SWEEP_DDB_CONFIG, ur.SWEEP_COUNTER_CONFIG, ur.SWEEP_S3_CONFIG):
+        assert (cfg.connect_timeout, cfg.read_timeout) == (2, 2)
     assert ur.CLI_BOTO_CONFIG.retries["total_max_attempts"] == 2
     batch = (ROOT / "docs" / "BATCH_JOBS.md").read_text()
-    assert "timeouts and 2 attempts" not in batch and "2 s boto timeouts and no retry" in batch
+    assert "2 s boto timeouts and no retry" not in batch
+    assert "2 attempts for the idempotent DynamoDB calls" in batch and "narrows" in batch
 
 
 def test_minor5_get_tenant_queries_due_rows_on_the_short_timeout_client(env, monkeypatch):
@@ -488,7 +493,7 @@ def test_minor5_get_tenant_queries_due_rows_on_the_short_timeout_client(env, mon
 
     monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", spy)
     assert call("GET", "/api/tenant", env.tok)[0] == 200
-    assert seen and all(r.get("total_max_attempts") == 1 for r in seen)
+    assert seen and all(r.get("total_max_attempts") == 2 for r in seen)   # JIN-313 N2: idempotent, 2 attempts
 
 
 def test_minor5_hung_head_stops_the_request_path_sweep(env, monkeypatch):
