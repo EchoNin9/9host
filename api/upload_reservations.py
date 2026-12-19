@@ -24,6 +24,22 @@ key (``adopt_key``: a conditional Put of a row charged the HEAD size, already ex
 then settles it to 0 like any row, so concurrent deletes of one key release it once. Site delete
 releases the listed size of keys with no row (JIN-288).
 
+**Media delete order (JIN-313, N1).** Every check comes before anything irreversible: read the MEDIA row,
+read the key's reservation row; with none, HEAD the key and (200, size > 0) adopt it. The adoption is one
+transaction with the site-lease ConditionCheck the reserve uses (``SITE_META#`` exists, no active
+``deleting_until``), so it is serializable against the site delete's lease: an adoption that commits
+first is seen by the site delete's consistent listing (which then settles the row instead of releasing the
+listed size); one that comes after answers **409** ("Site delete in progress.") with nothing changed. A
+persistent conflict answers **503** with nothing changed. Only then: claim the MEDIA row (a loser releases
+nothing; a row it adopted stays charged until the winner or pass 2 settles it), delete the object (a
+failure releases nothing: row and object both stay), settle the row to 0.
+
+**Site delete lease after a failure (JIN-313).** Once the site delete has called the media
+``delete_files``, a failure keeps the lease until it expires (45 s, longer than the 30 s Lambda timeout)
+instead of releasing it, so no media delete that HEADed an object before the site delete removed it can
+adopt that stale size and release it a second time. Cost: a retry of a failed site delete answers 409 for
+up to 45 s.
+
 **Sweep** (``settle_reservations``), two passes per row:
 
 - pass 1, once ``expires_at + 5 min < now`` (and not done): charge the object's current size (HEAD:
@@ -44,7 +60,11 @@ Residuals (also in docs/BATCH_JOBS.md):
 
 - No scheduled job: a dormant tenant settles on its next ``GET /api/tenant`` / quota failure, or ``--sweep``.
 - A crash between claim and adjust over-counts on a release, or under-counts by one file on a charge-back.
-- The site delete lease is advisory (``put_site`` ignores it); the reserve transaction checks it atomically.
+- The site delete lease is advisory: ``put_site`` rewrites the whole site row from an earlier read, so a site
+  update racing a site delete can erase the lease (and with it N1's protection for that delete). The
+  reserve and adopt transactions check it atomically. A tiny race remains between ``get_site``'s lazy
+  ``SITE_META#`` backfill and a lease placed on a legacy-only site's ``SITE#`` row (media requests call
+  ``get_site`` first, so ``SITE_META#`` normally exists before any adoption).
 - Unreferenced objects on live sites stay counted and are not user-deletable (a cancelled picker, a
   replaced logo, a media delete whose S3 delete failed).
 - A media delete or site delete inside the window frees the quota at the next sweep, not at once.
@@ -65,7 +85,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
-from tenant_store import DynamoDBTenantStore
+from tenant_store import SITE_UNAVAILABLE, DynamoDBTenantStore
 
 S3_MEDIA_BUCKET = "9host-media"
 UPLOAD_URL_TTL_SECONDS = 600  # presigned POST lifetime (upload_handler); storage_reconcile.MIN_REPORT_AGE derives from it
@@ -141,18 +161,24 @@ def settle_charge(store, tenant_slug: str, s3_key: str, new: int, *, row: dict |
     return GAVE_UP, None
 
 
-def adopt_key(store, tenant_slug: str, site_id: str, s3_key: str, size: int, now: int | None = None) -> dict | None:
+def adopt_key(store, tenant_slug: str, site_id: str, s3_key: str, size: int,
+              now: int | None = None) -> tuple[str, dict | None]:
     """Give a key with no reservation row one, charged ``size`` (its HEAD size, already in the counter),
     so its release goes through ``settle_charge`` and happens once however many callers race. The row
-    is already expired and past pass 1 (no window, pass 2 removes it about 24 h later). Returns the
-    winning row: ours, or the one a concurrent adopter (or upload) wrote; None if that row is already
-    gone again (nothing left to release)."""
+    is already expired and past pass 1 (no window, pass 2 removes it about 24 h later).
+
+    JIN-313: the Put is one transaction with a check that the site exists and holds no delete lease.
+    Returns ``(ADOPTED, our row)``, ``(KEY_TAKEN, the existing row)`` (a concurrent adopter or an
+    upload wrote it; None if it is already gone again: nothing left to release) or
+    ``(SITE_UNAVAILABLE, None)`` (nothing written: the site delete owns the key). A persistent
+    conflict raises StorageBusyError, with nothing written."""
     now = now_epoch() if now is None else int(now)
     expires_at = now - UPLOAD_URL_TTL_SECONDS - PASS1_GRACE_S - 1
     created_at = datetime.fromtimestamp(now, timezone.utc).isoformat()
-    # False: a concurrent deleter adopted the key first. Either way its row is the only path now.
-    store.adopt_upload_reservation(tenant_slug, site_id, s3_key, int(size), expires_at, created_at)
-    return store.get_upload_reservation(tenant_slug, s3_key)
+    outcome = store.adopt_upload_reservation(tenant_slug, site_id, s3_key, int(size), expires_at, created_at, now)
+    if outcome == SITE_UNAVAILABLE:
+        return outcome, None
+    return outcome, store.get_upload_reservation(tenant_slug, s3_key)
 
 
 def due_pass(row: dict, now: int) -> int | None:

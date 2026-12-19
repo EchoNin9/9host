@@ -161,8 +161,26 @@ def _no_row_key_with_duplicates(env, monkeypatch, n=4):
     return key, ids
 
 
+def atomic_dynamodb_calls(monkeypatch):
+    """JIN-313: one DynamoDB call at a time across threads. moto's transact_write_items snapshots the whole
+    table and restores the whole table when a transaction is cancelled, so a concurrent thread's write in
+    between (a MEDIA claim, say) would be undone; real DynamoDB cancels only the transaction's own items.
+    Interleavings between calls stay as they are (S3 calls and the barrier are not serialized)."""
+    lock = threading.RLock()
+    real = botocore.client.BaseClient._make_api_call
+
+    def call_one_at_a_time(self, op, params):
+        if self.meta.service_model.service_name != "dynamodb":
+            return real(self, op, params)
+        with lock:
+            return real(self, op, params)
+
+    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", call_one_at_a_time)
+
+
 def test_r5_no_row_duplicates_and_concurrent_deletes_release_the_object_once(env, monkeypatch):
     key, ids = _no_row_key_with_duplicates(env, monkeypatch)
+    atomic_dynamodb_calls(monkeypatch)
     real_head = content_handler.head_size
     barrier = threading.Barrier(len(ids), timeout=10)
 
@@ -207,7 +225,7 @@ def test_m2_a_deleter_that_loses_the_adopt_put_takes_the_row_path(env, monkeypat
 
     monkeypatch.setattr(DynamoDBTenantStore, "adopt_upload_reservation", b_first)
     content_handler._delete_media(env.store, env.s3, "acme", env.site, a)
-    assert puts == ["B", True, False]            # B's Put won, A's lost and A re-read the row
+    assert puts == ["B", tenant_store.ADOPTED, tenant_store.KEY_TAKEN]   # B's Put won, A's lost, A re-read the row
     assert counter(env) == BASE and res(env, key)["charged_bytes"] == 0
 
 
@@ -277,6 +295,7 @@ def test_m3_s3_delete_objects_error_leaves_reserved_keys_counted(env, fail_ops):
     fail_ops.plan["DeleteObjects"] = [client_error("InternalError", "DeleteObjects")]
     assert call("DELETE", f"/api/tenant/sites/{env.site}", env.tok)[0] == 500
     assert exists(key) and counter(env) == BASE + 400 and res(env, key)["charged_bytes"] == 400  # before retry
+    env.clock["now"] += tenant_store.SITE_DELETE_LEASE_S + 1   # JIN-313: the lease outlives the failure
     assert call("DELETE", f"/api/tenant/sites/{env.site}", env.tok) == (204, None)
     assert counter(env) == BASE
 
@@ -365,7 +384,8 @@ def test_r3_no_row_media_delete_releases_nothing_when_the_s3_delete_failed(env, 
     delete_media(env, mid)
     assert exists(key)                           # the object is still stored
     assert counter(env) == BASE + 300            # ... and still counted
-    assert res(env, key) is None                 # nothing adopted
+    # JIN-313: adopted before the S3 delete, so the row stays charged at the HEAD size with the object
+    assert res(env, key)["charged_bytes"] == 300 and res(env, key)["adopted"] is True
 
 
 def test_minor2_row_media_delete_releases_nothing_when_the_s3_delete_failed(env, fail_ops):

@@ -51,6 +51,12 @@ carries a ``ClientRequestToken``), so the other writers of those rows (``update_
 ``update_site``) retry a conflict too. A negative ``adjust_storage_bytes`` clamps at 0 only while the
 counter is still below the decrement, so a concurrent ADD is never lost. ``adopt_upload_reservation``
 gives a key with no row one (media delete, see upload_reservations.adopt_key).
+
+JIN-313: ``adopt_upload_reservation`` is a two-item transaction, the row Put (``attribute_not_exists``)
+plus the same ``SITE_META#`` ConditionCheck as the reserve (the site exists and holds no delete lease),
+classified by ``classify_adopt_cancellation``. It is serializable against the site delete's lease
+``UpdateItem``, so an adoption either commits before the lease (the site delete's consistent listing sees
+the row) or answers SITE_UNAVAILABLE.
 """
 
 from __future__ import annotations
@@ -110,8 +116,9 @@ _KEY_ATTRS = frozenset(
 UPLOADRES_PREFIX = "UPLOADRES#"  # JIN-297 upload reservation rows
 SITE_DELETE_LEASE_S = 45  # > the 30 s Lambda timeout, < the 60 s UI undo window
 
-# reserve_upload outcomes
+# reserve_upload outcomes (adopt_upload_reservation: ADOPTED, KEY_TAKEN or SITE_UNAVAILABLE)
 RESERVED, QUOTA_EXCEEDED, KEY_TAKEN, SITE_UNAVAILABLE = "reserved", "quota_exceeded", "key_taken", "site_unavailable"
+ADOPTED = "adopted"
 # acquire_site_delete_lease outcomes
 LEASED, LEASE_HELD, SITE_MISSING = "leased", "lease_held", "site_missing"
 
@@ -158,6 +165,21 @@ def classify_reserve_cancellation(codes: list[str]) -> str | None:
     if codes[2] == "ConditionalCheckFailed":
         return SITE_UNAVAILABLE
     if codes[1] == "ConditionalCheckFailed":
+        return KEY_TAKEN
+    if "TransactionConflict" in codes:
+        return "conflict"
+    return None
+
+
+def classify_adopt_cancellation(codes: list[str]) -> str | None:
+    """JIN-313: classify a cancelled adopt transaction, per item (order: reservation row Put, site
+    check). Site check failed, with or without the Put: SITE_UNAVAILABLE (deleted or delete-leased).
+    Only the Put failed: KEY_TAKEN (a row exists; use it). A TransactionConflict with no failed
+    condition: "conflict" (retry). Anything else: None (the caller raises)."""
+    codes = list(codes) + ["None"] * (2 - len(codes))
+    if codes[1] == "ConditionalCheckFailed":
+        return SITE_UNAVAILABLE
+    if codes[0] == "ConditionalCheckFailed":
         return KEY_TAKEN
     if "TransactionConflict" in codes:
         return "conflict"
@@ -211,7 +233,7 @@ class TenantStore(Protocol):
     def list_upload_reservations(self, tenant_slug: str, site_id: str | None = None,
                                  consistent: bool = False) -> list[dict]: ...
     def adopt_upload_reservation(self, tenant_slug: str, site_id: str, s3_key: str, size: int,
-                                 expires_at: int, created_at: str) -> bool: ...
+                                 expires_at: int, created_at: str, now_epoch: int) -> str: ...
     def claim_upload_reservation(self, tenant_slug: str, s3_key: str, old: int, new: int,
                                  mark_pass1: bool = False) -> bool: ...
     def delete_upload_reservation_if(self, tenant_slug: str, s3_key: str, old: int) -> bool: ...
@@ -439,12 +461,19 @@ class _StoreBase:
         return [_reservation_out(r) for r in self._query_prefix(pk_tenant(tenant_slug), prefix, consistent=consistent)]
 
     def adopt_upload_reservation(self, tenant_slug: str, site_id: str, s3_key: str, size: int,
-                                 expires_at: int, created_at: str) -> bool:
-        """JIN-311: create a row for a key that has none (``attribute_not_exists``), charged ``size``,
-        with ``pass1_done`` and ``adopted`` set. False if a row already exists (nothing written)."""
+                                 expires_at: int, created_at: str, now_epoch: int) -> str:
+        """JIN-311/JIN-313: create a row for a key that has none, charged ``size``, with ``pass1_done``
+        and ``adopted`` set, in one transaction with a check that ``SITE_META#{site_id}`` exists and holds
+        no delete lease at ``now_epoch``. ADOPTED; KEY_TAKEN if a row already exists; SITE_UNAVAILABLE if
+        the site is gone or leased (with or without a row). Nothing is written unless ADOPTED. The counter
+        is never touched (the key's size is already in it)."""
         row = self._reservation_row(tenant_slug, site_id, s3_key, size, expires_at, created_at)
         row.update(pass1_done=True, adopted=True)
-        return self._put_if_absent(row)
+        return self._adopt_row(row, site_id, int(now_epoch))
+
+    def _adopt_row(self, row: dict, site_id: str, now: int) -> str:
+        """Put ``row`` (absent) and check the site row (present, no active lease) atomically."""
+        raise NotImplementedError
 
     def claim_upload_reservation(self, tenant_slug: str, s3_key: str, old: int, new: int,
                                  mark_pass1: bool = False) -> bool:
@@ -1084,6 +1113,32 @@ class DynamoDBTenantStore(_StoreBase):
             return RESERVED
         return retry_on_conflict(attempt)
 
+    def _adopt_row(self, row: dict, site_id: str, now: int) -> str:
+        """JIN-313: TransactWriteItems [row Put, SITE_META# ConditionCheck], retried on a conflict with a
+        fresh ClientRequestToken per attempt (StorageBusyError when it persists)."""
+        pk, name = row["pk"], self.table.name
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        items = [
+            {"Put": {"TableName": name, "Item": row, "ConditionExpression": "attribute_not_exists(pk)"}},
+            {"ConditionCheck": {"TableName": name, "Key": {"pk": pk, "sk": sk_site_meta(site_id)},
+                                "ConditionExpression": "attribute_exists(pk) AND (attribute_not_exists(deleting_until) "
+                                                       "OR deleting_until <= :now)",
+                                "ExpressionAttributeValues": {":now": int(now)}}},
+        ]
+
+        def attempt() -> str:
+            try:
+                self.table.meta.client.transact_write_items(TransactItems=items, ClientRequestToken=str(uuid.uuid4()))
+            except ClientError as e:
+                if _error_code(e) != "TransactionCanceledException":
+                    raise
+                outcome = classify_adopt_cancellation(_cancellation_codes(e))
+                if outcome in (None, "conflict"):
+                    raise  # "conflict": retry_on_conflict retries it
+                return outcome
+            return ADOPTED
+        return retry_on_conflict(attempt)
+
     def _update_site_rows(self, pk: str, site_id: str, updates: dict) -> bool:
         assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
         update = {
@@ -1387,6 +1442,17 @@ class InMemoryTenantStore(_StoreBase):
         tenant["storage_used_bytes"] = int(tenant.get("storage_used_bytes") or 0) + int(n)
         self._put(row)
         return RESERVED
+
+    def _adopt_row(self, row: dict, site_id: str, now: int) -> str:
+        pk = row["pk"]
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        site = self.items.get((pk, sk_site_meta(site_id)))
+        if site is None or int(site.get("deleting_until") or 0) > now:
+            return SITE_UNAVAILABLE
+        if (pk, row["sk"]) in self.items:
+            return KEY_TAKEN
+        self._put(row)
+        return ADOPTED
 
     def set_storage_bytes_if(self, tenant_slug: str, expected: int | None, new: int) -> bool:
         item = self.items.get((pk_tenant(tenant_slug), sk_tenant()))

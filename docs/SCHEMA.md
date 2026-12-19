@@ -125,7 +125,8 @@ updated_at: string
 
 **Site delete lease (JIN-297).** `DELETE /api/tenant/sites/{id}` sets `deleting_until` / `delete_token` with
 one conditional `UpdateItem` on `SITE_META#{id}` (on `SITE#{id}` for a legacy-only site) when the row exists and
-has no unexpired lease, and removes both in `finally`, conditional on its token. 45 s is above the 30 s Lambda
+has no unexpired lease, and removes both in `finally`, conditional on its token, except after a failure once
+media deletion has started: then the lease is kept until it expires (JIN-313). 45 s is above the 30 s Lambda
 timeout and below the 60 s UI undo window. While it is held a second site delete, `upload-url` and media
 POST/DELETE return `409`; the upload reservation transaction also checks it atomically. It is advisory:
 `put_site` and other site writers ignore it. The serializer allow-list (`_site_to_response`) and the publish
@@ -550,7 +551,9 @@ first, then settles the rows, and keeps them so the sweep deletes late landers. 
 the partition.
 
 **Adopted rows (JIN-311).** A media delete of a key with no row (a legacy upload, or a row pass 2 removed) first
-writes one with a conditional Put (`attribute_not_exists`): `charged_bytes = reserved_bytes` = the HEAD size,
+writes one with a conditional Put (`attribute_not_exists`), in one transaction with a ConditionCheck that
+`SITE_META#{site_id}` exists and holds no active lease (JIN-313; a failed check is `409`, nothing written), before
+it claims the MEDIA row or deletes the object: `charged_bytes = reserved_bytes` = the HEAD size,
 `expires_at = now - 600 - 300 - 1`, `pass1_done = true`, `adopted = true`, then settles it to 0. A deleter that
 loses the Put takes the row path, so N concurrent deletes of one key release it once. Pass 2 removes the row
 about 24 h later (until then `--apply` skips the tenant as `open_reservations`).

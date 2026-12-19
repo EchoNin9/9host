@@ -8,8 +8,9 @@ import boto3
 import pytest
 
 import site_storage
+import upload_reservations
 from site_storage import InMemorySiteStorage, S3SiteStorageAdapter
-from tenant_store import DynamoDBTenantStore, InMemoryTenantStore
+from tenant_store import SITE_DELETE_LEASE_S, DynamoDBTenantStore, InMemoryTenantStore
 from tests.test_handlers_integration import api, call, create_site, owner, rsa_key, superadmin  # noqa: F401
 
 MEDIA = "9host-media"
@@ -128,6 +129,8 @@ def test_partial_failure_releases_deleted_bytes_then_retry_releases_the_rest(med
     flaky = _FlakyS3(fail={f"acme/{s1}/k3"})
     monkeypatch.setattr(site_storage, "media_storage", lambda: S3SiteStorageAdapter(flaky, MEDIA))
 
+    clock = {"now": 1_800_000_000}
+    monkeypatch.setattr(upload_reservations, "now_epoch", lambda: clock["now"])
     code, _ = call("DELETE", f"/api/tenant/sites/{s1}", owner(api))
     assert code == 500  # the error propagates; the site row stays so the delete is retryable
     assert _counter(api) == 1000 - 30 - 40  # page 1 (k1 k2) + the key page 2 did delete (k4)
@@ -135,6 +138,8 @@ def test_partial_failure_releases_deleted_bytes_then_retry_releases_the_rest(med
     assert call("GET", f"/api/tenant/sites/{s1}", owner(api))[0] == 200
 
     flaky.fail.clear()
+    assert call("DELETE", f"/api/tenant/sites/{s1}", owner(api))[0] == 409  # JIN-313: the lease outlives the failure
+    clock["now"] += SITE_DELETE_LEASE_S
     assert call("DELETE", f"/api/tenant/sites/{s1}", owner(api)) == (204, None)
     assert _counter(api) == 1000 - 150  # exactly the remainder (k3 + k5): every byte released once
     assert _keys() == []
