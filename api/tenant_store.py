@@ -48,7 +48,9 @@ JIN-297 (upload reservations, see upload_reservations.py):
 
 JIN-311: every ``upload-url`` holds the tenant row and ``SITE_META#`` in its reserve transaction (which
 carries a ``ClientRequestToken``), so the other writers of those rows (``update_tenant``, ``put_site``,
-``update_site``) retry a conflict too. A negative ``adjust_storage_bytes`` clamps at 0 only while the
+``update_site``) retry a conflict too. JIN-313: so do the direct tenant-row writers outside this module
+(the owner transfer and ``module_overrides`` PATCH in ``tenant_handler``, the Stripe webhook's
+``_update_tenant``, ``billing_handler._update_tenant_stripe_customer`` and the superadmin tenant PATCH). A negative ``adjust_storage_bytes`` clamps at 0 only while the
 counter is still below the decrement, so a concurrent ADD is never lost. ``adopt_upload_reservation``
 gives a key with no row one (media delete, see upload_reservations.adopt_key).
 

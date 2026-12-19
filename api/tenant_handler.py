@@ -45,7 +45,7 @@ import boto3
 import upload_reservations
 from dynamodb_helpers import get_tenant_item
 from request_context import RequestContext
-from tenant_store import DynamoDBTenantStore
+from tenant_store import DynamoDBTenantStore, retry_on_conflict
 
 
 def _json_response(status: int, body: dict) -> dict:
@@ -227,11 +227,12 @@ def put_tenant_handler(ctx: RequestContext) -> dict:
     from datetime import datetime, timezone
 
     now = datetime.now(timezone.utc).isoformat()
-    table.update_item(
+    # JIN-313: upload-url holds the tenant row in its reserve transaction, so retry a conflict.
+    retry_on_conflict(lambda: table.update_item(
         Key=get_tenant_item(tenant_slug),
         UpdateExpression="SET owner_sub = :o, updated_at = :u",
         ExpressionAttributeValues={":o": new_owner, ":u": now},
-    )
+    ))
     return _json_response(
         200,
         {
@@ -291,11 +292,11 @@ def patch_tenant_handler(ctx: RequestContext) -> dict:
     from datetime import datetime, timezone
 
     now = datetime.now(timezone.utc).isoformat()
-    table.update_item(
+    retry_on_conflict(lambda: table.update_item(  # JIN-313: see the owner transfer above
         Key=get_tenant_item(tenant_slug),
         UpdateExpression="SET module_overrides = :mo, updated_at = :u",
         ExpressionAttributeValues={":mo": clean_mo, ":u": now},
-    )
+    ))
     resp = table.get_item(Key=get_tenant_item(tenant_slug))
     item = resp.get("Item", {})
     tier = item.get("tier", "FREE")

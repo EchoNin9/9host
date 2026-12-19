@@ -328,3 +328,78 @@ def test_sweep_store_uses_two_attempts_for_idempotent_calls_and_one_for_the_adju
     assert store.table.meta.client.meta.config.retries["total_max_attempts"] == 2
     assert store.counter_table.meta.client.meta.config.retries["total_max_attempts"] == 1
     assert ur.sweep_s3().meta.config.retries["total_max_attempts"] == 1
+
+
+# ---------------------------------------------------------------------------
+# Item 3 (Minor 7 remainder): the direct tenant-row writers retry a TransactionConflict
+# ---------------------------------------------------------------------------
+
+
+def _item_conflict(op="UpdateItem"):
+    from botocore.exceptions import ClientError
+    return ClientError({"Error": {"Code": "TransactionConflictException", "Message": "x"}}, op)
+
+
+def _tenant(env):
+    return env.api.table.get_item(Key={"pk": "TENANT#acme", "sk": "TENANT"}, ConsistentRead=True)["Item"]
+
+
+def test_a1_patch_tenant_retries_one_transaction_conflict(env, fail_ops):
+    """Probe a1 (tenant_handler.py:293). At develop: 500 after one attempt."""
+    fail_ops.plan["UpdateItem"] = [_item_conflict()]
+    code, body = call("PATCH", "/api/tenant", env.tok, body={"module_overrides": {"media_gallery": False}})
+    assert code == 200, body
+    assert fail_ops.calls.count("UpdateItem") == 2
+    assert _tenant(env)["module_overrides"] == {"media_gallery": False}
+
+
+def test_a2_stripe_webhook_tenant_write_retries_one_transaction_conflict(env, fail_ops):
+    """Probe a2 (stripe_webhook_handler.py:66). At develop: the ClientError propagates."""
+    import stripe_webhook_handler
+    fail_ops.plan["UpdateItem"] = [_item_conflict()]
+    stripe_webhook_handler._update_tenant(env.api.table, "acme", "SET tier = :t", {":t": "BUSINESS"})
+    assert fail_ops.calls.count("UpdateItem") == 2 and _tenant(env)["tier"] == "BUSINESS"
+
+
+def test_stripe_webhook_still_skips_a_missing_tenant_after_the_wrapper(env):
+    """The ConditionalCheckFailed handling stays outside retry_on_conflict: no phantom row, no raise."""
+    import stripe_webhook_handler
+    stripe_webhook_handler._update_tenant(env.api.table, "ghost", "SET tier = :t", {":t": "PRO"})
+    assert env.api.table.get_item(Key={"pk": "TENANT#ghost", "sk": "TENANT"}).get("Item") is None
+
+
+def test_owner_transfer_retries_one_transaction_conflict(env, fail_ops):
+    """tenant_handler.py:229 (unconditional, as before: out of scope)."""
+    env.api.table.update_item(Key={"pk": "TENANT#acme", "sk": "TENANT"}, UpdateExpression="SET owner_sub = :o",
+                              ExpressionAttributeValues={":o": "owner-1"})
+    env.store.put_member("acme", {"sub": "m-1", "role": "admin", "name": "M"})
+    fail_ops.calls.clear()
+    fail_ops.plan["UpdateItem"] = [_item_conflict()]
+    code, body = call("PUT", "/api/tenant", env.tok, body={"owner_sub": "m-1"})
+    assert code == 200, body
+    assert fail_ops.calls.count("UpdateItem") == 2 and _tenant(env)["owner_sub"] == "m-1"
+
+
+def test_billing_stripe_customer_write_retries_one_transaction_conflict(env, fail_ops):
+    """billing_handler.py:56."""
+    import billing_handler
+    fail_ops.plan["UpdateItem"] = [_item_conflict()]
+    billing_handler._update_tenant_stripe_customer(env.api.table, "acme", "cus_123")
+    assert fail_ops.calls.count("UpdateItem") == 2 and _tenant(env)["stripe_customer_id"] == "cus_123"
+
+
+def test_admin_tenant_patch_retries_one_transaction_conflict(env, fail_ops):
+    """admin_handler.py:358."""
+    from tests.test_handlers_integration import superadmin
+    fail_ops.plan["UpdateItem"] = [_item_conflict()]
+    code, body = call("PATCH", "/api/admin/tenants/acme", superadmin(env.api), tenant=None, body={"tier": "BUSINESS"})
+    assert code == 200, body
+    assert fail_ops.calls.count("UpdateItem") == 2 and _tenant(env)["tier"] == "BUSINESS"
+
+
+def test_tenant_row_writers_give_up_after_persistent_conflicts(env, fail_ops):
+    import billing_handler
+    fail_ops.plan["UpdateItem"] = [_item_conflict()] * tenant_store.CONFLICT_ATTEMPTS
+    with pytest.raises(tenant_store.StorageBusyError):
+        billing_handler._update_tenant_stripe_customer(env.api.table, "acme", "cus_123")
+    assert fail_ops.calls.count("UpdateItem") == tenant_store.CONFLICT_ATTEMPTS

@@ -14,6 +14,7 @@ import boto3
 from botocore.exceptions import ClientError
 
 from dynamodb_helpers import get_tenant_item
+from tenant_store import retry_on_conflict
 from stripe_helpers import _get_stripe_config, get_stripe_api_key, get_stripe_webhook_secret
 
 logger = logging.getLogger(__name__)
@@ -62,9 +63,9 @@ def _update_tenant(table, tenant_slug: str, expr: str, values: dict, created: in
         cond += " AND (attribute_not_exists(stripe_event_created) OR stripe_event_created <= :ec)"
         expr = expr.replace("SET ", "SET stripe_event_created = :ec, ", 1)
         values = {**values, ":ec": int(created)}
-    try:
-        table.update_item(Key=get_tenant_item(tenant_slug), UpdateExpression=expr,
-                          ConditionExpression=cond, ExpressionAttributeValues=values)
+    try:  # JIN-313: a conflict with an upload-url reserve on the tenant row is retried
+        retry_on_conflict(lambda: table.update_item(Key=get_tenant_item(tenant_slug), UpdateExpression=expr,
+                                                    ConditionExpression=cond, ExpressionAttributeValues=values))
     except ClientError as e:
         if e.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
             raise

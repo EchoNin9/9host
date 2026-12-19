@@ -22,7 +22,7 @@ from cloudflare_saas import CloudflareAPIError
 from custom_domain_handler import remove_domain
 from reserved_slugs import is_reserved_slug, reserved_slug_error
 from request_context import RequestContext, respond
-from tenant_store import DynamoDBTenantStore, entity_keys_tenant
+from tenant_store import DynamoDBTenantStore, entity_keys_tenant, retry_on_conflict
 from tier_config import VALID_TIERS, tier_defaults
 from dynamodb_helpers import (
     get_tenant_item,
@@ -355,7 +355,7 @@ def patch_tenant_handler(ctx: RequestContext, tenant_slug: str) -> dict:
     if expr_names:
         kwargs["ExpressionAttributeNames"] = expr_names
 
-    table.update_item(**kwargs)
+    retry_on_conflict(lambda: table.update_item(**kwargs))  # JIN-313: upload-url reserves hold the tenant row
 
     # Fetch updated item
     resp = table.get_item(Key=get_tenant_item(tenant_slug))
