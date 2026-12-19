@@ -7,8 +7,7 @@ written; nothing else in the zone (@, www, MX, NS, TXT, ACM CNAMEs) is touched.
 
   app           CNAME -> root output cloudfront_production_domain (Admin SPA)
   sites-origin  CNAME -> root output cloudfront_sites_domain (Cloudflare for SaaS upstream)
-  preview       CNAME -> root output cloudfront_landing_preview_domain (9host-landing-preview, T-33;
-                develop's landing/. The apex and www stay hand-managed on 9host-landing.)
+  preview       CNAME -> root output cloudfront_landing_domain (9host-landing)
   tools         WR 301 -> https://tools.e9.cx
 
 Usage (from repo root; root infra must be initialised so `tofu output` works):
@@ -37,7 +36,7 @@ INFRA_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file
 CNAME_OUTPUTS = {
     "app": "cloudfront_production_domain",
     "sites-origin": "cloudfront_sites_domain",
-    "preview": "cloudfront_landing_preview_domain",
+    "preview": "cloudfront_landing_domain",
 }
 TOOLS = {"type": "WR", "value": "https://tools.e9.cx", "ttl": TTL,
          "redirect_type": 301, "frame": 0, "save_path": 0}
