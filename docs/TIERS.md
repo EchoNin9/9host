@@ -17,6 +17,7 @@ Owner decision, 13 Dec 2026: while billing is off, every account, FREE included,
 - `module_overrides` still win over the tier default, so an explicit `false` keeps a module off. A superadmin `false` override is not a durable kill switch: the tenant can switch the module back on (`PATCH /api/tenant`) whenever the tier default grants it. For custom-domain abuse, remove the tenant's domains instead.
 - **Domain cap** (billing on or off): `MAX_DOMAINS` = FREE 3, PRO 10, BUSINESS 50, VIP unlimited, counting the tenant's pending and active domain rows.
 - The API tells the frontend what the tier grants: `GET`/`PATCH /api/tenant` return `tier_defaults` and `required_tier` (see `docs/API.md`). The frontend does not mirror the billing rule; `VITE_ENABLE_BILLING` only controls billing UI.
+- **Terms first:** switching billing on (`BILLING_ENABLED`) requires an owner-approved update to the Terms of Service (`landing/terms.html`) published first. The current Terms describe a free service only and promise that paid-plan terms come before any charge (JIN-167). The Privacy Policy also states that no payment information is collected, so it needs the same update.
 - Rollback is a revert of the change on `develop`, never `BILLING_ENABLED=true` (that also opens the Stripe checkout and portal endpoints).
 - Deferred to billing launch: FREE tenants that hold custom domains and a gallery when billing is switched on keep serving their domains (KVS mappings stay), but the domains API returns 403 to them, so they cannot even delete one.
 
