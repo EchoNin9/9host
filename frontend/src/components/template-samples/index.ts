@@ -15,6 +15,7 @@ import personalTech from "./personal-tech.html?raw"
 import professionalServices from "./professional-services.html?raw"
 import writerJournal from "./writer-journal.html?raw"
 import boutiqueStudio from "./boutique-studio.html?raw"
+import cafeRestaurant from "./cafe-restaurant.html?raw"
 
 export interface TemplateSample {
   /** Block markup for <main>, as the published site renders it. */
@@ -31,6 +32,7 @@ const SAMPLES: Record<string, TemplateSample> = {
   "professional-services": { html: professionalServices, nav: ["Services", "Team", "Fees", "Insights", "Contact"] },
   "writer-journal": { html: writerJournal, nav: ["Essays", "Books", "About", "Contact"] },
   "boutique-studio": { html: boutiqueStudio, nav: ["Projects", "Practice", "Team", "Contact"] },
+  "cafe-restaurant": { html: cafeRestaurant, nav: ["Menu", "Catering", "Visit", "Contact"] },
 }
 
 const FALLBACK = "business-generic"
