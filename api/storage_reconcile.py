@@ -39,7 +39,7 @@ backfill), which can write.
 
 **Apply (``apply_report``) writes only what an approved dry-run report says.** The report must be for
 the same account, table and bucket, and between ``MIN_REPORT_AGE`` (15 minutes: the 600 s upload-URL
-lifetime, ``upload_handler.UPLOAD_URL_TTL_SECONDS``, plus 5 minutes margin, so no URL issued before the
+lifetime, ``upload_reservations.UPLOAD_URL_TTL_SECONDS``, plus 5 minutes margin, so no URL issued before the
 report can still land) and 24 hours old. Per tenant it first skips a tenant with any ``UPLOADRES#`` row
 (reason ``open_reservations``: apply never sweeps; run ``--sweep`` first), then re-reads the counter
 (consistent) and re-lists the objects, and writes ``actual`` only if counter, actual and object_count
@@ -47,8 +47,10 @@ all still equal the report, with ``set_storage_bytes_if`` (conditional on the co
 skipped with a reason. Raising a counter needs ``allow_increase``.
 
 **Sweep (``sweep_tenants``, CLI ``--sweep``)** runs ``upload_reservations.settle_reservations`` for each
-tenant with no limit or budget; with ``dry_run`` it only reports what it would settle (Query / GetItem /
-HeadObject). Deploy note: URLs issued before JIN-297 live 3600 s and have no row, so do not ``--apply``
+tenant with no limit or budget, against the given bucket (HEAD and delete); with ``dry_run`` it only
+reports what it would settle (Query / GetItem / HeadObject). The CLI refuses ``--sweep`` unless the
+table and bucket are both production (``9host-main`` / ``9host-media``) or both not, so a table copy
+can never delete from 9host-media. This module never imports ``upload_handler`` (or PyJWT). Deploy note: URLs issued before JIN-297 live 3600 s and have no row, so do not ``--apply``
 within 65 minutes of deploying it.
 """
 
@@ -61,7 +63,7 @@ import upload_reservations
 from dynamodb_helpers import PLATFORM_TENANT, SITE_META_PREFIX, pk_tenant, sk_tenant
 from tenant_store import BY_ENTITY_MIGRATION_SK, ENTITY_TENANT, UPLOADRES_PREFIX, _is_legacy_site_row
 from tier_config import storage_quota_bytes
-from upload_handler import UPLOAD_URL_TTL_SECONDS
+from upload_reservations import UPLOAD_URL_TTL_SECONDS
 
 REPORT_KIND = "9host-storage-reconcile"
 APPLY_KIND = "9host-storage-reconcile-apply"
@@ -328,7 +330,7 @@ def sweep_tenants(store, s3, *, account_id: str, table_name: str, bucket: str, d
         before = store.get_tenant(slug, consistent=True)
         if before is None:
             continue
-        summary = upload_reservations.settle_reservations(store, s3, slug, epoch, dry_run=dry_run)
+        summary = upload_reservations.settle_reservations(store, s3, slug, epoch, dry_run=dry_run, bucket=bucket)
         after = before if dry_run else (store.get_tenant(slug, consistent=True) or {})
         artifact["results"].append({
             "tenant": slug, "counter_before": _int_or_none(before.get("storage_used_bytes")),

@@ -45,10 +45,17 @@ JIN-297 (upload reservations, see upload_reservations.py):
 - Every counter write retries ``TransactionConflict`` with jitter (``retry_on_conflict``) and raises
   StorageBusyError when it keeps losing. A positive ``adjust_storage_bytes`` is ``ADD`` conditional
   on ``attribute_exists(pk)``: no write ever upserts a phantom tenant row.
+
+JIN-311: every ``upload-url`` holds the tenant row and ``SITE_META#`` in its reserve transaction (which
+carries a ``ClientRequestToken``), so the other writers of those rows (``update_tenant``, ``put_site``,
+``update_site``) retry a conflict too. A negative ``adjust_storage_bytes`` clamps at 0 only while the
+counter is still below the decrement, so a concurrent ADD is never lost. ``adopt_upload_reservation``
+gives a key with no row one (media delete, see upload_reservations.adopt_key).
 """
 
 from __future__ import annotations
 
+import logging
 import os
 import random
 import time
@@ -103,6 +110,7 @@ LEASED, LEASE_HELD, SITE_MISSING = "leased", "lease_held", "site_missing"
 
 CONFLICT_ATTEMPTS = 4
 _sleep = time.sleep  # patchable in tests
+logger = logging.getLogger(__name__)
 
 
 class StaleWriteError(Exception):
@@ -193,7 +201,10 @@ class TenantStore(Protocol):
     def reserve_upload(self, tenant_slug: str, site_id: str, s3_key: str, n: int, quota: int,
                        expires_at: int, created_at: str, now_epoch: int) -> str: ...
     def get_upload_reservation(self, tenant_slug: str, s3_key: str) -> dict | None: ...
-    def list_upload_reservations(self, tenant_slug: str, site_id: str | None = None) -> list[dict]: ...
+    def list_upload_reservations(self, tenant_slug: str, site_id: str | None = None,
+                                 consistent: bool = False) -> list[dict]: ...
+    def adopt_upload_reservation(self, tenant_slug: str, site_id: str, s3_key: str, size: int,
+                                 expires_at: int, created_at: str) -> bool: ...
     def claim_upload_reservation(self, tenant_slug: str, s3_key: str, old: int, new: int,
                                  mark_pass1: bool = False) -> bool: ...
     def delete_upload_reservation_if(self, tenant_slug: str, s3_key: str, old: int) -> bool: ...
@@ -351,7 +362,7 @@ class _StoreBase:
         `expected`. False (nothing written) otherwise."""
         raise NotImplementedError
 
-    def _query_prefix(self, pk: str, sk_prefix: str) -> list[dict]:
+    def _query_prefix(self, pk: str, sk_prefix: str, consistent: bool = False) -> list[dict]:
         raise NotImplementedError
 
     def _update_site_rows(self, pk: str, site_id: str, updates: dict) -> bool:
@@ -411,12 +422,22 @@ class _StoreBase:
         item = self._get(pk_tenant(tenant_slug), sk_upload_reservation(s3_key), consistent=True)
         return _reservation_out(item) if item else None
 
-    def list_upload_reservations(self, tenant_slug: str, site_id: str | None = None) -> list[dict]:
-        """The tenant's reservation rows, or one site's (prefix UPLOADRES#{tenant}/{site_id}/)."""
+    def list_upload_reservations(self, tenant_slug: str, site_id: str | None = None,
+                                 consistent: bool = False) -> list[dict]:
+        """The tenant's reservation rows, or one site's (prefix UPLOADRES#{tenant}/{site_id}/).
+        ``consistent``: a strongly consistent Query (site delete)."""
         if site_id is not None and (not site_id or "/" in site_id):
             raise ValueError("site_id must be a non-empty path segment")
         prefix = UPLOADRES_PREFIX + (f"{tenant_slug}/{site_id}/" if site_id else "")
-        return [_reservation_out(r) for r in self._query_prefix(pk_tenant(tenant_slug), prefix)]
+        return [_reservation_out(r) for r in self._query_prefix(pk_tenant(tenant_slug), prefix, consistent=consistent)]
+
+    def adopt_upload_reservation(self, tenant_slug: str, site_id: str, s3_key: str, size: int,
+                                 expires_at: int, created_at: str) -> bool:
+        """JIN-311: create a row for a key that has none (``attribute_not_exists``), charged ``size``,
+        with ``pass1_done`` and ``adopted`` set. False if a row already exists (nothing written)."""
+        row = self._reservation_row(tenant_slug, site_id, s3_key, size, expires_at, created_at)
+        row.update(pass1_done=True, adopted=True)
+        return self._put_if_absent(row)
 
     def claim_upload_reservation(self, tenant_slug: str, s3_key: str, old: int, new: int,
                                  mark_pass1: bool = False) -> bool:
@@ -552,8 +573,9 @@ class _StoreBase:
     def put_site(self, tenant_slug: str, site: dict) -> dict:
         site_id = site.get("id") or str(uuid.uuid4())
         meta, legacy = _site_rows(tenant_slug, site_id, site)
-        self._put(meta)
-        self._put(legacy)
+        # JIN-311: upload-url holds SITE_META# in its reserve transaction, so retry a conflict.
+        retry_on_conflict(lambda: self._put(meta))
+        retry_on_conflict(lambda: self._put(legacy))
         return _site_out(meta)
 
     def update_site(self, tenant_slug: str, site_id: str, updates: dict) -> dict:
@@ -905,9 +927,10 @@ class DynamoDBTenantStore(_StoreBase):
             items.extend(resp.get("Items", []))
         return items
 
-    def _query_prefix(self, pk: str, sk_prefix: str) -> list[dict]:
+    def _query_prefix(self, pk: str, sk_prefix: str, consistent: bool = False) -> list[dict]:
         assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
-        return self._query(KeyConditionExpression=Key("pk").eq(pk) & Key("sk").begins_with(sk_prefix))
+        kwargs = {"ConsistentRead": True} if consistent else {}
+        return self._query(KeyConditionExpression=Key("pk").eq(pk) & Key("sk").begins_with(sk_prefix), **kwargs)
 
     def _query_entity(self, entity: str) -> list[dict]:
         return self._query(IndexName="byEntity", KeyConditionExpression=Key("gsi3pk").eq(entity))
@@ -1036,8 +1059,10 @@ class DynamoDBTenantStore(_StoreBase):
         assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
 
         def attempt() -> str:
+            # JIN-311: a fresh token per attempt; botocore's own retries of this call reuse it, so a retry
+            # after a lost response is idempotent (success) instead of KEY_TAKEN on our own row.
             try:
-                self.table.meta.client.transact_write_items(TransactItems=items)
+                self.table.meta.client.transact_write_items(TransactItems=items, ClientRequestToken=str(uuid.uuid4()))
             except ClientError as e:
                 if _error_code(e) != "TransactionCanceledException":
                     raise
@@ -1057,16 +1082,18 @@ class DynamoDBTenantStore(_StoreBase):
             "ExpressionAttributeNames": {f"#k{i}": k for i, k in enumerate(updates)},
             "ExpressionAttributeValues": {f":v{i}": v for i, v in enumerate(updates.values())},
         }
-        try:
-            self.table.meta.client.transact_write_items(TransactItems=[
-                {"Update": {**update, "Key": {"pk": pk, "sk": sk}}} for sk in (sk_site_meta(site_id), sk_site(site_id))
-            ])
-        except ClientError as e:
-            reasons = e.response.get("CancellationReasons") or []
-            if any(r.get("Code") == "ConditionalCheckFailed" for r in reasons):
-                return False
-            raise
-        return True
+        items = [{"Update": {**update, "Key": {"pk": pk, "sk": sk}}} for sk in (sk_site_meta(site_id), sk_site(site_id))]
+
+        def attempt() -> bool:
+            try:
+                self.table.meta.client.transact_write_items(TransactItems=items)
+            except ClientError as e:
+                reasons = e.response.get("CancellationReasons") or []
+                if any(r.get("Code") == "ConditionalCheckFailed" for r in reasons):
+                    return False
+                raise  # a TransactionConflict (upload-url's reserve holds SITE_META#): retried
+            return True
+        return retry_on_conflict(attempt)
 
     def _touch_site_rows(self, pk: str, site_id: str, now: str, threshold: str) -> bool:
         assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
@@ -1098,15 +1125,15 @@ class DynamoDBTenantStore(_StoreBase):
         updates.update(entity_keys_tenant(tenant_slug))  # self-heal byEntity index on every update
         names = {f"#k{i}": k for i, k in enumerate(updates)}
         values = {f":v{i}": v for i, v in enumerate(updates.values())}
-        try:
-            resp = self.table.update_item(
+        try:  # JIN-311: upload-url holds the tenant row in its reserve transaction, so retry a conflict
+            resp = retry_on_conflict(lambda: self.table.update_item(
                 Key={"pk": pk_tenant(tenant_slug), "sk": sk_tenant()},
                 UpdateExpression="SET " + ", ".join(f"#k{i} = :v{i}" for i in range(len(updates))),
                 ConditionExpression="attribute_exists(pk)",
                 ExpressionAttributeNames=names,
                 ExpressionAttributeValues=values,
                 ReturnValues="ALL_NEW",
-            )
+            ))
         except ClientError as e:
             if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
                 raise KeyError(tenant_slug) from e
@@ -1131,15 +1158,23 @@ class DynamoDBTenantStore(_StoreBase):
                       ExpressionAttributeValues={":delta": delta}, ReturnValues="UPDATED_NEW"):
                 return int(result["resp"]["Attributes"]["storage_used_bytes"])
             return 0  # the tenant is gone
-        if update(UpdateExpression="SET storage_used_bytes = storage_used_bytes - :abs_delta",
-                  ConditionExpression="storage_used_bytes >= :abs_delta",
-                  ExpressionAttributeValues={":abs_delta": -delta}, ReturnValues="UPDATED_NEW"):
-            return int(result["resp"]["Attributes"]["storage_used_bytes"])
-        # Clamp at 0. Conditional on the row so a release for a deleted tenant (e.g. a site
-        # delete racing a tenant delete) never upserts a phantom tenant row (JIN-288).
-        update(UpdateExpression="SET storage_used_bytes = :zero", ConditionExpression="attribute_exists(pk)",
-               ExpressionAttributeValues={":zero": 0})
-        return 0  # clamped, or the tenant is gone
+        for _ in range(CONFLICT_ATTEMPTS):
+            if update(UpdateExpression="SET storage_used_bytes = storage_used_bytes - :abs_delta",
+                      ConditionExpression="storage_used_bytes >= :abs_delta",
+                      ExpressionAttributeValues={":abs_delta": -delta}, ReturnValues="UPDATED_NEW"):
+                return int(result["resp"]["Attributes"]["storage_used_bytes"])
+            # Clamp at 0, only while the counter is still below the decrement (JIN-311: a concurrent ADD
+            # in between is never overwritten; the decrement is retried instead). Conditional on the row
+            # so a release for a deleted tenant never upserts a phantom tenant row (JIN-288).
+            if update(UpdateExpression="SET storage_used_bytes = :zero",
+                      ConditionExpression="attribute_exists(pk) AND (attribute_not_exists(storage_used_bytes) "
+                                          "OR storage_used_bytes < :abs_delta)",
+                      ExpressionAttributeValues={":zero": 0, ":abs_delta": -delta}):
+                return 0
+            if self.get_tenant(tenant_slug, consistent=True) is None:
+                return 0  # the tenant is gone
+        logger.warning("storage release kept racing tenant=%s delta=%s; not applied", tenant_slug, delta)
+        return 0  # over-count (the safe direction); reconcile corrects it
 
     def set_storage_bytes_if(self, tenant_slug: str, expected: int | None, new: int) -> bool:
         """JIN-288: SET storage_used_bytes = ``new`` only if the tenant row exists and its counter
@@ -1214,7 +1249,7 @@ class InMemoryTenantStore(_StoreBase):
         self._put(item)
         return True
 
-    def _query_prefix(self, pk: str, sk_prefix: str) -> list[dict]:
+    def _query_prefix(self, pk: str, sk_prefix: str, consistent: bool = False) -> list[dict]:
         assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
         return [dict(v) for (p, s), v in sorted(self.items.items()) if p == pk and s.startswith(sk_prefix)]
 

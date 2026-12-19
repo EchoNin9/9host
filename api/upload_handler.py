@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 import boto3
 
 import upload_reservations
+from upload_reservations import UPLOAD_URL_TTL_SECONDS  # 600 s; the one definition (JIN-311)
 from request_context import RequestContext, respond
 from tenant_store import (
     KEY_TAKEN, QUOTA_EXCEEDED, RESERVED, SITE_UNAVAILABLE, DynamoDBTenantStore, StorageBusyError, site_delete_leased,
@@ -30,7 +31,6 @@ from tier_config import storage_quota_bytes, upload_limit_bytes
 
 S3_MEDIA_BUCKET = "9host-media"
 UPLOAD_ROLES = ("admin", "manager")
-UPLOAD_URL_TTL_SECONDS = 600  # presigned POST lifetime; storage_reconcile.MIN_REPORT_AGE derives from it
 MAX_FILENAME_CHARS = 200  # keeps sk=UPLOADRES#{tenant}/{site_id}/{8}-{name} far below DynamoDB's 1024 bytes
 KEY_ATTEMPTS = 3
 # Sanitize: replace unsafe chars with underscore. Block path traversal.
@@ -117,7 +117,7 @@ def upload_url_handler(ctx: RequestContext) -> dict:
         outcome, key = _reserve(store, tenant_slug, site_id, filename, content_length, quota, now)
         if outcome == QUOTA_EXCEEDED:
             # Settle abandoned/short uploads first (best effort, bounded), then try once more.
-            upload_reservations.sweep_best_effort(store, tenant_slug, limit=upload_reservations.SWEEP_LIMIT)
+            upload_reservations.sweep_best_effort(tenant_slug, limit=upload_reservations.SWEEP_LIMIT)
             now = upload_reservations.now_epoch()
             outcome, key = _reserve(store, tenant_slug, site_id, filename, content_length, quota, now)
     except StorageBusyError:

@@ -17,7 +17,10 @@ default; raising a counter also needs --allow-increase. Every apply writes recon
 --sweep (JIN-297) settles every due upload reservation row of each tenant (api/upload_reservations.py:
 pass 1 from 5 min after the URL expired, pass 2 and row removal from 24 h after), with no limit. On its
 own it is a dry run (Query / GetItem / HeadObject only); --sweep --apply writes. Both write
-reconcile-sweep-<ts>.json (counter before/after and each row's result per tenant).
+reconcile-sweep-<ts>.json (counter before/after and each row's result per tenant). HEAD and delete use
+--bucket; --sweep is refused unless --table and --bucket are both production (9host-main / 9host-media)
+or both not, so a table copy can never delete from 9host-media (JIN-311). Its clients use 5 s / 10 s
+timeouts and at most 2 attempts per call.
 
 Operator order: --sweep --apply, then a dry run (--json-out), wait >= 15 min, approve, then --apply.
 Deploy note: URLs issued before JIN-297 live 3600 s and have no reservation row: do not run --apply
@@ -43,8 +46,10 @@ IAM:
            s3:ListBucket on 9host-media (sts:GetCallerIdentity needs no permission)
   apply:   the above plus dynamodb:UpdateItem on the table
   --sweep: dynamodb:Query (table + index/byEntity) and dynamodb:GetItem on the table, s3:GetObject on
-           9host-media/* (HeadObject); --sweep --apply also dynamodb:UpdateItem and dynamodb:DeleteItem
-           on the table and s3:DeleteObject on 9host-media/* (objects of deleted sites)
+           9host-media/* (HeadObject) and s3:ListBucket on 9host-media (without it, HeadObject of a
+           missing key answers 403 instead of 404 and those rows are deferred forever); --sweep --apply
+           also dynamodb:UpdateItem and dynamodb:DeleteItem on the table and s3:DeleteObject on
+           9host-media/* (objects of deleted sites)
 """
 
 import argparse
@@ -61,6 +66,9 @@ import boto3
 
 from storage_reconcile import ROW_FIELDS, ReportError, apply_report, build_report, sweep_tenants
 from tenant_store import DynamoDBTenantStore
+from upload_reservations import CLI_BOTO_CONFIG
+
+PROD_TABLE, PROD_BUCKET = "9host-main", "9host-media"
 
 COLUMNS = (
     ("tenant", "tenant"), ("tier", "tier"), ("quota", "quota"), ("counter", "counter"), ("actual", "actual"),
@@ -148,6 +156,9 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.sweep and (args.from_report or args.json_out or args.allow_increase):
         parser.error("--sweep takes only --apply, --tenant and --out-dir")
+    if args.sweep and (args.table == PROD_TABLE) != (args.bucket == PROD_BUCKET):
+        parser.error(f"--sweep needs --table and --bucket both production ({PROD_TABLE} / {PROD_BUCKET}) or both "
+                     "not: a mismatched pair would delete or release against the wrong bucket")
     if not args.sweep and args.apply != bool(args.from_report):
         parser.error("--apply and --from-report go together")
     if args.apply and args.json_out:
@@ -156,8 +167,9 @@ def main(argv=None) -> int:
         parser.error("--allow-increase needs --apply")
 
     session = boto3.Session(profile_name=args.profile, region_name=args.region)
-    store = DynamoDBTenantStore(session.resource("dynamodb").Table(args.table))
-    s3 = session.client("s3")
+    config = CLI_BOTO_CONFIG if args.sweep else None
+    store = DynamoDBTenantStore(session.resource("dynamodb", config=config).Table(args.table))
+    s3 = session.client("s3", config=config)
     account_id = session.client("sts").get_caller_identity()["Account"]
 
     if args.sweep:

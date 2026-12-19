@@ -435,14 +435,13 @@ def _release_storage(store, tenant_slug: str, freed: int) -> None:
         store.adjust_storage_bytes(tenant_slug, -freed)
 
 
-def _zero_site_reservations(store, tenant_slug: str, site_id: str) -> set[str]:
-    """JIN-297: charge every upload reservation row of the site 0 (claim-then-adjust) and return their
-    keys. Rows are kept: the sweep later deletes late landers (site gone) and removes the rows."""
-    keys = set()
-    for row in store.list_upload_reservations(tenant_slug, site_id):
-        keys.add(row["s3_key"])
+def _zero_site_reservations(store, tenant_slug: str, rows: list[dict]) -> None:
+    """JIN-297: charge each upload reservation row of the deleted site 0 (claim-then-adjust). JIN-311:
+    only after its objects are deleted, and a row still inside its upload window is left charged
+    (DEFERRED_TO_SWEEP): the sweep's site-gone branch deletes any late lander and releases it. Rows are
+    kept: the sweep removes them."""
+    for row in rows:
         upload_reservations.settle_charge(store, tenant_slug, row["s3_key"], 0, row=row)
-    return keys
 
 
 def _delete_site(store, tenant_slug: str, site_id: str) -> dict:
@@ -466,12 +465,15 @@ def _delete_site(store, tenant_slug: str, site_id: str) -> dict:
                 return respond(e.http_status, e.to_response_body())
         site_storage.default_storage().delete_files(tenant_slug, site_id)  # before rows: a failure stays retryable
         # SEC-28: uploads go with the site. JIN-297: keys with a reservation row are settled through
-        # the row (charged 0 here); JIN-288: each delete batch releases the listed bytes of the keys
-        # with no row. A late lander after this delete is deleted by the sweep, with no extra release.
-        reserved_keys = _zero_site_reservations(store, tenant_slug, site_id)
+        # the row; JIN-288: each delete batch releases the listed bytes of the keys with no row. JIN-311:
+        # objects first, rows after, so a failure in between over-counts (the safe direction); rows
+        # inside their upload window stay charged until the sweep (it deletes late landers, then
+        # releases). The listing is strongly consistent; the lease keeps new rows out.
+        rows = store.list_upload_reservations(tenant_slug, site_id, consistent=True)
         site_storage.media_storage().delete_files(
             tenant_slug, site_id, release=lambda b: _release_storage(store, tenant_slug, b),
-            skip_release_keys=reserved_keys)
+            skip_release_keys={row["s3_key"] for row in rows})
+        _zero_site_reservations(store, tenant_slug, rows)
         store.delete_site_cascade(tenant_slug, site_id)
         slug = site.get("slug", "")
         if slug:

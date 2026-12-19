@@ -9,12 +9,16 @@ URL is issued (SEC-09, upload_handler), not when the media row is created.
 
 JIN-297 media storage accounting (upload_reservations.py has the invariant):
 - POST media HEADs the object (404: "not found"; any other S3 error is a 500, never "absent"), refuses
-  a second MEDIA row for an ``s3_key`` (409), and, if the key has a reservation row, settles its charge
-  to the object's actual size (claim-then-adjust). With no row (legacy uploads) the counter is unchanged.
+  a second MEDIA row for an ``s3_key`` (409, a UX guard: the check is not atomic), and, if the key has a
+  reservation row, settles its charge to the object's actual size (claim-then-adjust). Inside the upload
+  window (JIN-311) a lower size is left to the sweep (``DEFERRED_TO_SWEEP``): the URL may be replayed.
+  With no row (legacy uploads) the counter is unchanged.
 - DELETE media first claims the MEDIA row (conditional delete: a caller that loses releases nothing),
-  then deletes the object. With a reservation row (expired or not) it releases exactly ``charged_bytes``,
-  never the HEAD size; with no row it releases the HEAD size (taken before the delete) only on a 200.
-  A failed S3 delete is still swallowed: the object stays counted (residual, docs/BATCH_JOBS.md).
+  then deletes the object. Only if the S3 delete succeeded is the key's charge released (otherwise the
+  object stays and stays counted). With a reservation row it releases exactly ``charged_bytes``, never
+  the HEAD size, and inside the upload window not at all (the sweep's pass 1 does). With no row it first
+  adopts the key (``upload_reservations.adopt_key``, HEAD size, only on a 200) and then releases through
+  that row, so concurrent deletes of duplicate MEDIA rows for one key release it once (JIN-311).
 - Media POST/DELETE return 409 while the site's delete lease is held (advisory).
 
 Page PUT takes an optional ``if_updated_at`` (T-55b): when set, the write is a conditional put on
@@ -36,7 +40,6 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 import boto3
-from botocore.exceptions import ClientError
 
 from blocks import DocValidationError, RenderContext, legacy_doc, normalize_own_links, render_doc, validate_doc
 from html_sanitizer import sanitize_html
@@ -47,7 +50,7 @@ from request_context import RequestContext, respond
 from reserved_slugs import HOME_PAGE_PATH, RESERVED_PAGE_PATHS
 import upload_reservations
 from tenant_store import DynamoDBTenantStore, StaleWriteError, site_delete_leased
-from upload_reservations import GAVE_UP, NO_ROW, head_size, settle_charge
+from upload_reservations import DEFERRED_TO_SWEEP, GAVE_UP, NO_ROW, adopt_key, head_size, settle_charge
 
 S3_MEDIA_BUCKET = "9host-media"
 CONTENT_ROLES = ("admin", "manager")
@@ -311,14 +314,16 @@ def _new_item(store, tenant_slug: str, site_id: str, entity: str, body: dict, s3
 
 def _settle_created_media(store, tenant_slug: str, item: dict) -> None:
     """JIN-297: a new MEDIA row's key with a reservation row is charged its actual size (claim-then-
-    adjust); no row: no counter change. A crash here leaves the reservation charged; the sweep settles it."""
+    adjust); no row: no counter change. A crash here leaves the reservation charged; the sweep settles it.
+    JIN-311: inside the upload window a lower size is DEFERRED_TO_SWEEP (a replay may still land)."""
     s3_key, size = item.get("s3_key") or "", int(item.get("size_bytes") or 0)
     if s3_key:
-        settle_charge(store, tenant_slug, s3_key, size)  # NO_ROW (legacy) / GAVE_UP: nothing to do
+        settle_charge(store, tenant_slug, s3_key, size)  # NO_ROW (legacy) / GAVE_UP / DEFERRED: nothing to do
 
 
 def _delete_media(store, s3, tenant_slug: str, site_id: str, item_id: str) -> None:
-    """JIN-297: claim the row, delete the object, release (see the module docstring)."""
+    """JIN-297/JIN-311: claim the MEDIA row, delete the object, then (only if that delete succeeded)
+    release the key's charge through its reservation row, adopting the key first if it has none."""
     item = store.claim_content_delete(tenant_slug, site_id, "MEDIA", item_id)
     if item is None:
         return  # another delete won the claim: it releases, we release nothing
@@ -326,22 +331,29 @@ def _delete_media(store, s3, tenant_slug: str, site_id: str, item_id: str) -> No
     if not s3_key:
         return
     row = store.get_upload_reservation(tenant_slug, s3_key)
-    size = 0
+    size = None
     if row is None:
         try:
-            size = head_size(s3, s3_key) or 0  # 404: nothing to release
+            size = head_size(s3, s3_key)  # None on 404: nothing to release
         except Exception:
             logger.warning("media delete HEAD failed tenant=%s key=%s; releasing nothing", tenant_slug, s3_key)
     try:
         s3.delete_object(Bucket=S3_MEDIA_BUCKET, Key=s3_key)
-    except ClientError:
-        pass  # still release: residual, the object stays and is counted again by the next settle/reconcile
-    if row is not None:
-        status, _ = settle_charge(store, tenant_slug, s3_key, 0, row=row)
-        if status in (NO_ROW, GAVE_UP):  # the sweep settled and removed the row meanwhile: over-count, safe
-            logger.info("media delete lost the reservation claim tenant=%s key=%s", tenant_slug, s3_key)
-    elif size > 0:
-        store.adjust_storage_bytes(tenant_slug, -size)
+    except Exception:  # the object stays, so it stays counted: release nothing
+        logger.warning("media delete S3 delete failed tenant=%s key=%s; releasing nothing", tenant_slug, s3_key)
+        return
+    if row is None:
+        if not size:
+            return  # 404, HEAD error or an empty object: nothing to release
+        row = adopt_key(store, tenant_slug, site_id, s3_key, size)  # one claim however many deleters race
+        if row is None:
+            return  # adopted and already removed by pass 2: nothing left to release
+    status, _ = settle_charge(store, tenant_slug, s3_key, 0, row=row)
+    if status == DEFERRED_TO_SWEEP:  # the upload URL may still be replayed: pass 1 settles the key
+        logger.info("media delete inside the upload window tenant=%s key=%s; release deferred to the sweep",
+                    tenant_slug, s3_key)
+    elif status in (NO_ROW, GAVE_UP):  # the sweep settled and removed the row meanwhile: over-count, safe
+        logger.info("media delete lost the reservation claim tenant=%s key=%s", tenant_slug, s3_key)
 
 
 def _site_deleting(site: dict) -> dict | None:

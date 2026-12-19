@@ -207,6 +207,26 @@ def test_list_upload_reservations_by_site_prefix(store):
         store.list_upload_reservations("acme", "s1/x")
 
 
+def test_adopt_upload_reservation_is_conditional(store):
+    """JIN-311 M2: the adopt Put writes only where no row exists; the counter is untouched."""
+    key = "acme/s1/legacy.jpg"
+    assert store.adopt_upload_reservation("acme", "s1", key, 300, T0 - 901, "2027-01-15T08:00:00+00:00")
+    row = store.get_upload_reservation("acme", key)
+    assert (row["charged_bytes"], row["reserved_bytes"], row["expires_at"], row["pass1_done"], row["adopted"]) == (
+        300, 300, T0 - 901, True, True)
+    assert not store.adopt_upload_reservation("acme", "s1", key, 999, T0, "x")  # the first one won
+    assert store.get_upload_reservation("acme", key)["charged_bytes"] == 300
+    reserve(store, key="acme/s1/b")
+    assert not store.adopt_upload_reservation("acme", "s1", "acme/s1/b", 5, T0, "x")  # a live reservation
+    assert store.get_upload_reservation("acme", "acme/s1/b")["charged_bytes"] == 1000
+    assert counter(store) == 100 + 1000
+
+
+def test_list_upload_reservations_consistent(store):
+    reserve(store, key="acme/s1/a")
+    assert [r["s3_key"] for r in store.list_upload_reservations("acme", "s1", consistent=True)] == ["acme/s1/a"]
+
+
 def test_claim_content_delete_once(store):
     item = store.put_content("acme", "s1", "MEDIA", {"s3_key": "acme/s1/a", "size_bytes": 3})
     assert store.claim_content_delete("acme", "s1", "MEDIA", item["id"])["s3_key"] == "acme/s1/a"

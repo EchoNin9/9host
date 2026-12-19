@@ -258,9 +258,22 @@ def test_upload_url_sweeps_then_retries_on_quota(env):
 # ---------------------------------------------------------------------------
 
 
-def test_media_create_with_a_row_charges_the_actual_size(env):
+def test_media_create_inside_the_window_defers_a_lower_charge_to_the_sweep(env):
+    """JIN-311 M1: the URL can still be replayed, so the charge is not lowered until pass 1."""
     key = upload(env, 1000)
     land(key, 400)
+    create_media(env, key)
+    assert counter(env) == BASE + 1000 and res(env, key)["charged_bytes"] == 1000
+    env.clock["now"] = EXP + ur.PASS1_GRACE_S  # last second of the window: still deferred
+    assert ur.settle_charge(env.store, "acme", key, 400) == (ur.DEFERRED_TO_SWEEP, 1000)
+    sweep(env, P1)
+    assert counter(env) == BASE + 400 and res(env, key)["charged_bytes"] == 400
+
+
+def test_media_create_after_the_window_charges_the_actual_size(env):
+    key = upload(env, 1000)
+    land(key, 400)
+    env.clock["now"] = P1  # window over, sweep not yet run
     create_media(env, key)
     assert counter(env) == BASE + 400 and res(env, key)["charged_bytes"] == 400
 
@@ -278,7 +291,7 @@ def test_media_create_duplicate_key_is_409(env):
     create_media(env, key)
     body = create_media(env, key, expect=409)
     assert "already exists" in body["error"]
-    assert counter(env) == BASE + 400
+    assert counter(env) == BASE + 1000  # inside the window: still the reserved size
     assert len(env.store.list_content("acme", env.site, "MEDIA")) == 1
 
 
@@ -317,6 +330,7 @@ def test_media_create_lost_claim_rereads(env, monkeypatch):
 def test_media_create_row_gone_mid_claim_takes_the_no_row_path(env, monkeypatch):
     key = upload(env, 1000)
     land(key, 400)
+    env.clock["now"] = P1  # past the window, so the create would lower the charge
     real = DynamoDBTenantStore.claim_upload_reservation
 
     def vanish(self, tenant, k, old, new, mark_pass1=False):
@@ -333,26 +347,37 @@ def test_media_create_row_gone_mid_claim_takes_the_no_row_path(env, monkeypatch)
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("expired", [False, True])
-def test_media_delete_with_a_row_releases_exactly_charged(env, expired):
+@pytest.mark.parametrize("when", [T0, EXP + 60, EXP + ur.PASS1_GRACE_S], ids=["valid", "expired", "grace_end"])
+def test_media_delete_inside_the_window_releases_at_the_sweep(env, when):
+    """JIN-311 M1: the MEDIA row and the object go at once; the charge stays until pass 1."""
     key = upload(env, 1000)
     land(key, 400)
     mid = create_media(env, key)
-    if expired:
-        env.clock["now"] = EXP + 60  # expired, sweep not yet run
+    env.clock["now"] = when
+    delete_media(env, mid)
+    assert env.store.list_content("acme", env.site, "MEDIA") == [] and not exists(key)
+    assert counter(env) == BASE + 1000 and res(env, key)["charged_bytes"] == 1000
+    sweep(env, P1)
+    assert counter(env) == BASE and res(env, key)["charged_bytes"] == 0
+
+
+def test_media_delete_after_the_window_releases_exactly_charged(env):
+    key = upload(env, 1000)
+    land(key, 400)
+    env.clock["now"] = P1  # window over, sweep not yet run
+    mid = create_media(env, key)
+    land(key, 900)  # never the HEAD size: exactly the 400 charged
     delete_media(env, mid)
     assert counter(env) == BASE and res(env, key)["charged_bytes"] == 0 and not exists(key)
 
 
-def test_media_delete_replay_10mb_after_1kb_media_releases_1kb(env):
+def test_replay_after_media_delete_inside_the_window_is_settled_by_the_sweep(env):
     key = upload(env, 10 * MB)
     land(key, 1024)
     mid = create_media(env, key)
-    assert counter(env) == BASE + 1024
-    land(key, 10 * MB)  # replay of the presigned POST with a 10 MB body
+    land(key, 10 * MB)  # replay, then delete: the delete removes the replayed object too
     delete_media(env, mid)
-    assert counter(env) == BASE  # exactly charged (1 KB), never the 10 MB HEAD size
-    env.clock["now"] = P1
+    assert counter(env) == BASE + 10 * MB
     sweep(env, P1)
     assert counter(env) == BASE
 
@@ -378,6 +403,7 @@ def test_media_double_delete_never_releases_twice(env):
 
     key = upload(env, 1000)
     land(key, 400)
+    env.clock["now"] = P1  # past the window: the row path releases at once
     mid = create_media(env, key)
     # Both callers passed their get_content before either claimed the row.
     content_handler._delete_media(env.store, env.s3, "acme", env.site, mid)
@@ -397,6 +423,7 @@ def test_two_media_rows_for_one_key_never_release_twice(env, with_row):
     if with_row:
         key = upload(env, 1000)
         land(key, 400)
+        env.clock["now"] = P1  # past the window
         create_media(env, key)
         size = 400
     else:
@@ -471,7 +498,7 @@ def test_sweep_charges_back_a_replay_after_media_delete(env):
     land(key, 1000)
     mid = create_media(env, key)
     delete_media(env, mid)
-    assert counter(env) == BASE
+    assert counter(env) == BASE + 1000  # inside the window: the release waits for pass 1
     land(key, 1000)  # replay before expiry
     sweep(env, P1)
     assert counter(env) == BASE + 1000 and res(env, key)["charged_bytes"] == 1000
@@ -556,10 +583,24 @@ def test_site_delete_with_media_then_sweep_drops_once(env):
     key = upload(env, 1000)
     land(key, 400)
     create_media(env, key)
+    assert counter(env) == BASE + 1000  # inside the window: not lowered to 400
+    assert call("DELETE", f"/api/tenant/sites/{env.site}", env.tok) == (204, None)
+    assert not exists(key) and counter(env) == BASE + 1000 and res(env, key)["charged_bytes"] == 1000
+    sweep(env, P1)
+    assert counter(env) == BASE and res(env, key)["charged_bytes"] == 0
+    sweep(env, P2)
+    assert counter(env) == BASE and all_reservations(env) == []
+
+
+def test_site_delete_after_the_window_settles_rows_at_once(env):
+    key = upload(env, 1000)
+    land(key, 400)
+    create_media(env, key)
+    sweep(env, P1)
+    env.clock["now"] = P1 + 60
     assert counter(env) == BASE + 400
     assert call("DELETE", f"/api/tenant/sites/{env.site}", env.tok) == (204, None)
-    assert counter(env) == BASE and not exists(key) and res(env, key)["charged_bytes"] == 0
-    sweep(env, P1)
+    assert not exists(key) and counter(env) == BASE and res(env, key)["charged_bytes"] == 0
     sweep(env, P2)
     assert counter(env) == BASE and all_reservations(env) == []
 
@@ -573,8 +614,10 @@ def test_site_delete_uploaded_object_without_media_row_and_legacy_key(env):
                               ExpressionAttributeValues={":v": 70})
     assert counter(env) == BASE + 1000 + 70
     assert call("DELETE", f"/api/tenant/sites/{env.site}", env.tok) == (204, None)
-    assert counter(env) == BASE  # 1000 via the row, 70 via the listing; the 400 listed bytes not again
+    # 70 via the listing at once; the row's 1000 at pass 1 (inside the window); the 400 listed never
+    assert counter(env) == BASE + 1000
     sweep(env, P1)
+    assert counter(env) == BASE
     sweep(env, P2)
     assert counter(env) == BASE
 
@@ -582,7 +625,7 @@ def test_site_delete_uploaded_object_without_media_row_and_legacy_key(env):
 def test_late_lander_after_site_delete_is_deleted_without_extra_release(env):
     key = upload(env, 1000)
     assert call("DELETE", f"/api/tenant/sites/{env.site}", env.tok) == (204, None)
-    assert counter(env) == BASE
+    assert counter(env) == BASE + 1000  # released by the sweep, after it deletes any late lander
     land(key, 700)  # the presigned POST lands after the delete
     out = sweep(env, P1)
     assert out["results"][0]["reason"] == "site_gone"
@@ -612,7 +655,7 @@ def test_writes_are_409_under_the_lease(env):
     assert upload(env, 10, expect=409)["error"] == "Site delete in progress."
     assert create_media(env, other, expect=409)["error"] == "Site delete in progress."
     delete_media(env, mid, expect=409)
-    assert counter(env) == BASE + 400 + 50 and len(all_reservations(env)) == 2
+    assert counter(env) == BASE + 1000 + 50 and len(all_reservations(env)) == 2
     env.clock["now"] = T0 + 45
     upload(env, 10)  # lease expired
 
@@ -646,6 +689,8 @@ def test_site_delete_releases_lease_after_cloudflare_error_and_retry_works(env, 
     monkeypatch.setattr(sites_handler, "remove_domain",
                         lambda table, row: table.delete_item(Key={"pk": row["pk"], "sk": row["sk"]}))
     assert call("DELETE", f"/api/tenant/sites/{env.site}", env.tok) == (204, None)
+    assert counter(env) == BASE + 1000 and res(env, key)["charged_bytes"] == 1000  # inside the window
+    sweep(env, P1)
     assert counter(env) == BASE and res(env, key)["charged_bytes"] == 0
 
 
@@ -665,9 +710,13 @@ def test_site_delete_releases_lease_after_s3_error_and_retry_works(env, monkeypa
     monkeypatch.setattr(site_storage, "media_storage", lambda: Down())
     assert call("DELETE", f"/api/tenant/sites/{env.site}", env.tok)[0] == 500
     assert "deleting_until" not in env.store.peek_site("acme", env.site)
+    assert counter(env) == BASE + 1000 + 70 and res(env, key)["charged_bytes"] == 1000  # nothing released
     monkeypatch.setattr(site_storage, "media_storage", real)
     assert call("DELETE", f"/api/tenant/sites/{env.site}", env.tok) == (204, None)
-    assert counter(env) == BASE and not exists(key) and not exists(legacy)
+    assert not exists(key) and not exists(legacy)
+    assert counter(env) == BASE + 1000  # the legacy 70 by listed size; the row at pass 1 (window)
+    sweep(env, P1)
+    assert counter(env) == BASE
 
 
 def test_legacy_only_site_delete_is_leased(env, monkeypatch):

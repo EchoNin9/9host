@@ -8,9 +8,21 @@ reservation (``TenantStore.reserve_upload``), ``charged_bytes = reserved_bytes =
 row's ``charged_bytes``. Every path that changes it (media create, media delete, site delete, sweep)
 uses ``settle_charge``: **claim** (a conditional write on the row, ``charged_bytes = :old`` ->
 ``:new``) then **adjust** (a separate counter change by ``new - old``). A lost claim re-reads the row
-and retries, or gives up because someone else won. Size-based releases (HEAD or listed size) apply only
-to keys with no row. There is no transaction on the tenant row: a crash between claim and adjust
-over-counts on a release (the safe direction) or under-counts by at most one file on a charge-back.
+and retries, or gives up because someone else won. There is no transaction on the tenant row: a crash
+between claim and adjust over-counts on a release (the safe direction) or under-counts by at most one
+file on a charge-back.
+
+**Window rule (JIN-311).** The presigned POST can be replayed until it expires, so a request path
+(media create, media delete, site delete) never *lowers* a charge while ``now <= expires_at +
+PASS1_GRACE_S``: ``settle_charge`` answers ``DEFERRED_TO_SWEEP`` and leaves the row as it is, and pass 1
+settles it to what actually landed. Raising a charge is allowed at any time; the sweep is exempt (it
+only runs once a pass is due). User-visible cost: deleting media within about 15 minutes of its upload
+frees the quota at the next sweep, not at once.
+
+**Keys with no row** (legacy uploads, rows already removed by pass 2): a media delete first *adopts* the
+key (``adopt_key``: a conditional Put of a row charged the HEAD size, already expired and past pass 1),
+then settles it to 0 like any row, so concurrent deletes of one key release it once. Site delete
+releases the listed size of keys with no row (JIN-288).
 
 **Sweep** (``settle_reservations``), two passes per row:
 
@@ -20,10 +32,12 @@ over-counts on a release (the safe direction) or under-counts by at most one fil
   ``charged_bytes``), so a late lander between the passes is charged back. Unreferenced objects in live
   sites are counted, never deleted (logo uploads have no MEDIA row).
 
+A lost claim re-runs the whole row (HEAD and site check again), never re-claims with a stale target.
 A HEAD error or timeout defers the row (``sweep_retry_at = now + 5 min``, best effort) and moves on; a
 site under a delete lease is skipped. Triggers (best effort, never fail the request): ``upload-url`` on
 a quota failure and ``GET /api/tenant`` (``sweep_best_effort``: at most ``SWEEP_LIMIT`` rows, about
-``SWEEP_BUDGET_S`` of wall clock checked between rows, boto clients with short timeouts), and
+``SWEEP_BUDGET_S`` of wall clock checked between rows, stops at the first deferred or failed row; the
+row Query and every call use boto clients with 2 s timeouts and no retry), and
 ``scripts/reconcile_storage_bytes.py --sweep`` (no limit).
 
 Residuals (also in docs/BATCH_JOBS.md):
@@ -33,6 +47,7 @@ Residuals (also in docs/BATCH_JOBS.md):
 - The site delete lease is advisory (``put_site`` ignores it); the reserve transaction checks it atomically.
 - Unreferenced objects on live sites stay counted and are not user-deletable (a cancelled picker, a
   replaced logo, a media delete whose S3 delete failed).
+- A media delete or site delete inside the window frees the quota at the next sweep, not at once.
 - An upload landing more than 24 h after its URL expired is not accounted (S3's behaviour for a POST that
   spans the expiry is untested); an upload landing after a tenant delete stays in the bucket.
 - Existing drift needs a separate approved reconcile run.
@@ -43,6 +58,7 @@ from __future__ import annotations
 import logging
 import os
 import time
+from datetime import datetime, timezone
 from typing import Callable
 
 import boto3
@@ -52,16 +68,19 @@ from botocore.exceptions import ClientError
 from tenant_store import DynamoDBTenantStore
 
 S3_MEDIA_BUCKET = "9host-media"
+UPLOAD_URL_TTL_SECONDS = 600  # presigned POST lifetime (upload_handler); storage_reconcile.MIN_REPORT_AGE derives from it
 PASS1_GRACE_S = 300
 PASS2_AFTER_S = 24 * 3600
 RETRY_DELAY_S = 300
 CLAIM_ATTEMPTS = 4
 SWEEP_LIMIT = 10
 SWEEP_BUDGET_S = 1.0
-SWEEP_BOTO_CONFIG = Config(connect_timeout=2, read_timeout=2, retries={"max_attempts": 2})
+# Request path: one attempt each, 2 s timeouts. The CLI (--sweep) allows 2 attempts and longer timeouts.
+SWEEP_BOTO_CONFIG = Config(connect_timeout=2, read_timeout=2, retries={"total_max_attempts": 1})
+CLI_BOTO_CONFIG = Config(connect_timeout=5, read_timeout=10, retries={"total_max_attempts": 2})
 
 # settle_charge outcomes
-SETTLED, NO_ROW, GAVE_UP = "settled", "no_row", "gave_up"
+SETTLED, NO_ROW, GAVE_UP, DEFERRED_TO_SWEEP = "settled", "no_row", "gave_up", "deferred_to_sweep"
 # per-row sweep statuses
 DEFERRED, SKIPPED_LEASED, WOULD_SETTLE = "deferred", "skipped_leased", "would_settle"
 
@@ -73,35 +92,42 @@ def now_epoch() -> int:
     return int(time.time())
 
 
-def head_size(s3, key: str) -> int | None:
+def head_size(s3, key: str, bucket: str = S3_MEDIA_BUCKET) -> int | None:
     """Current size of ``key``: an int on 200, None on 404. Any other error (403, 500, timeout)
     raises: it is never read as "absent"."""
     try:
-        return int(s3.head_object(Bucket=S3_MEDIA_BUCKET, Key=key).get("ContentLength") or 0)
+        return int(s3.head_object(Bucket=bucket, Key=key).get("ContentLength") or 0)
     except ClientError as e:
         if e.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
             return None
         raise
 
 
+def in_upload_window(row: dict, now: int) -> bool:
+    """True while the row's presigned POST may still land: ``now <= expires_at + PASS1_GRACE_S``."""
+    return now <= int(row.get("expires_at") or 0) + PASS1_GRACE_S
+
+
 def settle_charge(store, tenant_slug: str, s3_key: str, new: int, *, row: dict | None = None,
-                  mark_pass1: bool = False, delete_row: bool = False,
-                  still_wanted: Callable[[dict], bool] | None = None) -> tuple[str, int | None]:
+                  mark_pass1: bool = False, delete_row: bool = False, sweep: bool = False,
+                  now: int | None = None, attempts: int = CLAIM_ATTEMPTS) -> tuple[str, int | None]:
     """Claim-then-adjust for one key (the invariant). ``row``: a recent read to start from (a lost
     claim re-reads it strongly consistent). ``delete_row``: the claim is a conditional delete (pass 2).
-    ``still_wanted(row)``: after a re-read, False gives up (e.g. another sweep already did this pass).
+    ``sweep``: exempt from the window rule (only the sweep passes it). ``attempts``: claims to try.
 
-    Returns ``(SETTLED, old charged)``, ``(NO_ROW, None)`` if there is no row (the caller decides) or
-    ``(GAVE_UP, None)``."""
+    Returns ``(SETTLED, old charged)``, ``(DEFERRED_TO_SWEEP, charged)`` when it would lower a charge
+    inside the upload window (the row is left as it is), ``(NO_ROW, None)`` if there is no row (the
+    caller decides) or ``(GAVE_UP, None)`` when every claim was lost."""
     new = int(new)
-    for attempt in range(CLAIM_ATTEMPTS):
+    now = now_epoch() if now is None else int(now)
+    for attempt in range(attempts):
         if row is None or attempt:
             row = store.get_upload_reservation(tenant_slug, s3_key)
             if row is None:
                 return NO_ROW, None
-            if attempt and still_wanted is not None and not still_wanted(row):
-                return GAVE_UP, None
         old = int(row["charged_bytes"])
+        if new < old and not sweep and in_upload_window(row, now):
+            return DEFERRED_TO_SWEEP, old  # the URL may still be replayed: pass 1 settles it
         if old == new and not (mark_pass1 or delete_row):
             return SETTLED, old  # nothing to claim
         if delete_row:
@@ -113,6 +139,20 @@ def settle_charge(store, tenant_slug: str, s3_key: str, new: int, *, row: dict |
                 store.adjust_storage_bytes(tenant_slug, new - old)
             return SETTLED, old
     return GAVE_UP, None
+
+
+def adopt_key(store, tenant_slug: str, site_id: str, s3_key: str, size: int, now: int | None = None) -> dict | None:
+    """Give a key with no reservation row one, charged ``size`` (its HEAD size, already in the counter),
+    so its release goes through ``settle_charge`` and happens once however many callers race. The row
+    is already expired and past pass 1 (no window, pass 2 removes it about 24 h later). Returns the
+    winning row: ours, or the one a concurrent adopter (or upload) wrote; None if that row is already
+    gone again (nothing left to release)."""
+    now = now_epoch() if now is None else int(now)
+    expires_at = now - UPLOAD_URL_TTL_SECONDS - PASS1_GRACE_S - 1
+    created_at = datetime.fromtimestamp(now, timezone.utc).isoformat()
+    # False: a concurrent deleter adopted the key first. Either way its row is the only path now.
+    store.adopt_upload_reservation(tenant_slug, site_id, s3_key, int(size), expires_at, created_at)
+    return store.get_upload_reservation(tenant_slug, s3_key)
 
 
 def due_pass(row: dict, now: int) -> int | None:
@@ -146,50 +186,67 @@ def _defer(store, tenant_slug: str, key: str, now: int) -> None:
         logger.warning("could not defer reservation tenant=%s key=%s", tenant_slug, key)
 
 
-def settle_row(store, s3, tenant_slug: str, row: dict, now: int, dry_run: bool = False) -> dict:
+def settle_row(store, s3, tenant_slug: str, row: dict, now: int, dry_run: bool = False,
+               bucket: str = S3_MEDIA_BUCKET) -> dict:
     """One due row (see the module docstring). Returns a result record; never raises for a HEAD or
-    S3 delete error (the row is deferred)."""
+    S3 delete error (the row is deferred). A lost claim re-reads the row and, while it is still due
+    for the same pass, re-runs it from the HEAD."""
     key, p = row["s3_key"], due_pass(row, now)
     out = {"key": key, "pass": p, "old": int(row["charged_bytes"]), "new": None, "status": None, "reason": None}
     if p is None:
         out["status"] = GAVE_UP
         return out
-    try:
-        size = head_size(s3, key)
-    except Exception as e:  # 403 / 500 / timeout: never read as "absent"
-        if not dry_run:
-            _defer(store, tenant_slug, key, now)
-        out.update(status=DEFERRED, reason=f"head_error: {type(e).__name__}")
-        return out
-    state = _site_state(store, tenant_slug, row.get("site_id") or key.split("/")[1], now)
-    if state == "leased":
-        out["status"] = SKIPPED_LEASED
-        return out
-    target = 0 if state == "gone" else int(size or 0)
-    out["new"] = target
-    if dry_run:
-        out.update(status=WOULD_SETTLE, reason="site_gone" if state == "gone" else None)
-        return out
-    if state == "gone" and size is not None:
-        try:  # a late lander (or leftover) of a deleted site: delete it, then charge 0
-            s3.delete_object(Bucket=S3_MEDIA_BUCKET, Key=key)
-        except Exception as e:
-            _defer(store, tenant_slug, key, now)
-            out.update(status=DEFERRED, reason=f"delete_error: {type(e).__name__}")
+    for _ in range(CLAIM_ATTEMPTS):
+        try:
+            size = head_size(s3, key, bucket)
+        except Exception as e:  # 403 / 500 / timeout: never read as "absent"
+            if not dry_run:
+                _defer(store, tenant_slug, key, now)
+            out.update(status=DEFERRED, reason=f"head_error: {type(e).__name__}")
             return out
-    status, old = settle_charge(store, tenant_slug, key, target, row=row, mark_pass1=(p == 1), delete_row=(p == 2),
-                                still_wanted=lambda r: due_pass(r, now) == p)
-    out.update(status=status, reason="site_gone" if state == "gone" else None)
-    if old is not None:
-        out["old"] = old
+        state = _site_state(store, tenant_slug, row.get("site_id") or key.split("/")[1], now)
+        if state == "leased":
+            out["status"] = SKIPPED_LEASED
+            return out
+        target = 0 if state == "gone" else int(size or 0)
+        out.update(new=target, reason="site_gone" if state == "gone" else None)
+        if dry_run:
+            out["status"] = WOULD_SETTLE
+            return out
+        if state == "gone" and size is not None:
+            try:  # a late lander (or leftover) of a deleted site: delete it, then charge 0
+                s3.delete_object(Bucket=bucket, Key=key)
+            except Exception as e:
+                _defer(store, tenant_slug, key, now)
+                out.update(status=DEFERRED, reason=f"delete_error: {type(e).__name__}")
+                return out
+        status, old = settle_charge(store, tenant_slug, key, target, row=row, mark_pass1=(p == 1),
+                                    delete_row=(p == 2), sweep=True, now=now, attempts=1)
+        if status != GAVE_UP:
+            out["status"] = status
+            if old is not None:
+                out["old"] = old
+            return out
+        # Lost the claim: someone changed the row after our HEAD. Start over from a fresh read.
+        row = store.get_upload_reservation(tenant_slug, key)
+        if row is None:
+            out["status"] = NO_ROW
+            return out
+        if due_pass(row, now) != p:  # e.g. another sweep already did this pass
+            out["status"] = GAVE_UP
+            return out
+        out["old"] = int(row["charged_bytes"])
+    out["status"] = GAVE_UP
     return out
 
 
 def settle_reservations(store, s3, tenant_slug: str, now: int, limit: int | None = None,
                         budget_s: float | None = None, *, rows: list[dict] | None = None, dry_run: bool = False,
-                        clock: Callable[[], float] = time.monotonic) -> dict:
+                        clock: Callable[[], float] = time.monotonic, stop_on_failure: bool = False,
+                        bucket: str = S3_MEDIA_BUCKET) -> dict:
     """Sweep the tenant's due reservation rows (``rows``: an already-read due list). At most ``limit``
-    rows; ``budget_s`` of wall clock, checked between rows. One failing row never blocks the next."""
+    rows; ``budget_s`` of wall clock, checked between rows. One failing row never blocks the next,
+    unless ``stop_on_failure`` (the request path): then a deferred or failed row ends the sweep."""
     start = clock()
     due = due_reservations(store, tenant_slug, now) if rows is None else rows
     results = []
@@ -197,10 +254,12 @@ def settle_reservations(store, s3, tenant_slug: str, now: int, limit: int | None
         if budget_s is not None and results and clock() - start >= budget_s:
             break
         try:
-            results.append(settle_row(store, s3, tenant_slug, row, now, dry_run=dry_run))
+            results.append(settle_row(store, s3, tenant_slug, row, now, dry_run=dry_run, bucket=bucket))
         except Exception as e:  # e.g. StorageBusyError: log, move on
             logger.exception("reservation settle failed tenant=%s key=%s", tenant_slug, row.get("s3_key"))
             results.append({"key": row.get("s3_key"), "status": "error", "reason": type(e).__name__})
+        if stop_on_failure and results[-1]["status"] in (DEFERRED, "error"):
+            break
     return {"tenant": tenant_slug, "due": len(due), "processed": len(results),
             "settled": sum(1 for r in results if r["status"] == SETTLED), "results": results}
 
@@ -214,16 +273,19 @@ def sweep_s3():
     return boto3.client("s3", region_name=os.environ.get("AWS_REGION", "us-east-1"), config=SWEEP_BOTO_CONFIG)
 
 
-def sweep_best_effort(store, tenant_slug: str, *, limit: int = SWEEP_LIMIT, budget_s: float = SWEEP_BUDGET_S) -> dict | None:
-    """Request-path trigger: settle up to ``limit`` due rows within about ``budget_s``. ``store`` (the
-    handler's) only lists the rows; the settling uses short-timeout clients, created only when a row is
-    due. Never raises: any failure is logged and returns None."""
+def sweep_best_effort(tenant_slug: str, *, limit: int = SWEEP_LIMIT, budget_s: float = SWEEP_BUDGET_S) -> dict | None:
+    """Request-path trigger: settle up to ``limit`` due rows within about ``budget_s``, stopping at the
+    first deferred or failed row. Everything, including the due-row Query, uses the short-timeout,
+    no-retry clients (the S3 one is created only when a row is due). Never raises: any failure is
+    logged and returns None."""
     try:
         now = now_epoch()
+        store = sweep_store()
         due = due_reservations(store, tenant_slug, now)
         if not due:
             return None
-        return settle_reservations(sweep_store(), sweep_s3(), tenant_slug, now, limit, budget_s, rows=due)
+        return settle_reservations(store, sweep_s3(), tenant_slug, now, limit, budget_s, rows=due,
+                                   stop_on_failure=True)
     except Exception:
         logger.exception("reservation sweep failed tenant=%s", tenant_slug)
         return None
