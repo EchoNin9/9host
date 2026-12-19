@@ -33,7 +33,7 @@ function comparable(name) {
   s = s.replace(/^resource "aws_cloudfront_distribution" "\w+" \{/, '');
   s = removeBlock(s, 'viewer_certificate {');
   s = removeBlock(s, 'tags = {');
-  s = removeBlock(s, 'depends_on = [');
+  s = s.replace(/^\s*depends_on\s*=\s*\[[^\]]*\]/gm, '');
   for (const field of ['aliases', 'comment', 'domain_name', 'origin_id', 'target_origin_id',
     'response_headers_policy_id', 'wait_for_deployment']) {
     s = s.replace(new RegExp(`^\\s*${field}\\s*=.*$`, 'gm'), '');
