@@ -101,13 +101,30 @@ interface Actions {
   pagePublished: boolean
   publishing: PublishAction | null
   requestPublish: (action: PublishAction) => void
-  /** Below Puck's 638 px header breakpoint the controls live in our own bar, not the Puck header. */
+  /** The controls live in our own compact bar, not the Puck header (see `useCompactEditorBar`). */
   narrow: boolean
 }
 const ActionsContext = createContext<Actions | null>(null)
 
 /** Puck's header collapses its actions below 638 px; our compact bar takes over below that. */
 const NARROW_EDITOR = "(max-width: 637px)"
+/** A touch screen... */
+const COARSE_POINTER = "(pointer: coarse)"
+/** ...narrower than this can't fit the header with the controls (981–1223 px, depending on state). */
+const HEADER_FITS_BELOW = "(max-width: 1279px)"
+
+/**
+ * JIN-242: the controls go in the compact bar at 637 px and under, or on a touch screen up to
+ * 1279 px wide (a tablet in either orientation), where they would otherwise run off the Puck
+ * header. Three plain queries, combined here, so each branch is testable. A fine pointer keeps
+ * the header layout from 638 px up.
+ */
+function useCompactEditorBar() {
+  const narrow = useMediaQuery(NARROW_EDITOR)
+  const coarse = useMediaQuery(COARSE_POINTER)
+  const tablet = useMediaQuery(HEADER_FITS_BELOW)
+  return narrow || (coarse && tablet)
+}
 
 /** Save state, live badge, Preview, Publish: in the Puck header (wide) or the compact bar (narrow), never both. */
 function EditorControls({ a, compact }: { a: Actions; compact: boolean }) {
@@ -126,11 +143,17 @@ function EditorControls({ a, compact }: { a: Actions; compact: boolean }) {
         onClick={a.preview}
         disabled={a.previewing || !a.canPreview || a.saveState.kind === "conflict" || a.publishing !== null}
         title={a.canPreview ? "Save, then open a draft preview in a new tab" : "Give the site a slug to preview drafts"}
-        // Narrow: icon only, so the actions fit on one row at 320 px.
+        // Compact bar: icon only on phones, so the actions fit on one row at 320 px; the label comes
+        // back from 640 px (a touch tablet, JIN-242), where the bar has room for it.
         aria-label={compact ? (a.previewing ? "Preparing preview" : "Preview") : undefined}
       >
         <Eye className="size-4" aria-hidden />
         {!compact && (a.previewing ? "Preparing…" : "Preview")}
+        {compact && (
+          <span className="hidden sm:inline" aria-hidden>
+            {a.previewing ? "Preparing…" : "Preview"}
+          </span>
+        )}
       </Button>
       <PublishControls
         canPublish={a.canPublish}
@@ -329,7 +352,7 @@ function Editor({ siteId, pagePath, templateSlug, hasTemplate, templateVersion, 
 }) {
   const { api } = useTenantScope()
   const { canPublish } = useTenantRole()
-  const narrow = useMediaQuery(NARROW_EDITOR)
+  const narrow = useCompactEditorBar()
   const config = useMemo(() => makeBlockConfig(), [])
   // Sample images a pattern insert added to the site's media (T-54): shown on the canvas and in pickers.
   const [addedMedia, setAddedMedia] = useState<MediaRow[]>([])

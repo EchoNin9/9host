@@ -345,11 +345,72 @@ body {
 }
 
 /*
+ * JIN-201: Puck 0.24.0 editor chrome in the dark theme. Puck colours its chrome through semantic
+ * --puck-color-* tokens declared in `@layer puck-tokens { :root {…} }` (no-external.css), so this
+ * unlayered block re-points every one of them at the app's dark tokens. Rules:
+ *   - Scoped to `.dark [data-puck-shell]`, never `html.dark`: Puck copies the host <html> class
+ *     into the canvas iframe at mount, and an `html.dark` rule would restyle the in-canvas overlays
+ *     (selection outline, action bar, drop zones, inline rich-text menu) on top of the site.
+ *     #puck-portal-root and the drag preview render inside the shell, so they are covered.
+ *   - Semantic tokens only. The raw palette (--puck-color-grey-*, -azure-*, …) is left alone: its
+ *     five direct reads are canvas and drag affordances.
+ *   - Nothing here applies without `.dark`, so the light theme is unchanged.
+ * src/__tests__/puck-dark-tokens.test.ts fails if Puck's layer gains a semantic token that this
+ * block neither overrides nor allow-lists; puck-version-pin.test.ts pins the version it was built on.
+ */
+.dark [data-puck-shell] {
+  /* Surfaces: panels and fields on --card, the sidebar/frame on --background, wells on --muted. */
+  --puck-color-surface: var(--card);
+  --puck-color-surface-muted: var(--muted);
+  --puck-color-surface-subtle: var(--background);
+  /* Inverse = a light chip on the dark chrome (Puck's inverse is a dark chip on light). Its hover,
+     active and separator colours read Puck's own light-theme steps (reads, not remaps). */
+  --puck-color-surface-inverse: var(--foreground);
+  --puck-color-text-inverse: var(--background);
+  --puck-opacity-text-inverse: 0.8;
+  --puck-color-border-inverse: var(--puck-color-grey-05);
+  --puck-color-interactive-inverse-hover: var(--puck-color-azure-04);
+  --puck-color-interactive-inverse-active: var(--puck-color-azure-03);
+
+  --puck-color-border: var(--border);
+  --puck-color-border-hover: var(--muted-foreground);
+  --puck-color-border-muted: var(--secondary);
+
+  /* Text: foreground → secondary → muted → subtle, each at least 4.5:1 on every chrome surface
+     (subtle is for icons and the canvas loader: at least 3:1). */
+  --puck-color-text: var(--foreground);
+  --puck-color-text-secondary: color-mix(in srgb, var(--foreground) 45%, var(--muted-foreground));
+  --puck-color-text-muted: var(--muted-foreground);
+  --puck-color-text-subtle: color-mix(in srgb, var(--muted-foreground) 80%, var(--background));
+
+  /* Interactive: --info blue. Hover/active get lighter (darker on light), soft tints mix into --card. */
+  --puck-color-interactive: var(--info);
+  --puck-color-interactive-hover: color-mix(in srgb, var(--info) 80%, var(--foreground));
+  --puck-color-interactive-active: color-mix(in srgb, var(--info) 60%, var(--foreground));
+  --puck-color-interactive-subtle: color-mix(in srgb, var(--info) 22%, var(--card));
+  --puck-color-interactive-soft: color-mix(in srgb, var(--info) 14%, var(--card));
+  --puck-color-interactive-soft-hover: color-mix(in srgb, var(--info) 8%, var(--card));
+  --puck-color-interactive-neutral-hover: var(--accent);
+  --puck-color-focus-ring: var(--ring);
+
+  /* Selection and drop affordances that render in the shell (outline tree, array fields). */
+  --puck-color-selection-bg: color-mix(in srgb, var(--info) 18%, transparent);
+  --puck-color-selection-border: color-mix(in srgb, var(--info) 60%, var(--card));
+  --puck-color-line-placeholder: var(--info);
+  --puck-color-highlight: color-mix(in srgb, var(--puck-color-rose-07) 45%, var(--card));
+
+  --puck-color-bg-disabled: var(--input);
+  --puck-color-text-disabled: var(--muted-foreground);
+  --puck-color-overlay-backdrop: color-mix(in srgb, var(--sidebar) 80%, transparent);
+}
+
+/*
  * JIN-183: Puck 0.24.0 editor chrome on touch screens. Puck's CSS is unlayered (it would beat
  * anything in @layer), so this block is unlayered too, scoped to [data-puck-shell] (page editor and
  * template editor) and keyed to Puck's CSS-module class names. Those names are version-specific:
  * src/__tests__/puck-version-pin.test.ts fails if @puckeditor/core moves off 0.24.0, so re-check
- * these selectors on upgrade.
+ * these selectors on upgrade. The same test pins the token set the JIN-201 dark block above maps
+ * (with puck-dark-tokens.test.ts).
  */
 @media (pointer: coarse) {
   /* Header sidebar toggles, menu-bar toggle, undo/redo, viewport and zoom buttons. These sit
