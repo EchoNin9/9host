@@ -525,7 +525,7 @@ resource "aws_cloudfront_distribution" "sites" {
 #   site      — public sites (default, /site/*): nosniff + referrer policy + CSP. No HSTS: the same
 #               responses reach tenant custom domains via Cloudflare, and a pinned HSTS would outlive them.
 #   site_preview — /preview*: as site, but script-src allows the hashed draft-token script.
-#   landing   — echo9.net, www., preview.: nosniff + referrer policy + CSP.
+#   landing   — echo9.net, www.: nosniff + referrer policy + CSP.
 #   landing_preview — the 9host-landing-preview distribution (T-33): landing's CSP + X-Robots-Tag noindex.
 #   media     — /media/* uploads: nosniff + CSP sandbox, so an upload opened directly can't run script.
 #

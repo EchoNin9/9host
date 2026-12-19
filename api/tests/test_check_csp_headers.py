@@ -46,18 +46,23 @@ RO, ENF = "Content-Security-Policy-Report-Only", "Content-Security-Policy"
 
 URLS = {"stage": "https://stage.echo9.net/", "app": "https://app.echo9.net/", "site": "https://jinks4.echo9.net/",
         "preview": "https://jinks4.echo9.net/preview/", "custom": "https://jinks.ca/",
-        "landing": "https://echo9.net/", "landing_preview": "https://preview.echo9.net/"}
+        "landing": "https://echo9.net/", "landing_www": "https://www.echo9.net/",
+        "landing_preview": "https://preview.echo9.net/"}
 
 
 def phase_headers(phase):
     sites = {"site": site_csp(), "preview": PREVIEW, "custom": site_csp(), "landing": LANDING,
-             "landing_preview": LANDING}
+             "landing_www": LANDING, "landing_preview": LANDING}
     h = {k: {} for k in URLS}
+    # T-33: preview.echo9.net has its own headers policy, which adds X-Robots-Tag to the landing CSP.
+    robots = {"X-Robots-Tag": "noindex, nofollow"}
+    h["landing_preview"] = dict(robots)
     if phase == "none":
         return h
     site_header = RO if phase == "pr-a" else ENF
     for k, v in sites.items():
         h[k] = {site_header: v}
+    h["landing_preview"].update(robots)
     if phase in ("pr-a", "pr-b"):
         h["stage"] = {RO: STAGE}
     elif phase == "pr-c":
@@ -113,6 +118,8 @@ def test_pr_a_with_rsms_when_pr0b_is_not_on_stage(tmp_path):
     ("pr-d", "app", {ENF: PROD.replace(API, "https://api.example.com")}, "API host missing from style-src"),
     ("pr-d", "landing", {ENF: LANDING.replace("frame-ancestors 'none'", "frame-ancestors 'self'")},
      "frame-ancestors is not 'none'"),
+    ("pr-c", "landing_www", {}, "Content-Security-Policy missing"),
+    ("pr-c", "landing_preview", {"X-Robots-Tag": "noindex, nofollow"}, "Content-Security-Policy missing"),
 ])
 def test_drift_fails(tmp_path, phase, surface, headers, why):
     h = phase_headers(phase)

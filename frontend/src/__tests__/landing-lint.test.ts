@@ -1,8 +1,9 @@
 /**
  * JIN-167: lint every static page in landing/ (glob, so a new page is covered the day it lands).
  *
- * The landing site ships under a CSP of script-src 'none' with no third-party origins, and
- * `develop` deploys landing/ straight to production. This guards the things a hand-edited page can
+ * The landing site ships under a CSP of script-src 'none' with no third-party origins. `develop`
+ * deploys landing/ to preview.echo9.net and `main` to echo9.net (T-33), so a page that merges here
+ * is public on preview at once and on the apex at the next release. This guards the things a hand-edited page can
  * get wrong: inline script/style, event handlers, mailto:/tel: links, assets from another origin,
  * internal links to files that don't exist, and unfilled `[[…]]` placeholders.
  *

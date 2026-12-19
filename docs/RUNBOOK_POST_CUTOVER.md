@@ -12,7 +12,7 @@ For a fresh Commander agent. Read this file, `AGENTS.md`, `CLAUDE.md` and `GLOSS
 - **Admin SPA:** `app.echo9.net` (prod) and `stage.echo9.net` (staging).
 - **Tenant sites:** `*.echo9.net` is served as static HTML by CloudFront `E1P9K5ZO6DTDWR` (`d2nqdv42n1qlhv.cloudfront.net`) via `cf-site-content.js` + KVS `9host-site-hosts-kvs` (`arn:aws:cloudfront::452644920012:key-value-store/10537886-08ea-4b05-87c9-68a1684e6f41`). Unmapped hosts return 404.
 - **Admin SPA distributions:** production `E26B25DDJUH6YE` (`d1y8o0nam8q0rq`), alias `app` only (`prod` retired, NXDOMAIN); staging `E1NLQ7KZ99HQJ5` (`d327su5s05gt98`).
-- **Landing (LIVE 2026-11-12):** `echo9.net`, `www.echo9.net` and `preview.echo9.net` → CloudFront `EYLR0G6R8Z1BK` (`dggrw8k6efaha.cloudfront.net`), bucket `9host-landing`, synced from `landing/` by CI. Not a tenant site; never in the KVS.
+- **Landing (LIVE 2026-11-12; split by T-33):** `echo9.net` and `www.echo9.net` → CloudFront `EYLR0G6R8Z1BK` (`dggrw8k6efaha.cloudfront.net`), bucket `9host-landing`, synced from `landing/` by `main.yml` only. `preview.echo9.net` → distribution `9host-landing-preview` (`tofu output cloudfront_landing_preview_domain`), bucket `9host-landing-preview`, synced by `dev.yml` only, with `X-Robots-Tag: noindex, nofollow`. A `develop` merge shows on preview only; the apex and `www` change only with a `develop` → `main` release. Not a tenant site; never in the KVS.
 - **Custom domains:** Cloudflare for SaaS on zone `echonin9.com` (fallback origin `proxy.echonin9.com`, Worker `9host-custom-domain-proxy`). Customers point `CNAME`/`ALIAS -> proxy.echonin9.com` plus a `_cf-custom-hostname` TXT.
   - Live: `oliverjinks.com` and `www.oliverjinks.com`.
   - Live: `jinks.ca` (ACTIVE 2026-11-12, KVS key present, 200). `www.jinks.ca` is not configured (no Cloudflare custom hostname, no KVS key).
@@ -104,6 +104,12 @@ For a fresh Commander agent. Read this file, `AGENTS.md`, `CLAUDE.md` and `GLOSS
 ### F. Standalone `(www.)echo9.net` landing site (owner item 6)
 - **Owner decision 2026-11-11:** the landing page is its own website, not a tenant site. Never map it in the KVS. Keep `serve_landing_domain = false` and `landing_site = null`.
 - **Staging URL: `preview.echo9.net`.** It's a specific alias, allowed alongside `*.echo9.net` on another distribution. Reserve `preview` as a slug (task E/`T-18`) before going live.
+- **Since T-33 (JIN-227):** two buckets and two distributions, with the same landing CSP on both.
+  - `develop` (`dev.yml`) syncs `landing/` to `9host-landing-preview` and invalidates `9host-landing-preview`, which serves **only** `preview.echo9.net` and adds `X-Robots-Tag: noindex, nofollow`.
+  - `main` (`main.yml`) syncs to `9host-landing` and invalidates `EYLR0G6R8Z1BK`, which serves **only** `echo9.net` and `www.echo9.net`.
+  - `infra/tests/landing-split.test.mjs` pins the split; `infra/tests/landing-preview.test.mjs` pins preview as a copy of the apex distribution.
+  - The two response headers policies (`landing`, `landing_preview`) read the same `local.csp_policies["landing"]`, and a `develop` merge applies infra to both at once. So **loosen the landing CSP before content needs it, and tighten it only after that content is released to `main`.**
+  - The steps below are the original (pre-T-33) build record.
 - **Build:**
   - A small static site, either in a new top-level `landing/` folder (plain HTML/CSS) or a minimal Vite build, using `docs/ui-mockups.html` as the design reference. It must include the `⚡ Echo9 Tools (tools.e9.cx ↗)` button.
   - It must not expose tenant domains, subdomains or KVS entries (SPEC Public Landing Security Rule).
@@ -145,7 +151,7 @@ For a fresh Commander agent. Read this file, `AGENTS.md`, `CLAUDE.md` and `GLOSS
 | E. `T-17` | Tenants/domains get `gsi3` `ENTITY#…` keys; superadmin lists query instead of scan; CI backfill step. | `f26969b` |
 | E. `T-18` | Reserved slugs (`api/reserved_slugs.py`), platform hosts incl. `app.`, link `rel`, Cloudflare poll throttle, console polish. **Edge-function part reverted:** the new `cf-site-content.js` threw `FunctionExecutionError` in the real runtime and all tenant sites returned **503 for ~15 min** (07:30–07:45 UTC) → `T-21`. Production `/media/*` behaviour not done (needs `.tf`) → `T-22`. | `53a27b4`, `3394394`, `aa3ad44` |
 | `T-20` (new, owner) | Platform admins listed in their own section of the superadmin Users console; Lambda gets `cognito-idp:ListUsersInGroup`. | `7d2c0d4` |
-| F. Landing | Live at `https://preview.echo9.net/` (CloudFront `EYLR0G6R8Z1BK` / `dggrw8k6efaha.cloudfront.net`, bucket `9host-landing`). 200, tools.e9.cx button, custom 404, no tenant data. ClouDNS `preview` CNAME applied with `-target`. **Production cutover waits for the owner** (§6). | `7eeb732` |
+| F. Landing | Live at `https://preview.echo9.net/` (CloudFront `EYLR0G6R8Z1BK` / `dggrw8k6efaha.cloudfront.net`, bucket `9host-landing`). 200, tools.e9.cx button, custom 404, no tenant data. ClouDNS `preview` CNAME applied with `-target`. **Production cutover waits for the owner** (§6). Since T-33, `preview` is on its own distribution and bucket (`9host-landing-preview`); see §3 F. | `7eeb732` |
 
 ### New tickets
 - `T-21`: Re-land the `X-Forwarded-Host` proxy-secret check in `cf-site-content.js` (code in `53a27b4`). First find the runtime error with `aws cloudfront test-function` against the DEVELOPMENT stage; add a CI step that runs `test-function` before the function is published. Then the Worker secret + `__proxy_secret__` KVS key rollout (order in the `53a27b4` report: Worker secret → Worker deploy → KVS key).
@@ -181,7 +187,7 @@ The wildcard cert (`aws_acm_certificate.wildcard`) already includes the `echo9.n
    - `echo9.net` and `www.echo9.net` return 200 with the landing page and the tools button.
    - `tools.echo9.net` still returns 301.
    - Tenant subdomains still work.
-   - Invalidate `EYLR0G6R8Z1BK` `/*`.
+   - Invalidate `EYLR0G6R8Z1BK` `/*` (apex and `www` only since T-33; `preview.echo9.net` is `9host-landing-preview`, `tofu output -raw cloudfront_landing_preview_distribution_id`).
 6. **Rollback:**
    - Recreate the WR records `@` and `www` -> `https://tools.e9.cx` (301).
    - The aliases can stay on the landing distribution.
@@ -502,7 +508,7 @@ Merge it in the GitHub UI (a merge commit). `main.yml` ("Deploy Production"; exp
 3. `seed_templates.py`, `backfill_gsi4_sites.py` and `backfill_by_entity.py` against `9host-main` (all writing, all idempotent);
 4. the frontend build synced to **both** buckets, `9host-frontend-production` **and** `9host-frontend-staging`, with `--delete`; `fonts/` synced with `font/woff2` and a one-year immutable cache; `index.html` re-uploaded with `no-cache`;
 5. invalidations of the prod app (`E26B25DDJUH6YE`), stage app (`E1NLQ7KZ99HQJ5`) and sites (`E1P9K5ZO6DTDWR`) distributions;
-6. the landing sync and invalidation (the same `landing/` that `develop` already deployed).
+6. the landing sync and invalidation of `9host-landing` / `EYLR0G6R8Z1BK` (echo9.net and www only). Since T-33, `develop` deploys `landing/` only to `preview.echo9.net`, so this step is what publishes `develop`'s landing changes to the apex.
 
 Watch it: `gh run watch <id> --repo EchoNin9/9host --exit-status`. Stage gets the same bundle it already serves.
 

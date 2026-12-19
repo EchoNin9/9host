@@ -185,7 +185,7 @@ output "cloudfront_landing_distribution_id" {
 }
 
 output "cloudfront_landing_domain" {
-  description = "CloudFront 9host-landing domain (CNAME preview.{domain} -> this in CloudNS)"
+  description = "CloudFront 9host-landing domain ({domain} + www.{domain}; hand-managed records in CloudNS)"
   value       = aws_cloudfront_distribution.landing.domain_name
 }
 
@@ -201,6 +201,6 @@ output "cloudfront_landing_preview_distribution_id" {
 }
 
 output "cloudfront_landing_preview_domain" {
-  description = "CloudFront 9host-landing-preview domain (after PR-2: CNAME preview.{domain} -> this in CloudNS)"
+  description = "CloudFront 9host-landing-preview domain (CNAME preview.{domain} -> this in CloudNS, edge_records.py)"
   value       = aws_cloudfront_distribution.landing_preview.domain_name
 }
