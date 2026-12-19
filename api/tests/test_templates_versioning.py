@@ -148,17 +148,20 @@ def test_seed_migrates_legacy_heads_once():
                     "name": "Edited", "tier_required": t["tier_required"], "components": t["components"]})
     store.writes.clear()
 
-    planned = {"heads_created": 0, "heads_updated": 5, "versions_created": 5, "token_versions_created": 5,
-               "release_versions_created": 10, "token_release_versions_created": 6}
+    n_legacy = len(seed_templates.TEMPLATES)
+    n_v2 = len(seed_templates.V2_TEMPLATES)
+    planned = {"heads_created": n_v2, "heads_updated": n_legacy, "versions_created": n_legacy + n_v2,
+               "token_versions_created": n_legacy, "release_versions_created": n_legacy * 2,
+               "token_release_versions_created": 6}
     assert seed_templates.seed(store, dry_run=True) == planned
     assert store.writes == []
 
     counts = seed_templates.seed(store)
     assert counts == planned
-    # per template: head SET, V0001, V0002 (T-47 tokens) + latest_version SET, V0003 (T-50 blocks) +
+    # per legacy template: head SET, V0001, V0002 (T-47 tokens) + latest_version SET, V0003 (T-50 blocks) +
     # latest_version SET, V0004 (T-51 blocks) + latest_version SET; 6 contrast token versions (T-60b:
-    # 4 templates, T-60f: 2) + latest_version SET each
-    assert len(store.writes) == 52
+    # 4 templates, T-60f: 2) + latest_version SET each; plus 2 writes (head + V0001) per V2_TEMPLATES entry.
+    assert len(store.writes) == 52 + 2 * n_v2
     assert all(pk == "TENANT#_platform" and sk.startswith("TEMPLATE#") for pk, sk in store.items)
     head = store.get_template("personal-tech")
     assert head["name"] == "Edited"  # never overwritten
@@ -178,12 +181,16 @@ def test_seed_migrates_legacy_heads_once():
 
 def test_seed_creates_missing_templates_and_is_idempotent_on_dynamodb(dynamodb_table):
     store = DynamoDBTenantStore(dynamodb_table)
-    assert seed_templates.seed(store) == {"heads_created": 5, "heads_updated": 0, "versions_created": 5,
-                                          "token_versions_created": 5, "release_versions_created": 10,
+    n_legacy = len(seed_templates.TEMPLATES)
+    n_v2 = len(seed_templates.V2_TEMPLATES)
+    assert seed_templates.seed(store) == {"heads_created": n_legacy + n_v2, "heads_updated": 0,
+                                          "versions_created": n_legacy + n_v2,
+                                          "token_versions_created": n_legacy,
+                                          "release_versions_created": n_legacy * 2,
                                           "token_release_versions_created": 6}
     before = sorted(json.dumps(i, default=str, sort_keys=True) for i in dynamodb_table.scan()["Items"])
-    # 5 heads, 5 x V0001, 5 x V0002 (tokens), 5 x V0003 (T-50), 5 x V0004 (T-51), 4 x T-60b, 2 x T-60f
-    assert len(before) == 31
+    # 5 legacy heads + versions (31) + 2 items (head + V0001) per V2_TEMPLATES entry
+    assert len(before) == 31 + 2 * n_v2
     assert seed_templates.seed(store) == NO_WRITES
     assert sorted(json.dumps(i, default=str, sort_keys=True) for i in dynamodb_table.scan()["Items"]) == before
 
@@ -506,7 +513,9 @@ def test_seed_release_copies_the_latest_superadmin_version_verbatim():
     custom["created_at"] = "2026-06-01"
     assert store2.put_template_version(slug, custom) == 2
     store2.update_template_head(slug, {"published_version": 2})
-    counts = seed_templates.seed(store2, now="2026-12-09")
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(seed_templates, "V2_TEMPLATES", [])
+        counts = seed_templates.seed(store2, now="2026-12-09")
     assert counts["release_versions_created"] == 10 and counts["versions_created"] == 0
     v3, v4 = store2.get_template_version(slug, 3), store2.get_template_version(slug, 4)
     assert v3["allowed_blocks"] == {"Hero": True, "RichText": True, **{b: True for b in T50_BLOCKS}}
@@ -545,6 +554,7 @@ def test_seed_t51_release_on_an_environment_that_already_has_the_t50_release(sto
                                             "base_renderer": t["slug"]})
         store.put_template_version(t["slug"], seed_templates.v1_version(t, "2026-01-01"), n=1)
     monkeypatch.setattr(seed_templates, "TOKEN_RELEASES", ())  # the T-51 run, before T-60b existed
+    monkeypatch.setattr(seed_templates, "V2_TEMPLATES", [])
     with monkeypatch.context() as m:  # the T-50 seed run (before this release existed)
         m.setattr(seed_templates, "BLOCK_RELEASES", seed_templates.BLOCK_RELEASES[:1])
         seed_templates.seed(store, now="2026-12-09")
@@ -566,7 +576,27 @@ def test_seed_t51_release_on_an_environment_that_already_has_the_t50_release(sto
     assert seed_templates.seed(store) == NO_WRITES
 
 
-def test_seed_release_keeps_the_meaning_of_an_empty_allowlist():
+def test_writer_journal_seed_and_free_tier_visibility(api, dynamodb_table):
+    store = DynamoDBTenantStore(dynamodb_table)
+    seed_templates.seed(store)
+    head = store.get_template("writer-journal")
+    assert head["tier_required"] == "FREE"
+    assert head["published_version"] == 0
+    # Unpublished draft is hidden from tenant gallery until superadmin publishes V1.
+    assert "writer-journal" not in _tenant_templates(api)
+    code, _ = sa(api, "POST", f"{T}/writer-journal/publish", {"version": 1})
+    assert code == 200
+    # Once published, FREE tier template is visible to any tenant (including FREE).
+    store.update_tenant("acme", {"tier": "FREE"})
+    code, body = call("GET", "/api/templates", owner(api))
+    assert code == 200
+    match = next(t for t in body["templates"] if t["slug"] == "writer-journal")
+    assert match["tier_required"] == "FREE"
+    assert match["published_version"] == 1
+
+
+def test_seed_release_keeps_the_meaning_of_an_empty_allowlist(monkeypatch):
+    monkeypatch.setattr(seed_templates, "V2_TEMPLATES", [])
     store = InMemoryTenantStore()
     for t in seed_templates.TEMPLATES:
         store.put_template_head(t["slug"], {"name": t["name"], "latest_version": 2, "published_version": 1,
@@ -589,6 +619,7 @@ def test_seed_release_recovers_from_a_partial_earlier_run(store, capsys, monkeyp
     """V0002 written but the run died before moving the head (head still at 1): the release must
     write V0003 explicitly and move the head, not compute head + 1 = 2 and abort the seed."""
     monkeypatch.setattr(seed_templates, "TOKEN_RELEASES", ())  # T-60b: test_template_contrast.py
+    monkeypatch.setattr(seed_templates, "V2_TEMPLATES", [])
     for t in seed_templates.TEMPLATES:
         store.put_template_head(t["slug"], {"name": t["name"], "latest_version": 1, "published_version": 1,
                                             "base_renderer": t["slug"]})
@@ -609,3 +640,22 @@ def test_seed_release_recovers_from_a_partial_earlier_run(store, capsys, monkeyp
         head = store.get_template(t["slug"])
         assert (head["latest_version"], head["published_version"]) == (4, 1)
     assert seed_templates.seed(store) == NO_WRITES
+
+
+def test_writer_journal_seed_and_free_tier_visibility(api, dynamodb_table):
+    store = DynamoDBTenantStore(dynamodb_table)
+    seed_templates.seed(store)
+    head = store.get_template("writer-journal")
+    assert head["tier_required"] == "FREE"
+    assert head["published_version"] == 0
+    # Unpublished draft is hidden from tenant gallery until superadmin publishes V1.
+    assert "writer-journal" not in _tenant_templates(api)
+    code, _ = sa(api, "POST", f"{T}/writer-journal/publish", {"version": 1})
+    assert code == 200
+    # Once published, FREE tier template is visible to any tenant (including FREE).
+    store.update_tenant("acme", {"tier": "FREE"})
+    code, body = call("GET", "/api/templates", owner(api))
+    assert code == 200
+    match = next(t for t in body["templates"] if t["slug"] == "writer-journal")
+    assert match["tier_required"] == "FREE"
+    assert match["published_version"] == 1

@@ -17,11 +17,10 @@ from pathlib import Path
 import pytest
 
 from site_compiler import SiteSnapshot, compile_site
-from templates import TEMPLATE_RENDERERS
 
 FIXTURES = Path(__file__).parent / "fixtures"
 HASHES = FIXTURES / "chrome_legacy_hashes.json"
-TEMPLATES = sorted(TEMPLATE_RENDERERS)
+TEMPLATES = ("business-generic", "musician-band", "personal-resume", "personal-tech", "professional-services")
 
 # Pre-T-43 version header/footer (what validate_version stored before T-43), non-default.
 OLD_HEADER = {"show_logo": False, "nav_style": "minimal"}

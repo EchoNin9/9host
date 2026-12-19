@@ -63,5 +63,18 @@
    "heading": "#0f172a"
   },
   "palette_css": ":root{--template-accent-light:var(--brand-tint)}\n.hero{background:linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%)}\n.site-footer{background:#0f172a;color:#94a3b8}\n.site-footer a{color:#94a3b8}\n"
+ },
+ "writer-journal": {
+  "defaults": {
+   "primary": "#8c2d19",
+   "secondary": "#44403c",
+   "bg": "#faf7f2",
+   "text": "#1c1917",
+   "surface": "#ffffff",
+   "border": "#e7e0d6",
+   "muted": "#57534e",
+   "heading": "#1c1917"
+  },
+  "palette_css": ""
  }
 }

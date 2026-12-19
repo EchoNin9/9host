@@ -13,11 +13,10 @@ from pathlib import Path
 import pytest
 
 from site_compiler import compile_site
-from templates import TEMPLATE_RENDERERS
 from tests.test_site_compiler import make_snapshot
 
 HASHES = Path(__file__).parent / "fixtures" / "legacy_bundle_hashes.json"
-TEMPLATES = sorted(TEMPLATE_RENDERERS)
+TEMPLATES = ("business-generic", "musician-band", "personal-resume", "personal-tech", "professional-services")
 
 LINKY_BODY = (
     '<p>See <a href="/about/">about</a>, <a href="//cdn.example/x">proto-rel</a>, '
