@@ -342,6 +342,298 @@ V2_TEMPLATES = [
             },
         },
     },
+    {
+        "slug": "boutique-studio",
+        "name": "Boutique Studio & Agency",
+        "description": "Refined architectural & agency studio template: case-study showcase, leadership team, practice manifesto and enquiry CTA",
+        "tier_required": "BUSINESS",
+        "components": {
+            "pages": ["home", "projects", "practice", "team", "contact"],
+            "sections": {
+                "home": ["hero", "commissions", "stats", "capabilities", "testimonials", "cta"],
+                "projects": ["intro", "archive"],
+                "practice": ["philosophy", "process", "faq"],
+                "team": ["ethos", "partners"],
+                "contact": ["enquiries", "links"],
+            },
+            "defaults": {"theme": "default", "layout": "editorial"},
+        },
+        "header": {"layout": "classic", "sticky": True, "show_logo": True, "show_title": True},
+        "footer": {
+            "layout": "columns",
+            "text": "Architecture, interiors and brand environments.",
+            "show_copyright": True,
+            "columns": [
+                {
+                    "heading": "Practice",
+                    "links": [
+                        {"label": "Projects", "link": {"kind": "page", "path": "projects", "url": "", "new_tab": False}},
+                        {"label": "Approach", "link": {"kind": "page", "path": "practice", "url": "", "new_tab": False}},
+                    ],
+                },
+                {
+                    "heading": "Studio",
+                    "links": [
+                        {"label": "Team", "link": {"kind": "page", "path": "team", "url": "", "new_tab": False}},
+                        {"label": "Contact", "link": {"kind": "page", "path": "contact", "url": "", "new_tab": False}},
+                    ],
+                },
+            ],
+        },
+        "page_presets": {
+            "_home": {
+                "schema": 1,
+                "root": {"props": {"title": "Home"}},
+                "content": [
+                    {
+                        "type": "Hero",
+                        "props": {
+                            "align": "left",
+                            "heading": "Architecture shaped by light, craft and permanence",
+                            "subheading": "An independent design studio creating cultural spaces, residences and visual identities across North America.",
+                            "cta": {"label": "View projects", "link": {"kind": "page", "path": "projects"}},
+                            "cta2": {"label": "Start a brief", "link": {"kind": "page", "path": "contact"}},
+                        },
+                    },
+                    {
+                        "type": "CardGrid",
+                        "props": {
+                            "heading": "Selected commissions",
+                            "columns": 3,
+                            "cards": [
+                                {
+                                    "title": "Alder Pavilion",
+                                    "text": "A cedar-and-limestone cultural gallery overlooking the harbour.",
+                                    "link": {"kind": "page", "path": "projects"},
+                                },
+                                {
+                                    "title": "Hollis House",
+                                    "text": "Private courtyard residence anchored by cast concrete and warm oak.",
+                                    "link": {"kind": "page", "path": "projects"},
+                                },
+                                {
+                                    "title": "Atelier North",
+                                    "text": "Flagship showroom and brand environment for a bespoke textile house.",
+                                    "link": {"kind": "page", "path": "projects"},
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        "type": "Stats",
+                        "props": {
+                            "heading": "The studio in brief",
+                            "items": [
+                                {"value": "16", "label": "Years in practice"},
+                                {"value": "42", "label": "Built projects"},
+                                {"value": "9", "label": "Design awards"},
+                            ],
+                            "section": {"bg": "tint", "width": "wide", "padding": "md"},
+                        },
+                    },
+                    {
+                        "type": "Features",
+                        "props": {
+                            "heading": "Capabilities",
+                            "columns": 3,
+                            "items": [
+                                {
+                                    "icon": "home",
+                                    "title": "Spatial design",
+                                    "text": "Architecture, interiors and site-specific material research from concept to handover.",
+                                },
+                                {
+                                    "icon": "briefcase",
+                                    "title": "Brand architecture",
+                                    "text": "Cohesive visual identities, wayfinding and print systems built for physical spaces.",
+                                },
+                                {
+                                    "icon": "lightbulb",
+                                    "title": "Creative direction",
+                                    "text": "Art direction, exhibition curation and strategic advisory for cultural leaders.",
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        "type": "Testimonials",
+                        "props": {
+                            "heading": "Client perspectives",
+                            "layout": "single",
+                            "items": [
+                                {
+                                    "quote": "Their discipline with proportion and light turned a complex brief into a building people never want to leave.",
+                                    "name": "Margaret Chen",
+                                    "role": "Director, Civic Arts Foundation",
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        "type": "CallToAction",
+                        "props": {
+                            "heading": "Begin a conversation",
+                            "text": "We take on six new commissions each year. Share your brief and timeline with our partners.",
+                            "layout": "split",
+                            "tone": "brand",
+                            "button": {"label": "Contact the studio", "link": {"kind": "page", "path": "contact"}},
+                        },
+                    },
+                ],
+            },
+            "projects": {
+                "schema": 1,
+                "root": {"props": {"title": "Projects"}},
+                "content": [
+                    {
+                        "type": "RichText",
+                        "props": {
+                            "html": "<p>Selected architectural, interior and brand commissions completed over the past decade.</p>",
+                        },
+                    },
+                    {
+                        "type": "CardGrid",
+                        "props": {
+                            "heading": "Archive",
+                            "columns": 2,
+                            "cards": [
+                                {
+                                    "title": "Alder Pavilion",
+                                    "text": "Cultural gallery and sculpture garden designed around natural north light.",
+                                },
+                                {
+                                    "title": "Hollis House",
+                                    "text": "Quiet hillside residence pairing board-formed concrete with local timber.",
+                                },
+                                {
+                                    "title": "Atelier North",
+                                    "text": "Showroom architecture and tactile packaging system for a heritage mill.",
+                                },
+                                {
+                                    "title": "Meridian Hotel",
+                                    "text": "Thirty-room coastal hospitality refurbishment and custom furniture programme.",
+                                },
+                            ],
+                        },
+                    },
+                ],
+            },
+            "practice": {
+                "schema": 1,
+                "root": {"props": {"title": "Practice"}},
+                "content": [
+                    {
+                        "type": "RichText",
+                        "props": {
+                            "html": "<p>We believe enduring architecture begins with listening — to the site, its climate, and the people who will inhabit it for decades.</p>",
+                        },
+                    },
+                    {
+                        "type": "Features",
+                        "props": {
+                            "heading": "Our process",
+                            "columns": 3,
+                            "items": [
+                                {
+                                    "icon": "target",
+                                    "title": "Brief & feasibility",
+                                    "text": "Site analysis, programme definition and early massing studies.",
+                                },
+                                {
+                                    "icon": "users",
+                                    "title": "Collaborative design",
+                                    "text": "Close iteration with engineers, fabricators and craftspeople.",
+                                },
+                                {
+                                    "icon": "award",
+                                    "title": "Detail & delivery",
+                                    "text": "Full technical documentation and on-site stewardship through completion.",
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        "type": "FAQ",
+                        "props": {
+                            "heading": "Working with us",
+                            "items": [
+                                {
+                                    "question": "What project scales do you take on?",
+                                    "answer": "<p>We work on private residences, cultural pavilions, hospitality interiors and flagship retail spaces.</p>",
+                                },
+                                {
+                                    "question": "How far in advance should we reach out?",
+                                    "answer": "<p>Most commissions begin three to six months before schematic design.</p>",
+                                },
+                                {
+                                    "question": "Do you work outside your home city?",
+                                    "answer": "<p>Yes — our partners lead projects across North America and Europe.</p>",
+                                },
+                            ],
+                        },
+                    },
+                ],
+            },
+            "team": {
+                "schema": 1,
+                "root": {"props": {"title": "Team"}},
+                "content": [
+                    {
+                        "type": "RichText",
+                        "props": {
+                            "html": "<p>Our studio is led by three hands-on partners supported by architects, interior designers and graphic directors.</p>",
+                        },
+                    },
+                    {
+                        "type": "Team",
+                        "props": {
+                            "heading": "Partners & leads",
+                            "members": [
+                                {
+                                    "name": "Elena Vance",
+                                    "role": "Founding Partner, Architecture",
+                                    "bio": "Leads cultural and residential commissions with a focus on passive daylighting and timber structure.",
+                                },
+                                {
+                                    "name": "Julian Mercer",
+                                    "role": "Partner, Interiors & Objects",
+                                    "bio": "Oversees hospitality environments, custom millwork and material provenance.",
+                                },
+                                {
+                                    "name": "Nora Takahashi",
+                                    "role": "Partner, Brand & Direction",
+                                    "bio": "Directs identity systems, monographs and environmental graphics across all studio work.",
+                                },
+                            ],
+                        },
+                    },
+                ],
+            },
+            "contact": {
+                "schema": 1,
+                "root": {"props": {"title": "Contact"}},
+                "content": [
+                    {
+                        "type": "RichText",
+                        "props": {
+                            "html": "<p>New commission and press enquiries are reviewed weekly by our partners. Studios in Vancouver and New York.</p>",
+                        },
+                    },
+                    {
+                        "type": "SocialLinks",
+                        "props": {
+                            "links": [
+                                {"network": "linkedin", "url": "https://linkedin.com/company/example"},
+                                {"network": "instagram", "url": "https://instagram.com/example"},
+                                {"network": "email", "url": "mailto:studio@example.com"},
+                            ],
+                            "style": "icons_labels",
+                        },
+                    },
+                ],
+            },
+        },
+    },
 ]
 
 

@@ -14,6 +14,7 @@ from .personal_resume import PersonalResumeRenderer
 from .professional_services import ProfessionalServicesRenderer
 from .business_generic import BusinessGenericRenderer
 from .writer_journal import WriterJournalRenderer
+from .boutique_studio import BoutiqueStudioRenderer
 
 # Registry: template slug -> renderer class
 TEMPLATE_RENDERERS: dict[str, type[TemplateRenderer]] = {
@@ -23,6 +24,7 @@ TEMPLATE_RENDERERS: dict[str, type[TemplateRenderer]] = {
     "professional-services": ProfessionalServicesRenderer,
     "business-generic": BusinessGenericRenderer,
     "writer-journal": WriterJournalRenderer,
+    "boutique-studio": BoutiqueStudioRenderer,
 }
 
 
