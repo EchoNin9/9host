@@ -97,6 +97,13 @@ SITE_META_MIGRATION_SK = "MIGRATION#SITE_META"
 BY_ENTITY_MIGRATION_SK = "MIGRATION#BY_ENTITY"  # in the TENANT#_platform partition
 ENTITY_TENANT = "ENTITY#TENANT"
 ENTITY_DOMAIN = "ENTITY#DOMAIN"
+# JIN-315: the DynamoDB TTL attribute (epoch seconds) of 9host-main (infra/dynamodb.tf). Only
+# DELETED_USER# rows set it. Never TTL ``expires_at``: upload reservations still need it after expiry.
+TTL_ATTR = "purge_at"
+# AWS gives TTL no hard bound ("typically within a few days" of expiry), so 21 days leaves 9 days of
+# slack for the policy's "deleted within 30 days of the closure". Far longer than the 1 h Cognito access
+# token that request_context.is_deleted_user guards against.
+DELETED_USER_PURGE_AFTER_S = 21 * 86400
 _KEY_ATTRS = frozenset(
     {"pk", "sk", "gsi1pk", "gsi1sk", "gsi2pk", "gsi2sk", "gsi3pk", "gsi3sk", "gsi4pk", "gsi4sk"}
 )
@@ -756,8 +763,12 @@ class _StoreBase:
         """REMOVE owner_sub on the tenant only while it still equals ``sub``."""
         self._remove_attr_if_equals(pk_tenant(tenant_slug), sk_tenant(), "owner_sub", sub)
 
-    def put_deleted_user(self, sub: str, record: dict) -> None:
-        self._put({**record, "pk": pk_tenant(PLATFORM_TENANT), "sk": f"DELETED_USER#{sub}", "sub": sub})
+    def put_deleted_user(self, sub: str, record: dict, now_epoch: int | None = None) -> None:
+        """Write the deletion marker. ``purge_at`` (the table's TTL attribute, JIN-315) lets DynamoDB
+        remove it, and its snapshot, ``DELETED_USER_PURGE_AFTER_S`` after the write."""
+        now = int(time.time()) if now_epoch is None else int(now_epoch)
+        self._put({**record, "pk": pk_tenant(PLATFORM_TENANT), "sk": f"DELETED_USER#{sub}", "sub": sub,
+                   TTL_ATTR: now + DELETED_USER_PURGE_AFTER_S})
 
     def drop_deleted_user(self, sub: str) -> None:
         self._delete(pk_tenant(PLATFORM_TENANT), f"DELETED_USER#{sub}")

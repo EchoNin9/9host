@@ -13,6 +13,20 @@ import { cn } from "@/lib/utils"
 export const authLinkClass =
   "inline-flex min-h-11 items-center rounded-sm font-medium text-foreground underline underline-offset-4 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
 
+/** JIN-167: the published legal pages on the landing site. They open in a new tab so a half-filled form is kept. */
+export const TERMS_URL = "https://echo9.net/terms.html"
+export const PRIVACY_URL = "https://echo9.net/privacy.html"
+
+/** A link to a landing-site legal page: new tab, with the sr-only hint, in the 44 px auth link style. */
+export function LegalLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener" className={authLinkClass}>
+      {children}
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  )
+}
+
 /**
  * JIN-181 (M4): inputs and buttons inside the auth card are 44 px tall on every pointer. Scoped
  * to the auth `<main>` so the dense admin UI keeps the global 36 px defaults.

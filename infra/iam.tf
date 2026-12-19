@@ -91,13 +91,13 @@ data "aws_iam_policy_document" "deploy" {
     resources = ["*"]
   }
 
-  # Allow deploy role to update the deploy policy (self-update for IAM permission changes)
+  # Allow deploy role to update the deploy policy (self-update for IAM permission changes).
+  # GetPolicy / GetPolicyVersion come from IAMRead (policy/9host-*). JIN-315: this policy is near
+  # IAM's 6144-character limit (whitespace excluded); keep additions short and avoid duplicates.
   statement {
     sid    = "IAMDeployPolicy"
     effect = "Allow"
     actions = [
-      "iam:GetPolicy",
-      "iam:GetPolicyVersion",
       "iam:ListPolicyVersions",
       "iam:CreatePolicyVersion",
       "iam:DeletePolicyVersion"
@@ -131,7 +131,8 @@ data "aws_iam_policy_document" "deploy" {
     ]
   }
 
-  # Create/update IAM roles (e.g. 9host-api-lambda) — CI needs CreateRole, TagRole, AttachRolePolicy, PassRole
+  # Create/update IAM roles (e.g. 9host-api-lambda) — CI needs CreateRole, TagRole, AttachRolePolicy, PassRole,
+  # and PutRolePolicy / DeleteRolePolicy for inline role policies (was the IAMRolePolicy statement, same resource)
   statement {
     sid    = "IAMRole"
     effect = "Allow"
@@ -143,16 +144,7 @@ data "aws_iam_policy_document" "deploy" {
       "iam:AttachRolePolicy",
       "iam:DetachRolePolicy",
       "iam:PassRole",
-      "iam:ListInstanceProfilesForRole"
-    ]
-    resources = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/9host-*"]
-  }
-
-  # Inline role policies (e.g. 9host-api-lambda) — CI needs PutRolePolicy for Cognito/other updates
-  statement {
-    sid    = "IAMRolePolicy"
-    effect = "Allow"
-    actions = [
+      "iam:ListInstanceProfilesForRole",
       "iam:PutRolePolicy",
       "iam:DeleteRolePolicy"
     ]
@@ -265,13 +257,16 @@ data "aws_iam_policy_document" "deploy" {
     resources = ["*"]
   }
 
+  # JIN-315: aws_cloudwatch_log_group.api_lambda (import, read, 90-day retention)
   statement {
     sid    = "LambdaLogs"
     effect = "Allow"
     actions = [
       "logs:CreateLogGroup",
-      "logs:DescribeLogGroups",
-      "logs:DeleteLogGroup"
+      "logs:DeleteLogGroup",
+      "logs:PutRetentionPolicy",
+      "logs:DeleteRetentionPolicy",
+      "logs:ListTagsForResource"
     ]
     resources = ["arn:aws:logs:*:*:log-group:/aws/lambda/9host-*"]
   }
@@ -389,6 +384,16 @@ data "aws_iam_policy_document" "deploy" {
     effect    = "Allow"
     actions   = ["cloudfront-keyvaluestore:*"]
     resources = [aws_cloudfront_key_value_store.site_hosts.arn]
+  }
+
+  # JIN-315: DescribeLogGroups is authorised on an account-level ARN, not the group's, so it cannot
+  # be scoped to /aws/lambda/9host-*. Read-only metadata (names, retention, sizes). Kept last so
+  # adding it does not reorder the statements above in the plan diff.
+  statement {
+    sid       = "LogsDescribe"
+    effect    = "Allow"
+    actions   = ["logs:DescribeLogGroups"]
+    resources = ["*"]
   }
 }
 
