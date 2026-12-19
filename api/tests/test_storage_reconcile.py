@@ -9,6 +9,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import time
 from datetime import datetime, timedelta, timezone
 
 import boto3
@@ -209,12 +210,23 @@ def _seed_mixed(env):
     media(env, "ghost", "x", "ghost/x/e.jpg", 1, row=False)
 
 
+def reservation(env, slug, key, charged, expires_at=None, pass1_done=False):
+    if expires_at is None:  # expired an hour ago (real clock: the CLI sweeps at now): pass 1 due
+        expires_at = int(time.time()) - 3600
+    env.table.put_item(Item={"pk": f"TENANT#{slug}", "sk": f"UPLOADRES#{key}", "s3_key": key,
+                             "site_id": key.split("/")[1], "reserved_bytes": charged, "charged_bytes": charged,
+                             "expires_at": expires_at, "created_at": "2027-01-15T08:00:00+00:00",
+                             "pass1_done": pass1_done})
+
+
 def _snapshot(table):
     return sorted(json.dumps(i, sort_keys=True, default=str) for i in table.scan()["Items"])
 
 
 def test_dry_run_makes_only_read_calls(env, api_ops, tmp_path, capsys):
     _seed_mixed(env)
+    reservation(env, "zeta", "zeta/z1/d.jpg", charged=50)  # JIN-297: landed 30 of 50
+    reservation(env, "zeta", "zeta/z1/never.jpg", charged=8)  # abandoned
     before = _snapshot(env.table)
     api_ops.clear()
     out = tmp_path / "report.json"
@@ -226,8 +238,13 @@ def test_dry_run_makes_only_read_calls(env, api_ops, tmp_path, capsys):
     rep = json.loads(out.read_text())
     assert (rep["account_id"], rep["table"], rep["bucket"]) == (ACCOUNT, env.table.name, MEDIA)
     assert rows(rep)["acme"]["actual"] == 120 and rows(rep)["zeta"]["direction"] == "raise"
+    z, a = rows(rep)["zeta"], rows(rep)["acme"]
+    assert (z["open_reservations"], z["reserved_pending_bytes"]) == (2, (50 - 30) + (8 - 0))
+    assert (a["open_reservations"], a["reserved_pending_bytes"]) == (0, 0)
+    assert (rep["totals"]["open_reservations"], rep["totals"]["reserved_pending_bytes"]) == (2, 28)
     text = capsys.readouterr().out
     assert "Dry run: nothing was written." in text and "ghost" in text and "TOTAL" in text
+    assert "open_res" in text and "pending" in text
 
 
 def test_core_dry_run_never_calls_lazy_writers(env, monkeypatch):
@@ -255,7 +272,8 @@ def statuses(artifact):
 def test_apply_refuses_report_outside_age_window_or_target(env):
     tenant(env, "acme", counter=50)
     rep = report(env)
-    for now in (NOW, NOW + timedelta(minutes=64), NOW + timedelta(hours=24, seconds=1)):
+    assert sr.MIN_REPORT_AGE == timedelta(minutes=15)  # JIN-297: 600 s presign + 5 min
+    for now in (NOW, NOW + timedelta(minutes=14, seconds=59), NOW + timedelta(hours=24, seconds=1)):
         with pytest.raises(sr.ReportError):
             apply(env, rep, now=now)
     with pytest.raises(sr.ReportError, match="account_id"):
@@ -265,7 +283,7 @@ def test_apply_refuses_report_outside_age_window_or_target(env):
         sr.apply_report(rep, env.store, env.s3, account_id=ACCOUNT, table_name=env.table.name, bucket="other",
                         report_sha256="x", now=NOW + timedelta(hours=2))
     assert counter(env, "acme") == 50
-    assert statuses(apply(env, rep, now=NOW + timedelta(minutes=65)))["acme"] == ("applied", None)
+    assert statuses(apply(env, rep, now=NOW + timedelta(minutes=15)))["acme"] == ("applied", None)
 
 
 def test_apply_writes_exactly_the_report_values_then_second_apply_is_noop(env):
@@ -364,5 +382,71 @@ def test_cli_flag_validation(env):
     script = _load_script()
     for argv in (["--apply"], ["--from-report", "x.json"], ["--allow-increase"],
                  ["--apply", "--from-report", "x.json", "--json-out", "y.json"]):
+        with pytest.raises(SystemExit):
+            script.main(argv)
+
+
+# ---------------------------------------------------------------------------
+# JIN-297: open reservations block apply; --sweep
+# ---------------------------------------------------------------------------
+
+
+def test_apply_skips_a_tenant_with_any_reservation_row(env):
+    tenant(env, "acme", counter=5000)
+    tenant(env, "zeta", counter=5000)
+    rep = report(env)
+    reservation(env, "acme", "acme/s1/k.jpg", charged=0, pass1_done=True)  # even a settled-to-0 row
+    art = apply(env, rep)
+    assert statuses(art) == {"acme": ("skipped", "open_reservations"), "zeta": ("applied", None)}
+    assert counter(env, "acme") == 5000 and counter(env, "zeta") == 0
+
+
+def _seed_sweep(env):
+    tenant(env, "acme", counter=1000)
+    site(env, "acme", "s1")
+    media(env, "acme", "s1", "acme/s1/short.jpg", 30, row=False)
+    reservation(env, "acme", "acme/s1/short.jpg", charged=400)  # landed 30 of 400
+    reservation(env, "acme", "acme/s1/gone.jpg", charged=500)  # abandoned
+    reservation(env, "acme", "acme/s1/fresh.jpg", charged=70, expires_at=int(time.time()) + 600)  # not yet due
+    tenant(env, "zeta", counter=10)
+
+
+def test_sweep_dry_run_is_read_only_and_writes_its_record(env, api_ops, tmp_path, capsys):
+    _seed_sweep(env)
+    before = _snapshot(env.table)
+    api_ops.clear()
+    script = _load_script()
+    assert script.main(["--table", env.table.name, "--sweep", "--out-dir", str(tmp_path)]) == 0
+    assert set(api_ops) <= {"Query", "GetItem", "HeadObject", "GetCallerIdentity"}, sorted(set(api_ops))
+    assert _snapshot(env.table) == before
+    (path,) = tmp_path.glob("reconcile-sweep-*.json")
+    art = json.loads(path.read_text())
+    assert art["kind"] == sr.SWEEP_KIND and art["dry_run"] is True
+    acme = next(r for r in art["results"] if r["tenant"] == "acme")
+    assert (acme["counter_before"], acme["counter_after"], acme["due"], acme["settled"]) == (1000, 1000, 2, 0)
+    assert {r["key"]: (r["status"], r["old"], r["new"]) for r in acme["rows"]} == {
+        "acme/s1/gone.jpg": ("would_settle", 500, 0), "acme/s1/short.jpg": ("would_settle", 400, 30)}
+    assert "dry run, nothing written" in capsys.readouterr().out
+
+
+def test_sweep_apply_settles_and_records_counters(env, tmp_path, capsys):
+    _seed_sweep(env)
+    script = _load_script()
+    assert script.main(["--table", env.table.name, "--sweep", "--apply", "--out-dir", str(tmp_path)]) == 0
+    assert counter(env, "acme") == 1000 - 370 - 500
+    (path,) = tmp_path.glob("reconcile-sweep-*.json")
+    art = json.loads(path.read_text())
+    assert art["dry_run"] is False
+    acme = next(r for r in art["results"] if r["tenant"] == "acme")
+    assert (acme["counter_before"], acme["counter_after"], acme["settled"]) == (1000, 130, 2)
+    left = {r["s3_key"]: int(r["charged_bytes"]) for r in env.store.list_upload_reservations("acme")}
+    assert left == {"acme/s1/short.jpg": 30, "acme/s1/gone.jpg": 0, "acme/s1/fresh.jpg": 70}  # pass 1 keeps rows
+    assert "Sweep (applied)" in capsys.readouterr().out
+
+
+def test_sweep_flag_validation(env):
+    script = _load_script()
+    for argv in (["--sweep", "--from-report", "x.json"], ["--sweep", "--json-out", "y.json"],
+                 ["--sweep", "--allow-increase"]):
         with pytest.raises(SystemExit):
             script.main(argv)

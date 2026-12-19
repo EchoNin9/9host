@@ -8,9 +8,20 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import type { ComponentType } from "react"
 
 const h = vi.hoisted(() => {
-  const state = { narrow: false, role: "admin" as string }
+  // A tiny media environment: viewport width and pointer type. Answers `(max-width: Npx)`,
+  // `(min-width: Npx)` and `(pointer: coarse|fine)`; anything else is false.
+  const state = { width: 1440, coarse: false, role: "admin" as string }
+  const matches = (query: string) => {
+    const max = query.match(/^\(max-width: (\d+)px\)$/)
+    if (max) return state.width <= +max[1]
+    const min = query.match(/^\(min-width: (\d+)px\)$/)
+    if (min) return state.width >= +min[1]
+    if (query === "(pointer: coarse)") return state.coarse
+    if (query === "(pointer: fine)") return !state.coarse
+    return false
+  }
   window.matchMedia = ((query: string) => ({
-    matches: query === "(max-width: 637px)" ? state.narrow : false,
+    matches: matches(query),
     media: query,
     addEventListener: () => {},
     removeEventListener: () => {},
@@ -99,7 +110,8 @@ function applySave(body: Record<string, unknown>) {
 
 beforeEach(() => {
   ;(globalThis as { __edits?: number }).__edits = 0
-  h.narrow = false
+  h.width = 1440
+  h.coarse = false
   h.role = "admin"
   clock = 0
   vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -450,28 +462,49 @@ describe("who can publish", () => {
 })
 
 describe("narrow screens", () => {
-  it("below 638 px the controls live in a compact bar above the editor, mounted once", async () => {
-    h.narrow = true
-    await openEditor()
-    const bar = document.querySelector("[data-editor-compact-bar]") as HTMLElement
-    expect(bar).toBeTruthy()
-    expect(within(bar).getByRole("button", { name: "Publish" })).toBeTruthy()
-    expect(within(bar).getByRole("button", { name: "Preview" })).toBeTruthy()
-    expect(bar.querySelector("[data-live-state]")).toBeTruthy()
-    expect(bar.querySelector("[data-save-state]")).toBeTruthy()
+  /** The controls are in exactly one place: the compact bar or the Puck header, never both. */
+  function expectControlsIn(where: "bar" | "header") {
+    const bar = document.querySelector("[data-editor-compact-bar]") as HTMLElement | null
     const header = screen.getByTestId("puck-header")
-    expect(within(header).queryByRole("button", { name: "Publish" })).toBeNull()
     expect(within(header).getByRole("link", { name: "Back" })).toBeTruthy()
+    const home = where === "bar" ? bar : header
+    expect(home).toBeTruthy()
+    expect(within(home!).getByRole("button", { name: "Publish" })).toBeTruthy()
+    expect(within(home!).getByRole("button", { name: /^Preview$/ })).toBeTruthy()
+    expect(within(home!).getByRole("button", { name: "More publish options" })).toBeTruthy()
+    expect(home!.querySelector("[data-live-state]")).toBeTruthy()
+    expect(home!.querySelector("[data-save-state]")).toBeTruthy()
+    if (where === "bar") expect(within(header).queryByRole("button", { name: "Publish" })).toBeNull()
+    else expect(bar).toBeNull()
     expect(screen.getAllByRole("button", { name: "Publish" })).toHaveLength(1)
+    expect(screen.getAllByRole("button", { name: /^Preview$/ })).toHaveLength(1)
+    expect(screen.getAllByRole("button", { name: "More publish options" })).toHaveLength(1)
+    expect(document.querySelectorAll("[data-live-state]")).toHaveLength(1)
     expect(document.querySelectorAll("[data-save-state]")).toHaveLength(1)
     expect(document.querySelectorAll("[data-save-state] [role=status]")).toHaveLength(1)
-  })
+  }
 
-  it("at wide widths the controls are in the Puck header and there is no compact bar", async () => {
+  // JIN-242: 637 px and under on any pointer, or a coarse pointer up to 1279 px (a tablet's header
+  // needs 981–1223 px). A fine pointer keeps the header layout from 638 px up.
+  it.each([
+    { width: 390, coarse: false, where: "bar", why: "narrow, fine" },
+    { width: 637, coarse: false, where: "bar", why: "narrow boundary, fine" },
+    { width: 390, coarse: true, where: "bar", why: "narrow, coarse (phone)" },
+    { width: 744, coarse: true, where: "bar", why: "coarse tablet portrait" },
+    { width: 1024, coarse: true, where: "bar", why: "coarse tablet" },
+    { width: 1279, coarse: true, where: "bar", why: "coarse boundary" },
+    { width: 1280, coarse: true, where: "header", why: "coarse, wide" },
+    { width: 1366, coarse: true, where: "header", why: "coarse, wide landscape" },
+    { width: 638, coarse: false, where: "header", why: "fine boundary" },
+    { width: 800, coarse: false, where: "header", why: "fine, mid width" },
+    { width: 1024, coarse: false, where: "header", why: "fine, 1024" },
+    { width: 1440, coarse: false, where: "header", why: "desktop" },
+  ] as const)("$width px, $why: controls in the $where", async ({ width, coarse, where }) => {
+    h.width = width
+    h.coarse = coarse
+    // A Published page, so the More menu (Unpublish) is offered too.
+    serverPage = { ...serverPage, status: "PUBLISHED", published_at: serverPage!.updated_at }
     await openEditor()
-    expect(document.querySelector("[data-editor-compact-bar]")).toBeNull()
-    const header = screen.getByTestId("puck-header")
-    expect(within(header).getByRole("button", { name: "Publish" })).toBeTruthy()
-    expect(document.querySelectorAll("[data-save-state]")).toHaveLength(1)
+    expectControlsIn(where)
   })
 })
