@@ -148,10 +148,11 @@ jobs:
             aws cloudfront create-invalidation --distribution-id "$DIST_SITES" --paths "/*"
           fi
 
-      # Runbook task F: standalone landing site (9host-landing, not a tenant site / no KVS)
+      # Runbook task F / T-33: develop publishes the landing site to preview.echo9.net ONLY
+      # (9host-landing-preview). echo9.net + www come from main.yml. Pinned by infra/tests/landing-split.test.mjs.
       - name: Sync landing site to S3 + invalidate
         run: |
-          LANDING_BUCKET=$(cd infra && tofu output -raw s3_landing_bucket)
-          LANDING_DIST=$(cd infra && tofu output -raw cloudfront_landing_distribution_id)
-          aws s3 sync landing/ "s3://${LANDING_BUCKET}/" --delete
-          aws cloudfront create-invalidation --distribution-id "$LANDING_DIST" --paths "/*"
+          LANDING_PREVIEW_BUCKET=$(cd infra && tofu output -raw s3_landing_preview_bucket)
+          LANDING_PREVIEW_DIST=$(cd infra && tofu output -raw cloudfront_landing_preview_distribution_id)
+          aws s3 sync landing/ "s3://${LANDING_PREVIEW_BUCKET}/" --delete
+          aws cloudfront create-invalidation --distribution-id "$LANDING_PREVIEW_DIST" --paths "/*"

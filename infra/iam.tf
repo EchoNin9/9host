@@ -222,8 +222,7 @@ data "aws_iam_policy_document" "deploy" {
       "arn:aws:s3:::9host-sites/*",
       "arn:aws:s3:::9host-media",
       "arn:aws:s3:::9host-media/*",
-      "arn:aws:s3:::9host-landing",
-      "arn:aws:s3:::9host-landing/*"
+      "arn:aws:s3:::9host-landing*"
     ]
   }
 

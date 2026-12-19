@@ -406,14 +406,16 @@ def test_media_double_delete_never_releases_twice(env):
     env.clock["now"] = P1  # past the window: the row path releases at once
     mid = create_media(env, key)
     # Both callers passed their get_content before either claimed the row.
-    content_handler._delete_media(env.store, env.s3, "acme", env.site, mid)
-    content_handler._delete_media(env.store, env.s3, "acme", env.site, mid)
+    item = env.store.get_content("acme", env.site, "MEDIA", mid)
+    content_handler._delete_media(env.store, env.s3, "acme", env.site, mid, item)
+    content_handler._delete_media(env.store, env.s3, "acme", env.site, mid, item)
     assert counter(env) == BASE
     legacy = f"acme/{env.site}/legacy.jpg"
     land(legacy, 300)
     lid = create_media(env, legacy)
-    content_handler._delete_media(env.store, env.s3, "acme", env.site, lid)
-    content_handler._delete_media(env.store, env.s3, "acme", env.site, lid)
+    item = env.store.get_content("acme", env.site, "MEDIA", lid)
+    content_handler._delete_media(env.store, env.s3, "acme", env.site, lid, item)
+    content_handler._delete_media(env.store, env.s3, "acme", env.site, lid, item)
     assert counter(env) == BASE - 300
     delete_media(env, lid, expect=404)
 
@@ -694,7 +696,8 @@ def test_site_delete_releases_lease_after_cloudflare_error_and_retry_works(env, 
     assert counter(env) == BASE and res(env, key)["charged_bytes"] == 0
 
 
-def test_site_delete_releases_lease_after_s3_error_and_retry_works(env, monkeypatch):
+def test_site_delete_keeps_lease_after_s3_error_and_retry_works_once_it_expires(env, monkeypatch):
+    """JIN-313: delete_files was called, so the failed delete keeps its lease (45 s) instead of dropping it."""
     key = upload(env, 1000)
     land(key, 400)
     legacy = f"acme/{env.site}/legacy.jpg"
@@ -709,9 +712,11 @@ def test_site_delete_releases_lease_after_s3_error_and_retry_works(env, monkeypa
 
     monkeypatch.setattr(site_storage, "media_storage", lambda: Down())
     assert call("DELETE", f"/api/tenant/sites/{env.site}", env.tok)[0] == 500
-    assert "deleting_until" not in env.store.peek_site("acme", env.site)
+    assert env.store.peek_site("acme", env.site)["deleting_until"] == T0 + tenant_store.SITE_DELETE_LEASE_S
     assert counter(env) == BASE + 1000 + 70 and res(env, key)["charged_bytes"] == 1000  # nothing released
     monkeypatch.setattr(site_storage, "media_storage", real)
+    assert call("DELETE", f"/api/tenant/sites/{env.site}", env.tok)[0] == 409   # still leased
+    env.clock["now"] = T0 + tenant_store.SITE_DELETE_LEASE_S                     # expired (deleting_until <= now)
     assert call("DELETE", f"/api/tenant/sites/{env.site}", env.tok) == (204, None)
     assert not exists(key) and not exists(legacy)
     assert counter(env) == BASE + 1000  # the legacy 70 by listed size; the row at pass 1 (window)

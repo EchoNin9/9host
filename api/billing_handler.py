@@ -15,6 +15,7 @@ import boto3
 from dynamodb_helpers import get_tenant_item
 from request_context import RequestContext
 from stripe_helpers import get_stripe_api_key, get_stripe_price_id, stripe_configured
+from tenant_store import retry_on_conflict
 from tier_config import billing_enabled
 
 logger = logging.getLogger(__name__)
@@ -53,11 +54,12 @@ def _get_tenant(table, tenant_slug: str) -> dict | None:
 
 def _update_tenant_stripe_customer(table, tenant_slug: str, stripe_customer_id: str) -> None:
     now = datetime.now(timezone.utc).isoformat()
-    table.update_item(
+    # JIN-313: upload-url holds the tenant row in its reserve transaction, so retry a conflict.
+    retry_on_conflict(lambda: table.update_item(
         Key=get_tenant_item(tenant_slug),
         UpdateExpression="SET stripe_customer_id = :cid, updated_at = :u",
         ExpressionAttributeValues={":cid": stripe_customer_id, ":u": now},
-    )
+    ))
 
 
 def billing_checkout_handler(ctx: RequestContext) -> dict:

@@ -13,12 +13,15 @@ JIN-297 media storage accounting (upload_reservations.py has the invariant):
   reservation row, settles its charge to the object's actual size (claim-then-adjust). Inside the upload
   window (JIN-311) a lower size is left to the sweep (``DEFERRED_TO_SWEEP``): the URL may be replayed.
   With no row (legacy uploads) the counter is unchanged.
-- DELETE media first claims the MEDIA row (conditional delete: a caller that loses releases nothing),
-  then deletes the object. Only if the S3 delete succeeded is the key's charge released (otherwise the
-  object stays and stays counted). With a reservation row it releases exactly ``charged_bytes``, never
-  the HEAD size, and inside the upload window not at all (the sweep's pass 1 does). With no row it first
-  adopts the key (``upload_reservations.adopt_key``, HEAD size, only on a 200) and then releases through
-  that row, so concurrent deletes of duplicate MEDIA rows for one key release it once (JIN-311).
+- DELETE media (JIN-313 order: every check before anything irreversible): with no reservation row it
+  first HEADs the key and adopts it (``upload_reservations.adopt_key``, HEAD size, only on a 200), in one
+  transaction with the site-lease check: a site delete in progress (or done) answers 409 and a busy store
+  503, both with nothing changed. Then it claims the MEDIA row (conditional delete: a caller that loses
+  releases nothing), then deletes the object. Only if the S3 delete succeeded is the key's charge released
+  (otherwise the object stays and stays counted). With a reservation row it releases exactly
+  ``charged_bytes``, never the HEAD size, and inside the upload window not at all (the sweep's pass 1
+  does). Adopted keys release through their row, so concurrent deletes of duplicate MEDIA rows for one key
+  release it once (JIN-311), and a delete racing a site delete never releases it twice (JIN-313 N1).
 - Media POST/DELETE return 409 while the site's delete lease is held (advisory).
 
 Page PUT takes an optional ``if_updated_at`` (T-55b): when set, the write is a conditional put on
@@ -49,7 +52,7 @@ from publish_handler import _collect_content
 from request_context import RequestContext, respond
 from reserved_slugs import HOME_PAGE_PATH, RESERVED_PAGE_PATHS
 import upload_reservations
-from tenant_store import DynamoDBTenantStore, StaleWriteError, site_delete_leased
+from tenant_store import SITE_UNAVAILABLE, DynamoDBTenantStore, StaleWriteError, site_delete_leased
 from upload_reservations import DEFERRED_TO_SWEEP, GAVE_UP, NO_ROW, adopt_key, head_size, settle_charge
 
 S3_MEDIA_BUCKET = "9host-media"
@@ -321,39 +324,56 @@ def _settle_created_media(store, tenant_slug: str, item: dict) -> None:
         settle_charge(store, tenant_slug, s3_key, size)  # NO_ROW (legacy) / GAVE_UP / DEFERRED: nothing to do
 
 
-def _delete_media(store, s3, tenant_slug: str, site_id: str, item_id: str) -> None:
-    """JIN-297/JIN-311: claim the MEDIA row, delete the object, then (only if that delete succeeded)
-    release the key's charge through its reservation row, adopting the key first if it has none."""
-    item = store.claim_content_delete(tenant_slug, site_id, "MEDIA", item_id)
+def _delete_media(store, s3, tenant_slug: str, site_id: str, item_id: str, item: dict | None = None) -> dict | None:
+    """JIN-297/JIN-311/JIN-313. Every check comes before anything irreversible:
+
+    1. ``item``: the MEDIA row as read by the caller (read here if not given; gone: nothing to do).
+    2. The key's reservation row. With none, HEAD the key and, on a 200 with a size, adopt it
+       (``adopt_key``, one transaction with the site-lease check): SITE_UNAVAILABLE answers 409 and a
+       persistent conflict raises StorageBusyError (503), both with nothing changed; KEY_TAKEN uses the
+       existing row. A HEAD error or 404 adopts nothing (the delete then releases nothing: over-count).
+    3. Claim the MEDIA row. Lost: another delete won and releases; a row we adopted stays charged at its
+       HEAD size until the winner (or pass 2) settles it.
+    4. Delete the object. Failed: release nothing (the row and the object both stay).
+    5. Release the key's charge through its row (``settle_charge`` to 0).
+
+    Returns an error response (409) or None (the caller answers 204)."""
     if item is None:
-        return  # another delete won the claim: it releases, we release nothing
+        item = store.get_content(tenant_slug, site_id, "MEDIA", item_id)
+        if item is None:
+            return None
     s3_key = item.get("s3_key") or ""
+    row = None
+    if s3_key:
+        row = store.get_upload_reservation(tenant_slug, s3_key)
+        if row is None:
+            size = None
+            try:
+                size = head_size(s3, s3_key)  # None on 404: nothing to adopt or release
+            except Exception:
+                logger.warning("media delete HEAD failed tenant=%s key=%s; releasing nothing", tenant_slug, s3_key)
+            if size:  # 404, HEAD error or an empty object: nothing to adopt
+                outcome, row = adopt_key(store, tenant_slug, site_id, s3_key, size)  # one claim however many race
+                if outcome == SITE_UNAVAILABLE:  # a site delete holds the lease (or finished): it owns the key
+                    return respond(409, {"error": "Site delete in progress."})
+    if store.claim_content_delete(tenant_slug, site_id, "MEDIA", item_id) is None:
+        return None  # another delete won the claim: it releases, we release nothing
     if not s3_key:
-        return
-    row = store.get_upload_reservation(tenant_slug, s3_key)
-    size = None
-    if row is None:
-        try:
-            size = head_size(s3, s3_key)  # None on 404: nothing to release
-        except Exception:
-            logger.warning("media delete HEAD failed tenant=%s key=%s; releasing nothing", tenant_slug, s3_key)
+        return None
     try:
         s3.delete_object(Bucket=S3_MEDIA_BUCKET, Key=s3_key)
     except Exception:  # the object stays, so it stays counted: release nothing
         logger.warning("media delete S3 delete failed tenant=%s key=%s; releasing nothing", tenant_slug, s3_key)
-        return
+        return None
     if row is None:
-        if not size:
-            return  # 404, HEAD error or an empty object: nothing to release
-        row = adopt_key(store, tenant_slug, site_id, s3_key, size)  # one claim however many deleters race
-        if row is None:
-            return  # adopted and already removed by pass 2: nothing left to release
+        return None  # nothing adopted, or adopted and already removed by pass 2: nothing to release
     status, _ = settle_charge(store, tenant_slug, s3_key, 0, row=row)
     if status == DEFERRED_TO_SWEEP:  # the upload URL may still be replayed: pass 1 settles the key
         logger.info("media delete inside the upload window tenant=%s key=%s; release deferred to the sweep",
                     tenant_slug, s3_key)
     elif status in (NO_ROW, GAVE_UP):  # the sweep settled and removed the row meanwhile: over-count, safe
         logger.info("media delete lost the reservation claim tenant=%s key=%s", tenant_slug, s3_key)
+    return None
 
 
 def _site_deleting(site: dict) -> dict | None:
@@ -424,7 +444,9 @@ def content_handler(ctx: RequestContext) -> dict:
     if method == "DELETE":
         site_written = False
         if entity == "media":
-            _delete_media(store, s3, tenant_slug, site_id, item_id)
+            err = _delete_media(store, s3, tenant_slug, site_id, item_id, item)
+            if err:
+                return err
         else:
             store.delete_content(tenant_slug, site_id, ctype, item_id)
             if entity == "pages":

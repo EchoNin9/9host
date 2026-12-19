@@ -161,8 +161,26 @@ def _no_row_key_with_duplicates(env, monkeypatch, n=4):
     return key, ids
 
 
+def atomic_dynamodb_calls(monkeypatch):
+    """JIN-313: one DynamoDB call at a time across threads. moto's transact_write_items snapshots the whole
+    table and restores the whole table when a transaction is cancelled, so a concurrent thread's write in
+    between (a MEDIA claim, say) would be undone; real DynamoDB cancels only the transaction's own items.
+    Interleavings between calls stay as they are (S3 calls and the barrier are not serialized)."""
+    lock = threading.RLock()
+    real = botocore.client.BaseClient._make_api_call
+
+    def call_one_at_a_time(self, op, params):
+        if self.meta.service_model.service_name != "dynamodb":
+            return real(self, op, params)
+        with lock:
+            return real(self, op, params)
+
+    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", call_one_at_a_time)
+
+
 def test_r5_no_row_duplicates_and_concurrent_deletes_release_the_object_once(env, monkeypatch):
     key, ids = _no_row_key_with_duplicates(env, monkeypatch)
+    atomic_dynamodb_calls(monkeypatch)
     real_head = content_handler.head_size
     barrier = threading.Barrier(len(ids), timeout=10)
 
@@ -207,7 +225,7 @@ def test_m2_a_deleter_that_loses_the_adopt_put_takes_the_row_path(env, monkeypat
 
     monkeypatch.setattr(DynamoDBTenantStore, "adopt_upload_reservation", b_first)
     content_handler._delete_media(env.store, env.s3, "acme", env.site, a)
-    assert puts == ["B", True, False]            # B's Put won, A's lost and A re-read the row
+    assert puts == ["B", tenant_store.ADOPTED, tenant_store.KEY_TAKEN]   # B's Put won, A's lost, A re-read the row
     assert counter(env) == BASE and res(env, key)["charged_bytes"] == 0
 
 
@@ -229,9 +247,9 @@ def test_m2_adopted_row_needs_head_200_and_pass_2_removes_it(env, fail_ops):
     delete_media(env, create_media(env, legacy))
     row = res(env, legacy)
     assert (row["charged_bytes"], row["reserved_bytes"], row["pass1_done"]) == (0, 300, True)
-    assert row["expires_at"] == T0 - ur.UPLOAD_URL_TTL_SECONDS - ur.PASS1_GRACE_S - 1
+    assert row["expires_at"] == T0 - ur.PASS2_AFTER_S + ur.ADOPTED_ROW_LIFE_S   # JIN-313: pass 2 in 15 min
     assert counter(env) == BASE
-    assert sweep(env, T0 + 3600)["due"] == 0     # no pass 1 for an adopted row
+    assert sweep(env, T0 + ur.ADOPTED_ROW_LIFE_S)["due"] == 0   # no pass 1 for an adopted row, pass 2 not yet
     sweep(env, row["expires_at"] + ur.PASS2_AFTER_S + 1)
     assert res(env, legacy) is None and counter(env) == BASE
 
@@ -277,6 +295,7 @@ def test_m3_s3_delete_objects_error_leaves_reserved_keys_counted(env, fail_ops):
     fail_ops.plan["DeleteObjects"] = [client_error("InternalError", "DeleteObjects")]
     assert call("DELETE", f"/api/tenant/sites/{env.site}", env.tok)[0] == 500
     assert exists(key) and counter(env) == BASE + 400 and res(env, key)["charged_bytes"] == 400  # before retry
+    env.clock["now"] += tenant_store.SITE_DELETE_LEASE_S + 1   # JIN-313: the lease outlives the failure
     assert call("DELETE", f"/api/tenant/sites/{env.site}", env.tok) == (204, None)
     assert counter(env) == BASE
 
@@ -365,7 +384,8 @@ def test_r3_no_row_media_delete_releases_nothing_when_the_s3_delete_failed(env, 
     delete_media(env, mid)
     assert exists(key)                           # the object is still stored
     assert counter(env) == BASE + 300            # ... and still counted
-    assert res(env, key) is None                 # nothing adopted
+    # JIN-313: adopted before the S3 delete, so the row stays charged at the HEAD size with the object
+    assert res(env, key)["charged_bytes"] == 300 and res(env, key)["adopted"] is True
 
 
 def test_minor2_row_media_delete_releases_nothing_when_the_s3_delete_failed(env, fail_ops):
@@ -448,11 +468,16 @@ def test_minor4_sweep_heads_and_deletes_in_the_given_bucket(env, monkeypatch):
 
 
 def test_minor5_boto_configs():
-    assert ur.SWEEP_BOTO_CONFIG.retries["total_max_attempts"] == 1  # no retry (botocore adds mode=standard)
-    assert (ur.SWEEP_BOTO_CONFIG.connect_timeout, ur.SWEEP_BOTO_CONFIG.read_timeout) == (2, 2)
+    """JIN-313 N2: 2 attempts for the idempotent sweep DynamoDB calls, 1 for the counter adjust and S3."""
+    assert ur.SWEEP_DDB_CONFIG.retries["total_max_attempts"] == 2
+    assert ur.SWEEP_COUNTER_CONFIG.retries["total_max_attempts"] == 1  # (botocore adds mode=standard)
+    assert ur.SWEEP_S3_CONFIG.retries["total_max_attempts"] == 1
+    for cfg in (ur.SWEEP_DDB_CONFIG, ur.SWEEP_COUNTER_CONFIG, ur.SWEEP_S3_CONFIG):
+        assert (cfg.connect_timeout, cfg.read_timeout) == (2, 2)
     assert ur.CLI_BOTO_CONFIG.retries["total_max_attempts"] == 2
     batch = (ROOT / "docs" / "BATCH_JOBS.md").read_text()
-    assert "timeouts and 2 attempts" not in batch and "2 s boto timeouts and no retry" in batch
+    assert "2 s boto timeouts and no retry" not in batch
+    assert "2 attempts for the idempotent DynamoDB calls" in batch and "narrows" in batch
 
 
 def test_minor5_get_tenant_queries_due_rows_on_the_short_timeout_client(env, monkeypatch):
@@ -468,7 +493,7 @@ def test_minor5_get_tenant_queries_due_rows_on_the_short_timeout_client(env, mon
 
     monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", spy)
     assert call("GET", "/api/tenant", env.tok)[0] == 200
-    assert seen and all(r.get("total_max_attempts") == 1 for r in seen)
+    assert seen and all(r.get("total_max_attempts") == 2 for r in seen)   # JIN-313 N2: idempotent, 2 attempts
 
 
 def test_minor5_hung_head_stops_the_request_path_sweep(env, monkeypatch):
@@ -507,7 +532,9 @@ def test_minor5_errored_row_stops_the_request_path_sweep(env, monkeypatch):
 
     monkeypatch.setattr(ur, "settle_row", boom)
     assert ur.sweep_best_effort("acme")["processed"] == 1 and calls == [1]
-    assert sweep(env, P1)["processed"] == 3      # the CLI / direct sweep keeps going
+    deferred = [r for r in all_reservations(env) if r.get("sweep_retry_at")]
+    assert [r["sweep_retry_at"] for r in deferred] == [P1 + ur.RETRY_DELAY_S]   # JIN-313 N3
+    assert sweep(env, P1)["processed"] == 2      # the CLI / direct sweep keeps going (the deferred row waits)
 
 
 # ---------------------------------------------------------------------------
