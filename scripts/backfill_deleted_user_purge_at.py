@@ -2,10 +2,10 @@
 """
 JIN-315: set ``purge_at`` (the 9host-main TTL attribute) on DELETED_USER# rows written before it existed.
 
-New markers get ``purge_at = write time + 28 days`` from ``TenantStore.put_deleted_user``. Rows written
-earlier have none, so DynamoDB TTL never removes them. This sets ``purge_at = deleted_at + 28 days``
-(``deleted_at`` is the ISO time the handler stored). A row older than 28 days gets a time in the past
-and DynamoDB deletes it within about 48 hours of TTL being enabled.
+New markers get ``purge_at = write time + 21 days`` from ``TenantStore.put_deleted_user``. Rows written
+earlier have none, so DynamoDB TTL never removes them. This sets ``purge_at = deleted_at + 21 days``
+(``deleted_at`` is the ISO time the handler stored). A row older than 21 days gets a time in the past
+and DynamoDB deletes it after TTL is enabled, typically within a few days (AWS gives no hard bound).
 
 Reads one partition (Query on TENANT#_platform, sk begins_with DELETED_USER#); no scan.
 Default is a dry run that writes nothing. ``--apply`` writes, one conditional UpdateItem per row
@@ -37,7 +37,7 @@ SK_PREFIX = "DELETED_USER#"
 
 
 def _deleted_epoch(item: dict, now: int) -> int:
-    """Epoch seconds of ``deleted_at``; ``now`` if it is missing or unreadable (purges 28 days from now)."""
+    """Epoch seconds of ``deleted_at``; ``now`` if it is missing or unreadable (purges 21 days from now)."""
     try:
         return int(datetime.fromisoformat(str(item["deleted_at"])).timestamp())
     except (KeyError, ValueError, TypeError):
@@ -71,7 +71,7 @@ def backfill(table_name: str, apply: bool, table=None, now: int | None = None) -
     written = 0
     for pk, sk, purge_at in todo:
         when = datetime.fromtimestamp(purge_at).astimezone().isoformat(timespec="seconds")
-        past = " (already past: TTL deletes it within ~48 h)" if purge_at <= now else ""
+        past = " (already past: TTL deletes it, typically within a few days)" if purge_at <= now else ""
         if apply:
             try:
                 table.update_item(

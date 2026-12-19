@@ -186,7 +186,7 @@ Every `upload-url` writes an `UPLOADRES#{s3_key}` row in the same transaction as
 | `backfill_by_entity.py` | `gsi3pk`/`gsi3sk` on tenant and domain rows, plus the `MIGRATION#BY_ENTITY` marker (T-17) | **writes**; `--dry-run` to preview. Runs in CI. |
 | `backfill_page_docs.py` | `doc` on legacy `PAGE` items (`attribute_not_exists(doc)`) (T-31f) | dry run; `--apply` writes. Not in CI. |
 | `backfill_gsi3_users.py` | `gsi3pk`/`gsi3sk` on `USER#` items | **writes**; `--dry-run` to preview. Not in CI. |
-| `backfill_deleted_user_purge_at.py` | `purge_at` (TTL) = `deleted_at` + 28 days on `DELETED_USER#` rows that lack it; Query on `TENANT#_platform`, conditional per row (JIN-315) | dry run; `--apply` writes. Not in CI. One-off, after TTL is enabled; see `docs/runbooks/account-closure.md`. |
+| `backfill_deleted_user_purge_at.py` | `purge_at` (TTL) = `deleted_at` + 21 days on `DELETED_USER#` rows that lack it; Query on `TENANT#_platform`, conditional per row (JIN-315) | dry run; `--apply` writes. Not in CI. One-off, after TTL is enabled; see `docs/runbooks/account-closure.md`. |
 | `migrate_orangewhip_to_9host.py` | legacy user/profile rows | **writes**; `--dry-run` to preview. Not in CI. |
 | `compare_blocks_output.py` | nothing (read-only diff of stored vs forced-blocks compile) | — |
 | `export_font_catalog.py`, `export_feature_icons.py`, `export_social_icons.py` | JSON mirrors in `frontend/src/editor/` (repo files) | `--stdout` / `--check` don't write |

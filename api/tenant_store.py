@@ -100,9 +100,10 @@ ENTITY_DOMAIN = "ENTITY#DOMAIN"
 # JIN-315: the DynamoDB TTL attribute (epoch seconds) of 9host-main (infra/dynamodb.tf). Only
 # DELETED_USER# rows set it. Never TTL ``expires_at``: upload reservations still need it after expiry.
 TTL_ATTR = "purge_at"
-# TTL deletes up to ~48 h after expiry, so 28 days keeps "purged within 30 days" true. Far longer than
-# the 1 h Cognito access token that request_context.is_deleted_user guards against.
-DELETED_USER_PURGE_AFTER_S = 28 * 86400
+# AWS gives TTL no hard bound ("typically within a few days" of expiry), so 21 days leaves 9 days of
+# slack for the policy's "deleted within 30 days of the closure". Far longer than the 1 h Cognito access
+# token that request_context.is_deleted_user guards against.
+DELETED_USER_PURGE_AFTER_S = 21 * 86400
 _KEY_ATTRS = frozenset(
     {"pk", "sk", "gsi1pk", "gsi1sk", "gsi2pk", "gsi2sk", "gsi3pk", "gsi3sk", "gsi4pk", "gsi4sk"}
 )

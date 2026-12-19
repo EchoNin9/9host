@@ -48,7 +48,7 @@
 
 **Slug rules:** Lowercase, alphanumeric + hyphen. Example: `acme-corp`, `my-band`.
 
-**TTL (JIN-315):** DynamoDB TTL is on attribute `purge_at` (epoch seconds). Only Deleted User rows set it, to write time + 28 days, so TTL (which deletes up to about 48 h after expiry) removes them within 30 days. Do not set `purge_at` on any other row, and never TTL `expires_at`: upload reservations still read it after it passes. Runbook: [runbooks/account-closure.md](runbooks/account-closure.md).
+**TTL (JIN-315):** DynamoDB TTL is on attribute `purge_at` (epoch seconds). Only Deleted User rows set it, to write time + 21 days. TTL has no hard bound (AWS: "typically within a few days" of expiry), so 21 days leaves 9 days of slack for the policy's "within 30 days of the closure". Do not set `purge_at` on any other row, and never TTL `expires_at`: upload reservations still read it after it passes. Runbook: [runbooks/account-closure.md](runbooks/account-closure.md).
 
 ---
 

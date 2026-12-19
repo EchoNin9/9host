@@ -115,7 +115,7 @@ resource "aws_dynamodb_table" "main" {
     }
   }
 
-  # JIN-315: TTL on purge_at (epoch seconds). Only DELETED_USER# rows set it (write + 28 days, see
+  # JIN-315: TTL on purge_at (epoch seconds). Only DELETED_USER# rows set it (write + 21 days, see
   # api/tenant_store.py). Never use expires_at here: upload reservations need it after expiry.
   ttl {
     attribute_name = "purge_at"

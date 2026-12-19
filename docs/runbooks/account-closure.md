@@ -2,7 +2,12 @@
 
 A superadmin follows this when a user asks for their 9host account to be closed. The privacy policy
 promises that closure is **completed within 30 days of the request**, including the user's sites,
-media and domains. Start within a week of the request so there is time to retry a failed step.
+media and domains, unless the law requires us to keep something longer (see "Legal holds" below).
+
+**Deadline: every delete step (2–6) must be finished by day 21 after the request**, and the backup
+check (step 7) run by then too. Deleted files stay as S3 noncurrent versions for 7 days (and S3
+lifecycle runs asynchronously, usually within a day after that), so finishing by day 21 means those
+copies are gone by day 30. Start within a week of the request so there is time to retry a failed step.
 
 Everything here uses the admin app (`app.echo9.net`, signed in as a superadmin) or existing API
 routes. Steps marked **[manual]** have no 9host tool: they are console or AWS CLI steps.
@@ -14,7 +19,8 @@ Every delete below is permanent. Local AWS CLI: `AWS_PROFILE=echo9 AWS_DEFAULT_R
 ## 0. Record the request
 
 Write down in the support ticket: the requester's email, the date of the request (the 30-day clock
-starts here) and how you confirmed they own the account (reply from the account's email address).
+starts here), the **day-21 deadline** and the day-30 date, and how you confirmed they own the
+account (reply from the account's email address).
 Do not copy the request into chat channels or task trackers beyond the ticket.
 
 ## 1. Find the account and what it touches (read-only)
@@ -115,7 +121,24 @@ DIST=$(tofu -chdir=infra output -raw cloudfront_sites_distribution_id)   # E1P9K
 aws cloudfront create-invalidation --distribution-id "$DIST" --paths "/media/{tenant}/*"
 ```
 
-## 7. Verify (read-only), at least 15 minutes after the last delete
+## 7. Check database backups **[manual]**
+
+Rule: **any manual / on-demand DynamoDB backup must be deleted within 30 days of its creation.**
+Check it on every closure, because a backup taken before the deletes still holds the user's rows:
+
+```bash
+aws dynamodb list-backups --table-name 9host-main \
+  --query 'BackupSummaries[].[BackupName,BackupCreationDateTime,BackupStatus]' --output text
+```
+
+- A backup older than 30 days breaks the rule: delete it now (after reading the listing).
+- A backup created before the deletes finished must be deleted by **day 30 after the request**,
+  even if it is younger than 30 days. Note its ARN and the date in the ticket.
+- On 19 Dec 2026 the list was empty (the two November backups were deleted with Adam's approval).
+  Point-in-time recovery is off, and the account's AWS Backup plan (`fus-dr`) covers only `fus-*`
+  tables, not `9host-main`. If either changes, its retention must also fit the 30 days.
+
+## 8. Verify (read-only), at least 15 minutes after the last delete, and by day 21
 
 Upload URLs live 10 minutes, so wait before checking for late uploads.
 
@@ -144,12 +167,23 @@ Then reply to the requester that the account is closed, and close the ticket wit
 
 | What | Holds | Removed |
 |---|---|---|
-| Deletion record `TENANT#_platform` / `DELETED_USER#{sub}` | snapshot of the removed memberships (tenant, role, name, email if stored, permissions), who deleted it and when | DynamoDB TTL on `purge_at` = write time + 28 days; TTL deletes within about 48 h after that, so **within 30 days**. It exists so the user's still-valid access token (up to 1 hour) is refused. |
-| API log `/aws/lambda/9host-api` | request lines and the `admin_user_deleted` audit line (actor, target sub, the same snapshot) | log retention **90 days** |
-| S3 noncurrent versions (`9host-sites`, `9host-media`; both buckets are versioned) | the deleted files | lifecycle expires noncurrent versions **7 days** after the delete (S3 runs lifecycle asynchronously, usually within a day after that) |
+| Deletion record `TENANT#_platform` / `DELETED_USER#{sub}` | snapshot of the removed memberships (tenant, role, name, email if stored, permissions), who deleted it and when | DynamoDB TTL on `purge_at` = write time (step 5) + 21 days. AWS deletes expired items "typically within a few days", with no hard bound, so 21 days leaves 9 days of slack: **within 30 days of the closure**. It exists so the user's still-valid access token (up to 1 hour) is refused. |
+| API log `/aws/lambda/9host-api` | request lines and the `admin_user_deleted` audit line (actor, target sub, the same snapshot) | log retention **90 days** (CloudWatch deletes up to 72 h after that) |
+| S3 noncurrent versions (`9host-sites`, `9host-media`; both buckets are versioned) | the deleted files | lifecycle expires noncurrent versions **7 days** after the delete (S3 runs lifecycle asynchronously, usually within a day after that). With every delete done by day 21, they are gone by day 30. |
 | CDN caches | cached pages and media | pages within 5 minutes; media at once if step 6 was done, otherwise when the cache entry expires |
-| AWS CloudTrail event history | the admin API calls (Cognito `AdminDeleteUser` names the sub, not the email) | 90 days (AWS default event history) |
-| DynamoDB on-demand backups of `9host-main` | a full copy of the table at the time of the backup | **Not automatic.** Two manual backups exist (`9host-main-pre-T32a-20261114`, `9host-main-pre-T31f-2026-11-15`) with no expiry. A backup taken before the closure keeps the user's rows until that backup is deleted. Point-in-time recovery is off. |
+| AWS CloudTrail (account-wide, **outside the 9host OpenTofu stack**) | every app sign-in and hourly token refresh (Cognito `InitiateAuth`: time, the user's sub, **IP address and browser user agent**), and the admin AWS API calls (Cognito `AdminDeleteUser` names the sub, not the email) | Trail `452644920012-access-notifications-trail` is logging; trail `shaw-test1` was stopped on 19 Dec 2026. The trail buckets `452644920012-personal-cloudtrail-access-notifications` and `aws-cloudtrail-logs-shaw1` expire objects after **90 days**, and the log groups `aws-cloudtrail-loggroup-shaw1` and `/aws/lambda/CloudTrailEventsNotification` keep **90 days** (all set 19 Dec 2026). CloudTrail event history also keeps 90 days. **Closure does not touch these**: they expire on their own. |
+
+DynamoDB backups are not in this table on purpose: under the rule in step 7 none should outlive
+day 30. If step 7 found one, it is listed in the ticket with the date it was deleted.
+
+### Legal holds
+
+The 30-day promise applies "unless the law requires us to keep something longer". Example: under
+Canada's copyright notice-and-notice regime, after forwarding a valid notice to the account holder
+we must keep records that identify them for **six months** (one year if the copyright owner starts
+court proceedings and tells us). If a hold applies, keep only those records, write in the ticket
+what was kept, why and until when, delete everything else on the normal schedule, and delete the
+held records when the hold ends.
 
 ## Notes for whoever changes this
 
@@ -158,5 +192,7 @@ Then reply to the requester that the account is closed, and close the ticket wit
   reservations keep using it after it passes.
 - Markers written before JIN-315 have no `purge_at`. Backfill them once, dry run first:
   `.venv/bin/python scripts/backfill_deleted_user_purge_at.py` (read-only), then
-  `... --apply`. It sets `purge_at = deleted_at + 28 days`; a marker already older than that is
-  removed by TTL within about 48 hours.
+  `... --apply`. It sets `purge_at = deleted_at + 21 days`; a marker already older than that is
+  removed by TTL once it is enabled, typically within a few days.
+- 21 days is deliberate (`DELETED_USER_PURGE_AFTER_S`): TTL has no hard delete bound, and the policy
+  says the record is deleted within 30 days of the closure. Do not raise it without changing the policy.

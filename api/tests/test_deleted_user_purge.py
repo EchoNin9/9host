@@ -2,12 +2,13 @@
 JIN-315: the DELETED_USER# marker (it holds a snapshot with email and name) carries ``purge_at``, the
 9host-main TTL attribute, so DynamoDB removes it within 30 days.
 
-* The marker gets ``purge_at`` = write time + 28 days (TTL deletes up to ~48 h late: 28 + 2 <= 30).
+* The marker gets ``purge_at`` = write time + 21 days. TTL has no hard bound ("typically within a few
+  days" of expiry), so 21 leaves 9 days before the policy's 30.
 * It still outlives the 1 h access token that is_deleted_user guards against.
 * Only DELETED_USER# rows carry ``purge_at``; upload reservations keep their own ``expires_at``.
 * The JIN-269 Undo is client-side (nothing is sent for 60 s), and the Cognito-failure rollback
   (drop_deleted_user) still removes the marker.
-* scripts/backfill_deleted_user_purge_at.py: dry run writes nothing; --apply sets deleted_at + 28 days.
+* scripts/backfill_deleted_user_purge_at.py: dry run writes nothing; --apply sets deleted_at + 21 days.
 """
 
 import importlib.util
@@ -39,8 +40,8 @@ def _marker(api):
 
 def test_purge_window_fits_the_policy():
     assert TTL_ATTR == "purge_at"
-    assert DELETED_USER_PURGE_AFTER_S == 28 * DAY
-    assert DELETED_USER_PURGE_AFTER_S + 2 * DAY <= 30 * DAY  # TTL deletes within ~48 h of expiry
+    assert DELETED_USER_PURGE_AFTER_S == 21 * DAY
+    assert 30 * DAY - DELETED_USER_PURGE_AFTER_S >= 9 * DAY  # slack for TTL's unbounded delete lag
     assert DELETED_USER_PURGE_AFTER_S > 3600  # outlives the Cognito access token (1 h)
 
 
@@ -51,7 +52,7 @@ def test_delete_writes_marker_with_purge_at(api, cog, store):
     assert delete(api, "two-1")[0] == 200
     after = int(time.time())
     purge_at = int(_marker(api)[TTL_ATTR])
-    assert before + 28 * DAY <= purge_at <= after + 28 * DAY
+    assert before + 21 * DAY <= purge_at <= after + 21 * DAY
     assert is_deleted_user(api.table, "two-1")  # the guard still sees the marker
 
 
@@ -97,18 +98,18 @@ def test_cognito_failure_rollback_drops_marker(api, cog, store):
 def test_store_put_and_drop_round_trip(api):
     s = DynamoDBTenantStore(api.table)
     s.put_deleted_user("two-1", {"deleted_at": "x", "purge_at": 1}, now_epoch=1_000_000)
-    assert int(_marker(api)[TTL_ATTR]) == 1_000_000 + 28 * DAY  # the store's value wins over the record's
+    assert int(_marker(api)[TTL_ATTR]) == 1_000_000 + 21 * DAY  # the store's value wins over the record's
     s.drop_deleted_user("two-1")
     assert _marker(api) is None
     mem = InMemoryTenantStore()
     mem.put_deleted_user("two-1", {}, now_epoch=5)
-    assert mem.items[("TENANT#_platform", "DELETED_USER#two-1")][TTL_ATTR] == 5 + 28 * DAY
+    assert mem.items[("TENANT#_platform", "DELETED_USER#two-1")][TTL_ATTR] == 5 + 21 * DAY
 
 
 def test_put_deleted_user_defaults_to_now(api, monkeypatch):
     monkeypatch.setattr(tenant_store.time, "time", lambda: 2_000_000.7)
     DynamoDBTenantStore(api.table).put_deleted_user("two-1", {})
-    assert int(_marker(api)[TTL_ATTR]) == 2_000_000 + 28 * DAY
+    assert int(_marker(api)[TTL_ATTR]) == 2_000_000 + 21 * DAY
 
 
 # --- backfill script -------------------------------------------------------------------------------
@@ -125,7 +126,7 @@ def test_backfill_dry_run_writes_nothing(api):
     assert TTL_ATTR not in item
 
 
-def test_backfill_apply_sets_deleted_at_plus_28_days_and_is_idempotent(api):
+def test_backfill_apply_sets_deleted_at_plus_21_days_and_is_idempotent(api):
     deleted_at = "2026-12-16T23:41:03.061848+00:00"
     _legacy(api, "old-1", deleted_at)
     _legacy(api, "bad-1", "not a date")
@@ -137,10 +138,10 @@ def test_backfill_apply_sets_deleted_at_plus_28_days_and_is_idempotent(api):
     def get(sk):
         return api.table.get_item(Key={"pk": "TENANT#_platform", "sk": sk})["Item"]
 
-    expected = int(datetime(2026, 12, 16, 23, 41, 3, 61848, tzinfo=timezone.utc).timestamp()) + 28 * DAY
+    expected = int(datetime(2026, 12, 16, 23, 41, 3, 61848, tzinfo=timezone.utc).timestamp()) + 21 * DAY
     assert int(get("DELETED_USER#old-1")[TTL_ATTR]) == expected
-    assert int(get("DELETED_USER#bad-1")[TTL_ATTR]) == now + 28 * DAY  # unreadable deleted_at: from now
-    assert int(get("DELETED_USER#new-1")[TTL_ATTR]) == 3_000_000 + 28 * DAY  # untouched
+    assert int(get("DELETED_USER#bad-1")[TTL_ATTR]) == now + 21 * DAY  # unreadable deleted_at: from now
+    assert int(get("DELETED_USER#new-1")[TTL_ATTR]) == 3_000_000 + 21 * DAY  # untouched
     assert TTL_ATTR not in get("TEMPLATE#x")
     assert backfill_mod.backfill("9host-main", apply=True, table=api.table, now=now) == 0
 
