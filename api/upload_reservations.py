@@ -64,7 +64,8 @@ sweep; a site under a delete lease is skipped. Triggers (best effort, never fail
 a quota failure and ``GET /api/tenant`` (``sweep_best_effort``: at most ``SWEEP_LIMIT`` rows, about
 ``SWEEP_BUDGET_S`` of wall clock checked between rows, stops at the first deferred or failed row; the
 row Query and every call use boto clients with 2 s timeouts, see N2 below), and
-``scripts/reconcile_storage_bytes.py --sweep`` (no limit).
+``scripts/reconcile_storage_bytes.py --sweep`` (no limit). The request-path clients are built once per
+container and reused (JIN-313 N4; ``_reset_sweep_clients`` for tests).
 
 **Request-path retries (JIN-313, N2).** The idempotent DynamoDB calls of the request-path sweep (the row
 Query, the GetItems, the conditional claim and the conditional delete) get 2 attempts
@@ -360,17 +361,36 @@ def settle_reservations(store, s3, tenant_slug: str, now: int, limit: int | None
             "settled": sum(1 for r in results if r["status"] == SETTLED), "results": results}
 
 
+# JIN-313 N4: the request-path sweep's clients, built once per container (lazily) and reused, so
+# GET /api/tenant does not open new connections on every call. A connection the server closed while the
+# container idled costs one failed attempt: the idempotent DynamoDB calls have a second (N2).
+_sweep_clients: dict = {}
+
+
+def _reset_sweep_clients() -> None:
+    """Forget the cached sweep clients (tests: an autouse fixture, so each test's moto gets fresh ones)."""
+    _sweep_clients.clear()
+
+
 def sweep_store() -> DynamoDBTenantStore:
-    """The request-path sweep's store: 2 attempts for its idempotent calls, a one-attempt handle for the
-    counter adjust (JIN-313 N2)."""
-    name = os.environ.get("DYNAMODB_TABLE", "9host-main")
-    table = boto3.resource("dynamodb", config=SWEEP_DDB_CONFIG).Table(name)
-    counter_table = boto3.resource("dynamodb", config=SWEEP_COUNTER_CONFIG).Table(name)
-    return DynamoDBTenantStore(table, counter_table=counter_table)
+    """The request-path sweep's store, cached: 2 attempts for its idempotent calls, a one-attempt handle
+    for the counter adjust (JIN-313 N2)."""
+    store = _sweep_clients.get("store")
+    if store is None:
+        name = os.environ.get("DYNAMODB_TABLE", "9host-main")
+        table = boto3.resource("dynamodb", config=SWEEP_DDB_CONFIG).Table(name)
+        counter_table = boto3.resource("dynamodb", config=SWEEP_COUNTER_CONFIG).Table(name)
+        store = _sweep_clients["store"] = DynamoDBTenantStore(table, counter_table=counter_table)
+    return store
 
 
 def sweep_s3():
-    return boto3.client("s3", region_name=os.environ.get("AWS_REGION", "us-east-1"), config=SWEEP_S3_CONFIG)
+    """The request-path sweep's S3 client, cached (one attempt, 2 s timeouts)."""
+    s3 = _sweep_clients.get("s3")
+    if s3 is None:
+        s3 = _sweep_clients["s3"] = boto3.client("s3", region_name=os.environ.get("AWS_REGION", "us-east-1"),
+                                                 config=SWEEP_S3_CONFIG)
+    return s3
 
 
 def sweep_best_effort(tenant_slug: str, *, limit: int = SWEEP_LIMIT, budget_s: float = SWEEP_BUDGET_S) -> dict | None:

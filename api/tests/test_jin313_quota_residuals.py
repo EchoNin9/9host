@@ -507,3 +507,27 @@ def test_errored_row_is_not_deferred_on_a_dry_run(env, monkeypatch):
     out = sweep(env, P1, dry_run=True)
     assert out["results"][0]["status"] == "error"
     assert all(r.get("sweep_retry_at") is None for r in env.store.list_upload_reservations("acme"))
+
+
+# ---------------------------------------------------------------------------
+# Item 6 (N4): the sweep clients are built once and reused
+# ---------------------------------------------------------------------------
+
+
+def test_sweep_clients_are_built_once_across_sweeps(env, monkeypatch):
+    import boto3
+    built = []
+    real_resource, real_client = boto3.resource, boto3.client
+    monkeypatch.setattr(boto3, "resource", lambda *a, **k: built.append(("resource", a[0])) or real_resource(*a, **k))
+    monkeypatch.setattr(boto3, "client", lambda *a, **k: built.append(("client", a[0])) or real_client(*a, **k))
+    upload(env, 10, "a.jpg")
+    upload(env, 10, "b.jpg")
+    env.clock["now"] = P1
+    built.clear()
+    first = ur.sweep_best_effort("acme", limit=1)
+    second = ur.sweep_best_effort("acme", limit=1)
+    assert first["settled"] == second["settled"] == 1
+    assert sorted(built) == [("client", "s3"), ("resource", "dynamodb"), ("resource", "dynamodb")]
+    assert ur.sweep_store() is ur.sweep_store() and ur.sweep_s3() is ur.sweep_s3()
+    ur._reset_sweep_clients()
+    assert ur._sweep_clients == {}

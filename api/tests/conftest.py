@@ -30,6 +30,16 @@ def aws_env(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def fresh_sweep_clients():
+    """JIN-313 N4: upload_reservations caches its request-path sweep clients per process. Each test gets
+    fresh ones, built under its own moto mock and environment."""
+    import upload_reservations
+    upload_reservations._reset_sweep_clients()
+    yield
+    upload_reservations._reset_sweep_clients()
+
+
+@pytest.fixture(autouse=True)
 def billing_off_by_default(monkeypatch):
     """JIN-168: tests never read the operator's BILLING_ENABLED. Billing is off (as in prod) unless a
     test sets it; tests of the Pro+-only tier rules set BILLING_ENABLED=true explicitly."""
