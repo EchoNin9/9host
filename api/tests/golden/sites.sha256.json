@@ -1317,5 +1317,148 @@
    "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
    "style.css": "f0386b84c14e27210c7e52901a2d84c5b3b549cb493c5a12281a25a2763a04a0"
   }
+ },
+ "writer-journal--blocks": {
+  "draft": {
+   "404.html": "b7f327e3f34673c714843c18a4e1abb8e9571678bce42abbffa32271267b0396",
+   "about/index.html": "bfbf62c1c9d65ebf27ff9a9cf1dd4e4f813540a5dc300c9260ab3c9df3ed5817",
+   "blog/index.html": "57ecbf59b0e1cbbca7e6d65edccfcbfb88fda679cda71819e4dfcff59ef5d8fd",
+   "contact/index.html": "e9de59dcb90c0aab551d8dca37527a93982e7be050f5ab4c0e025fabbf305106",
+   "events/index.html": "4ef58c54293d98e16e0fcbb542d34698397541ab55356a7a11298ce07847b8f2",
+   "gallery/index.html": "74ea36d15bbfc1f4fb7b4ed2134e0b5e6eb33cb77dad7e474464ec302607220a",
+   "index.html": "9cad39ef6a67743840ec8caa54209ace96c48e48457d407878a82ff6518174e3",
+   "no-doc/index.html": "aa6a2ea2595151f81403df7eb3d5e3c8950755720c995b13ef009a313757bf04",
+   "posts/hello/index.html": "60206d5ccb63abd3aa17032e5467cb1a925573fdc40ca861f3c100648e0c5e77",
+   "posts/older/index.html": "03e575835b202ecd7f4ec27442a675ac70c7b9bf02a1dcb9deca5359640aec4c"
+  },
+  "live": {
+   "404.html": "11130a72de6c69345309889e2297992e13958ac13990ad373501401e94d8f29b",
+   "about/index.html": "def28bf636cc2155ee0846a742d7250192d484989513caec47ba29b209feedf4",
+   "blog/index.html": "b39e4250bdc4a3fa6f6f0530e06193667d99887723e20d069b3b10a7542fd8a9",
+   "contact/index.html": "47cb3d497aa6758a7c50eab437bdead37555038381a135086926169345185648",
+   "events/index.html": "2164f8f418472910f1d2d4c1780a1f9b737c2a133c5e213e04987a3a94bf4d12",
+   "gallery/index.html": "d3ce76baaebd77d0d8ba0d1345229706c8d51834112cece1325c4ed913afc1ad",
+   "index.html": "3adaa08c11a800b6e8be990851f34261e76d4f4773e093dd4fe0bd0d7507dba2",
+   "no-doc/index.html": "b0bbebfd3397efcf8e53c53947d77a19a2f3e7cf533feea86241ee55e1e94823",
+   "posts/hello/index.html": "9e201e4a9afe0c425fba6377db8fbc9dc253c6fba27e5a220a6164ee4636b1db",
+   "posts/older/index.html": "1d4b7e639416b9ea67d5c3c524a98b432383a7de482b21576035bcbb3c618c3a",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "79da67a51a56ce7e9d572719cc9e7676c55b350655989e8cb95157a06723c8ac"
+  }
+ },
+ "writer-journal--branding-all": {
+  "draft": {
+   "404.html": "48005e87e67ae77b23542872f59e8d1bd55322d27cdcdd8c0ad94415c6801e2f",
+   "about/index.html": "a8f27c98ca53b0192046942da1ab81fa8a33b0e8b2ec9d0b8f05c76e8cde340d",
+   "blog/index.html": "945b5b0e6bbad9bce00de591e4e0ea4a5e410601cc23f342c31a0e5a7d3c6ed1",
+   "contact/index.html": "4da2a3df96670e35f6aad531eb3a389d701012f202007164f36f96fb2eadd500",
+   "events/index.html": "4ac310c85c377368e5dd09244e48daf68c359629bb70aab80bdf6eb3c8f23c99",
+   "gallery/index.html": "98aa5215474bd8e079eb93f0ca1d4f195b2d9bf192a1d68391fed01b6b7b8c68",
+   "index.html": "fab27de102f08ca05e49a822782a4523dc0b8924102d741459b171573723baf2",
+   "no-doc/index.html": "87b47bf034ca92397dc514998b057e8d5da30ea0f461b516e5e58262076a14a6",
+   "posts/hello/index.html": "687638c0b5bb443526286f95c52662b697a2e8c1de23b0a582ce8b6aae42538d",
+   "posts/older/index.html": "f327afb45256b5f63fabea80c3a1fd1530b704432d27e741bfcb3697fa635243"
+  },
+  "live": {
+   "404.html": "4a6269a5ba7f01e51e7831d3c9957f0f830f981981371cf493dfae9c53c3eb78",
+   "about/index.html": "479d65707d8dfc0499ecf8cc1e80e03218d64bf64f4a8cd232ef75441779bd52",
+   "blog/index.html": "03c59e6f8c9cfecea18e3714b026324e972f1bff08e74f180bdea917ebdf4c62",
+   "contact/index.html": "123b4eb431d04295f886700b5016fab5929d2a0edee7bf99b6fa21dc8dfc1acc",
+   "events/index.html": "c78678d427f68181a16d5c78afbd1c4827b74e649554561bc1f50cea3f2af459",
+   "gallery/index.html": "7dcefe97c3954baf97e5f9d70ea53112d023cea755e553fedd6e77cee715fe74",
+   "index.html": "ff42a9a66db3c8c7ed7ffeb244028ac0e182296d719e9a1330c68f78b607b2f7",
+   "no-doc/index.html": "ed6dd6246176e56a2f64076612d430c4c201844dbb8dc9aab2aab52640d2645c",
+   "posts/hello/index.html": "f45de201d576361ca07c0dab05099982309567f4882f83b194fcb965a5ae4f58",
+   "posts/older/index.html": "ab247bcb82336db249fc946c39d3e09d9eed27cc43d293264c946b43b7da70c0",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "79da67a51a56ce7e9d572719cc9e7676c55b350655989e8cb95157a06723c8ac"
+  }
+ },
+ "writer-journal--legacy-richtext": {
+  "draft": {
+   "404.html": "971278a07f6d9e159698afffea481ceb9a8b4131e0560998001ab8a6b6c33fca",
+   "about/index.html": "fb68beb7a8a8850d97a4262b3b2002bdd5c809ec5ffa6d940e3d23162ec2f0d3",
+   "blog/index.html": "73c5b553ea7cb49c3c938d3b752bb14191f98c98022ad8033d496f6f91011fb8",
+   "contact/index.html": "50ead0025d19401e00b5958001599295aea752caf60033010683f5c6ecc8f5eb",
+   "events/index.html": "deac2f252c60d7dbc36ef72fc3c7643154c4906aaacb3c3c8fe813c03756fe0a",
+   "gallery/index.html": "a21aaa436067197b35af51040aa13f945830eff5aa29caf8c0cc9cb960f65761",
+   "index.html": "2d0f319470f9edf6f76c67c6eae214ff98935c592aba2e85e0cf58c6f5adddf7",
+   "posts/hello/index.html": "0caab5e51eaabed30493d6cbe8499f440e85b5c0226de619eb6c2afdcf6c72cc",
+   "posts/older/index.html": "88691eacec02350f563ca3e30f4eec731c34bf2b446d7d4f5756985c5473ae1f"
+  },
+  "live": {
+   "404.html": "fa6f9aa1b2fbb88e09a089f6b938dfad77aa347b0db30b226556793c9fa4a4d9",
+   "about/index.html": "bc9c89e198f36204f27faf486b5babbee8ff6768405c9a57b30ff31fa1548258",
+   "blog/index.html": "f384f47070f4deff0ffa6e8f6320b5375e0948762ec5466bf093dd2b3db29d22",
+   "contact/index.html": "0b7b7f29619c254c56a02a5aaa4a8d4af34f218850d171582df44f15b94c2613",
+   "events/index.html": "de48eb7a5af90adcbe27455f13bde18e0f089889820aeea9e9315b2a5bc94441",
+   "gallery/index.html": "db42c06a834ce73f765ca131d907d6d876b30f0923962c07110489167603ffe4",
+   "index.html": "912f22f7311ced4acfb136040785a50a234e95ee33df59ec997a6166ada4aaa0",
+   "posts/hello/index.html": "72feb7a644684688d5569424b5cb7965c6132f1f3aa249fe33dd36b2088beca5",
+   "posts/older/index.html": "7884952d5079fe3d5ebd8428e6657a0957ca2abbfa024cb1b003b95177501a24",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "8ce4198c59e90f6185cdf58acde630bce3f8252837b8cff1fb777b3067fc5ba0",
+   "style.css": "6524fab471e26e39672dbfed2b9c9f4e8730252279ebfda98d5d43a03b419188"
+  }
+ },
+ "writer-journal--no-branding": {
+  "draft": {
+   "404.html": "8fdc114317fd2f435b95c41930f8664038dd9dc60f41cee61c470bfe42b47200",
+   "about/index.html": "0097ca2e3838c4cca508e18c27914d1833ae46506a05115ef53ecb0638e565a7",
+   "blog/index.html": "711f49453d53941a557c051f146e4529815e10b48958716b236af02a9f8207f2",
+   "contact/index.html": "092ce16514003ba1fe0a54739c20bdad7fbc54328474d6af55f622262c45f11d",
+   "events/index.html": "f910b5095f788fe1f557124184dcb6c5b5e39f994f3ac3caaa55324d38526c67",
+   "gallery/index.html": "7fe58044fd50839ed84bc6e9a7d3c8ebaf6663d5820a85272cfdaf78c5207c41",
+   "index.html": "3fd3aff1d277c1ae32fd73616af8b3415e222ef48edeab3acb9cfe9050f5b54c",
+   "no-doc/index.html": "5885a6a4e0afd2ff7ce2c42f49ff0b83f38e591a9086575a2283cf562a3c011c",
+   "posts/hello/index.html": "5a7005a8bde76efdec20fc8d2a1c987a03ba421010685f76301de90b68d9849f",
+   "posts/older/index.html": "afc1bfabb63fcc7255b53fcde9e58e658ed37313b8804f69804d949b7e94d56e"
+  },
+  "live": {
+   "404.html": "ff495453e012c9425245692aca89615194ab96f5d87c0f3e077ecc0a11591ca7",
+   "about/index.html": "2990186de43254d231a11ea77e5b8887cad4a73903641f2c0bcb184e2f4453ed",
+   "blog/index.html": "207ef81ff357f8ecbb6d5535d599c431c6df2392ad6530aa447470e32b398f95",
+   "contact/index.html": "193980a53c440e61e336ce85e6bd7e171169ba0a125c12eaa7cefd23fafeb7d7",
+   "events/index.html": "863d3de2bf76fb6789f4a478f9e70dafd6f9b4ff98ee0acf3d33e8409f5889b0",
+   "gallery/index.html": "2c3ebb1a14b24addde253ee701f3ab980a5fd5bdccda8cc489cce4bb3d8d7f62",
+   "index.html": "bf14395ff3c64479791efaae62d616ff948b0eecf451b56f876d66e7d07a7a1b",
+   "no-doc/index.html": "bb82309c3b353f9ba3f4b682f0955e09c003758586d13c5d65eb65126accad37",
+   "posts/hello/index.html": "169c05900852984dbcd95b25efc13bcc6913410c9c1507801a9b0bc57ae235ba",
+   "posts/older/index.html": "6d1215141c3c0f5be4d93d13f3f5816fa46008bceb6ff34f809eb318ef5b5c25",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "79da67a51a56ce7e9d572719cc9e7676c55b350655989e8cb95157a06723c8ac"
+  }
+ },
+ "writer-journal--tokens": {
+  "draft": {
+   "404.html": "17a9f4da8cb16f0ffc6451eda9a3d2ff9568c32ee5858daa2a905b3eedb384a3",
+   "about/index.html": "59c07dd776348e974ed42d57107b0680e472a9d4520afbb95dad14b7f3ed554f",
+   "blog/index.html": "22f471c8714cd5990acb1a4aef3778bfba0a584e8d1f7047463019c52b33ed07",
+   "contact/index.html": "ffc75edbee8c3c1cadef62cdb00e8706ca57096b56536c6c8d7aedd397a65bf5",
+   "events/index.html": "25c89197ac3e08f46f936ab986fd094ab415483338bb855e123f55d13871cb10",
+   "gallery/index.html": "4fef3068fb90532a1062acd22f470eb0a5ea3d894dae6f3e784dbaf19f1fa695",
+   "index.html": "028870a441e94543ad4c9d62638bfa914b831afbadddc4d59fe94341b703d4da",
+   "no-doc/index.html": "aca837c4e4f19a2f2bc511e1969a188ab9f073c1ebbc82cba7fc1f6527db08a4",
+   "posts/hello/index.html": "d9c1caad62206c1ef69d552bd3c205386d95e9e4e9ff8cd5e7a9073f00fa70b3",
+   "posts/older/index.html": "505140f01abe1aad566f7b6c8277f13d8b8546c1ded098a2c1deda663907cc95"
+  },
+  "live": {
+   "404.html": "05ec4bc53213569e121572a74d1da1e9ca5108c4f0a46be07574d1d1c1757dd6",
+   "about/index.html": "0d00e8f0f7410dc46ae75027769b79ee52a4b1b0771c8f80885e61695b287570",
+   "blog/index.html": "f981962d94e0d49569d4066d93f2d9eb264f2b399222a0ead61bf16938328020",
+   "contact/index.html": "8b84687975a602378cfab1e54995901a3244a69f3471e543ac79d8129a744ef6",
+   "events/index.html": "46e456a870e1cfde92e5f89b01592eaac7d7574ccd440a082a58a5c47de1e06a",
+   "gallery/index.html": "7fd17046a74a8f34bda663af33c0e993f3047d30d8a4118c538102a58f99b4a0",
+   "index.html": "aeb2b9166810e466bee4cbaae176d2da3579fb8a78c575fcc07040d37e3911ac",
+   "no-doc/index.html": "ff43a6ead71e860ef1ae151b9832a0828baab6cb58edf9011b8e3160a0f00771",
+   "posts/hello/index.html": "195e6e56be427ac9fb2dd5a078b7f7fdf56266201fcbb8142870a8b6b74f42c5",
+   "posts/older/index.html": "6aeca370d4051956c1e7d7e46025f0d6b4350bbff4b2aa4f0c37689f38eadaba",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "e703f854d868eb36b3b02f7580bfab6d6fac4d4393e75f167277dd224793e95d"
+  }
  }
 }

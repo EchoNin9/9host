@@ -32,8 +32,9 @@ both test suites when the two drift (see "Parity goldens" below).
 | `personal-resume` | Personal Resume | FREE | `personal_resume.py` |
 | `personal-tech` | Personal Tech | FREE | `personal_tech.py` |
 | `professional-services` | Professional Services | PRO | `professional_services.py` |
+| `writer-journal` | Writer / Journal | FREE | `writer_journal.py` |
 
-All five subclass `TemplateRenderer` (`api/templates/base_layout.py`) and are registered in
+All template renderers subclass `TemplateRenderer` (`api/templates/base_layout.py`) and are registered in
 `TEMPLATE_RENDERERS` (`api/templates/__init__.py`). They share the block renderer, the chrome, the
 CSS modules and the site style; a renderer adds only its own base CSS, `DEFAULT_COLORS`,
 `DEFAULT_TOKENS`, `RADIUS_BASE` and a few hooks (`tokens_v2_css`, `palette_css`, `primary_ink_css`,
@@ -216,6 +217,7 @@ rule would override are re-asserted after it.
 | `personal-resume` | `#2563eb` `#0c4a6e` `#2563eb` `#fafafa` `#334155` | `system-serif` / `system-sans` | 4px | 1rem |
 | `personal-tech` | `#58a6ff` `#3fb950` `#58a6ff` `#0e1117` `#c9d1d9` | — / `system-sans` | 8px | 1rem |
 | `professional-services` | `#0d9488` `#0f766e` `#0d9488` `#f8fafc` `#475569` | — / `system-sans` | 8px | 1rem |
+| `writer-journal` | `#8c2d19` `#44403c` `#8c2d19` `#faf7f2` `#1c1917` | `system-serif` / `system-serif` | 4px | 1rem |
 
 A dash means the template's own stack has no catalogue equivalent (or its headings use the body
 face), so the literal stays. `api/tests/test_tokens_v2.py` proves V0002 renders every selector as

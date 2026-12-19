@@ -50,7 +50,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
 
 from datetime import datetime, timezone  # noqa: E402
 
-from blocks.catalog import T50_BLOCKS, T51_BLOCKS, V1_BLOCKS  # noqa: E402
+from blocks.catalog import BLOCKS, T50_BLOCKS, T51_BLOCKS, V1_BLOCKS  # noqa: E402
 from template_schema import GENERATED_PATHS, presets_to_store, validate_version  # noqa: E402
 from templates import TEMPLATE_RENDERERS  # noqa: E402
 from templates.tokens_v2 import TOKENS_SCHEMA, is_schema2  # noqa: E402
@@ -158,6 +158,188 @@ TEMPLATES = [
                 "contact": ["form", "map"],
             },
             "defaults": {"theme": "default", "layout": "single-column"},
+        },
+    },
+]
+
+# Post-ADR-0004 templates: seeded directly at V0001 with schema-2 tokens, all 24 blocks, chrome v2
+# header/footer, and structured starter page_presets. New heads start with published_version=0
+# (unpublished draft) so a superadmin reviews and publishes them in /admin/templates.
+V2_TEMPLATES = [
+    {
+        "slug": "writer-journal",
+        "name": "Writer / Journal",
+        "description": "Editorial journal for writers, essayists and newsletters: reading-first typography, archives and subscribe CTA",
+        "tier_required": "FREE",
+        "components": {
+            "pages": ["home", "essays", "books", "about", "contact"],
+            "sections": {
+                "home": ["hero", "recent-essays", "subscribe"],
+                "essays": ["intro", "archive"],
+                "books": ["intro", "published-work", "reader-notes"],
+                "about": ["bio", "faq"],
+                "contact": ["correspondence", "links"],
+            },
+            "defaults": {"theme": "default", "layout": "single-column"},
+        },
+        "header": {"layout": "centered", "sticky": False, "show_logo": True, "show_title": True},
+        "footer": {
+            "layout": "simple",
+            "text": "Dispatches on craft, books and quiet places.",
+            "links": [],
+            "show_copyright": True,
+        },
+        "page_presets": {
+            "_home": {
+                "schema": 1,
+                "root": {"props": {"title": "Home"}},
+                "content": [
+                    {
+                        "type": "Hero",
+                        "props": {
+                            "align": "left",
+                            "heading": "Notes from the desk",
+                            "subheading": "Essays on craft, slow reading and the work of paying attention.",
+                            "cta": {"label": "Read the essays", "link": {"kind": "page", "path": "essays"}},
+                        },
+                    },
+                    {
+                        "type": "PostList",
+                        "props": {
+                            "heading": "Recent essays",
+                            "count": 5,
+                            "display": "list",
+                            "show_date": True,
+                            "show_excerpt": True,
+                        },
+                    },
+                    {
+                        "type": "CallToAction",
+                        "props": {
+                            "heading": "Read the Sunday letter",
+                            "text": "One essay a week, no noise. Unsubscribe any time.",
+                            "variant": "secondary",
+                            "layout": "boxed",
+                            "button": {"label": "Get in touch", "link": {"kind": "page", "path": "contact"}},
+                        },
+                    },
+                ],
+            },
+            "essays": {
+                "schema": 1,
+                "root": {"props": {"title": "Essays"}},
+                "content": [
+                    {
+                        "type": "RichText",
+                        "props": {
+                            "html": "<p>Long-form essays on books, craft, and ordinary attention, published each Sunday.</p>",
+                        },
+                    },
+                    {
+                        "type": "PostList",
+                        "props": {
+                            "heading": "Archive",
+                            "count": 10,
+                            "display": "list",
+                            "show_date": True,
+                            "show_excerpt": True,
+                        },
+                    },
+                ],
+            },
+            "books": {
+                "schema": 1,
+                "root": {"props": {"title": "Books"}},
+                "content": [
+                    {
+                        "type": "RichText",
+                        "props": {
+                            "html": "<p>Collected essays and monographs in print and digital editions.</p>",
+                        },
+                    },
+                    {
+                        "type": "CardGrid",
+                        "props": {
+                            "heading": "Published work",
+                            "columns": 2,
+                            "cards": [
+                                {
+                                    "title": "The Quiet Desk",
+                                    "text": "Twelve essays on notebooks, daily practice and learning to look closely.",
+                                },
+                                {
+                                    "title": "Letters from North Quay",
+                                    "text": "A year of seasonal dispatches on architecture, walking and local memory.",
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        "type": "Testimonials",
+                        "props": {
+                            "heading": "Reader notes",
+                            "layout": "single",
+                            "items": [
+                                {
+                                    "quote": "A rare corner of the internet that rewards slow reading and leaves you calmer than you arrived.",
+                                    "name": "Clara Bennett",
+                                    "role": "Editor, Folio Quarterly",
+                                },
+                            ],
+                        },
+                    },
+                ],
+            },
+            "about": {
+                "schema": 1,
+                "root": {"props": {"title": "About"}},
+                "content": [
+                    {
+                        "type": "RichText",
+                        "props": {
+                            "html": "<p>I am an essayist and independent publisher writing about craft, books and quiet places.</p>",
+                        },
+                    },
+                    {
+                        "type": "FAQ",
+                        "props": {
+                            "heading": "Questions",
+                            "items": [
+                                {
+                                    "question": "How often do new essays appear?",
+                                    "answer": "<p>One essay is published every Sunday morning, with occasional midweek reading notes.</p>",
+                                },
+                                {
+                                    "question": "Are you available for talks or commissions?",
+                                    "answer": "<p>Yes — please send a note via the contact page with dates and context.</p>",
+                                },
+                            ],
+                        },
+                    },
+                ],
+            },
+            "contact": {
+                "schema": 1,
+                "root": {"props": {"title": "Contact"}},
+                "content": [
+                    {
+                        "type": "RichText",
+                        "props": {
+                            "html": "<p>Reader letters, review copies and speaking enquiries are always welcome.</p>",
+                        },
+                    },
+                    {
+                        "type": "SocialLinks",
+                        "props": {
+                            "links": [
+                                {"network": "email", "url": "mailto:hello@example.com"},
+                                {"network": "bluesky", "url": "https://bsky.app/profile/example"},
+                            ],
+                            "style": "icons_labels",
+                        },
+                    },
+                ],
+            },
         },
     },
 ]
@@ -272,7 +454,63 @@ def seed(store, dry_run: bool = False, now: str | None = None) -> dict:
                 counts["token_release_versions_created"] += 1
                 if dry_run:
                     planned.append(version)
+    for t in V2_TEMPLATES:
+        _seed_modern_template(store, t, now, dry_run, tag, counts)
     return counts
+
+
+def _modern_v1_version(t: dict, now: str) -> dict:
+    """Build and validate V0001 for a post-ADR-0004 template in V2_TEMPLATES."""
+    renderer = TEMPLATE_RENDERERS[t["slug"]]
+    version = validate_version({
+        "tokens": {**renderer.DEFAULT_TOKENS, **renderer.CONTRAST_TOKENS},
+        "allowed_blocks": list(BLOCKS),
+        "page_presets": t["page_presets"],
+        "header": t["header"],
+        "footer": t["footer"],
+    })
+    version["page_presets"] = presets_to_store(version["page_presets"])
+    version["created_at"] = now
+    return version
+
+
+def _seed_modern_template(store, t: dict, now: str, dry_run: bool, tag: str, counts: dict) -> None:
+    slug = t["slug"]
+    head = store.get_template(slug)
+    if head is None:
+        print(f"  {tag}create head {slug} ({t['name']})")
+        counts["heads_created"] += 1
+        if not dry_run:
+            store.put_template_head(slug, {
+                "name": t["name"],
+                "description": t["description"],
+                "tier_required": t["tier_required"],
+                "components": t["components"],
+                "base_renderer": slug,
+                "latest_version": 1,
+                "published_version": 0,
+                "deprecated": False,
+                "created_at": now,
+                "updated_at": now,
+            }, create_only=True)
+    else:
+        missing = {}
+        if not head.get("base_renderer"):
+            missing["base_renderer"] = slug
+        if not head.get("latest_version"):
+            missing["latest_version"] = 1
+        if head.get("published_version") is None:
+            missing["published_version"] = 0
+        if missing:
+            print(f"  {tag}set {sorted(missing)} on head {slug}")
+            counts["heads_updated"] += 1
+            if not dry_run:
+                store.update_template_head(slug, missing)
+    if store.get_template_version(slug, 1) is None:
+        print(f"  {tag}write {slug} V0001 (v2 chrome, schema-2 tokens)")
+        counts["versions_created"] += 1
+        if not dry_run:
+            store.put_template_version(slug, _modern_v1_version(t, now), n=1)
 
 
 def _seed_v2(store, t: dict, head: dict | None, now: str, dry_run: bool, tag: str, counts: dict) -> None:
@@ -363,7 +601,7 @@ def main(argv=None) -> int:
 
     from tenant_store import DynamoDBTenantStore
 
-    print(f"Seeding {len(TEMPLATES)} templates in table {args.table}{' (dry run)' if args.dry_run else ''}...")
+    print(f"Seeding {len(TEMPLATES) + len(V2_TEMPLATES)} templates in table {args.table}{' (dry run)' if args.dry_run else ''}...")
     counts = seed(DynamoDBTenantStore(boto3.resource("dynamodb").Table(args.table)), args.dry_run)
     print(f"Done. {counts}")
     return 0

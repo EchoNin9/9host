@@ -1,0 +1,117 @@
+{
+ "mode": "live",
+ "context": {
+  "tenant_slug": "sample",
+  "site_id": "sample",
+  "media_base": "/media/",
+  "media": [],
+  "pages": [
+   {
+    "path": "essays",
+    "title": "Essays"
+   },
+   {
+    "path": "books",
+    "title": "Books"
+   },
+   {
+    "path": "about",
+    "title": "About"
+   },
+   {
+    "path": "contact",
+    "title": "Contact"
+   }
+  ],
+  "posts": [
+   {
+    "slug": "on-keeping-a-commonplace-book",
+    "title": "On keeping a commonplace book",
+    "excerpt": "Why copying sentences by hand still changes how we read and remember.",
+    "published_at": "2026-11-15T00:00:00Z"
+   },
+   {
+    "slug": "rooms-built-for-silence",
+    "title": "Rooms built for silence",
+    "excerpt": "Notes on reading rooms, natural light, and the furniture of concentration.",
+    "published_at": "2026-11-08T00:00:00Z"
+   }
+  ],
+  "events": []
+ },
+ "doc": {
+  "schema": 1,
+  "root": {
+   "props": {
+    "title": "template_sample_writer-journal"
+   }
+  },
+  "content": [
+   {
+    "type": "Hero",
+    "props": {
+     "id": "hero",
+     "heading": "Letters from a quiet desk",
+     "subheading": "Long-form essays on books, architecture and ordinary life — published every Sunday.",
+     "align": "left",
+     "cta": {
+      "label": "Read the essays",
+      "link": {
+       "kind": "page",
+       "path": "essays"
+      }
+     },
+     "cta2": {
+      "label": "Browse books",
+      "link": {
+       "kind": "page",
+       "path": "books"
+      }
+     }
+    }
+   },
+   {
+    "type": "PostList",
+    "props": {
+     "id": "posts",
+     "heading": "Recent essays",
+     "count": 3,
+     "display": "list",
+     "show_excerpt": true
+    }
+   },
+   {
+    "type": "Testimonials",
+    "props": {
+     "id": "readers",
+     "heading": "What readers say",
+     "layout": "single",
+     "items": [
+      {
+       "quote": "A rare corner of the internet that rewards slow reading and leaves you calmer than you arrived.",
+       "name": "Clara Bennett",
+       "role": "Editor, Folio Quarterly"
+      }
+     ]
+    }
+   },
+   {
+    "type": "CallToAction",
+    "props": {
+     "id": "guide",
+     "heading": "Start with the reader’s guide",
+     "text": "Five essays that introduce the themes of the journal.",
+     "variant": "secondary",
+     "layout": "boxed",
+     "button": {
+      "label": "About the journal",
+      "link": {
+       "kind": "page",
+       "path": "about"
+      }
+     }
+    }
+   }
+  ]
+ }
+}

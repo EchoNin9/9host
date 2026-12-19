@@ -43,10 +43,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "scripts"
 import seed_templates  # noqa: E402
 
 SLUGS = sorted(TEMPLATE_RENDERERS)
+LEGACY_SLUGS = ("business-generic", "musician-band", "personal-resume", "personal-tech", "professional-services")
 # Templates whose defaults the T-60 matrix (axe, template-default) found below AA and that ship a
-# contrast version: all five since T-60f (musician-band links and footer, personal-resume hero alt).
-# musician-band's current-nav colour on its black header is T-60a (K1).
-FIXED = tuple(SLUGS)
+# contrast version: all five legacy templates since T-60f (musician-band links and footer,
+# personal-resume hero alt). musician-band's current-nav colour on its black header is T-60a (K1).
+FIXED = LEGACY_SLUGS
 
 # The 12 bundled palettes (frontend/src/editor/style-presets.ts).
 PALETTES = {
@@ -316,6 +317,7 @@ def _stage_like_store(store):
     """Stage and prod today: V0001-V0004 seeded, nothing superadmin-edited, V0004 published (O1)."""
     with pytest.MonkeyPatch.context() as m:
         m.setattr(seed_templates, "TOKEN_RELEASES", ())
+        m.setattr(seed_templates, "V2_TEMPLATES", [])
         seed_templates.seed(store, now="2026-12-09")
     for t in seed_templates.TEMPLATES:
         store.update_template_head(t["slug"], {"published_version": 4})
@@ -350,6 +352,7 @@ def stage_store() -> InMemoryTenantStore:
     assert "tokens_schema" not in store.get_template_version("personal-tech", 2)
     with pytest.MonkeyPatch.context() as m:
         m.setattr(seed_templates, "TOKEN_RELEASES", ())
+        m.setattr(seed_templates, "V2_TEMPLATES", [])
         seed_templates.seed(store, now="2026-12-09")
         # T-60b as it ran: personal-tech skipped ("V0004 is not tokens_schema 2").
         m.setattr(seed_templates, "TOKEN_RELEASES", (
@@ -369,14 +372,14 @@ def latest_versions(env: str) -> dict:
 
 
 def _all_versions(store) -> dict:
-    return {s: store.list_template_versions(s) for s in SLUGS}
+    return {s: store.list_template_versions(s) for s in LEGACY_SLUGS}
 
 
 def test_token_releases_add_up_to_each_renderers_contrast_tokens():
     names = [name for name, _, _ in seed_templates.TOKEN_RELEASES]
     assert names == ["T-60b", "T-60f"]
     assert seed_templates.TOKEN_RELEASES[0][1] == T60B  # frozen as shipped
-    for slug in SLUGS:
+    for slug in LEGACY_SLUGS:
         tokens = dict(get_renderer(slug).DEFAULT_TOKENS)
         for _, by_slug, _ in seed_templates.TOKEN_RELEASES:
             tokens.update(by_slug.get(slug, {}))
@@ -385,8 +388,9 @@ def test_token_releases_add_up_to_each_renderers_contrast_tokens():
         assert markers is None or all(set(tokens) & set(markers) for tokens in by_slug.values())
 
 
-def test_seed_appends_the_contrast_versions_unpublished(capsys):
+def test_seed_appends_the_contrast_versions_unpublished(capsys, monkeypatch):
     """From stage before T-60b (V0004 published): T-60b then T-60f, each a new unpublished version."""
+    monkeypatch.setattr(seed_templates, "V2_TEMPLATES", [])
     store = InMemoryTenantStore()
     before = _stage_like_store(store)
     capsys.readouterr()
@@ -397,7 +401,7 @@ def test_seed_appends_the_contrast_versions_unpublished(capsys):
     assert "write personal-resume V0006 (V0005 + T-60f tokens)" in out
     assert "write musician-band V0005 (V0004 + T-60f tokens)" in out
     assert seed_templates.seed(store, now="2026-12-11") == planned
-    for slug in SLUGS:
+    for slug in LEGACY_SLUGS:
         assert [store.get_template_version(slug, n) for n in (1, 2, 3, 4)] == before[slug]  # never edited
         head = store.get_template(slug)
         latest = 6 if slug == "personal-resume" else 5
@@ -411,11 +415,12 @@ def test_seed_appends_the_contrast_versions_unpublished(capsys):
     assert seed_templates.seed(store) == NO_WRITES
 
 
-def test_seed_on_stage_after_t60b_reaches_personal_tech_musician_band_and_personal_resume(capsys):
+def test_seed_on_stage_after_t60b_reaches_personal_tech_musician_band_and_personal_resume(capsys, monkeypatch):
     """T-60f R1-R3 on stage/prod as stored today. Existing versions and published_version are untouched."""
+    monkeypatch.setattr(seed_templates, "V2_TEMPLATES", [])
     store = stage_store()
     before = _all_versions(store)
-    heads = {s: dict(store.get_template(s)) for s in SLUGS}
+    heads = {s: dict(store.get_template(s)) for s in LEGACY_SLUGS}
     capsys.readouterr()
     planned = seed_templates.seed(store, dry_run=True)
     assert planned == {**NO_WRITES, "token_release_versions_created": 3}
@@ -425,7 +430,7 @@ def test_seed_on_stage_after_t60b_reaches_personal_tech_musician_band_and_person
     assert "write personal-resume V0006 (V0005 + T-60f tokens)" in out
     assert seed_templates.seed(store, now="2026-12-12") == planned
     new = {"personal-tech": 5, "musician-band": 5, "personal-resume": 6}
-    for slug in SLUGS:
+    for slug in LEGACY_SLUGS:
         assert store.list_template_versions(slug)[:len(before[slug])] == before[slug]  # never edited
         head = store.get_template(slug)
         assert head["published_version"] == heads[slug]["published_version"]
@@ -442,19 +447,41 @@ def test_seed_on_stage_after_t60b_reaches_personal_tech_musician_band_and_person
     assert seed_templates.seed(store) == NO_WRITES
 
 
-def test_seed_from_scratch_plans_and_writes_the_same_versions():
+def test_seed_from_scratch_plans_and_writes_the_same_versions(monkeypatch):
+    monkeypatch.setattr(seed_templates, "V2_TEMPLATES", [])
     store = InMemoryTenantStore()
     planned = seed_templates.seed(store, dry_run=True)
     assert planned == seed_templates.seed(store) == {
         "heads_created": 5, "heads_updated": 0, "versions_created": 5, "token_versions_created": 5,
         "release_versions_created": 10, "token_release_versions_created": 6}
     assert {t["slug"]: store.get_template(t["slug"])["latest_version"] for t in seed_templates.TEMPLATES} == \
-        {s: 6 if s == "personal-resume" else 5 for s in SLUGS}
+        {s: 6 if s == "personal-resume" else 5 for s in LEGACY_SLUGS}
     for slug, v in latest_versions("fresh").items():
         assert v["tokens"] == contrast_tokens(slug) and is_schema2(v["tokens_schema"])
 
 
-def test_token_release_layers_over_a_superadmin_version_and_never_repeats():
+def test_v2_templates_seed_cleanly_and_idempotently():
+    from blocks.catalog import BLOCKS
+
+    store = InMemoryTenantStore()
+    planned = seed_templates.seed(store, dry_run=True)
+    assert planned == seed_templates.seed(store)
+    assert planned["heads_created"] == len(seed_templates.TEMPLATES) + len(seed_templates.V2_TEMPLATES)
+    assert planned["versions_created"] == len(seed_templates.TEMPLATES) + len(seed_templates.V2_TEMPLATES)
+    for t in seed_templates.V2_TEMPLATES:
+        slug = t["slug"]
+        head = store.get_template(slug)
+        assert (head["latest_version"], head["published_version"], head["base_renderer"]) == (1, 0, slug)
+        v1 = store.get_template_version(slug, 1)
+        assert is_schema2(v1["tokens_schema"])
+        assert len(v1["allowed_blocks"]) == len(BLOCKS)
+        assert v1["header"] == t["header"]
+        assert all(v1["footer"][k] == v for k, v in t["footer"].items())
+    assert seed_templates.seed(store) == NO_WRITES
+
+
+def test_token_release_layers_over_a_superadmin_version_and_never_repeats(monkeypatch):
+    monkeypatch.setattr(seed_templates, "V2_TEMPLATES", [])
     store = InMemoryTenantStore()
     _stage_like_store(store)
     slug = "business-generic"
@@ -469,8 +496,9 @@ def test_token_release_layers_over_a_superadmin_version_and_never_repeats():
     assert seed_templates.seed(store) == NO_WRITES
 
 
-def test_token_release_value_marker_is_not_reapplied():
+def test_token_release_value_marker_is_not_reapplied(monkeypatch):
     """T-60f has no new token key to mark it: it is done once a version holds all of its values."""
+    monkeypatch.setattr(seed_templates, "V2_TEMPLATES", [])
     store = InMemoryTenantStore()
     seed_templates.seed(store)
     slug = "personal-resume"
@@ -479,9 +507,10 @@ def test_token_release_value_marker_is_not_reapplied():
     assert seed_templates.seed(store) == NO_WRITES
 
 
-def test_token_release_skips_a_latest_version_with_schema_1_tokens(capsys):
+def test_token_release_skips_a_latest_version_with_schema_1_tokens(capsys, monkeypatch):
     """Schema-1 tokens are never reinterpreted (ADR-0004 §0): only a token-less schema-1 version
     (personal-tech on stage) is moved to schema 2, from the template's own defaults."""
+    monkeypatch.setattr(seed_templates, "V2_TEMPLATES", [])
     store = InMemoryTenantStore()
     for t in seed_templates.TEMPLATES:  # a superadmin pinned the head past V0001 before T-47
         store.put_template_head(t["slug"], {"name": t["name"], "latest_version": 1, "published_version": 1,
@@ -497,7 +526,8 @@ def test_token_release_skips_a_latest_version_with_schema_1_tokens(capsys):
     assert "skip T-60f tokens for musician-band: V0002 has tokens_schema 1 tokens" in out
 
 
-def test_token_release_moves_a_token_less_schema_1_version_to_schema_2():
+def test_token_release_moves_a_token_less_schema_1_version_to_schema_2(monkeypatch):
+    monkeypatch.setattr(seed_templates, "V2_TEMPLATES", [])
     store = InMemoryTenantStore()
     t = next(t for t in seed_templates.TEMPLATES if t["slug"] == "business-generic")
     store.put_template_head(t["slug"], {"name": t["name"], "latest_version": 1, "published_version": 1,

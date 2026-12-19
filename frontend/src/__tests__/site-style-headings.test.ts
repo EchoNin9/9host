@@ -6,6 +6,7 @@
  * the cascade, including specificity and var().
  */
 import { describe, expect, it } from "vitest"
+import { TEMPLATE_DEFAULT_COLORS } from "@/editor/site-style"
 
 const pages = import.meta.glob("../../../api/tests/fixtures/site_style/headings/*.html", {
   eager: true,
@@ -23,7 +24,7 @@ function load(html: string) {
 
 describe("site heading font wins on every template", () => {
   it("has an index and a blocks page per template", () => {
-    expect(Object.keys(pages)).toHaveLength(10)
+    expect(Object.keys(pages)).toHaveLength(Object.keys(TEMPLATE_DEFAULT_COLORS).length * 2)
   })
   for (const [path, html] of Object.entries(pages)) {
     it(path.split("/").pop()!, () => {
