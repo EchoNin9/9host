@@ -48,9 +48,17 @@ JIN-297 (upload reservations, see upload_reservations.py):
 
 JIN-311: every ``upload-url`` holds the tenant row and ``SITE_META#`` in its reserve transaction (which
 carries a ``ClientRequestToken``), so the other writers of those rows (``update_tenant``, ``put_site``,
-``update_site``) retry a conflict too. A negative ``adjust_storage_bytes`` clamps at 0 only while the
+``update_site``) retry a conflict too. JIN-313: so do the direct tenant-row writers outside this module
+(the owner transfer and ``module_overrides`` PATCH in ``tenant_handler``, the Stripe webhook's
+``_update_tenant``, ``billing_handler._update_tenant_stripe_customer`` and the superadmin tenant PATCH). A negative ``adjust_storage_bytes`` clamps at 0 only while the
 counter is still below the decrement, so a concurrent ADD is never lost. ``adopt_upload_reservation``
 gives a key with no row one (media delete, see upload_reservations.adopt_key).
+
+JIN-313: ``adopt_upload_reservation`` is a two-item transaction, the row Put (``attribute_not_exists``)
+plus the same ``SITE_META#`` ConditionCheck as the reserve (the site exists and holds no delete lease),
+classified by ``classify_adopt_cancellation``. It is serializable against the site delete's lease
+``UpdateItem``, so an adoption either commits before the lease (the site delete's consistent listing sees
+the row) or answers SITE_UNAVAILABLE.
 """
 
 from __future__ import annotations
@@ -110,12 +118,21 @@ _KEY_ATTRS = frozenset(
 UPLOADRES_PREFIX = "UPLOADRES#"  # JIN-297 upload reservation rows
 SITE_DELETE_LEASE_S = 45  # > the 30 s Lambda timeout, < the 60 s UI undo window
 
-# reserve_upload outcomes
+# reserve_upload outcomes (adopt_upload_reservation: ADOPTED, KEY_TAKEN or SITE_UNAVAILABLE)
 RESERVED, QUOTA_EXCEEDED, KEY_TAKEN, SITE_UNAVAILABLE = "reserved", "quota_exceeded", "key_taken", "site_unavailable"
+ADOPTED = "adopted"
 # acquire_site_delete_lease outcomes
 LEASED, LEASE_HELD, SITE_MISSING = "leased", "lease_held", "site_missing"
 
 CONFLICT_ATTEMPTS = 4
+# JIN-313: the request-path due-row Query (list_due_upload_reservations). pass1_done is stored as False,
+# so attribute_not_exists alone would miss every row due for pass 1; the outer parentheses are required.
+DUE_RESERVATION_FILTER = (
+    "(expires_at < :p2 OR (expires_at < :p1 AND (attribute_not_exists(pass1_done) OR pass1_done = :false))) "
+    "AND (attribute_not_exists(sweep_retry_at) OR sweep_retry_at <= :now)"
+)
+DUE_RESERVATION_PROJECTION = "pk, sk, s3_key, site_id, charged_bytes, expires_at, pass1_done, sweep_retry_at"
+DUE_RESERVATION_MAX_PAGES = 3
 _sleep = time.sleep  # patchable in tests
 logger = logging.getLogger(__name__)
 
@@ -158,6 +175,21 @@ def classify_reserve_cancellation(codes: list[str]) -> str | None:
     if codes[2] == "ConditionalCheckFailed":
         return SITE_UNAVAILABLE
     if codes[1] == "ConditionalCheckFailed":
+        return KEY_TAKEN
+    if "TransactionConflict" in codes:
+        return "conflict"
+    return None
+
+
+def classify_adopt_cancellation(codes: list[str]) -> str | None:
+    """JIN-313: classify a cancelled adopt transaction, per item (order: reservation row Put, site
+    check). Site check failed, with or without the Put: SITE_UNAVAILABLE (deleted or delete-leased).
+    Only the Put failed: KEY_TAKEN (a row exists; use it). A TransactionConflict with no failed
+    condition: "conflict" (retry). Anything else: None (the caller raises)."""
+    codes = list(codes) + ["None"] * (2 - len(codes))
+    if codes[1] == "ConditionalCheckFailed":
+        return SITE_UNAVAILABLE
+    if codes[0] == "ConditionalCheckFailed":
         return KEY_TAKEN
     if "TransactionConflict" in codes:
         return "conflict"
@@ -210,8 +242,10 @@ class TenantStore(Protocol):
     def get_upload_reservation(self, tenant_slug: str, s3_key: str) -> dict | None: ...
     def list_upload_reservations(self, tenant_slug: str, site_id: str | None = None,
                                  consistent: bool = False) -> list[dict]: ...
+    def list_due_upload_reservations(self, tenant_slug: str, now: int, limit: int,
+                                     max_pages: int = DUE_RESERVATION_MAX_PAGES, **kw) -> list[dict]: ...
     def adopt_upload_reservation(self, tenant_slug: str, site_id: str, s3_key: str, size: int,
-                                 expires_at: int, created_at: str) -> bool: ...
+                                 expires_at: int, created_at: str, now_epoch: int) -> str: ...
     def claim_upload_reservation(self, tenant_slug: str, s3_key: str, old: int, new: int,
                                  mark_pass1: bool = False) -> bool: ...
     def delete_upload_reservation_if(self, tenant_slug: str, s3_key: str, old: int) -> bool: ...
@@ -438,13 +472,40 @@ class _StoreBase:
         prefix = UPLOADRES_PREFIX + (f"{tenant_slug}/{site_id}/" if site_id else "")
         return [_reservation_out(r) for r in self._query_prefix(pk_tenant(tenant_slug), prefix, consistent=consistent)]
 
+    def list_due_upload_reservations(self, tenant_slug: str, now: int, limit: int,
+                                     max_pages: int = DUE_RESERVATION_MAX_PAGES, *, pass1_grace_s: int = 300,
+                                     pass2_after_s: int = 24 * 3600, page_size: int | None = None) -> list[dict]:
+        """JIN-313: only the rows due for a sweep pass at ``now`` and not deferred past it (the request
+        path; the CLI and site delete keep ``list_upload_reservations``). A Query on the ``UPLOADRES#``
+        prefix with ``DUE_RESERVATION_FILTER`` and a projection of the attributes the sweep reads. Stops
+        at ``limit`` due rows or ``max_pages`` pages (``page_size`` items each, default DynamoDB's 1 MB),
+        whichever comes first. Rows come in key order; the caller re-checks each in Python
+        (``upload_reservations.due_pass``).
+
+        Notes: due rows beyond the page cap wait until earlier rows are settled, which only matters at
+        about 10,000 or more open rows; a FilterExpression cuts the payload, not the read capacity."""
+        cutoffs = {":p1": int(now) - int(pass1_grace_s), ":p2": int(now) - int(pass2_after_s), ":now": int(now)}
+        rows = self._query_due_reservations(pk_tenant(tenant_slug), cutoffs, int(limit), int(max_pages), page_size)
+        return [_reservation_out(r) for r in rows[:int(limit)]]
+
+    def _query_due_reservations(self, pk: str, cutoffs: dict, limit: int, max_pages: int,
+                                page_size: int | None) -> list[dict]:
+        raise NotImplementedError
+
     def adopt_upload_reservation(self, tenant_slug: str, site_id: str, s3_key: str, size: int,
-                                 expires_at: int, created_at: str) -> bool:
-        """JIN-311: create a row for a key that has none (``attribute_not_exists``), charged ``size``,
-        with ``pass1_done`` and ``adopted`` set. False if a row already exists (nothing written)."""
+                                 expires_at: int, created_at: str, now_epoch: int) -> str:
+        """JIN-311/JIN-313: create a row for a key that has none, charged ``size``, with ``pass1_done``
+        and ``adopted`` set, in one transaction with a check that ``SITE_META#{site_id}`` exists and holds
+        no delete lease at ``now_epoch``. ADOPTED; KEY_TAKEN if a row already exists; SITE_UNAVAILABLE if
+        the site is gone or leased (with or without a row). Nothing is written unless ADOPTED. The counter
+        is never touched (the key's size is already in it)."""
         row = self._reservation_row(tenant_slug, site_id, s3_key, size, expires_at, created_at)
         row.update(pass1_done=True, adopted=True)
-        return self._put_if_absent(row)
+        return self._adopt_row(row, site_id, int(now_epoch))
+
+    def _adopt_row(self, row: dict, site_id: str, now: int) -> str:
+        """Put ``row`` (absent) and check the site row (present, no active lease) atomically."""
+        raise NotImplementedError
 
     def claim_upload_reservation(self, tenant_slug: str, s3_key: str, old: int, new: int,
                                  mark_pass1: bool = False) -> bool:
@@ -893,10 +954,13 @@ class _StoreBase:
 class DynamoDBTenantStore(_StoreBase):
     """boto3-backed store over the 9host-main table."""
 
-    def __init__(self, table=None):
+    def __init__(self, table=None, counter_table=None):
+        """``counter_table``: the handle ``adjust_storage_bytes`` writes through (JIN-313: the request-path
+        sweep passes a one-attempt one, see upload_reservations.sweep_store). Default: ``table``."""
         if table is None:
             table = boto3.resource("dynamodb").Table(os.environ.get("DYNAMODB_TABLE", "9host-main"))
         self.table = table
+        self.counter_table = table if counter_table is None else counter_table
 
     def _get(self, pk: str, sk: str, consistent: bool = False) -> dict | None:
         kwargs = {"ConsistentRead": True} if consistent else {}
@@ -945,6 +1009,26 @@ class DynamoDBTenantStore(_StoreBase):
 
     def _query_entity(self, entity: str) -> list[dict]:
         return self._query(IndexName="byEntity", KeyConditionExpression=Key("gsi3pk").eq(entity))
+
+    def _query_due_reservations(self, pk: str, cutoffs: dict, limit: int, max_pages: int,
+                                page_size: int | None) -> list[dict]:
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        kwargs: dict[str, Any] = {
+            "KeyConditionExpression": Key("pk").eq(pk) & Key("sk").begins_with(UPLOADRES_PREFIX),
+            "FilterExpression": DUE_RESERVATION_FILTER,
+            "ProjectionExpression": DUE_RESERVATION_PROJECTION,
+            "ExpressionAttributeValues": {**cutoffs, ":false": False},
+        }
+        if page_size:
+            kwargs["Limit"] = int(page_size)
+        items: list[dict] = []
+        for _ in range(max_pages):
+            resp = self.table.query(**kwargs)
+            items.extend(resp.get("Items", []))
+            if len(items) >= limit or "LastEvaluatedKey" not in resp:
+                break
+            kwargs["ExclusiveStartKey"] = resp["LastEvaluatedKey"]
+        return items
 
     def _query_user(self, sub: str) -> list[dict]:
         return self._query(IndexName="byUser", KeyConditionExpression=Key("gsi1pk").eq(gsi1pk_user(sub)))
@@ -1084,6 +1168,32 @@ class DynamoDBTenantStore(_StoreBase):
             return RESERVED
         return retry_on_conflict(attempt)
 
+    def _adopt_row(self, row: dict, site_id: str, now: int) -> str:
+        """JIN-313: TransactWriteItems [row Put, SITE_META# ConditionCheck], retried on a conflict with a
+        fresh ClientRequestToken per attempt (StorageBusyError when it persists)."""
+        pk, name = row["pk"], self.table.name
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        items = [
+            {"Put": {"TableName": name, "Item": row, "ConditionExpression": "attribute_not_exists(pk)"}},
+            {"ConditionCheck": {"TableName": name, "Key": {"pk": pk, "sk": sk_site_meta(site_id)},
+                                "ConditionExpression": "attribute_exists(pk) AND (attribute_not_exists(deleting_until) "
+                                                       "OR deleting_until <= :now)",
+                                "ExpressionAttributeValues": {":now": int(now)}}},
+        ]
+
+        def attempt() -> str:
+            try:
+                self.table.meta.client.transact_write_items(TransactItems=items, ClientRequestToken=str(uuid.uuid4()))
+            except ClientError as e:
+                if _error_code(e) != "TransactionCanceledException":
+                    raise
+                outcome = classify_adopt_cancellation(_cancellation_codes(e))
+                if outcome in (None, "conflict"):
+                    raise  # "conflict": retry_on_conflict retries it
+                return outcome
+            return ADOPTED
+        return retry_on_conflict(attempt)
+
     def _update_site_rows(self, pk: str, site_id: str, updates: dict) -> bool:
         assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
         update = {
@@ -1161,7 +1271,7 @@ class DynamoDBTenantStore(_StoreBase):
 
         def update(**kw) -> bool:
             def write():
-                result["resp"] = self.table.update_item(Key=key, **kw)
+                result["resp"] = self.counter_table.update_item(Key=key, **kw)
             return self._conditional(write)
 
         if delta >= 0:
@@ -1263,6 +1373,28 @@ class InMemoryTenantStore(_StoreBase):
     def _query_prefix(self, pk: str, sk_prefix: str, consistent: bool = False) -> list[dict]:
         assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
         return [dict(v) for (p, s), v in sorted(self.items.items()) if p == pk and s.startswith(sk_prefix)]
+
+    def _query_due_reservations(self, pk: str, cutoffs: dict, limit: int, max_pages: int,
+                                page_size: int | None) -> list[dict]:
+        """Same semantics as the DynamoDB filter, projection and page cap (pages of ``page_size`` rows)."""
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        rows = self._query_prefix(pk, UPLOADRES_PREFIX)
+        size = int(page_size) if page_size else max(len(rows), 1)
+        fields = [f.strip() for f in DUE_RESERVATION_PROJECTION.split(",")]
+
+        def due(r: dict) -> bool:
+            exp, retry = int(r["expires_at"]), r.get("sweep_retry_at")
+            p1_open = "pass1_done" not in r or r["pass1_done"] is False
+            return ((exp < cutoffs[":p2"] or (exp < cutoffs[":p1"] and p1_open))
+                    and (retry is None or int(retry) <= cutoffs[":now"]))
+
+        items: list[dict] = []
+        for page in range(max_pages):
+            chunk = rows[page * size:(page + 1) * size]
+            items.extend({f: r[f] for f in fields if f in r} for r in chunk if due(r))
+            if len(items) >= limit or (page + 1) * size >= len(rows):
+                break
+        return items
 
     def _query_entity(self, entity: str) -> list[dict]:
         rows = [dict(v) for v in self.items.values() if v.get("gsi3pk") == entity]
@@ -1387,6 +1519,17 @@ class InMemoryTenantStore(_StoreBase):
         tenant["storage_used_bytes"] = int(tenant.get("storage_used_bytes") or 0) + int(n)
         self._put(row)
         return RESERVED
+
+    def _adopt_row(self, row: dict, site_id: str, now: int) -> str:
+        pk = row["pk"]
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        site = self.items.get((pk, sk_site_meta(site_id)))
+        if site is None or int(site.get("deleting_until") or 0) > now:
+            return SITE_UNAVAILABLE
+        if (pk, row["sk"]) in self.items:
+            return KEY_TAKEN
+        self._put(row)
+        return ADOPTED
 
     def set_storage_bytes_if(self, tenant_slug: str, expected: int | None, new: int) -> bool:
         item = self.items.get((pk_tenant(tenant_slug), sk_tenant()))

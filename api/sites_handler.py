@@ -450,11 +450,15 @@ def _delete_site(store, tenant_slug: str, site_id: str) -> dict:
         return respond(404, {"error": "Site not found."})
     # JIN-297: a lease (45 s, released in finally) makes a second delete, and upload-url / media
     # POST/DELETE, answer 409 meanwhile. Advisory: put_site and other writers ignore it.
+    # JIN-313: once media deletion has started, a failure keeps the lease until it expires (45 s, longer
+    # than the 30 s Lambda timeout), so a media delete that HEADed an object this delete has already
+    # released can never adopt and release it again. Cost: a retry answers 409 for up to 45 s.
     status, token = store.acquire_site_delete_lease(tenant_slug, site_id, upload_reservations.now_epoch())
     if status == LEASE_HELD:
         return respond(409, {"error": "Site delete already in progress."})
     if status == SITE_MISSING:
         return respond(404, {"error": "Site not found."})
+    keep_lease = False
     try:
         for row in store.list_domains(tenant_slug):
             if row.get("site_id") != site_id:
@@ -470,21 +474,27 @@ def _delete_site(store, tenant_slug: str, site_id: str) -> dict:
         # inside their upload window stay charged until the sweep (it deletes late landers, then
         # releases). The listing is strongly consistent; the lease keeps new rows out.
         rows = store.list_upload_reservations(tenant_slug, site_id, consistent=True)
+        keep_lease = True  # from here on a failure keeps the lease (see above)
         site_storage.media_storage().delete_files(
             tenant_slug, site_id, release=lambda b: _release_storage(store, tenant_slug, b),
             skip_release_keys={row["s3_key"] for row in rows})
         _zero_site_reservations(store, tenant_slug, rows)
         store.delete_site_cascade(tenant_slug, site_id)
+        keep_lease = False  # the site rows are gone: nothing left to protect
         slug = site.get("slug", "")
         if slug:
             site_storage.delete_host_mapping(f"{slug}.{_base_domain()}")
             delete_site_cname(slug)
         return respond(204)
     finally:
-        try:
-            store.release_site_delete_lease(tenant_slug, site_id, token)
-        except Exception:  # never mask the outcome; the lease expires on its own after 45 s
-            logger.warning("site delete lease release failed tenant=%s site=%s", tenant_slug, site_id)
+        if keep_lease:
+            logger.warning("site delete failed after media deletion started tenant=%s site=%s; keeping the lease "
+                           "until it expires", tenant_slug, site_id)
+        else:
+            try:
+                store.release_site_delete_lease(tenant_slug, site_id, token)
+            except Exception:  # never mask the outcome; the lease expires on its own after 45 s
+                logger.warning("site delete lease release failed tenant=%s site=%s", tenant_slug, site_id)
 
 
 def _preview_site(store, tenant_slug: str, site_id: str, template_override: str) -> dict:

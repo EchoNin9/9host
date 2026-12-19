@@ -36,6 +36,7 @@ from typing import Any, Callable, Literal
 import jwt
 
 import secrets_cache
+from tenant_store import StorageBusyError
 
 logger = logging.getLogger(__name__)
 
@@ -529,12 +530,18 @@ def run_with_context(
     handler_fn: Callable[[RequestContext], dict],
     table=None,
 ) -> dict:
-    """Build a RequestContext, run ``handler_fn(ctx)``, and apply the error boundary."""
+    """Build a RequestContext, run ``handler_fn(ctx)``, and apply the error boundary. JIN-313: a
+    StorageBusyError (a DynamoDB write that kept losing to concurrent transactions) is a retryable 503
+    with ``Retry-After: 1``, not a 500."""
     try:
         ctx = build_request_context(event, table=table)
         resp = handler_fn(ctx)
     except HttpError as e:
         resp = {"statusCode": e.status, "body": {"error": e.message}}
+    except StorageBusyError as e:
+        logger.warning("storage busy request_id=%s path=%s: %s", _request_id(event),
+                       event.get("rawPath") or event.get("path"), e)
+        resp = {"statusCode": 503, "headers": {"Retry-After": "1"}, "body": {"error": "Storage is busy. Try again."}}
     except Exception as e:  # noqa: BLE001 - error boundary
         return internal_error_response(event, e)
     try:

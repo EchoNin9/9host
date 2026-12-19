@@ -12,8 +12,9 @@ from botocore.exceptions import ClientError
 
 import tenant_store as ts
 from tenant_store import (
-    KEY_TAKEN, LEASE_HELD, LEASED, QUOTA_EXCEEDED, RESERVED, SITE_MISSING, SITE_UNAVAILABLE, DynamoDBTenantStore,
-    InMemoryTenantStore, StorageBusyError, classify_reserve_cancellation,
+    ADOPTED, KEY_TAKEN, LEASE_HELD, LEASED, QUOTA_EXCEEDED, RESERVED, SITE_MISSING, SITE_UNAVAILABLE,
+    DynamoDBTenantStore, InMemoryTenantStore, StorageBusyError, classify_adopt_cancellation,
+    classify_reserve_cancellation,
 )
 
 T0 = 1_800_000_000
@@ -207,19 +208,99 @@ def test_list_upload_reservations_by_site_prefix(store):
         store.list_upload_reservations("acme", "s1/x")
 
 
+def adopt(s, key, size, expires_at=T0 - 901, site="s1", now=T0):
+    return s.adopt_upload_reservation("acme", site, key, size, expires_at, "2027-01-15T08:00:00+00:00", now)
+
+
 def test_adopt_upload_reservation_is_conditional(store):
     """JIN-311 M2: the adopt Put writes only where no row exists; the counter is untouched."""
     key = "acme/s1/legacy.jpg"
-    assert store.adopt_upload_reservation("acme", "s1", key, 300, T0 - 901, "2027-01-15T08:00:00+00:00")
+    assert adopt(store, key, 300) == ADOPTED
     row = store.get_upload_reservation("acme", key)
     assert (row["charged_bytes"], row["reserved_bytes"], row["expires_at"], row["pass1_done"], row["adopted"]) == (
         300, 300, T0 - 901, True, True)
-    assert not store.adopt_upload_reservation("acme", "s1", key, 999, T0, "x")  # the first one won
+    assert adopt(store, key, 999, T0) == KEY_TAKEN  # the first one won
     assert store.get_upload_reservation("acme", key)["charged_bytes"] == 300
     reserve(store, key="acme/s1/b")
-    assert not store.adopt_upload_reservation("acme", "s1", "acme/s1/b", 5, T0, "x")  # a live reservation
+    assert adopt(store, "acme/s1/b", 5, T0) == KEY_TAKEN  # a live reservation
     assert store.get_upload_reservation("acme", "acme/s1/b")["charged_bytes"] == 1000
     assert counter(store) == 100 + 1000
+
+
+def test_adopt_refused_while_the_site_is_leased_then_allowed_after_expiry(store):
+    """JIN-313 N1: the adopt Put and the SITE_META# lease check are one transaction."""
+    key = "acme/s1/legacy.jpg"
+    status, _ = store.acquire_site_delete_lease("acme", "s1", T0, ttl_s=45)
+    assert status == LEASED
+    assert adopt(store, key, 300, now=T0 + 44) == SITE_UNAVAILABLE
+    assert store.get_upload_reservation("acme", key) is None and uploadres_rows(store) == []
+    assert adopt(store, key, 300, now=T0 + 45) == ADOPTED   # deleting_until <= now: expired
+    assert counter(store) == 100
+
+
+def test_adopt_refused_when_the_site_is_gone(store):
+    assert adopt(store, "acme/s2/x.jpg", 300, site="s2") == SITE_UNAVAILABLE   # never existed
+    store.delete_site_cascade("acme", "s1")
+    assert adopt(store, "acme/s1/x.jpg", 300) == SITE_UNAVAILABLE
+    assert uploadres_rows(store) == [] and counter(store) == 100
+
+
+def test_adopt_with_a_row_and_a_lease_is_site_unavailable(store):
+    key = "acme/s1/legacy.jpg"
+    assert adopt(store, key, 300) == ADOPTED
+    store.acquire_site_delete_lease("acme", "s1", T0)
+    assert adopt(store, key, 999) == SITE_UNAVAILABLE   # both conditions fail: the site check wins
+    assert store.get_upload_reservation("acme", key)["charged_bytes"] == 300
+
+
+@pytest.mark.parametrize("codes,want", [
+    (["None", "ConditionalCheckFailed"], SITE_UNAVAILABLE),
+    (["ConditionalCheckFailed", "ConditionalCheckFailed"], SITE_UNAVAILABLE),
+    (["ConditionalCheckFailed", "None"], KEY_TAKEN),
+    (["ConditionalCheckFailed"], KEY_TAKEN),
+    (["TransactionConflict", "None"], "conflict"),
+    (["None", "TransactionConflict"], "conflict"),
+    (["ConditionalCheckFailed", "TransactionConflict"], KEY_TAKEN),
+    (["ThrottlingError", "None"], None),
+    ([], None),
+])
+def test_classify_adopt_cancellation(codes, want):
+    """Two items (row Put, site check): not the reserve's three-item order, where a failed second item
+    would read as KEY_TAKEN but a failed first one as QUOTA_EXCEEDED."""
+    assert classify_adopt_cancellation(codes) == want
+
+
+def test_adopt_retries_a_conflict_and_a_persistent_conflict_is_busy(ddb, fail_ops):
+    key = "acme/s1/legacy.jpg"
+    fail_ops.plan["TransactWriteItems"] = [_cancelled(["TransactionConflict", "None"]),
+                                           _cancelled(["None", "TransactionConflict"])]
+    assert adopt(ddb, key, 300) == ADOPTED
+    assert fail_ops.calls.count("TransactWriteItems") == 3
+    fail_ops.plan["TransactWriteItems"] = [_cancelled(["None", "TransactionConflict"])] * 4
+    with pytest.raises(StorageBusyError):
+        adopt(ddb, "acme/s1/other.jpg", 300)
+    assert [r["sk"] for r in uploadres_rows(ddb)] == [f"UPLOADRES#{key}"] and counter(ddb) == 100
+    fail_ops.plan["TransactWriteItems"] = [_cancelled(["ThrottlingError", "None"])]
+    with pytest.raises(ClientError):
+        adopt(ddb, "acme/s1/other.jpg", 300)
+
+
+def test_adopt_sends_a_fresh_client_request_token_per_attempt(ddb, monkeypatch):
+    """moto ignores ClientRequestToken, so only its presence and freshness are shown here."""
+    tokens, pending = [], [_cancelled(["TransactionConflict", "None"])]
+    real = botocore.client.BaseClient._make_api_call
+
+    def spy(self, op, params):
+        if op == "TransactWriteItems":
+            tokens.append(params.get("ClientRequestToken"))
+            if pending:
+                raise pending.pop()
+        return real(self, op, params)
+
+    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", spy)
+    monkeypatch.setattr(ts, "_sleep", lambda s: None)
+    assert adopt(ddb, "acme/s1/legacy.jpg", 300) == ADOPTED
+    assert len(tokens) == 2 and all(tokens) and len(set(tokens)) == 2
 
 
 def test_list_upload_reservations_consistent(store):
