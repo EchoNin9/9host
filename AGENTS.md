@@ -38,6 +38,10 @@ Ticket status, merge hashes, the T-35 and T-38 follow-up lists, the SEC rows and
 
 Standards, test commands, commit format and the directory table are in **[`CLAUDE.md`](CLAUDE.md)**. They are not repeated here.
 
+### Privacy and terms
+
+- Changes to data collection, logging, retention or third-party services require an owner-approved update to landing/privacy.html (and terms.html where relevant). Adam approves the exact text before it merges, because `develop` deploys `landing/` straight to production (JIN-167).
+
 ## Site builder conventions
 
 These apply to every change under `api/blocks/`, `api/templates/`, `api/fonts/`, `api/site_*.py` and `frontend/src/editor/` or `frontend/src/patterns/`. Terms are defined in [`GLOSSARY.md`](GLOSSARY.md); field shapes are in [`docs/SCHEMA.md`](docs/SCHEMA.md); CSS variables, block props and the "how to add" recipes are in [`docs/TEMPLATES.md`](docs/TEMPLATES.md).
