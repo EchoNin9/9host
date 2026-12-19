@@ -6,7 +6,7 @@ import { signIn, confirmSignIn } from "aws-amplify/auth"
 import { Hub } from "aws-amplify/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { AuthLayout, authLinkClass } from "@/components/auth-layout"
+import { AuthLayout, authLinkClass, LegalLink, PRIVACY_URL, TERMS_URL } from "@/components/auth-layout"
 import { FormField, Notice } from "@/components/page"
 import { PasswordChecklist } from "@/components/password-checklist"
 import { clearSiteToken, fetchAllTenants, fetchTenants, getToken } from "@/lib/api"
@@ -146,22 +146,30 @@ export function Login() {
           : "Manage your sites, domains and team."
       }
       footer={
-        !needsNewPassword && (
-          <>
-            <p>
-              No account yet?{" "}
-              <Link to="/signup" className={authLinkClass}>
-                Create one
-              </Link>
-            </p>
-            <p>
-              Have a site username instead?{" "}
-              <Link to="/login/site" className={authLinkClass}>
-                Site sign-in
-              </Link>
-            </p>
-          </>
-        )
+        <>
+          {!needsNewPassword && (
+            <>
+              <p>
+                No account yet?{" "}
+                <Link to="/signup" className={authLinkClass}>
+                  Create one
+                </Link>
+              </p>
+              <p>
+                Have a site username instead?{" "}
+                <Link to="/login/site" className={authLinkClass}>
+                  Site sign-in
+                </Link>
+              </p>
+            </>
+          )}
+          {/* JIN-167: the legal pages, on every login step. */}
+          <nav aria-label="Legal">
+            <LegalLink href={PRIVACY_URL}>Privacy</LegalLink>
+            <span aria-hidden="true"> · </span>
+            <LegalLink href={TERMS_URL}>Terms</LegalLink>
+          </nav>
+        </>
       }
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">

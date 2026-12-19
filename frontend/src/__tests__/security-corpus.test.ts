@@ -235,13 +235,22 @@ describe("raw-HTML sinks in the admin SPA", () => {
 // links end up in the canvas. The admin UI and the landing site self-host their fonts.
 
 const REPO = path.resolve(__dirname, "../../..")
-const SHELL_FILES = [
-  "frontend/index.html", "frontend/src/index.css", "frontend/src/app-fonts.css",
-  "landing/index.html", "landing/404.html", "landing/features.html", "landing/site-v2.css",
-]
+// Every landing page and stylesheet by glob (JIN-167), so a new page can't skip the check.
+const LANDING_FILES = fs
+  .readdirSync(path.join(REPO, "landing"))
+  .filter((f) => f.endsWith(".html") || f.endsWith(".css"))
+  .sort()
+  .map((f) => `landing/${f}`)
+const SHELL_FILES = ["frontend/index.html", "frontend/src/index.css", "frontend/src/app-fonts.css", ...LANDING_FILES]
 const THIRD_PARTY = /fonts\.googleapis\.com|fonts\.gstatic\.com|use\.typekit\.net|fonts\.bunny\.net|@import\s+url\(\s*["']?(https?:)?\/\//i
 
 describe("admin and landing fonts are self-hosted", () => {
+  it("covers every landing page by glob", () => {
+    for (const f of ["index.html", "features.html", "404.html", "privacy.html", "terms.html", "site-v2.css"]) {
+      expect(SHELL_FILES).toContain(`landing/${f}`)
+    }
+  })
+
   it.each(SHELL_FILES)("%s has no third-party font host", (rel) => {
     const src = fs.readFileSync(path.join(REPO, rel), "utf8")
     expect(src).not.toMatch(THIRD_PARTY)

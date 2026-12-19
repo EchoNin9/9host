@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router-dom"
 import { signUp } from "aws-amplify/auth"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { AuthLayout, authLinkClass } from "@/components/auth-layout"
+import { AuthLayout, authLinkClass, LegalLink, PRIVACY_URL, TERMS_URL } from "@/components/auth-layout"
 import { FormField, Notice } from "@/components/page"
 import { normalizeEmail } from "@/lib/auth-input"
 
@@ -81,6 +81,11 @@ export function Signup() {
         <Button type="submit" className="w-full" disabled={loading}>
           {loading ? "Creating account…" : "Create account"}
         </Button>
+        {/* JIN-167: assent is this sentence (owner decision), no checkbox. leading-11 matches the 44 px link boxes so the lines stay evenly spaced. */}
+        <p data-testid="signup-assent" className="text-center text-sm leading-11 text-muted-foreground">
+          By creating an account you agree to the <LegalLink href={TERMS_URL}>Terms of Service</LegalLink> and
+          acknowledge the <LegalLink href={PRIVACY_URL}>Privacy Policy</LegalLink>.
+        </p>
       </form>
     </AuthLayout>
   )

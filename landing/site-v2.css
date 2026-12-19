@@ -667,6 +667,27 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
    These four stay dark in light mode; the light-mode ring (#2457d6) is ~3:1 on them. */
 .hero, .band-dark, .gallery-cta, .closing-inner { --focus: #8ab0ff; }
 
+/* ------------------------------------------------------------------ legal pages (JIN-167)
+   privacy.html and terms.html: long-form prose at a readable measure, smaller headings than the
+   marketing sections, real list bullets. */
+.legal-intro h1 { font-size: clamp(40px, 6vw, 64px); }
+.legal-updated { margin-top: 18px; font-size: 15px; color: var(--muted); }
+.legal { padding-block: clamp(8px, 2vw, 24px) clamp(64px, 10vw, 120px); }
+.prose { max-width: 68ch; color: var(--ink-2); }
+.prose > * + * { margin-top: 1em; }
+.prose h2 {
+  margin-top: 2.25em; font-size: clamp(22px, 2.4vw, 28px); line-height: 1.2; letter-spacing: -0.02em; color: var(--ink);
+  scroll-margin-top: calc(var(--header-h) + 16px);
+}
+.prose > h2:first-child { margin-top: 0; }
+.prose h2 + * { margin-top: 0.6em; }
+.prose ul { padding-left: 1.4em; list-style: disc; }
+.prose li + li { margin-top: 0.45em; }
+.prose li::marker { color: var(--accent); }
+.prose strong { font-weight: 650; color: var(--ink); }
+.prose a { text-decoration-color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.prose a:hover { color: var(--accent); text-decoration-thickness: 2px; }
+
 /* ------------------------------------------------------------------ footer */
 .site-footer { border-top: 1px solid var(--line); background: var(--bg-soft); padding-top: 64px; }
 .footer-grid { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 40px; }
@@ -678,6 +699,8 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 .footer-col a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .footer-base { margin-top: 56px; padding-bottom: 24px; font-size: 14px; color: var(--muted); }
 .footer-base p { padding-top: 24px; border-top: 1px solid var(--line); }
+.footer-base a { text-underline-offset: 3px; }
+.footer-base a:hover { color: var(--accent); }
 @media (max-width: 1024px) { .footer-grid { grid-template-columns: repeat(2, 1fr); } .footer-brand { grid-column: 1 / -1; } }
 @media (max-width: 480px) { .footer-grid { grid-template-columns: 1fr; gap: 28px; } }
 
