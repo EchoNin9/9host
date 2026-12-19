@@ -155,3 +155,8 @@ jobs:
           LANDING_DIST=$(cd infra && tofu output -raw cloudfront_landing_distribution_id)
           aws s3 sync landing/ "s3://${LANDING_BUCKET}/" --delete
           aws cloudfront create-invalidation --distribution-id "$LANDING_DIST" --paths "/*"
+          # T-33 PR-1: also publish to the separate preview bucket/distribution (no alias yet).
+          LANDING_PREVIEW_BUCKET=$(cd infra && tofu output -raw s3_landing_preview_bucket)
+          LANDING_PREVIEW_DIST=$(cd infra && tofu output -raw cloudfront_landing_preview_distribution_id)
+          aws s3 sync landing/ "s3://${LANDING_PREVIEW_BUCKET}/" --delete
+          aws cloudfront create-invalidation --distribution-id "$LANDING_PREVIEW_DIST" --paths "/*"
