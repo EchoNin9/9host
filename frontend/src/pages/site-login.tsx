@@ -4,7 +4,7 @@ import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { AuthLayout, authLinkClass } from "@/components/auth-layout"
+import { AuthLayout, authLinkClass, LegalLink, PRIVACY_URL, TERMS_URL } from "@/components/auth-layout"
 import { FormField, Notice } from "@/components/page"
 import { siteLogin, setSiteSession } from "@/lib/api"
 
@@ -45,12 +45,20 @@ export function SiteLogin() {
       title="Site sign-in"
       description="For team members with a username created by their tenant admin."
       footer={
-        <p>
-          Have an Echo9 account?{" "}
-          <Link to="/login" className={authLinkClass}>
-            Sign in with email
-          </Link>
-        </p>
+        <>
+          <p>
+            Have an Echo9 account?{" "}
+            <Link to="/login" className={authLinkClass}>
+              Sign in with email
+            </Link>
+          </p>
+          {/* JIN-167: site members are covered by the Privacy Policy too. */}
+          <nav aria-label="Legal">
+            <LegalLink href={PRIVACY_URL}>Privacy</LegalLink>
+            <span aria-hidden="true"> · </span>
+            <LegalLink href={TERMS_URL}>Terms</LegalLink>
+          </nav>
+        </>
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">

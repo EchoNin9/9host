@@ -1,4 +1,4 @@
-/** JIN-167: the signup assent sentence and the login page's Privacy · Terms links. */
+/** JIN-167: the signup assent sentence and the Privacy · Terms links on both sign-in pages. */
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { cleanup, render, screen, within } from "@testing-library/react"
 import { createMemoryRouter, RouterProvider } from "react-router-dom"
@@ -19,10 +19,13 @@ vi.mock("@/lib/api", () => ({
   fetchAllTenants: vi.fn(async () => ({ isSuperadmin: false })),
   fetchTenants: vi.fn(async () => []),
   getToken: vi.fn(async () => null),
+  siteLogin: vi.fn(),
+  setSiteSession: vi.fn(),
 }))
 
 import { Login } from "@/pages/login"
 import { Signup } from "@/pages/signup"
+import { SiteLogin } from "@/pages/site-login"
 import { authLinkClass } from "@/components/auth-layout"
 
 const TERMS = "https://echo9.net/terms.html"
@@ -66,9 +69,12 @@ describe("signup assent sentence (JIN-167)", () => {
   })
 })
 
-describe("login legal links (JIN-167)", () => {
+describe.each([
+  ["login", <Login />],
+  ["site login (/login/site)", <SiteLogin />],
+])("%s legal links (JIN-167)", (_name, page) => {
   it("shows Privacy · Terms", () => {
-    renderPage(<Login />)
+    renderPage(page)
     const nav = screen.getByRole("navigation", { name: "Legal" })
     expect(nav.textContent).toBe("Privacy (opens in a new tab) · Terms (opens in a new tab)")
     expectLegalLink(within(nav).getByRole("link", { name: /Privacy/ }), PRIVACY)
