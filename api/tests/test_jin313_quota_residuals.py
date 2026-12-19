@@ -531,3 +531,68 @@ def test_sweep_clients_are_built_once_across_sweeps(env, monkeypatch):
     assert ur.sweep_store() is ur.sweep_store() and ur.sweep_s3() is ur.sweep_s3()
     ur._reset_sweep_clients()
     assert ur._sweep_clients == {}
+
+
+# ---------------------------------------------------------------------------
+# Item 7: StorageBusyError is a 503 with Retry-After in run_with_context
+# ---------------------------------------------------------------------------
+
+
+def _event(method, path, token=None, body=None):
+    import json
+    h = {"x-tenant-slug": "acme"}
+    if token:
+        h["authorization"] = f"Bearer {token}"
+    event = {"rawPath": path, "requestContext": {"http": {"method": method}, "requestId": "req-9"}, "headers": h}
+    if body is not None:
+        event["body"] = json.dumps(body)
+    return event
+
+
+def _raw_call(method, path, token, body=None):
+    """Like call(), but returns the whole Lambda response (headers included)."""
+    import json
+    import handler
+    resp = handler.lambda_handler(_event(method, path, token, body=body), None)
+    return resp["statusCode"], resp["headers"], (json.loads(resp["body"]) if resp.get("body") else None)
+
+
+def _assert_busy(resp):
+    code, headers, body = resp
+    assert code == 503 and body == {"error": "Storage is busy. Try again."}
+    assert headers["Retry-After"] == "1" and headers["Access-Control-Allow-Origin"] == "*"
+
+
+def test_busy_site_route_is_503(env, fail_ops):
+    fail_ops.plan["PutItem"] = [_item_conflict("PutItem")] * tenant_store.CONFLICT_ATTEMPTS
+    _assert_busy(_raw_call("PUT", f"/api/tenant/sites/{env.site}", env.tok, body={"name": "Renamed"}))
+    assert env.store.get_site("acme", env.site)["name"] != "Renamed"
+
+
+def test_busy_tenant_route_is_503(env, fail_ops):
+    fail_ops.plan["UpdateItem"] = [_item_conflict()] * tenant_store.CONFLICT_ATTEMPTS
+    _assert_busy(_raw_call("PATCH", "/api/tenant", env.tok, body={"module_overrides": {"media_gallery": False}}))
+
+
+def test_busy_media_delete_is_503_and_leaves_everything_in_place(env, fail_ops):
+    """With the item 1 order the adopt transaction runs before the MEDIA claim, so the 503 leaves the
+    MEDIA row, the object and the counter as they were, and a retry works."""
+    key, mid = legacy_media(env)
+    fail_ops.plan["TransactWriteItems"] = [_conflict()] * tenant_store.CONFLICT_ATTEMPTS
+    _assert_busy(_raw_call("DELETE", f"/api/tenant/sites/{env.site}/media/{mid}", env.tok))
+    assert exists(key) and len(media_rows(env)) == 1 and res(env, key) is None and counter(env) == BASE + 300
+    delete_media(env, mid)
+    assert counter(env) == BASE and media_rows(env) == []
+
+
+def test_stripe_webhook_route_is_not_mapped_to_503(env, monkeypatch):
+    """handler.py's own boundary is unchanged: the webhook route does not go through run_with_context, so
+    a busy store there stays a 500 and Stripe redelivers."""
+    import handler
+
+    def busy(event, *a, **k):
+        raise tenant_store.StorageBusyError("busy")
+
+    monkeypatch.setitem(handler._EXACT_LOOKUP, ("POST", "/api/webhooks/stripe"), busy)
+    resp = handler.lambda_handler(_event("POST", "/api/webhooks/stripe", None, body={}), None)
+    assert resp["statusCode"] == 500 and "Retry-After" not in resp["headers"]
