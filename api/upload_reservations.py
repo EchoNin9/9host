@@ -58,8 +58,9 @@ up to 45 s.
   sites are counted, never deleted (logo uploads have no MEDIA row).
 
 A lost claim re-runs the whole row (HEAD and site check again), never re-claims with a stale target.
-A HEAD error or timeout defers the row (``sweep_retry_at = now + 5 min``, best effort) and moves on; a
-site under a delete lease is skipped. Triggers (best effort, never fail the request): ``upload-url`` on
+A HEAD error or timeout defers the row (``sweep_retry_at = now + 5 min``, best effort) and moves on; so
+does a row whose settle raised (JIN-313 N3), so a row that keeps failing never blocks the request-path
+sweep; a site under a delete lease is skipped. Triggers (best effort, never fail the request): ``upload-url`` on
 a quota failure and ``GET /api/tenant`` (``sweep_best_effort``: at most ``SWEEP_LIMIT`` rows, about
 ``SWEEP_BUDGET_S`` of wall clock checked between rows, stops at the first deferred or failed row; the
 row Query and every call use boto clients with 2 s timeouts, see N2 below), and
@@ -338,7 +339,8 @@ def settle_reservations(store, s3, tenant_slug: str, now: int, limit: int | None
                         bucket: str = S3_MEDIA_BUCKET) -> dict:
     """Sweep the tenant's due reservation rows (``rows``: an already-read due list). At most ``limit``
     rows; ``budget_s`` of wall clock, checked between rows. One failing row never blocks the next,
-    unless ``stop_on_failure`` (the request path): then a deferred or failed row ends the sweep."""
+    unless ``stop_on_failure`` (the request path): then a deferred or failed row ends the sweep. A failed
+    row is deferred like a HEAD error (not on a dry run), so the next sweep starts past it."""
     start = clock()
     due = due_reservations(store, tenant_slug, now) if rows is None else rows
     results = []
@@ -347,8 +349,10 @@ def settle_reservations(store, s3, tenant_slug: str, now: int, limit: int | None
             break
         try:
             results.append(settle_row(store, s3, tenant_slug, row, now, dry_run=dry_run, bucket=bucket))
-        except Exception as e:  # e.g. StorageBusyError: log, move on
+        except Exception as e:  # e.g. StorageBusyError: log, defer (JIN-313 N3), move on
             logger.exception("reservation settle failed tenant=%s key=%s", tenant_slug, row.get("s3_key"))
+            if not dry_run and row.get("s3_key"):
+                _defer(store, tenant_slug, row["s3_key"], now)  # so it cannot block the request-path sweep
             results.append({"key": row.get("s3_key"), "status": "error", "reason": type(e).__name__})
         if stop_on_failure and results[-1]["status"] in (DEFERRED, "error"):
             break

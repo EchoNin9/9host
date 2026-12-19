@@ -467,3 +467,43 @@ def test_eligible_after_is_the_latest_pass_2_due_time_of_the_tenants_rows(env):
     assert rep["rows"][0]["open_reservations"] == 2
     assert rep["rows"][0]["eligible_after"] == _dt(T0 + 1600 + ur.PASS2_AFTER_S + 1).isoformat()
     assert "eligible_after" not in sr.ROW_FIELDS   # the CLI's column table is unchanged (scripts/ untouched)
+
+
+# ---------------------------------------------------------------------------
+# Item 5 (N3): an errored row is deferred, so it no longer blocks the request-path sweep
+# ---------------------------------------------------------------------------
+
+
+def test_b1_a_row_that_keeps_erroring_no_longer_blocks_the_request_path_sweep(env, monkeypatch):
+    """Probe b1. The first due row's settle keeps raising: it is deferred 5 min, so the next GET settles
+    the row behind it. At develop it stays first in the due list and nothing behind it is ever settled
+    on the request path."""
+    first = upload(env, 1000, "a.jpg")
+    env.clock["now"] = T0 + 5
+    second = upload(env, 2000, "b.jpg")          # abandoned: pass 1 should release both
+    env.clock["now"] = P1 + 10
+    real = DynamoDBTenantStore.claim_upload_reservation
+
+    def claim(self, tenant, key, *a, **kw):
+        if key == first:
+            raise RuntimeError("boom")
+        return real(self, tenant, key, *a, **kw)
+
+    monkeypatch.setattr(DynamoDBTenantStore, "claim_upload_reservation", claim)
+    for _ in range(3):
+        assert call("GET", "/api/tenant", env.tok)[0] == 200
+    assert res(env, second)["pass1_done"] is True and counter(env) == BASE + 1000   # settled behind it
+    assert res(env, first)["sweep_retry_at"] == P1 + 10 + ur.RETRY_DELAY_S        # deferred
+    assert res(env, first)["charged_bytes"] == 1000 and res(env, first)["pass1_done"] is False
+    monkeypatch.setattr(DynamoDBTenantStore, "claim_upload_reservation", real)
+    env.clock["now"] = P1 + 10 + ur.RETRY_DELAY_S
+    assert call("GET", "/api/tenant", env.tok)[0] == 200                           # retried once due again
+    assert res(env, first)["pass1_done"] is True and counter(env) == BASE
+
+
+def test_errored_row_is_not_deferred_on_a_dry_run(env, monkeypatch):
+    upload(env, 1000)
+    monkeypatch.setattr(ur, "settle_row", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
+    out = sweep(env, P1, dry_run=True)
+    assert out["results"][0]["status"] == "error"
+    assert all(r.get("sweep_retry_at") is None for r in env.store.list_upload_reservations("acme"))

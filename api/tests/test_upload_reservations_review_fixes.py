@@ -532,7 +532,9 @@ def test_minor5_errored_row_stops_the_request_path_sweep(env, monkeypatch):
 
     monkeypatch.setattr(ur, "settle_row", boom)
     assert ur.sweep_best_effort("acme")["processed"] == 1 and calls == [1]
-    assert sweep(env, P1)["processed"] == 3      # the CLI / direct sweep keeps going
+    deferred = [r for r in all_reservations(env) if r.get("sweep_retry_at")]
+    assert [r["sweep_retry_at"] for r in deferred] == [P1 + ur.RETRY_DELAY_S]   # JIN-313 N3
+    assert sweep(env, P1)["processed"] == 2      # the CLI / direct sweep keeps going (the deferred row waits)
 
 
 # ---------------------------------------------------------------------------
