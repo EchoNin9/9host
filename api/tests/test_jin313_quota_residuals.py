@@ -596,3 +596,113 @@ def test_stripe_webhook_route_is_not_mapped_to_503(env, monkeypatch):
     monkeypatch.setitem(handler._EXACT_LOOKUP, ("POST", "/api/webhooks/stripe"), busy)
     resp = handler.lambda_handler(_event("POST", "/api/webhooks/stripe", None, body={}), None)
     assert resp["statusCode"] == 500 and "Retry-After" not in resp["headers"]
+
+
+# ---------------------------------------------------------------------------
+# Item 8: the request path reads only due UPLOADRES# rows (filter, projection, page cap)
+# ---------------------------------------------------------------------------
+
+NOW = T0 + 200_000
+
+
+@pytest.fixture(params=["memory", "dynamodb"])
+def mixed(request):
+    """Rows written with reserve_upload and adopt_key, one of each kind, at NOW."""
+    if request.param == "memory":
+        s = tenant_store.InMemoryTenantStore()
+    else:
+        s = DynamoDBTenantStore(request.getfixturevalue("dynamodb_table"))
+    s.put_tenant("acme", {"name": "Acme", "tier": "PRO", "storage_used_bytes": 0})
+    s.put_site("acme", {"id": "s1", "name": "S1", "slug": "acme-s1"})
+
+    def reserve(name, issued):
+        key = f"acme/s1/{name}"
+        assert s.reserve_upload("acme", "s1", key, 10, 10**9, expires_at=issued + ur.UPLOAD_URL_TTL_SECONDS,
+                                created_at="2027-01-15T08:00:00+00:00", now_epoch=issued) == tenant_store.RESERVED
+        return key
+
+    keys = {
+        "fresh": reserve("a-fresh", NOW - 100),               # inside its window
+        "p1_due": reserve("b-p1due", NOW - 1000),             # expires NOW - 400 < NOW - 300
+        "p1_edge": reserve("c-p1edge", NOW - 900),            # expires NOW - 300: not yet (strict <)
+        "p1_done": reserve("d-p1done", NOW - 2000),
+        "p2_due": reserve("e-p2due", NOW - 90_000),           # pass 1 done, pass 2 due
+        "p2_due_p1_open": reserve("f-p2open", NOW - 90_000),  # pass 1 never ran, pass 2 due
+        "deferred": reserve("g-deferred", NOW - 1000),        # due, but deferred past NOW
+        "deferred_over": reserve("h-deferred-over", NOW - 1000),  # deferred until NOW: due again
+    }
+    for k in ("p1_done", "p2_due"):
+        assert s.claim_upload_reservation("acme", keys[k], 10, 10, mark_pass1=True)
+    s.defer_upload_reservation("acme", keys["deferred"], NOW + 1)
+    s.defer_upload_reservation("acme", keys["deferred_over"], NOW)
+    for name, at in (("i-adopted-due", NOW - 1000), ("j-adopted-fresh", NOW - 10)):
+        key = f"acme/s1/{name}"
+        assert ur.adopt_key(s, "acme", "s1", key, 5, now=at)[0] == tenant_store.ADOPTED
+        keys[name] = key
+    return s, keys
+
+
+def _keys(rows):
+    return sorted(r["s3_key"] for r in rows)
+
+
+def test_due_listing_matches_due_reservations(mixed):
+    s, keys = mixed
+    due = s.list_due_upload_reservations("acme", NOW, 100)
+    assert _keys(due) == _keys(ur.due_reservations(s, "acme", NOW))
+    assert _keys(due) == sorted(keys[k] for k in ("p1_due", "p2_due", "p2_due_p1_open", "deferred_over",
+                                                  "i-adopted-due"))
+    for later in (NOW + 1, NOW + 400, NOW + 86_400):    # the parity holds as rows become due
+        assert _keys(s.list_due_upload_reservations("acme", later, 100)) == _keys(ur.due_reservations(s, "acme", later))
+    assert _keys(ur.request_path_due(s, "acme", NOW, 100)) == _keys(due)
+
+
+def test_due_listing_projects_only_what_the_sweep_reads(mixed):
+    s, keys = mixed
+    row = next(r for r in s.list_due_upload_reservations("acme", NOW, 100) if r["s3_key"] == keys["p1_due"])
+    assert set(row) <= {"pk", "sk", "s3_key", "site_id", "charged_bytes", "expires_at", "pass1_done", "sweep_retry_at"}
+    assert (row["charged_bytes"], row["pass1_done"], row["site_id"]) == (10, False, "s1")
+
+
+def test_due_listing_respects_the_limit_and_the_page_cap(mixed):
+    s, keys = mixed
+    assert _keys(s.list_due_upload_reservations("acme", NOW, 2)) == sorted([keys["p1_due"], keys["p2_due"]])
+    # 10 rows in key order, pages of 3: [a b c] [d e f] [g h i] [j]. One page: only b is due in it.
+    assert _keys(s.list_due_upload_reservations("acme", NOW, 100, max_pages=1, page_size=3)) == [keys["p1_due"]]
+    two = s.list_due_upload_reservations("acme", NOW, 100, max_pages=2, page_size=3)
+    assert _keys(two) == sorted([keys["p1_due"], keys["p2_due"], keys["p2_due_p1_open"]])
+    three = s.list_due_upload_reservations("acme", NOW, 100, max_pages=3, page_size=3)
+    assert _keys(three) == sorted([keys["p1_due"], keys["p2_due"], keys["p2_due_p1_open"], keys["deferred_over"],
+                                   keys["i-adopted-due"]])
+
+
+def test_due_listing_defaults_match_the_sweep_constants():
+    import inspect
+    params = inspect.signature(tenant_store._StoreBase.list_due_upload_reservations).parameters
+    assert params["pass1_grace_s"].default == ur.PASS1_GRACE_S
+    assert params["pass2_after_s"].default == ur.PASS2_AFTER_S
+    assert params["max_pages"].default == 3
+
+
+def test_get_tenant_sweeps_through_the_filtered_query(env, monkeypatch):
+    """The request path no longer lists every row: one filtered, projected Query, then the sweep."""
+    import botocore.client
+    upload(env, 10, "a.jpg")
+    env.clock["now"] = T0 + 100
+    upload(env, 10, "b.jpg")                     # not due at P1: expires T0 + 700, pass 1 at T0 + 1000
+    env.clock["now"] = P1
+    queries = []
+    real = botocore.client.BaseClient._make_api_call
+
+    from tests.test_upload_reservations_review_fixes import is_uploadres_query
+
+    def spy(self, op, params):
+        if is_uploadres_query(op, params):
+            queries.append(params)
+        return real(self, op, params)
+
+    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", spy)
+    assert call("GET", "/api/tenant", env.tok)[0] == 200
+    assert len(queries) == 1 and queries[0]["FilterExpression"] == tenant_store.DUE_RESERVATION_FILTER
+    assert "ProjectionExpression" in queries[0]
+    assert counter(env) == BASE + 10             # only a.jpg was due and released

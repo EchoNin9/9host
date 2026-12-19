@@ -125,6 +125,14 @@ ADOPTED = "adopted"
 LEASED, LEASE_HELD, SITE_MISSING = "leased", "lease_held", "site_missing"
 
 CONFLICT_ATTEMPTS = 4
+# JIN-313: the request-path due-row Query (list_due_upload_reservations). pass1_done is stored as False,
+# so attribute_not_exists alone would miss every row due for pass 1; the outer parentheses are required.
+DUE_RESERVATION_FILTER = (
+    "(expires_at < :p2 OR (expires_at < :p1 AND (attribute_not_exists(pass1_done) OR pass1_done = :false))) "
+    "AND (attribute_not_exists(sweep_retry_at) OR sweep_retry_at <= :now)"
+)
+DUE_RESERVATION_PROJECTION = "pk, sk, s3_key, site_id, charged_bytes, expires_at, pass1_done, sweep_retry_at"
+DUE_RESERVATION_MAX_PAGES = 3
 _sleep = time.sleep  # patchable in tests
 logger = logging.getLogger(__name__)
 
@@ -234,6 +242,8 @@ class TenantStore(Protocol):
     def get_upload_reservation(self, tenant_slug: str, s3_key: str) -> dict | None: ...
     def list_upload_reservations(self, tenant_slug: str, site_id: str | None = None,
                                  consistent: bool = False) -> list[dict]: ...
+    def list_due_upload_reservations(self, tenant_slug: str, now: int, limit: int,
+                                     max_pages: int = DUE_RESERVATION_MAX_PAGES, **kw) -> list[dict]: ...
     def adopt_upload_reservation(self, tenant_slug: str, site_id: str, s3_key: str, size: int,
                                  expires_at: int, created_at: str, now_epoch: int) -> str: ...
     def claim_upload_reservation(self, tenant_slug: str, s3_key: str, old: int, new: int,
@@ -461,6 +471,26 @@ class _StoreBase:
             raise ValueError("site_id must be a non-empty path segment")
         prefix = UPLOADRES_PREFIX + (f"{tenant_slug}/{site_id}/" if site_id else "")
         return [_reservation_out(r) for r in self._query_prefix(pk_tenant(tenant_slug), prefix, consistent=consistent)]
+
+    def list_due_upload_reservations(self, tenant_slug: str, now: int, limit: int,
+                                     max_pages: int = DUE_RESERVATION_MAX_PAGES, *, pass1_grace_s: int = 300,
+                                     pass2_after_s: int = 24 * 3600, page_size: int | None = None) -> list[dict]:
+        """JIN-313: only the rows due for a sweep pass at ``now`` and not deferred past it (the request
+        path; the CLI and site delete keep ``list_upload_reservations``). A Query on the ``UPLOADRES#``
+        prefix with ``DUE_RESERVATION_FILTER`` and a projection of the attributes the sweep reads. Stops
+        at ``limit`` due rows or ``max_pages`` pages (``page_size`` items each, default DynamoDB's 1 MB),
+        whichever comes first. Rows come in key order; the caller re-checks each in Python
+        (``upload_reservations.due_pass``).
+
+        Notes: due rows beyond the page cap wait until earlier rows are settled, which only matters at
+        about 10,000 or more open rows; a FilterExpression cuts the payload, not the read capacity."""
+        cutoffs = {":p1": int(now) - int(pass1_grace_s), ":p2": int(now) - int(pass2_after_s), ":now": int(now)}
+        rows = self._query_due_reservations(pk_tenant(tenant_slug), cutoffs, int(limit), int(max_pages), page_size)
+        return [_reservation_out(r) for r in rows[:int(limit)]]
+
+    def _query_due_reservations(self, pk: str, cutoffs: dict, limit: int, max_pages: int,
+                                page_size: int | None) -> list[dict]:
+        raise NotImplementedError
 
     def adopt_upload_reservation(self, tenant_slug: str, site_id: str, s3_key: str, size: int,
                                  expires_at: int, created_at: str, now_epoch: int) -> str:
@@ -980,6 +1010,26 @@ class DynamoDBTenantStore(_StoreBase):
     def _query_entity(self, entity: str) -> list[dict]:
         return self._query(IndexName="byEntity", KeyConditionExpression=Key("gsi3pk").eq(entity))
 
+    def _query_due_reservations(self, pk: str, cutoffs: dict, limit: int, max_pages: int,
+                                page_size: int | None) -> list[dict]:
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        kwargs: dict[str, Any] = {
+            "KeyConditionExpression": Key("pk").eq(pk) & Key("sk").begins_with(UPLOADRES_PREFIX),
+            "FilterExpression": DUE_RESERVATION_FILTER,
+            "ProjectionExpression": DUE_RESERVATION_PROJECTION,
+            "ExpressionAttributeValues": {**cutoffs, ":false": False},
+        }
+        if page_size:
+            kwargs["Limit"] = int(page_size)
+        items: list[dict] = []
+        for _ in range(max_pages):
+            resp = self.table.query(**kwargs)
+            items.extend(resp.get("Items", []))
+            if len(items) >= limit or "LastEvaluatedKey" not in resp:
+                break
+            kwargs["ExclusiveStartKey"] = resp["LastEvaluatedKey"]
+        return items
+
     def _query_user(self, sub: str) -> list[dict]:
         return self._query(IndexName="byUser", KeyConditionExpression=Key("gsi1pk").eq(gsi1pk_user(sub)))
 
@@ -1323,6 +1373,28 @@ class InMemoryTenantStore(_StoreBase):
     def _query_prefix(self, pk: str, sk_prefix: str, consistent: bool = False) -> list[dict]:
         assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
         return [dict(v) for (p, s), v in sorted(self.items.items()) if p == pk and s.startswith(sk_prefix)]
+
+    def _query_due_reservations(self, pk: str, cutoffs: dict, limit: int, max_pages: int,
+                                page_size: int | None) -> list[dict]:
+        """Same semantics as the DynamoDB filter, projection and page cap (pages of ``page_size`` rows)."""
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        rows = self._query_prefix(pk, UPLOADRES_PREFIX)
+        size = int(page_size) if page_size else max(len(rows), 1)
+        fields = [f.strip() for f in DUE_RESERVATION_PROJECTION.split(",")]
+
+        def due(r: dict) -> bool:
+            exp, retry = int(r["expires_at"]), r.get("sweep_retry_at")
+            p1_open = "pass1_done" not in r or r["pass1_done"] is False
+            return ((exp < cutoffs[":p2"] or (exp < cutoffs[":p1"] and p1_open))
+                    and (retry is None or int(retry) <= cutoffs[":now"]))
+
+        items: list[dict] = []
+        for page in range(max_pages):
+            chunk = rows[page * size:(page + 1) * size]
+            items.extend({f: r[f] for f in fields if f in r} for r in chunk if due(r))
+            if len(items) >= limit or (page + 1) * size >= len(rows):
+                break
+        return items
 
     def _query_entity(self, entity: str) -> list[dict]:
         rows = [dict(v) for v in self.items.values() if v.get("gsi3pk") == entity]

@@ -189,6 +189,7 @@ Every `upload-url` writes an `UPLOADRES#{s3_key}` row in the same transaction as
 - **An upload landing more than 24 h after its URL expired** is not accounted (the row is gone). S3's behaviour for a POST that spans the expiry is untested.
 - **An upload that lands after a tenant delete** stays in the bucket (its row went with the tenant partition).
 - **Existing drift** needs a separate approved reconcile run (above).
+- **Request-path page cap (JIN-313).** `GET /api/tenant` and the quota-failure sweep read only due rows: one Query on the `UPLOADRES#` prefix with a filter (pass 2 due, or pass 1 due and `pass1_done` absent or `false`, and not deferred past now) and a projection, stopping at 10 due rows or 3 pages (about 3 MB of rows). Due rows past that cap wait until earlier rows are settled, which only matters at about 10,000 or more open rows; the filter cuts the payload, not the read capacity. `--sweep` and site delete still read every row.
 
 ### Other scripts that write
 

@@ -560,7 +560,11 @@ loses the Put takes the row path, so N concurrent deletes of one key release it 
 15 min later (until then `--apply` skips the tenant as `open_reservations`; reports give `eligible_after`).
 
 **Access:** GetItem PK=`TENANT#{slug}`, SK=`UPLOADRES#{s3_key}` (strongly consistent); Query SK begins_with
-`UPLOADRES#` (tenant) or `UPLOADRES#{tenant}/{site_id}/` (site; strongly consistent on site delete).
+`UPLOADRES#` (tenant) or `UPLOADRES#{tenant}/{site_id}/` (site; strongly consistent on site delete). JIN-313: the
+request-path sweep queries the tenant prefix with a FilterExpression for due rows
+(`(expires_at < :p2 OR (expires_at < :p1 AND (attribute_not_exists(pass1_done) OR pass1_done = :false))) AND
+(attribute_not_exists(sweep_retry_at) OR sweep_retry_at <= :now)`, `:p1 = now - 300`, `:p2 = now - 86400`) and a
+projection, capped at its row limit or 3 pages.
 
 ---
 

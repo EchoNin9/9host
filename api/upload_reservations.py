@@ -65,7 +65,10 @@ a quota failure and ``GET /api/tenant`` (``sweep_best_effort``: at most ``SWEEP_
 ``SWEEP_BUDGET_S`` of wall clock checked between rows, stops at the first deferred or failed row; the
 row Query and every call use boto clients with 2 s timeouts, see N2 below), and
 ``scripts/reconcile_storage_bytes.py --sweep`` (no limit). The request-path clients are built once per
-container and reused (JIN-313 N4; ``_reset_sweep_clients`` for tests).
+container and reused (JIN-313 N4; ``_reset_sweep_clients`` for tests). The request path reads only
+due rows (JIN-313: ``list_due_upload_reservations``, a filtered and projected Query capped at ``limit``
+rows or 3 pages; due rows past the cap wait until earlier ones are settled, which only matters at about
+10,000 or more open rows, and the filter cuts the payload, not the read capacity).
 
 **Request-path retries (JIN-313, N2).** The idempotent DynamoDB calls of the request-path sweep (the row
 Query, the GetItems, the conditional claim and the conditional delete) get 2 attempts
@@ -266,6 +269,16 @@ def due_reservations(store, tenant_slug: str, now: int) -> list[dict]:
     return sorted(rows, key=lambda r: (int(r.get("expires_at") or 0), r["s3_key"]))
 
 
+def request_path_due(store, tenant_slug: str, now: int, limit: int) -> list[dict]:
+    """JIN-313: the request path's due rows, read with ``list_due_upload_reservations`` (a filtered,
+    projected, page-capped Query) instead of every row; re-checked with ``due_pass`` and ordered like
+    ``due_reservations``. Due rows past the page cap wait until earlier ones are settled."""
+    rows = store.list_due_upload_reservations(tenant_slug, now, limit, pass1_grace_s=PASS1_GRACE_S,
+                                              pass2_after_s=PASS2_AFTER_S)
+    rows = [r for r in rows if due_pass(r, now) is not None and int(r.get("sweep_retry_at") or 0) <= now]
+    return sorted(rows, key=lambda r: (int(r.get("expires_at") or 0), r["s3_key"]))
+
+
 def _site_state(store, tenant_slug: str, site_id: str, now: int) -> str:
     site = store.peek_site(tenant_slug, site_id)
     if site is None:
@@ -402,7 +415,7 @@ def sweep_best_effort(tenant_slug: str, *, limit: int = SWEEP_LIMIT, budget_s: f
     try:
         now = now_epoch()
         store = sweep_store()
-        due = due_reservations(store, tenant_slug, now)
+        due = request_path_due(store, tenant_slug, now, limit)
         if not due:
             return None
         return settle_reservations(store, sweep_s3(), tenant_slug, now, limit, budget_s, rows=due,
