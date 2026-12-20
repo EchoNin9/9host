@@ -11,6 +11,7 @@ import type { TenantApi } from "@/lib/api-client"
 import { TenantScopeContext } from "@/context/tenant-scope-context"
 import { previewCss } from "@/editor/style-form"
 import { SAMPLE_RENDERERS, sampleFor, templateSampleDocument } from "@/components/template-samples"
+import { BASE_RENDERERS } from "@/lib/template-tokens"
 
 const fixtureHtml = import.meta.glob("../../../api/tests/fixtures/blocks/template_sample_*.live.html", {
   eager: true,
@@ -68,7 +69,7 @@ describe("template sample HTML", () => {
   it("SAMPLE_RENDERERS is the set of template_sample_* fixtures (live and draft)", () => {
     const fromFixtures = new Set(Object.keys(fixtureJson).map(rendererOf))
     expect([...SAMPLE_RENDERERS].sort()).toEqual([...fromFixtures].sort())
-    expect(SAMPLE_RENDERERS.length).toBe(5)
+    expect(SAMPLE_RENDERERS.length).toBe(BASE_RENDERERS.length)
     for (const r of SAMPLE_RENDERERS) {
       expect(Object.keys(fixtureJson).some((p) => p.endsWith(`template_sample_${r}.draft.json`)), r).toBe(true)
     }
@@ -182,5 +183,19 @@ describe("both template pickers show each template's own sample", () => {
     await waitFor(() => expect(frames()).toHaveLength(SAMPLE_RENDERERS.length))
     expectDistinctSamples(frames())
     expect(frames()[0].getAttribute("srcdoc")).toContain('<h1 class="site-title">Low Tide</h1>')
+  })
+
+  it("Change template gallery renders Business TierBadge for saas-product", async () => {
+    state.templates = [{ ...tpl("saas-product"), tier_required: "BUSINESS" } as Template]
+    const router = createMemoryRouter([{ path: "/acme/sites/:siteId/template", element: <SiteTemplateGallery /> }], {
+      initialEntries: ["/acme/sites/s1/template"],
+    })
+    render(
+      <TenantScopeContext.Provider value={{ tenantSlug: "acme", isSuperadminImpersonating: false, basePath: "/acme", api: {} as TenantApi }}>
+        <RouterProvider router={router} />
+      </TenantScopeContext.Provider>
+    )
+    await screen.findByRole("heading", { name: "Change template" })
+    expect(screen.getByText("Business")).toBeTruthy()
   })
 })

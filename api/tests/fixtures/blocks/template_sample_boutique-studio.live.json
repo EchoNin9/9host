@@ -1,0 +1,131 @@
+{
+ "mode": "live",
+ "context": {
+  "tenant_slug": "sample",
+  "site_id": "sample",
+  "media_base": "/media/",
+  "media": [],
+  "pages": [
+   {
+    "path": "projects",
+    "title": "Projects"
+   },
+   {
+    "path": "practice",
+    "title": "Practice"
+   },
+   {
+    "path": "team",
+    "title": "Team"
+   },
+   {
+    "path": "contact",
+    "title": "Contact"
+   }
+  ],
+  "posts": [],
+  "events": []
+ },
+ "doc": {
+  "schema": 1,
+  "root": {
+   "props": {
+    "title": "template_sample_boutique-studio"
+   }
+  },
+  "content": [
+   {
+    "type": "Hero",
+    "props": {
+     "id": "hero",
+     "align": "left",
+     "heading": "Spaces and identities built for permanence",
+     "subheading": "Multidisciplinary architecture and brand studio working with cultural institutions and hospitality leaders.",
+     "cta": {
+      "label": "View projects",
+      "link": {
+       "kind": "page",
+       "path": "projects"
+      }
+     },
+     "cta2": {
+      "label": "Start a brief",
+      "link": {
+       "kind": "page",
+       "path": "contact"
+      }
+     }
+    }
+   },
+   {
+    "type": "CardGrid",
+    "props": {
+     "id": "work",
+     "heading": "Selected work",
+     "columns": 3,
+     "cards": [
+      {
+       "title": "Alder Pavilion",
+       "text": "Cultural gallery and sculpture garden anchored in cedar and limestone.",
+       "link": {
+        "kind": "page",
+        "path": "projects"
+       }
+      },
+      {
+       "title": "Hollis House",
+       "text": "Private courtyard residence shaped around natural north daylight.",
+       "link": {
+        "kind": "page",
+        "path": "projects"
+       }
+      },
+      {
+       "title": "Atelier North",
+       "text": "Flagship showroom and brand system for a heritage textile mill.",
+       "link": {
+        "kind": "page",
+        "path": "projects"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "type": "Team",
+    "props": {
+     "id": "leadership",
+     "heading": "Leadership",
+     "members": [
+      {
+       "name": "Elena Vance",
+       "role": "Founding Partner, Architecture",
+       "bio": "Leads cultural and residential commissions with a focus on timber structure and daylight."
+      },
+      {
+       "name": "Julian Mercer",
+       "role": "Partner, Interiors & Brand",
+       "bio": "Directs hospitality environments, custom millwork and environmental graphics."
+      }
+     ]
+    }
+   },
+   {
+    "type": "CallToAction",
+    "props": {
+     "id": "enquiry",
+     "heading": "Discuss a commission",
+     "text": "Tell us about your site, ambition and schedule.",
+     "layout": "split",
+     "button": {
+      "label": "Contact the studio",
+      "link": {
+       "kind": "page",
+       "path": "contact"
+      }
+     }
+    }
+   }
+  ]
+ }
+}

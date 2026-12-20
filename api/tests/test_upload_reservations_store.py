@@ -1,7 +1,7 @@
 """
 JIN-297 TenantStore layer, against moto DynamoDB (condition expressions and transactions) and, for
 parity, the InMemoryTenantStore: the reserve transaction and its per-item cancellation classification,
-TransactionConflict retry, the claim / delete-if-charged primitives, the conditional positive ADD,
+TransactionConflict retry, the plain (delta 0) claim / delete-if-charged primitives, the conditional positive ADD,
 the site delete lease (incl. a legacy-only site), peek_site, and that UPLOADRES# rows collide with no
 prefix query while delete_tenant_cascade removes them.
 """
@@ -172,17 +172,17 @@ def test_counter_update_item_retries_conflict(ddb, fail_ops):
 def test_claim_is_conditional_on_charged(store):
     reserve(store)
     key = "acme/s1/aaaa-a.jpg"
-    assert store.claim_upload_reservation("acme", key, 999, 0) is False
-    assert store.claim_upload_reservation("acme", key, 1000, 400) is True
-    assert store.claim_upload_reservation("acme", key, 1000, 0) is False  # lost: someone moved it
+    assert store._claim_upload_reservation("acme", key, 999, 0) is False
+    assert store._claim_upload_reservation("acme", key, 1000, 400) is True
+    assert store._claim_upload_reservation("acme", key, 1000, 0) is False  # lost: someone moved it
     row = store.get_upload_reservation("acme", key)
     assert (row["charged_bytes"], row["pass1_done"]) == (400, False)
     store.defer_upload_reservation("acme", key, T0 + 900)
     assert store.get_upload_reservation("acme", key)["sweep_retry_at"] == T0 + 900
-    assert store.claim_upload_reservation("acme", key, 400, 0, mark_pass1=True) is True
+    assert store._claim_upload_reservation("acme", key, 400, 0, mark_pass1=True) is True
     row = store.get_upload_reservation("acme", key)
     assert (row["charged_bytes"], row["pass1_done"], row.get("sweep_retry_at")) == (0, True, None)
-    assert store.claim_upload_reservation("acme", "acme/s1/none", 0, 1) is False  # no upsert
+    assert store._claim_upload_reservation("acme", "acme/s1/none", 0, 1) is False  # no upsert
     assert store.get_upload_reservation("acme", "acme/s1/none") is None
     assert counter(store) == 1100  # claims never touch the counter
 
@@ -190,9 +190,9 @@ def test_claim_is_conditional_on_charged(store):
 def test_delete_if_charged(store):
     reserve(store)
     key = "acme/s1/aaaa-a.jpg"
-    assert store.delete_upload_reservation_if("acme", key, 5) is False
-    assert store.delete_upload_reservation_if("acme", key, 1000) is True
-    assert store.delete_upload_reservation_if("acme", key, 1000) is False
+    assert store._delete_upload_reservation_if("acme", key, 5) is False
+    assert store._delete_upload_reservation_if("acme", key, 1000) is True
+    assert store._delete_upload_reservation_if("acme", key, 1000) is False
     assert store.get_upload_reservation("acme", key) is None
     store.defer_upload_reservation("acme", key, T0)  # best effort: no row, no upsert
     assert store.get_upload_reservation("acme", key) is None

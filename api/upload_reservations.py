@@ -6,11 +6,27 @@ reservation (``TenantStore.reserve_upload``), ``charged_bytes = reserved_bytes =
 
 **Invariant.** While a reservation row exists for a key, that key's whole share of the counter is the
 row's ``charged_bytes``. Every path that changes it (media create, media delete, site delete, sweep)
-uses ``settle_charge``: **claim** (a conditional write on the row, ``charged_bytes = :old`` ->
-``:new``) then **adjust** (a separate counter change by ``new - old``). A lost claim re-reads the row
-and retries, or gives up because someone else won. There is no transaction on the tenant row: a crash
-between claim and adjust over-counts on a release (the safe direction) or under-counts by at most one
-file on a charge-back.
+uses ``settle_charge``, which makes one ``TenantStore.settle_upload_reservation`` call (JIN-330): the row
+change (``charged_bytes = :old`` -> ``:new``, or the pass-2 delete) and the counter change by ``new - old``
+commit in **one** ``TransactWriteItems``, both conditional. A lost claim re-reads the row and retries, or
+gives up because someone else won. A crash, a lost response, a timeout or a busy store at any point leaves
+at worst a row that is still charged, which the sweep settles later: never drift that needs a reconcile.
+``new == old`` stays a plain single-item write (no counter change): the common case, an object of exactly
+the reserved size. A gone tenant gets the plain row write too (no counter is created).
+
+**The settle transaction (JIN-330).** Counter shapes: A ``ADD`` (a charge-back, tenant row exists); B
+subtract while the counter is at least ``|delta|``; C clamp to 0 while it is below (the clamp-at-0 release
+of ``adjust_storage_bytes``, each step a whole transaction). A cancellation is classified by
+``tenant_store.classify_settle_cancellation`` with a fixed precedence: row condition failed -> lost; else
+counter condition failed -> the other shape (or a consistent tenant check); else a conflict -> retry with a
+fresh token; else raise. Classification affects liveness only: every commit carries both conditions, so a
+misread reason causes a retry or an error, never drift. One retry budget per call (6, ``SETTLE_ATTEMPTS``;
+3 on the request-path sweep, ``SWEEP_SETTLE_ATTEMPTS``) covers every retry; when it is spent the store
+raises StorageBusyError with nothing written. Each logical attempt sends a fresh ``ClientRequestToken``
+(botocore's retries of that call reuse it); the tokens are not load-bearing: a replay of a committed
+transaction fails the row condition, reads as lost, and the re-read finds the new charge (or no row).
+An ambiguous error (a transport error after botocore's attempts, or a TransactionInProgress the store
+could not resolve) is handled like a lost claim: re-read and decide again, never re-apply a delta.
 
 **Window rule (JIN-311).** The presigned POST can be replayed until it expires, so a request path
 (media create, media delete, site delete) never *lowers* a charge while ``now <= expires_at +
@@ -29,9 +45,9 @@ releases the listed size of keys with no row (JIN-288).
 Reconcile ``--apply`` still skips any tenant with an ``UPLOADRES#`` row (a row-aware target is unsafe);
 its reports carry ``eligible_after`` (the latest pass-2 due time among the tenant's rows). Operator
 order: ``--sweep --apply``, a fresh dry run, wait until ``eligible_after``, ``--sweep --apply`` again if
-rows remain, then ``--apply --from-report`` (docs/BATCH_JOBS.md). Pass 2 deletes the row before its
-adjust, so "no rows" does not prove that no adjust is in flight (closed by the claim + adjust
-transaction follow-up).
+rows remain, then ``--apply --from-report`` (docs/BATCH_JOBS.md). JIN-330: pass 2 deletes the row in the
+same transaction as its counter change, and the reconcile reads the rows strongly consistent, so "no
+rows" proves that no reservation adjust is in flight.
 
 **Media delete order (JIN-313, N1).** Every check comes before anything irreversible: read the MEDIA row,
 read the key's reservation row; with none, HEAD the key and (200, size > 0) adopt it. The adoption is one
@@ -58,6 +74,7 @@ up to 45 s.
   sites are counted, never deleted (logo uploads have no MEDIA row).
 
 A lost claim re-runs the whole row (HEAD and site check again), never re-claims with a stale target.
+After a replay that reads as lost, the sweep report's ``old`` can be the new charge (cosmetic).
 A HEAD error or timeout defers the row (``sweep_retry_at = now + 5 min``, best effort) and moves on; so
 does a row whose settle raised (JIN-313 N3), so a row that keeps failing never blocks the request-path
 sweep; a site under a delete lease is skipped. Triggers (best effort, never fail the request): ``upload-url`` on
@@ -70,25 +87,29 @@ due rows (JIN-313: ``list_due_upload_reservations``, a filtered and projected Qu
 rows or 3 pages; due rows past the cap wait until earlier ones are settled, which only matters at about
 10,000 or more open rows, and the filter cuts the payload, not the read capacity).
 
-**Request-path retries (JIN-313, N2).** The idempotent DynamoDB calls of the request-path sweep (the row
-Query, the GetItems, the conditional claim and the conditional delete) get 2 attempts
-(``SWEEP_DDB_CONFIG``); a retry of any of them is harmless. The counter adjust is not idempotent (a
-read timeout can hide a committed write), so it goes through a separate one-attempt table handle
-(``SWEEP_COUNTER_CONFIG``, ``DynamoDBTenantStore(counter_table=...)``), and ``settle_charge`` retries it
-in code only on errors that prove nothing was written: throttling (``ProvisionedThroughputExceededException``,
-``ThrottlingException``, ``RequestLimitExceeded``) and connect-phase failures (``EndpointConnectionError``,
-``ConnectTimeoutError``). Any other adjust failure after a won claim (a read timeout, say) is logged at
-ERROR with the tenant, key and delta, and re-raised. S3 stays at one attempt. This *narrows* N2, it does
-not close it: a lost response on the claim itself, or an adjust that fails for another reason, still
-leaves the row settled and the counter not (an over-count on a release) until a reconcile. Closing it
-needs the claim and the adjust in one transaction (a named follow-up).
+**Request-path retries (JIN-313, N2; JIN-330).** The request-path sweep's DynamoDB calls (the row Query,
+the GetItems, the settle transaction and the plain delta-0 claim / delete) get 2 attempts
+(``SWEEP_DDB_CONFIG``): a retry of any of them is harmless (the transaction carries its token and, either
+way, both of its conditions). S3 stays at one attempt. The one-attempt counter handle and its
+proven-no-write retry are gone: there is no separate counter write to protect.
+
+**Busy and ambiguous settles (JIN-330).** A settle is now a transaction on the tenant row, so it can lose to
+(and cancel) other writers of that row; see docs/BATCH_JOBS.md for the analysis. What busy means: nothing
+was written, the row stays charged, a sweep settles it later (a temporary over-count, never drift). Media
+delete answers 204 anyway and makes the row due for pass 1 at its re-read charge (D4c, ``content_handler``);
+media create answers 201 and, for a late lander (pass 1 already ran), makes the row due for pass 1 again
+(D4d). Since JIN-352 both also do so for any other settle error (e.g. throttling, logged at ERROR). The
+sweep defers the row; site delete keeps its lease (503, retry after 45 s) and its unsettled rows stay
+charged until the sweep. ``GET /api/tenant``: one contended row adds at most 3 transaction calls
+and 0.24 s of backoff (0.08 + 0.16 s) before it is deferred.
 
 Residuals (also in docs/BATCH_JOBS.md):
 
 - No scheduled job: a dormant tenant settles on its next ``GET /api/tenant`` / quota failure, or ``--sweep``.
-- A crash between claim and adjust over-counts on a release, or under-counts by one file on a charge-back;
-  so does an adjust that fails with anything but throttling or a connect error, or a lost claim response
-  (N2, narrowed by JIN-313; the fix is claim and adjust in one transaction, a follow-up).
+- A busy settle (StorageBusyError) leaves the row charged until a sweep settles it: a temporary over-count
+  on a release, or a temporary under-count of one file on a charge-back (JIN-330; no drift). If a media
+  create's busy charge-back of a late lander is followed by a failed best-effort requeue too, that file
+  stays uncounted until pass 2 (``expires_at + 24 h``).
 - The site delete lease is advisory: ``put_site`` rewrites the whole site row from an earlier read, so a site
   update racing a site delete can erase the lease (and with it N1's protection for that delete). The
   reserve and adopt transactions check it atomically. A tiny race remains between ``get_site``'s lazy
@@ -112,9 +133,9 @@ from typing import Callable
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import ClientError, ConnectTimeoutError, EndpointConnectionError
+from botocore.exceptions import ClientError
 
-from tenant_store import SITE_UNAVAILABLE, DynamoDBTenantStore
+from tenant_store import AMBIGUOUS_WRITE_ERRORS, LOST, SITE_UNAVAILABLE, DynamoDBTenantStore
 
 S3_MEDIA_BUCKET = "9host-media"
 UPLOAD_URL_TTL_SECONDS = 600  # presigned POST lifetime (upload_handler); storage_reconcile.MIN_REPORT_AGE derives from it
@@ -127,17 +148,17 @@ RETRY_DELAY_S = 300
 CLAIM_ATTEMPTS = 4
 SWEEP_LIMIT = 10
 SWEEP_BUDGET_S = 1.0
-# Request path, 2 s timeouts (JIN-313 N2): 2 attempts for the idempotent DynamoDB calls (row Query, GetItems,
-# conditional claim / delete); one attempt for the counter adjust (retried in code only when nothing was
-# written) and for S3. The CLI (--sweep) allows 2 attempts and longer timeouts.
+# Request path, 2 s timeouts (JIN-313 N2): 2 attempts for every DynamoDB call (row Query, GetItems and, since
+# JIN-330, the settle transaction, which carries a ClientRequestToken; the plain delta-0 claim / delete is
+# conditional), one for S3. The CLI (--sweep) allows 2 attempts and longer timeouts.
 SWEEP_DDB_CONFIG = Config(connect_timeout=2, read_timeout=2, retries={"total_max_attempts": 2})
-SWEEP_COUNTER_CONFIG = Config(connect_timeout=2, read_timeout=2, retries={"total_max_attempts": 1})
 SWEEP_S3_CONFIG = Config(connect_timeout=2, read_timeout=2, retries={"total_max_attempts": 1})
 CLI_BOTO_CONFIG = Config(connect_timeout=5, read_timeout=10, retries={"total_max_attempts": 2})
-# Adjust errors that prove nothing was written (safe to retry the non-idempotent counter adjust).
-NOTHING_WRITTEN_CODES = frozenset({"ProvisionedThroughputExceededException", "ThrottlingException",
-                                   "RequestLimitExceeded"})
-ADJUST_ATTEMPTS = 2
+# JIN-330: the request-path sweep's settle budget (writes per settle_upload_reservation call; elsewhere
+# tenant_store.SETTLE_ATTEMPTS = 6). 3 covers a release whose tenant is gone (B, C, the plain write) and caps
+# the conflict sleeps one contended row adds to GET /api/tenant at 0.08 + 0.16 s (6 would allow 2.48 s).
+# A busy row there costs nothing: it is deferred 5 min and settled by a later sweep.
+SWEEP_SETTLE_ATTEMPTS = 3
 
 # settle_charge outcomes
 SETTLED, NO_ROW, GAVE_UP, DEFERRED_TO_SWEEP = "settled", "no_row", "gave_up", "deferred_to_sweep"
@@ -150,36 +171,6 @@ logger = logging.getLogger(__name__)
 def now_epoch() -> int:
     """Wall clock in epoch seconds (patchable in tests)."""
     return int(time.time())
-
-
-_sleep = time.sleep  # patchable in tests
-
-
-def nothing_written(e: BaseException) -> bool:
-    """True only for errors that prove a DynamoDB write was not applied: throttling, or a failure to
-    connect at all. A read timeout (or anything else) may hide a committed write."""
-    if isinstance(e, ClientError):
-        return e.response.get("Error", {}).get("Code") in NOTHING_WRITTEN_CODES
-    return isinstance(e, (EndpointConnectionError, ConnectTimeoutError))
-
-
-def adjust_after_claim(store, tenant_slug: str, s3_key: str, delta: int) -> None:
-    """The adjust half of claim-then-adjust, after a won claim (JIN-313 N2). Retried only while the error
-    proves nothing was written; any other failure is logged at ERROR (the counter now drifts by
-    ``-delta`` until a reconcile) and re-raised."""
-    for attempt in range(ADJUST_ATTEMPTS):
-        try:
-            store.adjust_storage_bytes(tenant_slug, delta)
-            return
-        except Exception as e:
-            if attempt + 1 < ADJUST_ATTEMPTS and nothing_written(e):
-                logger.warning("storage adjust not applied tenant=%s key=%s delta=%s (%s); retrying",
-                               tenant_slug, s3_key, delta, type(e).__name__)
-                _sleep(0.05)
-                continue
-            logger.error("storage adjust failed after a won claim tenant=%s key=%s delta=%s (%s); the row is "
-                         "settled, the counter is not: reconcile", tenant_slug, s3_key, delta, type(e).__name__)
-            raise
 
 
 def head_size(s3, key: str, bucket: str = S3_MEDIA_BUCKET) -> int | None:
@@ -201,13 +192,20 @@ def in_upload_window(row: dict, now: int) -> bool:
 def settle_charge(store, tenant_slug: str, s3_key: str, new: int, *, row: dict | None = None,
                   mark_pass1: bool = False, delete_row: bool = False, sweep: bool = False,
                   now: int | None = None, attempts: int = CLAIM_ATTEMPTS) -> tuple[str, int | None]:
-    """Claim-then-adjust for one key (the invariant). ``row``: a recent read to start from (a lost
-    claim re-reads it strongly consistent). ``delete_row``: the claim is a conditional delete (pass 2).
-    ``sweep``: exempt from the window rule (only the sweep passes it). ``attempts``: claims to try.
+    """Settle one key's charge to ``new`` (the invariant): one ``store.settle_upload_reservation`` call,
+    which changes the row and the counter in one transaction (JIN-330). ``row``: a recent read to start
+    from (a lost claim re-reads it strongly consistent). ``delete_row``: the row is deleted (pass 2).
+    ``sweep``: exempt from the window rule (only the sweep passes it). ``attempts``: settles to try.
 
     Returns ``(SETTLED, old charged)``, ``(DEFERRED_TO_SWEEP, charged)`` when it would lower a charge
     inside the upload window (the row is left as it is), ``(NO_ROW, None)`` if there is no row (the
-    caller decides) or ``(GAVE_UP, None)`` when every claim was lost."""
+    caller decides) or ``(GAVE_UP, None)`` when every attempt lost the row's condition.
+
+    An ambiguous error (``tenant_store.AMBIGUOUS_WRITE_ERRORS``: a read timeout or other transport error
+    after botocore's attempts, or a TransactionInProgress the store could not resolve) is treated like a
+    lost claim: row and counter agree either way, so re-read and decide again, never re-apply the delta;
+    re-raised once ``attempts`` are spent. StorageBusyError (nothing written) propagates. After a replay
+    that reads as lost, the "old" charge reported can be the new one (cosmetic, the sweep report only)."""
     new = int(new)
     now = now_epoch() if now is None else int(now)
     for attempt in range(attempts):
@@ -220,13 +218,16 @@ def settle_charge(store, tenant_slug: str, s3_key: str, new: int, *, row: dict |
             return DEFERRED_TO_SWEEP, old  # the URL may still be replayed: pass 1 settles it
         if old == new and not (mark_pass1 or delete_row):
             return SETTLED, old  # nothing to claim
-        if delete_row:
-            claimed = store.delete_upload_reservation_if(tenant_slug, s3_key, old)
-        else:
-            claimed = store.claim_upload_reservation(tenant_slug, s3_key, old, new, mark_pass1=mark_pass1)
-        if claimed:
-            if new != old:
-                adjust_after_claim(store, tenant_slug, s3_key, new - old)
+        try:
+            outcome = store.settle_upload_reservation(tenant_slug, s3_key, old, new, mark_pass1=mark_pass1,
+                                                      delete_row=delete_row)
+        except AMBIGUOUS_WRITE_ERRORS as e:
+            if attempt + 1 >= attempts:
+                raise
+            logger.warning("reservation settle outcome unknown tenant=%s key=%s old=%s new=%s (%s); re-reading",
+                           tenant_slug, s3_key, old, new, type(e).__name__)
+            continue
+        if outcome != LOST:  # CLAIMED, or TENANT_GONE_CLAIMED (plain row write, no counter)
             return SETTLED, old
     return GAVE_UP, None
 
@@ -386,14 +387,12 @@ def _reset_sweep_clients() -> None:
 
 
 def sweep_store() -> DynamoDBTenantStore:
-    """The request-path sweep's store, cached: 2 attempts for its idempotent calls, a one-attempt handle
-    for the counter adjust (JIN-313 N2)."""
+    """The request-path sweep's store, cached: 2 attempts per DynamoDB call (JIN-313 N2), the settle
+    transaction included, and a settle budget of ``SWEEP_SETTLE_ATTEMPTS`` (JIN-330)."""
     store = _sweep_clients.get("store")
     if store is None:
-        name = os.environ.get("DYNAMODB_TABLE", "9host-main")
-        table = boto3.resource("dynamodb", config=SWEEP_DDB_CONFIG).Table(name)
-        counter_table = boto3.resource("dynamodb", config=SWEEP_COUNTER_CONFIG).Table(name)
-        store = _sweep_clients["store"] = DynamoDBTenantStore(table, counter_table=counter_table)
+        table = boto3.resource("dynamodb", config=SWEEP_DDB_CONFIG).Table(os.environ.get("DYNAMODB_TABLE", "9host-main"))
+        store = _sweep_clients["store"] = DynamoDBTenantStore(table, settle_attempts=SWEEP_SETTLE_ATTEMPTS)
     return store
 
 
@@ -409,9 +408,8 @@ def sweep_s3():
 def sweep_best_effort(tenant_slug: str, *, limit: int = SWEEP_LIMIT, budget_s: float = SWEEP_BUDGET_S) -> dict | None:
     """Request-path trigger: settle up to ``limit`` due rows within about ``budget_s``, stopping at the
     first deferred or failed row. Everything, including the due-row Query, uses the short-timeout
-    clients (N2: 2 attempts for the idempotent DynamoDB calls, one for the counter adjust and S3; the S3
-    one is created only when a row is due). Never raises: any failure is
-    logged and returns None."""
+    clients (N2: 2 attempts for the DynamoDB calls, one for S3; the S3 one is created only when a row is
+    due). Never raises: any failure is logged and returns None."""
     try:
         now = now_epoch()
         store = sweep_store()

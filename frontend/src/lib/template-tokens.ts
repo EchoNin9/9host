@@ -15,6 +15,11 @@ export const BASE_RENDERERS = [
   "personal-resume",
   "personal-tech",
   "professional-services",
+  "writer-journal",
+  "boutique-studio",
+  "cafe-restaurant",
+  "creative-portfolio",
+  "saas-product",
 ] as const
 
 export const TIERS = ["FREE", "PRO", "BUSINESS", "VIP"] as const

@@ -1,0 +1,173 @@
+{
+ "mode": "live",
+ "context": {
+  "tenant_slug": "sample",
+  "site_id": "sample",
+  "media_base": "/media/",
+  "media": [],
+  "pages": [
+   {
+    "path": "features",
+    "title": "Features"
+   },
+   {
+    "path": "pricing",
+    "title": "Pricing"
+   },
+   {
+    "path": "customers",
+    "title": "Customers"
+   },
+   {
+    "path": "contact",
+    "title": "Contact"
+   }
+  ],
+  "posts": [],
+  "events": []
+ },
+ "doc": {
+  "schema": 1,
+  "root": {
+   "props": {
+    "title": "template_sample_saas-product"
+   }
+  },
+  "content": [
+   {
+    "type": "Banner",
+    "props": {
+     "id": "banner",
+     "text": "New: automated release notes and SOC 2 exports now live.",
+     "tone": "brand"
+    }
+   },
+   {
+    "type": "Hero",
+    "props": {
+     "id": "hero",
+     "align": "center",
+     "heading": "Ship faster without breaking production",
+     "subheading": "One calm workspace for release checklists, feature flags and incident rollbacks.",
+     "cta": {
+      "label": "View pricing",
+      "link": {
+       "kind": "page",
+       "path": "pricing"
+      }
+     },
+     "cta2": {
+      "label": "Explore features",
+      "link": {
+       "kind": "page",
+       "path": "features"
+      }
+     }
+    }
+   },
+   {
+    "type": "Stats",
+    "props": {
+     "id": "stats",
+     "heading": "Proven in production",
+     "items": [
+      {
+       "value": "99.99%",
+       "label": "Uptime"
+      },
+      {
+       "value": "14 ms",
+       "label": "Edge latency"
+      },
+      {
+       "value": "12k+",
+       "label": "Teams"
+      }
+     ]
+    }
+   },
+   {
+    "type": "Features",
+    "props": {
+     "id": "features",
+     "heading": "Built for modern engineering teams",
+     "columns": 3,
+     "items": [
+      {
+       "icon": "zap",
+       "title": "Instant rollbacks",
+       "text": "Revert any feature flag or release in under a second."
+      },
+      {
+       "icon": "shield",
+       "title": "SOC 2 ready",
+       "text": "Immutable audit trails and role-based approvals built in."
+      },
+      {
+       "icon": "chart",
+       "title": "Release telemetry",
+       "text": "Monitor error budgets and latency right next to each deploy."
+      }
+     ]
+    }
+   },
+   {
+    "type": "PricingTable",
+    "props": {
+     "id": "pricing",
+     "heading": "Plans that scale with you",
+     "plans": [
+      {
+       "name": "Starter",
+       "price": "$19",
+       "period": "/mo",
+       "features": [
+        "Up to 5 seats",
+        "Unlimited workflows"
+       ],
+       "button": {
+        "label": "Start trial",
+        "link": {
+         "kind": "page",
+         "path": "contact"
+        }
+       }
+      },
+      {
+       "name": "Growth",
+       "price": "$49",
+       "period": "/mo",
+       "highlighted": true,
+       "features": [
+        "Up to 25 seats",
+        "Release approvals & audit trails"
+       ],
+       "button": {
+        "label": "Get started",
+        "link": {
+         "kind": "page",
+         "path": "contact"
+        }
+       }
+      },
+      {
+       "name": "Enterprise",
+       "price": "Custom",
+       "features": [
+        "Unlimited seats",
+        "SAML SSO & custom SLA"
+       ],
+       "button": {
+        "label": "Talk to sales",
+        "link": {
+         "kind": "page",
+         "path": "contact"
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

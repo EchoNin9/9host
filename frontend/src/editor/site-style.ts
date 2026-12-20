@@ -331,6 +331,11 @@ export const TEMPLATE_PRIMARY_INK: Record<string, (eff: EffectiveColors) => stri
     "{color:var(--brand-primary-ink)}\n" +
     ".content a:not(:where(.b-button)){border-bottom-color:var(--brand-primary-ink)}\n",
   "professional-services": () => ".site-nav a:hover,.page-nav li a::before{color:var(--brand-primary-ink)}\n",
+  "writer-journal": () => ".site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n",
+  "boutique-studio": () => ".site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n",
+  "cafe-restaurant": () => ".site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n",
+  "creative-portfolio": () => ".site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n",
+  "saas-product": () => ".site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n",
 }
 
 /**
@@ -384,6 +389,11 @@ export const TEMPLATE_DEFAULT_COLORS: Record<string, Record<string, string>> = {
   "personal-resume": { primary: "#2563eb", secondary: "#0c4a6e", bg: "#fafafa", text: "#334155", surface: "#ffffff", border: "#e2e8f0", muted: "#64748b", heading: "#0f172a" },
   "personal-tech": { primary: "#58a6ff", secondary: "#3fb950", bg: "#0e1117", text: "#c9d1d9", surface: "#161b22", border: "#30363d", muted: "#8b949e", heading: "#c9d1d9" },
   "professional-services": { primary: "#0d9488", secondary: "#0f766e", bg: "#f8fafc", text: "#475569", surface: "#ffffff", border: "#e2e8f0", muted: "#94a3b8", heading: "#0f172a" },
+  "writer-journal": { primary: "#8c2d19", secondary: "#44403c", bg: "#faf7f2", text: "#1c1917", surface: "#ffffff", border: "#e7e0d6", muted: "#57534e", heading: "#1c1917" },
+  "boutique-studio": { primary: "#14532d", secondary: "#1f2937", bg: "#f7f6f2", text: "#141815", surface: "#ffffff", border: "#dfddd5", muted: "#4b5550", heading: "#141815" },
+  "cafe-restaurant": { primary: "#9a3412", secondary: "#166534", bg: "#fdf8f3", text: "#292018", surface: "#ffffff", border: "#e8ddd1", muted: "#5c4d42", heading: "#292018" },
+  "creative-portfolio": { primary: "#e5a93c", secondary: "#94a3b8", bg: "#111214", text: "#f3f4f6", surface: "#1a1c20", border: "#2e3138", muted: "#9ca3af", heading: "#ffffff" },
+  "saas-product": { primary: "#4338ca", secondary: "#0369a1", bg: "#ffffff", text: "#0f172a", surface: "#f8fafc", border: "#e2e8f0", muted: "#475569", heading: "#0f172a" },
 }
 
 export const TEMPLATE_PALETTE_CSS: Record<string, string> = {
@@ -408,4 +418,9 @@ export const TEMPLATE_PALETTE_CSS: Record<string, string> = {
     ".hero{background:linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%)}\n" +
     ".site-footer{background:#0f172a;color:#94a3b8}\n" +
     ".site-footer a{color:#94a3b8}\n",
+  "writer-journal": "",
+  "boutique-studio": "",
+  "cafe-restaurant": "",
+  "creative-portfolio": "",
+  "saas-product": "",
 }

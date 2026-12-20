@@ -436,10 +436,12 @@ def _release_storage(store, tenant_slug: str, freed: int) -> None:
 
 
 def _zero_site_reservations(store, tenant_slug: str, rows: list[dict]) -> None:
-    """JIN-297: charge each upload reservation row of the deleted site 0 (claim-then-adjust). JIN-311:
-    only after its objects are deleted, and a row still inside its upload window is left charged
-    (DEFERRED_TO_SWEEP): the sweep's site-gone branch deletes any late lander and releases it. Rows are
-    kept: the sweep removes them."""
+    """JIN-297: charge each upload reservation row of the deleted site 0 (the row and the counter in one
+    transaction, JIN-330). JIN-311: only after its objects are deleted, and a row still inside its upload
+    window is left charged (DEFERRED_TO_SWEEP): the sweep's site-gone branch deletes any late lander and
+    releases it. Rows are kept: the sweep removes them. JIN-330: a busy store (StorageBusyError, nothing
+    written for that row) propagates after the media deletion, so the site delete keeps its lease (503, a
+    retry after 45 s); rows not yet settled stay charged until the sweep, never drift."""
     for row in rows:
         upload_reservations.settle_charge(store, tenant_slug, row["s3_key"], 0, row=row)
 

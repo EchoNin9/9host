@@ -52,6 +52,11 @@ KEPT: dict[str, dict[tuple[str, str], str]] = {
         (".hero", "color"): "on the fixed hero gradient",
         (".page-nav a:hover", "color"): "#fff on primary: a primary concern, not bg/text",
     },
+    "writer-journal": {},
+    "boutique-studio": {},
+    "cafe-restaurant": {},
+    "creative-portfolio": {},
+    "saas-product": {},
 }
 IGNORED_PROPS = {"box-shadow", "white-space"}  # translucent shadows read on any background
 
@@ -166,6 +171,8 @@ def _style_css(name, style):
 @pytest.mark.parametrize("slug", sorted(TEMPLATE_RENDERERS))
 def test_palette_emitted_only_with_bg_or_text(slug):
     palette = TEMPLATE_RENDERERS[slug]().palette_css()
+    if not palette:
+        return
     fixture = f"{slug}--blocks"
     for style in ({"primary": "#0f766e"}, {"body_font": "inter"}, {}):
         assert palette not in _style_css(fixture, style)

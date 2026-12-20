@@ -484,21 +484,23 @@ describe("narrow screens", () => {
     expect(document.querySelectorAll("[data-save-state] [role=status]")).toHaveLength(1)
   }
 
-  // JIN-242: 637 px and under on any pointer, or a coarse pointer up to 1279 px (a tablet's header
-  // needs 981–1223 px). A fine pointer keeps the header layout from 638 px up.
+  // JIN-307: below 1280 px the controls are in the compact bar on any pointer. The Puck header
+  // needs 771–1433 px on a fine pointer (981–1223 on a coarse one), depending on state.
   it.each([
     { width: 390, coarse: false, where: "bar", why: "narrow, fine" },
-    { width: 637, coarse: false, where: "bar", why: "narrow boundary, fine" },
+    { width: 637, coarse: false, where: "bar", why: "narrow, fine" },
+    { width: 638, coarse: false, where: "bar", why: "fine, 638" },
+    { width: 800, coarse: false, where: "bar", why: "fine, mid width" },
+    { width: 1024, coarse: false, where: "bar", why: "fine, 1024" },
+    { width: 1279, coarse: false, where: "bar", why: "fine boundary" },
+    { width: 1280, coarse: false, where: "header", why: "fine, wide" },
+    { width: 1440, coarse: false, where: "header", why: "desktop" },
     { width: 390, coarse: true, where: "bar", why: "narrow, coarse (phone)" },
     { width: 744, coarse: true, where: "bar", why: "coarse tablet portrait" },
     { width: 1024, coarse: true, where: "bar", why: "coarse tablet" },
     { width: 1279, coarse: true, where: "bar", why: "coarse boundary" },
     { width: 1280, coarse: true, where: "header", why: "coarse, wide" },
     { width: 1366, coarse: true, where: "header", why: "coarse, wide landscape" },
-    { width: 638, coarse: false, where: "header", why: "fine boundary" },
-    { width: 800, coarse: false, where: "header", why: "fine, mid width" },
-    { width: 1024, coarse: false, where: "header", why: "fine, 1024" },
-    { width: 1440, coarse: false, where: "header", why: "desktop" },
   ] as const)("$width px, $why: controls in the $where", async ({ width, coarse, where }) => {
     h.width = width
     h.coarse = coarse
@@ -506,5 +508,20 @@ describe("narrow screens", () => {
     serverPage = { ...serverPage, status: "PUBLISHED", published_at: serverPage!.updated_at }
     await openEditor()
     expectControlsIn(where)
+  })
+
+  // JIN-307: at 640 px a long live badge ran under Preview (no-template reason widens the actions).
+  // In the bar it may wrap from the sm breakpoint up; the header and phones keep it on one line.
+  it.each([
+    { width: 1024, where: "bar", wraps: true },
+    { width: 1440, where: "header", wraps: false },
+  ] as const)("live badge at $width px ($where) may wrap: $wraps", async ({ width, wraps }) => {
+    h.width = width
+    h.coarse = false
+    site = { ...site, template_id: undefined }
+    await openEditor()
+    const badge = document.querySelector("[data-live-state]")!
+    expect(badge.classList.contains("sm:whitespace-normal")).toBe(wraps)
+    expect(badge.classList.contains("whitespace-nowrap")).toBe(true)
   })
 })

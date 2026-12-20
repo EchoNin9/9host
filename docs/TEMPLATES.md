@@ -28,12 +28,17 @@ both test suites when the two drift (see "Parity goldens" below).
 | Slug | Name | Tier | Renderer (`api/templates/`) |
 |---|---|---|---|
 | `business-generic` | Business Generic | PRO | `business_generic.py` |
+| `cafe-restaurant` | Café & Restaurant | PRO | `cafe_restaurant.py` |
 | `musician-band` | Musician / Band | FREE | `musician_band.py` |
 | `personal-resume` | Personal Resume | FREE | `personal_resume.py` |
 | `personal-tech` | Personal Tech | FREE | `personal_tech.py` |
 | `professional-services` | Professional Services | PRO | `professional_services.py` |
+| `writer-journal` | Writer / Journal | FREE | `writer_journal.py` |
+| `boutique-studio` | Boutique Studio & Agency | BUSINESS | `boutique_studio.py` |
+| `creative-portfolio` | Creative Portfolio | PRO | `creative_portfolio.py` |
+| `saas-product` | SaaS & Product Launch | BUSINESS | `saas_product.py` |
 
-All five subclass `TemplateRenderer` (`api/templates/base_layout.py`) and are registered in
+All template renderers subclass `TemplateRenderer` (`api/templates/base_layout.py`) and are registered in
 `TEMPLATE_RENDERERS` (`api/templates/__init__.py`). They share the block renderer, the chrome, the
 CSS modules and the site style; a renderer adds only its own base CSS, `DEFAULT_COLORS`,
 `DEFAULT_TOKENS`, `RADIUS_BASE` and a few hooks (`tokens_v2_css`, `palette_css`, `primary_ink_css`,
@@ -212,10 +217,15 @@ rule would override are re-asserted after it.
 | Template | `primary` `secondary` `accent` `bg` `text` | Fonts (heading / body) | `radius` | `spacing` |
 |---|---|---|---|---|
 | `business-generic` | `#2563eb` `#3b82f6` `#2563eb` `#fafbfc` `#1f2937` | `system-serif` / `system-sans` | 8px | 1rem |
+| `cafe-restaurant` | `#9a3412` `#166534` `#9a3412` `#fdf8f3` `#292018` | `system-serif` / `system-sans` | 8px | 1rem |
 | `musician-band` | `#e11d48` `#7c3aed` `#e11d48` `#0f0f0f` `#f5f5f5` | `system-serif` / — | 8px | 1rem |
 | `personal-resume` | `#2563eb` `#0c4a6e` `#2563eb` `#fafafa` `#334155` | `system-serif` / `system-sans` | 4px | 1rem |
 | `personal-tech` | `#58a6ff` `#3fb950` `#58a6ff` `#0e1117` `#c9d1d9` | — / `system-sans` | 8px | 1rem |
 | `professional-services` | `#0d9488` `#0f766e` `#0d9488` `#f8fafc` `#475569` | — / `system-sans` | 8px | 1rem |
+| `writer-journal` | `#8c2d19` `#44403c` `#8c2d19` `#faf7f2` `#1c1917` | `system-serif` / `system-serif` | 4px | 1rem |
+| `boutique-studio` | `#14532d` `#1f2937` `#14532d` `#f7f6f2` `#141815` | `system-serif` / `system-sans` | 4px | 1rem |
+| `creative-portfolio` | `#e5a93c` `#94a3b8` `#e5a93c` `#111214` `#f3f4f6` | `system-sans` / `system-sans` | 2px | 1rem |
+| `saas-product` | `#4338ca` `#0369a1` `#4338ca` `#ffffff` `#0f172a` | `system-sans` / `system-sans` | 8px | 1rem |
 
 A dash means the template's own stack has no catalogue equivalent (or its headings use the body
 face), so the literal stays. `api/tests/test_tokens_v2.py` proves V0002 renders every selector as

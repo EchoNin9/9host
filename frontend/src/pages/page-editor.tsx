@@ -101,29 +101,24 @@ interface Actions {
   pagePublished: boolean
   publishing: PublishAction | null
   requestPublish: (action: PublishAction) => void
-  /** The controls live in our own compact bar, not the Puck header (see `useCompactEditorBar`). */
+  /** Below 1280 px, on any pointer, the controls live in our compact bar, not the Puck header (see `useCompactEditorBar`). */
   narrow: boolean
 }
 const ActionsContext = createContext<Actions | null>(null)
 
-/** Puck's header collapses its actions below 638 px; our compact bar takes over below that. */
-const NARROW_EDITOR = "(max-width: 637px)"
-/** A touch screen... */
-const COARSE_POINTER = "(pointer: coarse)"
-/** ...narrower than this can't fit the header with the controls (981–1223 px, depending on state). */
-const HEADER_FITS_BELOW = "(max-width: 1279px)"
+/**
+ * Below this width the Puck header can't hold the controls. Depending on state it needs
+ * 771–1433 px with a fine pointer and 981–1223 px with a coarse one (44 px tap targets).
+ */
+const COMPACT_EDITOR = "(max-width: 1279px)"
 
 /**
- * JIN-242: the controls go in the compact bar at 637 px and under, or on a touch screen up to
- * 1279 px wide (a tablet in either orientation), where they would otherwise run off the Puck
- * header. Three plain queries, combined here, so each branch is testable. A fine pointer keeps
- * the header layout from 638 px up.
+ * JIN-307: below 1280 px the controls go in the compact bar on any pointer (desktop window,
+ * tablet or phone), so Publish never runs off the Puck header. From 1280 px up they stay in
+ * the header. One width query, no pointer condition.
  */
 function useCompactEditorBar() {
-  const narrow = useMediaQuery(NARROW_EDITOR)
-  const coarse = useMediaQuery(COARSE_POINTER)
-  const tablet = useMediaQuery(HEADER_FITS_BELOW)
-  return narrow || (coarse && tablet)
+  return useMediaQuery(COMPACT_EDITOR)
 }
 
 /** Save state, live badge, Preview, Publish: in the Puck header (wide) or the compact bar (narrow), never both. */
@@ -131,7 +126,10 @@ function EditorControls({ a, compact }: { a: Actions; compact: boolean }) {
   const state = (
     <>
       <SaveStatus state={a.saveState} onRetry={a.retry} />
-      <LiveBadge state={a.live} />
+      {/* Compact bar from 640 px, where Preview gets its label: the badge may wrap rather than run
+          under Preview when the actions column is wide (JIN-307: the no-template reason with
+          "Draft · still on the live site…" at 640 px). Phones keep the one-line badge. */}
+      <LiveBadge state={a.live} className={cn(compact && "sm:min-w-0 sm:shrink sm:whitespace-normal")} />
     </>
   )
   const actions = (
