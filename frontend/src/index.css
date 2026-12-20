@@ -405,6 +405,16 @@ body {
 }
 
 /*
+ * JIN-308: the canvas backdrop (behind a site whose body sets no background) is white in both
+ * themes, as on a published page. Puck paints it with
+ * `var(--puck-canvas-preview-color-bg, var(--puck-color-surface))`, and the dark block above maps
+ * --puck-color-surface to --card, so without this the dark admin showed the site on a dark backdrop.
+ */
+[data-puck-shell] {
+  --puck-canvas-preview-color-bg: #fff;
+}
+
+/*
  * JIN-183: Puck 0.24.0 editor chrome on touch screens. Puck's CSS is unlayered (it would beat
  * anything in @layer), so this block is unlayered too, scoped to [data-puck-shell] (page editor and
  * template editor) and keyed to Puck's CSS-module class names. Those names are version-specific:

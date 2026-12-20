@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { canvasSiteCss, templateDefaultColors, type CanvasSiteColors } from "./canvas-colors"
 import type { SectionFonts } from "./section-fonts"
+import { keepCanvasLight } from "./keep-canvas-light"
 
 const NO_SECTION_FONTS: SectionFonts = { heading: [], body: [] }
 
@@ -13,6 +14,15 @@ const NO_SECTION_FONTS: SectionFonts = { heading: [], body: [] }
  */
 export const CANVAS_RESET_CSS =
   "html{font-family:initial;line-height:normal;-webkit-text-size-adjust:auto;tab-size:8}body{font-size:medium;line-height:normal}" +
+  /*
+   * JIN-308: the admin's dark theme (`html.dark{color-scheme:dark}`, and `body{bg-background
+   * text-foreground}` reading the .dark tokens) must not reach the site preview. keepCanvasLight
+   * strips the copied `dark` class; these are the belt to that: a published page starts from the
+   * browser's light scheme and an uncoloured body, so the canvas does too, whatever the admin theme.
+   * Unlayered (beats the admin's @layer base) and ahead of the template stylesheet, so a template's
+   * own html/body colours still win.
+   */
+  "html,html.dark{color-scheme:normal}body{background-color:initial;color:initial}" +
   /*
    * The admin also declares --brand-* tokens for its own UI (index.css :root, and .dark for the dark
    * theme). Published CSS reads --brand-primary/--brand-accent as "the site chose a colour"
@@ -50,6 +60,7 @@ export function CanvasCss({ doc, href, colors, sections = NO_SECTION_FONTS, chil
 }) {
   // Defaults read from a loaded stylesheet, tagged with its document and URL so a stale read never applies.
   const [loadedCss, setLoadedCss] = useState<{ doc: Document; href: string; defaults: Record<string, string> } | null>(null)
+  useEffect(() => (doc ? keepCanvasLight(doc) : undefined), [doc])
   useEffect(() => {
     if (!doc) return
     const reset = doc.createElement("style")
