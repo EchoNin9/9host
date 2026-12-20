@@ -312,17 +312,16 @@ def test_media_create_lost_claim_rereads(env, monkeypatch):
     sweep(env, P1)  # pass 1 before anything landed: charged 0
     assert counter(env) == BASE and res(env, key)["charged_bytes"] == 0
     land(key, 400)
-    real = DynamoDBTenantStore.claim_upload_reservation
+    real = DynamoDBTenantStore.settle_upload_reservation
     raced = []
 
-    def racing(self, tenant, k, old, new, mark_pass1=False):
-        if not raced:  # a concurrent settle moves the row between our read and our claim
+    def racing(self, tenant, k, old, new, **kw):
+        if not raced:  # a concurrent settle moves the row (and the counter) between our read and our claim
             raced.append(1)
-            assert real(self, tenant, k, old, 50, mark_pass1)
-            self.adjust_storage_bytes(tenant, 50 - old)
-        return real(self, tenant, k, old, new, mark_pass1)
+            assert real(self, tenant, k, old, 50) == tenant_store.CLAIMED
+        return real(self, tenant, k, old, new, **kw)
 
-    monkeypatch.setattr(DynamoDBTenantStore, "claim_upload_reservation", racing)
+    monkeypatch.setattr(DynamoDBTenantStore, "settle_upload_reservation", racing)
     create_media(env, key)
     assert res(env, key)["charged_bytes"] == 400 and counter(env) == BASE + 400
 
@@ -331,13 +330,13 @@ def test_media_create_row_gone_mid_claim_takes_the_no_row_path(env, monkeypatch)
     key = upload(env, 1000)
     land(key, 400)
     env.clock["now"] = P1  # past the window, so the create would lower the charge
-    real = DynamoDBTenantStore.claim_upload_reservation
+    real = DynamoDBTenantStore.settle_upload_reservation
 
-    def vanish(self, tenant, k, old, new, mark_pass1=False):
-        self.delete_upload_reservation_if(tenant, k, old)  # a pass-2 sweep won (it settled the counter)
-        return real(self, tenant, k, old, new, mark_pass1)
+    def vanish(self, tenant, k, old, new, **kw):
+        real(self, tenant, k, old, old, delete_row=True)  # a pass-2 sweep won (to the same charge: no counter change)
+        return real(self, tenant, k, old, new, **kw)
 
-    monkeypatch.setattr(DynamoDBTenantStore, "claim_upload_reservation", vanish)
+    monkeypatch.setattr(DynamoDBTenantStore, "settle_upload_reservation", vanish)
     create_media(env, key)
     assert res(env, key) is None and counter(env) == BASE + 1000  # no change by us
 

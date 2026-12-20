@@ -203,7 +203,7 @@ def test_media_delete_adopts_with_a_conflict_retried(env, fail_ops):
     key, mid = legacy_media(env)
     fail_ops.plan["TransactWriteItems"] = [_conflict()]
     delete_media(env, mid)
-    assert fail_ops.calls.count("TransactWriteItems") == 2
+    assert fail_ops.calls.count("TransactWriteItems") == 3      # the adoption twice, then the settle (JIN-330)
     assert counter(env) == BASE and res(env, key)["charged_bytes"] == 0
 
 
@@ -221,31 +221,10 @@ def test_e1_clamp_loop_gives_up_after_four_rounds_and_applies_nothing(env, fail_
 
 
 # ---------------------------------------------------------------------------
-# Item 2 (N2): 2 attempts for the idempotent sweep calls, one for the adjust plus a proven-no-write retry
+# Item 2 (N2): 2 attempts for the sweep's DynamoDB calls. JIN-330 replaced the one-attempt counter adjust
+# and its proven-no-write retry (``adjust_after_claim``) with one settle transaction; the c1 probes that
+# pinned that adjust moved to tests/test_jin330_settle_charge.py (T4) and tests/test_jin330_probes.py (T5).
 # ---------------------------------------------------------------------------
-
-
-class AdjustFails:
-    """Delegates to the real table. The counter adjusts (``storage_used_bytes`` updates) take the next
-    planned outcome: an exception raised before DynamoDB, or ``("after", exc)``: write, then raise."""
-
-    def __init__(self, table, plan):
-        self._t, self.plan, self.adjusts = table, list(plan), 0
-
-    def __getattr__(self, name):
-        return getattr(self._t, name)
-
-    def update_item(self, **kw):
-        if "storage_used_bytes" not in kw.get("UpdateExpression", ""):
-            return self._t.update_item(**kw)
-        self.adjusts += 1
-        step = self.plan.pop(0) if self.plan else None
-        if isinstance(step, tuple):
-            self._t.update_item(**kw)            # committed; the response is lost
-            raise step[1]
-        if step is not None:
-            raise step
-        return self._t.update_item(**kw)
 
 
 def _abandoned_due_row(env):
@@ -254,56 +233,10 @@ def _abandoned_due_row(env):
     return key
 
 
-def _client_error(code):
-    from botocore.exceptions import ClientError
-    return ClientError({"Error": {"Code": code, "Message": "x"}}, "UpdateItem")
-
-
-@pytest.mark.parametrize("error", ["ThrottlingException", "ProvisionedThroughputExceededException",
-                                   "RequestLimitExceeded", "connect", "connect_timeout"])
-def test_c1_adjust_that_provably_wrote_nothing_is_retried(env, monkeypatch, error):
-    """Probe c1, store level (fail_ops patches above botocore's retry loop, so the retry under test is the
-    code-level one). The claim wins, the adjust fails once without writing: retried, counter correct.
-    At develop the failure is never retried and 1000 B stay counted after the row is settled."""
-    from botocore.exceptions import ConnectTimeoutError, EndpointConnectionError
-    monkeypatch.setattr(ur, "_sleep", lambda s: None, raising=False)
-    exc = {"connect": EndpointConnectionError(endpoint_url="https://dynamodb"),
-           "connect_timeout": ConnectTimeoutError(endpoint_url="https://dynamodb")}.get(error) or _client_error(error)
-    key = _abandoned_due_row(env)
-    table = AdjustFails(env.api.table, [exc])
-    out = ur.settle_reservations(DynamoDBTenantStore(table), env.s3, "acme", P1)
-    assert out["results"][0]["status"] == ur.SETTLED and table.adjusts == 2
-    assert res(env, key)["charged_bytes"] == 0 and counter(env) == BASE
-
-
-def test_c1_adjust_read_timeout_is_not_retried_and_logged_at_error(env, caplog):
-    """A read timeout may hide a committed write, so it is never retried: the drift (an over-count on a
-    release) stays until a reconcile, and an ERROR names the tenant, the key and the delta."""
-    from botocore.exceptions import ReadTimeoutError
-    key = _abandoned_due_row(env)
-    table = AdjustFails(env.api.table, [ReadTimeoutError(endpoint_url="https://dynamodb")])
-    with caplog.at_level("ERROR", logger="upload_reservations"):
-        out = ur.settle_reservations(DynamoDBTenantStore(table), env.s3, "acme", P1)
-    assert out["results"][0]["status"] == "error" and table.adjusts == 1
-    assert res(env, key)["charged_bytes"] == 0 and counter(env) == BASE + 1000
-    errors = [r for r in caplog.records if r.levelname == "ERROR" and r.name == "upload_reservations"]
-    assert errors and "tenant=acme" in errors[0].getMessage() and key in errors[0].getMessage()
-    assert "delta=-1000" in errors[0].getMessage()
-
-
-def test_c1_adjust_committed_then_timed_out_is_never_applied_twice(env):
-    """The under-count a second botocore attempt would cause (gap review finding 3): the adjust commits,
-    the response is lost. With one attempt and no code retry, the release is applied exactly once."""
-    from botocore.exceptions import ReadTimeoutError
-    key = _abandoned_due_row(env)
-    table = AdjustFails(env.api.table, [("after", ReadTimeoutError(endpoint_url="https://dynamodb"))])
-    ur.settle_reservations(DynamoDBTenantStore(table), env.s3, "acme", P1)
-    assert table.adjusts == 1 and counter(env) == BASE and res(env, key)["charged_bytes"] == 0
-
-
-def test_sweep_store_uses_two_attempts_for_idempotent_calls_and_one_for_the_adjust(env, monkeypatch):
-    """Through GET /api/tenant: the row Query and the claim go through the 2-attempt client, the counter
-    adjust through the one-attempt handle; S3 stays at one attempt."""
+def test_sweep_store_uses_two_attempts_for_every_dynamodb_call(env, monkeypatch):
+    """Through GET /api/tenant: the row Query and the settle transaction go through the 2-attempt client
+    (JIN-330: the transaction carries a ClientRequestToken), with the request-path settle budget; S3 stays
+    at one attempt. No plain counter write happens."""
     import botocore.client
     _abandoned_due_row(env)
     seen = []
@@ -311,22 +244,20 @@ def test_sweep_store_uses_two_attempts_for_idempotent_calls_and_one_for_the_adju
 
     def spy(self, op, params):
         attempts = self.meta.config.retries.get("total_max_attempts")
-        if op == "UpdateItem":
-            kind = "adjust" if "storage_used_bytes" in str(params.get("UpdateExpression")) else "claim"
-            seen.append((kind, attempts))
-        elif op in ("Query", "HeadObject"):
+        if op in ("UpdateItem", "TransactWriteItems", "Query", "HeadObject"):
             seen.append((op, attempts))
         return real(self, op, params)
 
     monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", spy)
     assert call("GET", "/api/tenant", env.tok)[0] == 200
     sweep_calls = [s for s in seen if s[1] is not None]
-    assert ("claim", 2) in sweep_calls and ("adjust", 1) in sweep_calls and ("HeadObject", 1) in sweep_calls
-    assert ("Query", 2) in sweep_calls
+    assert ("TransactWriteItems", 2) in sweep_calls and ("HeadObject", 1) in sweep_calls
+    assert ("Query", 2) in sweep_calls and not [s for s in sweep_calls if s[0] == "UpdateItem"]
     assert counter(env) == BASE
     store = ur.sweep_store()
     assert store.table.meta.client.meta.config.retries["total_max_attempts"] == 2
-    assert store.counter_table.meta.client.meta.config.retries["total_max_attempts"] == 1
+    assert store.settle_attempts == ur.SWEEP_SETTLE_ATTEMPTS == 3
+    assert not hasattr(store, "counter_table")
     assert ur.sweep_s3().meta.config.retries["total_max_attempts"] == 1
 
 
@@ -482,20 +413,20 @@ def test_b1_a_row_that_keeps_erroring_no_longer_blocks_the_request_path_sweep(en
     env.clock["now"] = T0 + 5
     second = upload(env, 2000, "b.jpg")          # abandoned: pass 1 should release both
     env.clock["now"] = P1 + 10
-    real = DynamoDBTenantStore.claim_upload_reservation
+    real = DynamoDBTenantStore.settle_upload_reservation
 
     def claim(self, tenant, key, *a, **kw):
         if key == first:
             raise RuntimeError("boom")
         return real(self, tenant, key, *a, **kw)
 
-    monkeypatch.setattr(DynamoDBTenantStore, "claim_upload_reservation", claim)
+    monkeypatch.setattr(DynamoDBTenantStore, "settle_upload_reservation", claim)
     for _ in range(3):
         assert call("GET", "/api/tenant", env.tok)[0] == 200
     assert res(env, second)["pass1_done"] is True and counter(env) == BASE + 1000   # settled behind it
     assert res(env, first)["sweep_retry_at"] == P1 + 10 + ur.RETRY_DELAY_S        # deferred
     assert res(env, first)["charged_bytes"] == 1000 and res(env, first)["pass1_done"] is False
-    monkeypatch.setattr(DynamoDBTenantStore, "claim_upload_reservation", real)
+    monkeypatch.setattr(DynamoDBTenantStore, "settle_upload_reservation", real)
     env.clock["now"] = P1 + 10 + ur.RETRY_DELAY_S
     assert call("GET", "/api/tenant", env.tok)[0] == 200                           # retried once due again
     assert res(env, first)["pass1_done"] is True and counter(env) == BASE
@@ -527,7 +458,7 @@ def test_sweep_clients_are_built_once_across_sweeps(env, monkeypatch):
     first = ur.sweep_best_effort("acme", limit=1)
     second = ur.sweep_best_effort("acme", limit=1)
     assert first["settled"] == second["settled"] == 1
-    assert sorted(built) == [("client", "s3"), ("resource", "dynamodb"), ("resource", "dynamodb")]
+    assert sorted(built) == [("client", "s3"), ("resource", "dynamodb")]   # JIN-330: no separate counter handle
     assert ur.sweep_store() is ur.sweep_store() and ur.sweep_s3() is ur.sweep_s3()
     ur._reset_sweep_clients()
     assert ur._sweep_clients == {}
@@ -632,7 +563,7 @@ def mixed(request):
         "deferred_over": reserve("h-deferred-over", NOW - 1000),  # deferred until NOW: due again
     }
     for k in ("p1_done", "p2_due"):
-        assert s.claim_upload_reservation("acme", keys[k], 10, 10, mark_pass1=True)
+        assert s.settle_upload_reservation("acme", keys[k], 10, 10, mark_pass1=True) == tenant_store.CLAIMED
     s.defer_upload_reservation("acme", keys["deferred"], NOW + 1)
     s.defer_upload_reservation("acme", keys["deferred_over"], NOW)
     for name, at in (("i-adopted-due", NOW - 1000), ("j-adopted-fresh", NOW - 10)):

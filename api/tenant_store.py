@@ -36,15 +36,15 @@ JIN-264: touch_site bumps a site's updated_at after a content write, at most onc
 JIN-297 (upload reservations, see upload_reservations.py):
 - Upload reservation rows ``sk=UPLOADRES#{s3_key}`` in the tenant partition (no GSI attributes). While
   a row exists, the key's whole share of ``storage_used_bytes`` is its ``charged_bytes``.
-  ``reserve_upload`` is the only transaction: counter ADD (quota condition) + row Put
+  ``reserve_upload`` is one transaction: counter ADD (quota condition) + row Put
   (``attribute_not_exists``) + a ConditionCheck that the site row exists and holds no delete lease.
-  ``claim_upload_reservation`` / ``delete_upload_reservation_if`` are the "claim" half of
-  claim-then-adjust (conditional on ``charged_bytes = :old``).
+  ``settle_upload_reservation`` changes a row's charge (or deletes the row) and the counter in another
+  (JIN-330, below).
 - Site delete lease: ``deleting_until`` (epoch s) + ``delete_token`` on ``SITE_META#{id}`` (or the
   legacy ``SITE#{id}`` row of a legacy-only site). Advisory: ``put_site`` is unconditional.
-- Every counter write retries ``TransactionConflict`` with jitter (``retry_on_conflict``) and raises
-  StorageBusyError when it keeps losing. A positive ``adjust_storage_bytes`` is ``ADD`` conditional
-  on ``attribute_exists(pk)``: no write ever upserts a phantom tenant row.
+- Every counter write retries ``TransactionConflict`` with jitter (``retry_on_conflict``, or the settle's
+  own budget) and raises StorageBusyError when it keeps losing. A positive ``adjust_storage_bytes`` is
+  ``ADD`` conditional on ``attribute_exists(pk)``: no write ever upserts a phantom tenant row.
 
 JIN-311: every ``upload-url`` holds the tenant row and ``SITE_META#`` in its reserve transaction (which
 carries a ``ClientRequestToken``), so the other writers of those rows (``update_tenant``, ``put_site``,
@@ -59,6 +59,22 @@ plus the same ``SITE_META#`` ConditionCheck as the reserve (the site exists and 
 classified by ``classify_adopt_cancellation``. It is serializable against the site delete's lease
 ``UpdateItem``, so an adoption either commits before the lease (the site delete's consistent listing sees
 the row) or answers SITE_UNAVAILABLE.
+
+JIN-330: ``settle_upload_reservation(tenant, s3_key, old, new, mark_pass1=, delete_row=)`` is the only way
+a reservation row's ``charged_bytes`` changes by a non-zero amount, or such a row is deleted: one
+``TransactWriteItems`` of the row (``Update`` or, for pass 2, ``Delete``, conditional on ``charged_bytes =
+:old``) and the tenant counter (A ``ADD`` on an existing row; B subtract while ``>= |delta|``; C clamp to 0
+while ``< |delta|``). ``classify_settle_cancellation`` pins the precedence (row CCF -> LOST; counter CCF ->
+shape switch or tenant check; conflict -> retry with a fresh token; else raise); classification affects
+liveness only, never drift. One budget of ``SETTLE_ATTEMPTS`` (6) writes per call, no nested
+``retry_on_conflict``; spent: StorageBusyError, nothing written. A gone tenant gets the plain single-item
+row write (TENANT_GONE_CLAIMED, no counter created). TransactionInProgress is retried with the same token
+and is ambiguous (AmbiguousWriteError) if the budget runs out on it; botocore transport errors are
+ambiguous too (``AMBIGUOUS_WRITE_ERRORS``): the caller re-reads. Tokens are fresh per logical attempt and
+not load-bearing (a replay fails the row condition and reads as LOST); moto ignores them. The other
+reservation-row writers: ``reserve_upload`` (with the counter), ``_adopt_row`` (no counter, by design: the
+key's size is already counted), ``defer_upload_reservation`` and ``make_upload_reservation_due`` (no charge
+change) and ``delete_tenant_cascade``. A ``delta == 0`` settle stays the plain single-item write.
 """
 
 from __future__ import annotations
@@ -73,7 +89,8 @@ from typing import Any, Callable, Protocol
 
 import boto3
 from boto3.dynamodb.conditions import Key
-from botocore.exceptions import ClientError
+from botocore.exceptions import ClientError, HTTPClientError
+from botocore.exceptions import ConnectionError as BotoConnectionError
 
 from dynamodb_helpers import (
     PLATFORM_TENANT,
@@ -125,6 +142,12 @@ ADOPTED = "adopted"
 LEASED, LEASE_HELD, SITE_MISSING = "leased", "lease_held", "site_missing"
 
 CONFLICT_ATTEMPTS = 4
+# JIN-330: settle_upload_reservation outcomes, and its one retry budget per call (shape switches,
+# conflicts and TransactionInProgress retries alike).
+CLAIMED, LOST, TENANT_GONE_CLAIMED = "claimed", "lost", "tenant_gone_claimed"
+SETTLE_ATTEMPTS = 6
+# classify_settle_cancellation results (besides LOST and None)
+SETTLE_SWITCH_SHAPE, SETTLE_CONFLICT = "switch_shape", "conflict"
 # JIN-313: the request-path due-row Query (list_due_upload_reservations). pass1_done is stored as False,
 # so attribute_not_exists alone would miss every row due for pass 1; the outer parentheses are required.
 DUE_RESERVATION_FILTER = (
@@ -143,6 +166,17 @@ class StaleWriteError(Exception):
 
 class StorageBusyError(Exception):
     """A storage-counter write kept losing to concurrent transactions (TransactionConflict)."""
+
+
+class AmbiguousWriteError(Exception):
+    """JIN-330: a settle write may or may not have committed (its last attempt was still
+    TransactionInProgress when the retry budget ran out). Re-read the row; never re-apply a delta."""
+
+
+# JIN-330: errors after which a settle write may or may not have committed: the settle transaction's
+# ambiguous error and botocore's transport errors (a read timeout, a closed connection, a failed connect)
+# once its own attempts are spent. ``upload_reservations.settle_charge`` re-reads the row on these.
+AMBIGUOUS_WRITE_ERRORS = (AmbiguousWriteError, HTTPClientError, BotoConnectionError)
 
 
 def _error_code(e: ClientError) -> str:
@@ -196,6 +230,34 @@ def classify_adopt_cancellation(codes: list[str]) -> str | None:
     return None
 
 
+def classify_settle_cancellation(codes: list[str]) -> str | None:
+    """JIN-330: classify a cancelled settle transaction, per item (order: reservation row, tenant counter),
+    with a fixed precedence:
+
+    1. the row's condition failed: LOST (the row changed or is gone), whatever the counter says;
+    2. else the counter's condition failed: SETTLE_SWITCH_SHAPE (try the other counter shape, or check
+       the tenant), whatever the row says (``[TransactionConflict, ConditionalCheckFailed]`` included);
+    3. else any TransactionConflict: SETTLE_CONFLICT (retry the same shape with a fresh token);
+    4. anything else: None (the caller raises).
+
+    Classification affects liveness only: every commit carries both conditions, so a misread reason
+    causes a retry or an error, never drift."""
+    codes = list(codes) + ["None"] * (2 - len(codes))
+    row, counter = codes[0], codes[1]
+    if row == "ConditionalCheckFailed":
+        return LOST
+    if counter == "ConditionalCheckFailed":
+        return SETTLE_SWITCH_SHAPE
+    if "TransactionConflict" in (row, counter):
+        return SETTLE_CONFLICT
+    return None
+
+
+def _conflict_backoff(i: int) -> float:
+    """The jittered backoff before conflict retry ``i`` (0-based), as in ``retry_on_conflict``."""
+    return random.uniform(0.02, 0.08) * (2 ** i)
+
+
 def retry_on_conflict(fn: Callable[[], Any], attempts: int = CONFLICT_ATTEMPTS) -> Any:
     """Run ``fn``; on a TransactionConflict retry with jittered backoff. StorageBusyError when every
     attempt conflicted. Any other error propagates at once."""
@@ -207,7 +269,7 @@ def retry_on_conflict(fn: Callable[[], Any], attempts: int = CONFLICT_ATTEMPTS) 
                 raise
             if i == attempts - 1:
                 raise StorageBusyError("storage counter write kept conflicting") from e
-            _sleep(random.uniform(0.02, 0.08) * (2 ** i))
+            _sleep(_conflict_backoff(i))
     raise AssertionError("unreachable")  # pragma: no cover
 
 
@@ -246,10 +308,10 @@ class TenantStore(Protocol):
                                      max_pages: int = DUE_RESERVATION_MAX_PAGES, **kw) -> list[dict]: ...
     def adopt_upload_reservation(self, tenant_slug: str, site_id: str, s3_key: str, size: int,
                                  expires_at: int, created_at: str, now_epoch: int) -> str: ...
-    def claim_upload_reservation(self, tenant_slug: str, s3_key: str, old: int, new: int,
-                                 mark_pass1: bool = False) -> bool: ...
-    def delete_upload_reservation_if(self, tenant_slug: str, s3_key: str, old: int) -> bool: ...
+    def settle_upload_reservation(self, tenant_slug: str, s3_key: str, old: int, new: int, *,
+                                  mark_pass1: bool = False, delete_row: bool = False) -> str: ...
     def defer_upload_reservation(self, tenant_slug: str, s3_key: str, retry_at: int) -> None: ...
+    def make_upload_reservation_due(self, tenant_slug: str, s3_key: str, old: int) -> bool: ...
     def acquire_site_delete_lease(self, tenant_slug: str, site_id: str, now_epoch: int,
                                   ttl_s: int = SITE_DELETE_LEASE_S) -> tuple[str, str | None]: ...
     def release_site_delete_lease(self, tenant_slug: str, site_id: str, token: str) -> None: ...
@@ -440,6 +502,10 @@ class _StoreBase:
         """Delete the row only if it exists with charged_bytes == old."""
         raise NotImplementedError
 
+    def _reset_pass1(self, pk: str, sk: str, old: int) -> bool:
+        """SET pass1_done = false and REMOVE sweep_retry_at, only if the row exists with charged_bytes == old."""
+        raise NotImplementedError
+
     def _set_lease(self, pk: str, sk: str, now: int, until: int, token: str) -> bool:
         """SET deleting_until/delete_token if the row exists and holds no unexpired lease."""
         raise NotImplementedError
@@ -507,18 +573,51 @@ class _StoreBase:
         """Put ``row`` (absent) and check the site row (present, no active lease) atomically."""
         raise NotImplementedError
 
-    def claim_upload_reservation(self, tenant_slug: str, s3_key: str, old: int, new: int,
-                                 mark_pass1: bool = False) -> bool:
-        """Claim step of claim-then-adjust: charged_bytes old -> new. False if the row changed or is gone."""
+    def _claim_upload_reservation(self, tenant_slug: str, s3_key: str, old: int, new: int,
+                                  mark_pass1: bool = False) -> bool:
+        """The plain single-item claim (no counter change): charged_bytes old -> new. False if the row
+        changed or is gone. Only for ``new == old`` (JIN-330: any other change goes through
+        ``settle_upload_reservation``'s transaction)."""
         return self._claim_charge(pk_tenant(tenant_slug), sk_upload_reservation(s3_key), int(old), int(new), mark_pass1)
 
-    def delete_upload_reservation_if(self, tenant_slug: str, s3_key: str, old: int) -> bool:
-        """Pass-2 claim: delete the row only while charged_bytes == old."""
+    def _delete_upload_reservation_if(self, tenant_slug: str, s3_key: str, old: int) -> bool:
+        """The plain single-item pass-2 delete (no counter change), only while charged_bytes == old."""
         return self._delete_charge_if(pk_tenant(tenant_slug), sk_upload_reservation(s3_key), int(old))
+
+    def settle_upload_reservation(self, tenant_slug: str, s3_key: str, old: int, new: int, *,
+                                  mark_pass1: bool = False, delete_row: bool = False) -> str:
+        """JIN-330: move the row's ``charged_bytes`` from ``old`` to ``new`` (``mark_pass1``: also set
+        ``pass1_done`` and remove ``sweep_retry_at``; ``delete_row``: delete the row instead, pass 2) and
+        change ``storage_used_bytes`` by ``new - old`` in **one** ``TransactWriteItems``, both conditional
+        (the row on ``charged_bytes = :old``). With ``new == old`` it is the plain single-item claim or
+        delete (no counter change, no transaction).
+
+        Returns CLAIMED; LOST (the row changed or is gone: nothing written); or TENANT_GONE_CLAIMED (the
+        tenant row is gone, so the row was settled with a plain single-item write and no counter was
+        created). Raises StorageBusyError when the retry budget (``SETTLE_ATTEMPTS``) is spent, with
+        nothing written, and AmbiguousWriteError (or a botocore transport error) when the last attempt
+        may have committed: re-read, never re-apply."""
+        pk, sk, old, new = pk_tenant(tenant_slug), sk_upload_reservation(s3_key), int(old), int(new)
+        if new == old:
+            done = (self._delete_upload_reservation_if(tenant_slug, s3_key, old) if delete_row
+                    else self._claim_upload_reservation(tenant_slug, s3_key, old, new, mark_pass1=mark_pass1))
+            return CLAIMED if done else LOST
+        return self._settle_with_counter(tenant_slug, pk, sk, old, new, mark_pass1, delete_row)
+
+    def _settle_with_counter(self, tenant_slug: str, pk: str, sk: str, old: int, new: int,
+                             mark_pass1: bool, delete_row: bool) -> str:
+        """The row change and the counter change by ``new - old`` (``!= 0``), atomically."""
+        raise NotImplementedError
 
     def defer_upload_reservation(self, tenant_slug: str, s3_key: str, retry_at: int) -> None:
         """Best effort: the sweep skips the row until ``retry_at`` (epoch s)."""
         self._set_attrs_if_exists(pk_tenant(tenant_slug), sk_upload_reservation(s3_key), {"sweep_retry_at": int(retry_at)})
+
+    def make_upload_reservation_due(self, tenant_slug: str, s3_key: str, old: int) -> bool:
+        """JIN-330 D4c: make the row due for pass 1 on the next sweep (``pass1_done = false``, no
+        ``sweep_retry_at``), only while ``charged_bytes == old``; the charge and ``expires_at`` are left
+        as they are. False if the row changed or is gone. A row-only write: no counter change."""
+        return self._reset_pass1(pk_tenant(tenant_slug), sk_upload_reservation(s3_key), int(old))
 
     # JIN-297: site delete lease
     def acquire_site_delete_lease(self, tenant_slug: str, site_id: str, now_epoch: int,
@@ -954,13 +1053,13 @@ class _StoreBase:
 class DynamoDBTenantStore(_StoreBase):
     """boto3-backed store over the 9host-main table."""
 
-    def __init__(self, table=None, counter_table=None):
-        """``counter_table``: the handle ``adjust_storage_bytes`` writes through (JIN-313: the request-path
-        sweep passes a one-attempt one, see upload_reservations.sweep_store). Default: ``table``."""
+    def __init__(self, table=None, settle_attempts: int = SETTLE_ATTEMPTS):
+        """``settle_attempts``: the retry budget of one ``settle_upload_reservation`` call (JIN-330; the
+        request-path sweep passes a smaller one, see upload_reservations.sweep_store)."""
         if table is None:
             table = boto3.resource("dynamodb").Table(os.environ.get("DYNAMODB_TABLE", "9host-main"))
         self.table = table
-        self.counter_table = table if counter_table is None else counter_table
+        self.settle_attempts = int(settle_attempts)
 
     def _get(self, pk: str, sk: str, consistent: bool = False) -> dict | None:
         kwargs = {"ConsistentRead": True} if consistent else {}
@@ -1118,6 +1217,123 @@ class DynamoDBTenantStore(_StoreBase):
         return self._conditional(lambda: self.table.delete_item(
             Key={"pk": pk, "sk": sk}, ConditionExpression="charged_bytes = :old", ExpressionAttributeValues={":old": old}))
 
+    def _reset_pass1(self, pk: str, sk: str, old: int) -> bool:
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        return self._conditional(lambda: self.table.update_item(
+            Key={"pk": pk, "sk": sk}, UpdateExpression="SET pass1_done = :false REMOVE sweep_retry_at",
+            ConditionExpression="charged_bytes = :old", ExpressionAttributeValues={":false": False, ":old": old}))
+
+    @staticmethod
+    def _settle_row_op(pk: str, sk: str, old: int, new: int, mark_pass1: bool, delete_row: bool) -> tuple[str, dict]:
+        """The row half of a settle: ("Delete" | "Update", its parameters), conditional on ``charged_bytes = :old``."""
+        key = {"pk": pk, "sk": sk}
+        if delete_row:
+            return "Delete", {"Key": key, "ConditionExpression": "charged_bytes = :old",
+                              "ExpressionAttributeValues": {":old": old}}
+        expr, values = "SET charged_bytes = :new", {":new": new, ":old": old}
+        if mark_pass1:
+            expr, values[":t"] = expr + ", pass1_done = :t REMOVE sweep_retry_at", True
+        return "Update", {"Key": key, "UpdateExpression": expr, "ConditionExpression": "charged_bytes = :old",
+                          "ExpressionAttributeValues": values}
+
+    @staticmethod
+    def _settle_counter_op(pk: str, shape: str, delta: int) -> dict:
+        """The counter half of a settle, always conditional. A: ADD (``delta > 0``) on an existing tenant
+        row. B: subtract ``|delta|`` while the counter is at least that. C: clamp to 0 while the tenant row
+        exists and the counter is below ``|delta|`` (or absent). B and C are exact complements while the
+        tenant row exists: today's adjust_storage_bytes clamp, each step a whole transaction."""
+        key = {"pk": pk, "sk": sk_tenant()}
+        if shape == "A":
+            return {"Key": key, "UpdateExpression": "ADD storage_used_bytes :d",
+                    "ConditionExpression": "attribute_exists(pk)", "ExpressionAttributeValues": {":d": delta}}
+        if shape == "B":
+            return {"Key": key, "UpdateExpression": "SET storage_used_bytes = storage_used_bytes - :abs",
+                    "ConditionExpression": "storage_used_bytes >= :abs", "ExpressionAttributeValues": {":abs": -delta}}
+        return {"Key": key, "UpdateExpression": "SET storage_used_bytes = :zero",
+                "ConditionExpression": "attribute_exists(pk) AND (attribute_not_exists(storage_used_bytes) "
+                                       "OR storage_used_bytes < :abs)",
+                "ExpressionAttributeValues": {":zero": 0, ":abs": -delta}}
+
+    def _settle_with_counter(self, tenant_slug: str, pk: str, sk: str, old: int, new: int,
+                             mark_pass1: bool, delete_row: bool) -> str:
+        """JIN-330: TransactWriteItems [row, tenant counter] (see ``settle_upload_reservation``).
+
+        Shapes: A for a charge-back; B then C (clamp) for a release. A cancellation is classified by
+        ``classify_settle_cancellation``: row condition failed -> LOST; counter condition failed -> the
+        other shape (B <-> C), or the tenant check after A, or after B and C both failed with no commit in
+        between; a conflict -> the same shape again with a fresh token after a jittered backoff; anything
+        else raises. Tenant check: one strongly consistent read; gone -> the plain single-item row write
+        (today's semantics: the counter is never created) -> TENANT_GONE_CLAIMED, or LOST if it loses its
+        condition. ``TransactionInProgressException`` (botocore already retries it) is retried with the
+        **same** token; if the budget runs out on it the outcome is unknown: AmbiguousWriteError.
+
+        One budget of ``self.settle_attempts`` writes per call covers every retry (no nested
+        ``retry_on_conflict``); when it is spent: StorageBusyError, nothing written. Each logical attempt
+        sends a fresh ``ClientRequestToken`` (botocore's own retries of it reuse it). Tokens are not
+        load-bearing: a replay of a committed transaction fails the row condition, reads as LOST, and the
+        caller's re-read finds the new charge (or no row). No ``ReturnValuesOnConditionCheckFailure``."""
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        name, delta = self.table.name, new - old
+        row_kind, row_op = self._settle_row_op(pk, sk, old, new, mark_pass1, delete_row)
+        shape = "A" if delta > 0 else "B"
+        failed: set[str] = set()   # counter shapes whose condition failed since the last tenant check
+        token: str | None = None
+        backoffs = 0
+        in_progress = False
+        for _ in range(self.settle_attempts):
+            if shape == "plain":   # the tenant is gone: today's single-item claim / delete, one attempt
+                write = self.table.delete_item if row_kind == "Delete" else self.table.update_item
+                try:
+                    write(**row_op)
+                except ClientError as e:
+                    if _error_code(e) == "ConditionalCheckFailedException":
+                        return LOST
+                    if _error_code(e) != "TransactionConflictException":
+                        raise
+                    _sleep(_conflict_backoff(backoffs))
+                    backoffs += 1
+                    continue
+                return TENANT_GONE_CLAIMED
+            token = token or str(uuid.uuid4())
+            items = [{row_kind: {"TableName": name, **row_op}},
+                     {"Update": {"TableName": name, **self._settle_counter_op(pk, shape, delta)}}]
+            try:
+                self.table.meta.client.transact_write_items(TransactItems=items, ClientRequestToken=token)
+                return CLAIMED
+            except ClientError as e:
+                code = _error_code(e)
+                in_progress = code == "TransactionInProgressException"
+                if in_progress:   # the same transaction is still running: ask again with the same token
+                    _sleep(_conflict_backoff(backoffs))
+                    backoffs += 1
+                    continue
+                if code == "TransactionConflictException":
+                    kind = SETTLE_CONFLICT
+                elif code == "TransactionCanceledException":
+                    kind = classify_settle_cancellation(_cancellation_codes(e))
+                else:
+                    kind = None   # e.g. IdempotentParameterMismatchException: a bug
+                if kind is None:
+                    raise
+                token = None      # this transaction is settled (cancelled): the next attempt is a new one
+                if kind == LOST:
+                    return LOST
+                if kind == SETTLE_CONFLICT:
+                    _sleep(_conflict_backoff(backoffs))
+                    backoffs += 1
+                    continue
+                failed.add(shape)
+                if shape == "A" or failed >= {"B", "C"}:
+                    failed.clear()
+                    if self.get_tenant(tenant_slug, consistent=True) is None:
+                        shape = "plain"
+                        continue
+                if shape != "A":
+                    shape = "C" if shape == "B" else "B"
+        if in_progress:
+            raise AmbiguousWriteError(f"settle of {sk} still in progress after {self.settle_attempts} attempts")
+        raise StorageBusyError("storage settle kept conflicting")
+
     def _set_lease(self, pk: str, sk: str, now: int, until: int, token: str) -> bool:
         assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
         return self._conditional(lambda: self.table.update_item(
@@ -1271,7 +1487,7 @@ class DynamoDBTenantStore(_StoreBase):
 
         def update(**kw) -> bool:
             def write():
-                result["resp"] = self.counter_table.update_item(Key=key, **kw)
+                result["resp"] = self.table.update_item(Key=key, **kw)
             return self._conditional(write)
 
         if delta >= 0:
@@ -1489,6 +1705,33 @@ class InMemoryTenantStore(_StoreBase):
             return False
         del self.items[(pk, sk)]
         return True
+
+    def _reset_pass1(self, pk: str, sk: str, old: int) -> bool:
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        row = self._charged_is(pk, sk, old)
+        if row is None:
+            return False
+        row["pass1_done"] = False
+        row.pop("sweep_retry_at", None)
+        return True
+
+    def _settle_with_counter(self, tenant_slug: str, pk: str, sk: str, old: int, new: int,
+                             mark_pass1: bool, delete_row: bool) -> str:
+        """Same semantics as the DynamoDB transaction, atomically: LOST unless ``charged_bytes == old``; a
+        gone tenant gets the plain row write (TENANT_GONE_CLAIMED, no counter created); otherwise the row
+        change and the counter change by ``new - old``, a release clamped at 0."""
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        if self._charged_is(pk, sk, old) is None:
+            return LOST
+        tenant = self.items.get((pk, sk_tenant()))
+        if delete_row:
+            self._delete_charge_if(pk, sk, old)
+        else:
+            self._claim_charge(pk, sk, old, new, mark_pass1)
+        if tenant is None:
+            return TENANT_GONE_CLAIMED
+        tenant["storage_used_bytes"] = max(int(tenant.get("storage_used_bytes") or 0) + (new - old), 0)
+        return CLAIMED
 
     def _set_lease(self, pk: str, sk: str, now: int, until: int, token: str) -> bool:
         assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
