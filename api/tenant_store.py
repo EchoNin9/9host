@@ -36,14 +36,15 @@ JIN-264: touch_site bumps a site's updated_at after a content write, at most onc
 JIN-297 (upload reservations, see upload_reservations.py):
 - Upload reservation rows ``sk=UPLOADRES#{s3_key}`` in the tenant partition (no GSI attributes). While
   a row exists, the key's whole share of ``storage_used_bytes`` is its ``charged_bytes``.
-  ``reserve_upload`` is the only transaction: counter ADD (quota condition) + row Put
+  ``reserve_upload`` is one transaction: counter ADD (quota condition) + row Put
   (``attribute_not_exists``) + a ConditionCheck that the site row exists and holds no delete lease.
-  ``settle_upload_reservation`` changes a row's charge and the counter together (JIN-330, below).
+  ``settle_upload_reservation`` changes a row's charge (or deletes the row) and the counter in another
+  (JIN-330, below).
 - Site delete lease: ``deleting_until`` (epoch s) + ``delete_token`` on ``SITE_META#{id}`` (or the
   legacy ``SITE#{id}`` row of a legacy-only site). Advisory: ``put_site`` is unconditional.
-- Every counter write retries ``TransactionConflict`` with jitter (``retry_on_conflict``) and raises
-  StorageBusyError when it keeps losing. A positive ``adjust_storage_bytes`` is ``ADD`` conditional
-  on ``attribute_exists(pk)``: no write ever upserts a phantom tenant row.
+- Every counter write retries ``TransactionConflict`` with jitter (``retry_on_conflict``, or the settle's
+  own budget) and raises StorageBusyError when it keeps losing. A positive ``adjust_storage_bytes`` is
+  ``ADD`` conditional on ``attribute_exists(pk)``: no write ever upserts a phantom tenant row.
 
 JIN-311: every ``upload-url`` holds the tenant row and ``SITE_META#`` in its reserve transaction (which
 carries a ``ClientRequestToken``), so the other writers of those rows (``update_tenant``, ``put_site``,
@@ -58,6 +59,22 @@ plus the same ``SITE_META#`` ConditionCheck as the reserve (the site exists and 
 classified by ``classify_adopt_cancellation``. It is serializable against the site delete's lease
 ``UpdateItem``, so an adoption either commits before the lease (the site delete's consistent listing sees
 the row) or answers SITE_UNAVAILABLE.
+
+JIN-330: ``settle_upload_reservation(tenant, s3_key, old, new, mark_pass1=, delete_row=)`` is the only way
+a reservation row's ``charged_bytes`` changes by a non-zero amount, or such a row is deleted: one
+``TransactWriteItems`` of the row (``Update`` or, for pass 2, ``Delete``, conditional on ``charged_bytes =
+:old``) and the tenant counter (A ``ADD`` on an existing row; B subtract while ``>= |delta|``; C clamp to 0
+while ``< |delta|``). ``classify_settle_cancellation`` pins the precedence (row CCF -> LOST; counter CCF ->
+shape switch or tenant check; conflict -> retry with a fresh token; else raise); classification affects
+liveness only, never drift. One budget of ``SETTLE_ATTEMPTS`` (6) writes per call, no nested
+``retry_on_conflict``; spent: StorageBusyError, nothing written. A gone tenant gets the plain single-item
+row write (TENANT_GONE_CLAIMED, no counter created). TransactionInProgress is retried with the same token
+and is ambiguous (AmbiguousWriteError) if the budget runs out on it; botocore transport errors are
+ambiguous too (``AMBIGUOUS_WRITE_ERRORS``): the caller re-reads. Tokens are fresh per logical attempt and
+not load-bearing (a replay fails the row condition and reads as LOST); moto ignores them. The other
+reservation-row writers: ``reserve_upload`` (with the counter), ``_adopt_row`` (no counter, by design: the
+key's size is already counted), ``defer_upload_reservation`` and ``make_upload_reservation_due`` (no charge
+change) and ``delete_tenant_cascade``. A ``delta == 0`` settle stays the plain single-item write.
 """
 
 from __future__ import annotations

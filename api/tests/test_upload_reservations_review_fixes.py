@@ -477,7 +477,7 @@ def test_minor5_boto_configs():
     assert ur.CLI_BOTO_CONFIG.retries["total_max_attempts"] == 2
     batch = (ROOT / "docs" / "BATCH_JOBS.md").read_text()
     assert "2 s boto timeouts and no retry" not in batch
-    assert "2 attempts for the idempotent DynamoDB calls" in batch and "narrows" in batch
+    assert "2 attempts for its DynamoDB calls" in batch and "one-attempt counter handle" in batch   # JIN-330
 
 
 def test_minor5_get_tenant_queries_due_rows_on_the_short_timeout_client(env, monkeypatch):

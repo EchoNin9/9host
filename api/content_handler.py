@@ -10,9 +10,10 @@ URL is issued (SEC-09, upload_handler), not when the media row is created.
 JIN-297 media storage accounting (upload_reservations.py has the invariant):
 - POST media HEADs the object (404: "not found"; any other S3 error is a 500, never "absent"), refuses
   a second MEDIA row for an ``s3_key`` (409, a UX guard: the check is not atomic), and, if the key has a
-  reservation row, settles its charge to the object's actual size (claim-then-adjust). Inside the upload
-  window (JIN-311) a lower size is left to the sweep (``DEFERRED_TO_SWEEP``): the URL may be replayed.
-  With no row (legacy uploads) the counter is unchanged.
+  reservation row, settles its charge to the object's actual size (row and counter in one transaction,
+  JIN-330). Inside the upload window (JIN-311) a lower size is left to the sweep (``DEFERRED_TO_SWEEP``):
+  the URL may be replayed. With no row (legacy uploads) the counter is unchanged. A busy or ambiguous
+  settle still answers 201 (JIN-330 D4d): the row stays charged until the sweep.
 - DELETE media (JIN-313 order: every check before anything irreversible): with no reservation row it
   first HEADs the key and adopts it (``upload_reservations.adopt_key``, HEAD size, only on a 200), in one
   transaction with the site-lease check: a site delete in progress (or done) answers 409 and a busy store
@@ -22,6 +23,8 @@ JIN-297 media storage accounting (upload_reservations.py has the invariant):
   ``charged_bytes``, never the HEAD size, and inside the upload window not at all (the sweep's pass 1
   does). Adopted keys release through their row, so concurrent deletes of duplicate MEDIA rows for one key
   release it once (JIN-311), and a delete racing a site delete never releases it twice (JIN-313 N1).
+  JIN-330 D4c: a busy or ambiguous release at that last step still answers 204; the row stays charged
+  and is made due for the next sweep's pass 1 (best effort), which charges the deleted key 0.
 - Media POST/DELETE return 409 while the site's delete lease is held (advisory).
 
 Page PUT takes an optional ``if_updated_at`` (T-55b): when set, the write is a conditional put on

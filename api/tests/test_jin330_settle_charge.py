@@ -381,3 +381,23 @@ def test_request_path_sweep_spends_a_budget_of_three_then_defers(env, boto):
     assert len(boto.settles()) == ur.SWEEP_SETTLE_ATTEMPTS == 3
     assert res(env, key)["charged_bytes"] == 1000 and counter(env) == BASE + 1000
     assert res(env, key)["sweep_retry_at"] == P1 + ur.RETRY_DELAY_S
+
+
+def test_docs_describe_the_transaction_not_claim_then_adjust():
+    """D6: the old claim-then-adjust wording is gone from the docs and docstrings that described it."""
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parents[2]
+    files = ["api/upload_reservations.py", "api/tenant_store.py", "api/content_handler.py", "api/sites_handler.py",
+             "docs/SCHEMA.md", "docs/BATCH_JOBS.md"]
+    stale = ["claim-then-adjust (a", "Crash between claim and adjust", "between claim and adjust over-counts",
+             "This *narrows* N2", "This narrows N2", "deletes a row before its counter adjust",
+             "deletes the row before its\nadjust", "SWEEP_COUNTER_CONFIG", "counter_table", "adjust_after_claim"]
+    for f in files:
+        text = (root / f).read_text()
+        for phrase in stale:
+            assert phrase not in text, (f, phrase)
+    batch = (root / "docs" / "BATCH_JOBS.md").read_text()
+    assert "Settle transactions and conflicts (JIN-330)" in batch and "jin330_settle_conflict_sim.py" in batch
+    assert (root / "docs" / "analysis" / "jin330_settle_conflict_sim.py").exists()
+    for f in ("api/upload_reservations.py", "api/tenant_store.py"):
+        assert "liveness only" in (root / f).read_text() and "not load-bearing" in (root / f).read_text()

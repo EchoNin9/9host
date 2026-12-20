@@ -541,12 +541,17 @@ adopted: bool          # (optional, JIN-311) written by a media delete for a key
 ```
 
 **Invariant.** While the row exists, the key's share of `storage_used_bytes` is exactly `charged_bytes`. Every
-change is claim-then-adjust: a conditional write on the row (`charged_bytes = :old` to `:new`), then a separate
-counter adjust by `new - old`. Media create sets it to the object's size, media delete and site delete to 0;
+non-zero change is one `TransactWriteItems` (JIN-330, `TenantStore.settle_upload_reservation`): the row update
+(`charged_bytes = :old` to `:new`; for pass 2 the row delete), conditional on `charged_bytes = :old`, and the
+tenant counter change by `new - old` (`ADD` on an existing tenant row; a release subtracts while the counter is
+at least `|delta|`, else clamps to 0). Both commit or neither does. A `delta = 0` change and a change for a
+deleted tenant are a plain single-item row write (no counter change, no tenant row created). Media create sets
+it to the object's size, media delete and site delete to 0;
 none of them lowers it while `now <= expires_at + 5 min` (the URL may be replayed; JIN-311): the sweep does.
 The sweep (`api/upload_reservations.py`) sets it to the object's current size (0 if absent, or if the site is
 gone, after deleting the object): pass 1 from `expires_at + 5 min` (sets `pass1_done`), pass 2 from
-`expires_at + 24 h`, which deletes the row (conditional on `charged_bytes`). Site delete deletes the objects
+`expires_at + 24 h`, which deletes the row (conditional on `charged_bytes`, in the same transaction as its
+counter change). Site delete deletes the objects
 first, then settles the rows, and keeps them so the sweep deletes late landers. Tenant delete removes them with
 the partition.
 
@@ -560,7 +565,10 @@ loses the Put takes the row path, so N concurrent deletes of one key release it 
 15 min later (until then `--apply` skips the tenant as `open_reservations`; reports give `eligible_after`).
 
 **Access:** GetItem PK=`TENANT#{slug}`, SK=`UPLOADRES#{s3_key}` (strongly consistent); Query SK begins_with
-`UPLOADRES#` (tenant) or `UPLOADRES#{tenant}/{site_id}/` (site; strongly consistent on site delete). JIN-313: the
+`UPLOADRES#` (tenant; strongly consistent in the reconcile, JIN-330) or `UPLOADRES#{tenant}/{site_id}/` (site;
+strongly consistent on site delete). Writes: the settle transaction above (row + `TENANT`); `pass1_done = false`
+with `sweep_retry_at` removed, conditional on `charged_bytes` (a media delete whose release was busy, JIN-330);
+`sweep_retry_at` (best effort). JIN-313: the
 request-path sweep queries the tenant prefix with a FilterExpression for due rows
 (`(expires_at < :p2 OR (expires_at < :p1 AND (attribute_not_exists(pass1_done) OR pass1_done = :false))) AND
 (attribute_not_exists(sweep_retry_at) OR sweep_retry_at <= :now)`, `:p1 = now - 300`, `:p2 = now - 86400`) and a

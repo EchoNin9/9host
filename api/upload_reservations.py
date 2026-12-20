@@ -6,11 +6,27 @@ reservation (``TenantStore.reserve_upload``), ``charged_bytes = reserved_bytes =
 
 **Invariant.** While a reservation row exists for a key, that key's whole share of the counter is the
 row's ``charged_bytes``. Every path that changes it (media create, media delete, site delete, sweep)
-uses ``settle_charge``: **claim** (a conditional write on the row, ``charged_bytes = :old`` ->
-``:new``) then **adjust** (a separate counter change by ``new - old``). A lost claim re-reads the row
-and retries, or gives up because someone else won. There is no transaction on the tenant row: a crash
-between claim and adjust over-counts on a release (the safe direction) or under-counts by at most one
-file on a charge-back.
+uses ``settle_charge``, which makes one ``TenantStore.settle_upload_reservation`` call (JIN-330): the row
+change (``charged_bytes = :old`` -> ``:new``, or the pass-2 delete) and the counter change by ``new - old``
+commit in **one** ``TransactWriteItems``, both conditional. A lost claim re-reads the row and retries, or
+gives up because someone else won. A crash, a lost response, a timeout or a busy store at any point leaves
+at worst a row that is still charged, which the sweep settles later: never drift that needs a reconcile.
+``new == old`` stays a plain single-item write (no counter change): the common case, an object of exactly
+the reserved size. A gone tenant gets the plain row write too (no counter is created).
+
+**The settle transaction (JIN-330).** Counter shapes: A ``ADD`` (a charge-back, tenant row exists); B
+subtract while the counter is at least ``|delta|``; C clamp to 0 while it is below (the clamp-at-0 release
+of ``adjust_storage_bytes``, each step a whole transaction). A cancellation is classified by
+``tenant_store.classify_settle_cancellation`` with a fixed precedence: row condition failed -> lost; else
+counter condition failed -> the other shape (or a consistent tenant check); else a conflict -> retry with a
+fresh token; else raise. Classification affects liveness only: every commit carries both conditions, so a
+misread reason causes a retry or an error, never drift. One retry budget per call (6, ``SETTLE_ATTEMPTS``;
+3 on the request-path sweep, ``SWEEP_SETTLE_ATTEMPTS``) covers every retry; when it is spent the store
+raises StorageBusyError with nothing written. Each logical attempt sends a fresh ``ClientRequestToken``
+(botocore's retries of that call reuse it); the tokens are not load-bearing: a replay of a committed
+transaction fails the row condition, reads as lost, and the re-read finds the new charge (or no row).
+An ambiguous error (a transport error after botocore's attempts, or a TransactionInProgress the store
+could not resolve) is handled like a lost claim: re-read and decide again, never re-apply a delta.
 
 **Window rule (JIN-311).** The presigned POST can be replayed until it expires, so a request path
 (media create, media delete, site delete) never *lowers* a charge while ``now <= expires_at +
@@ -58,6 +74,7 @@ up to 45 s.
   sites are counted, never deleted (logo uploads have no MEDIA row).
 
 A lost claim re-runs the whole row (HEAD and site check again), never re-claims with a stale target.
+After a replay that reads as lost, the sweep report's ``old`` can be the new charge (cosmetic).
 A HEAD error or timeout defers the row (``sweep_retry_at = now + 5 min``, best effort) and moves on; so
 does a row whose settle raised (JIN-313 N3), so a row that keeps failing never blocks the request-path
 sweep; a site under a delete lease is skipped. Triggers (best effort, never fail the request): ``upload-url`` on
@@ -70,25 +87,25 @@ due rows (JIN-313: ``list_due_upload_reservations``, a filtered and projected Qu
 rows or 3 pages; due rows past the cap wait until earlier ones are settled, which only matters at about
 10,000 or more open rows, and the filter cuts the payload, not the read capacity).
 
-**Request-path retries (JIN-313, N2).** The idempotent DynamoDB calls of the request-path sweep (the row
-Query, the GetItems, the conditional claim and the conditional delete) get 2 attempts
-(``SWEEP_DDB_CONFIG``); a retry of any of them is harmless. The counter adjust is not idempotent (a
-read timeout can hide a committed write), so it goes through a separate one-attempt table handle
-(``SWEEP_COUNTER_CONFIG``, ``DynamoDBTenantStore(counter_table=...)``), and ``settle_charge`` retries it
-in code only on errors that prove nothing was written: throttling (``ProvisionedThroughputExceededException``,
-``ThrottlingException``, ``RequestLimitExceeded``) and connect-phase failures (``EndpointConnectionError``,
-``ConnectTimeoutError``). Any other adjust failure after a won claim (a read timeout, say) is logged at
-ERROR with the tenant, key and delta, and re-raised. S3 stays at one attempt. This *narrows* N2, it does
-not close it: a lost response on the claim itself, or an adjust that fails for another reason, still
-leaves the row settled and the counter not (an over-count on a release) until a reconcile. Closing it
-needs the claim and the adjust in one transaction (a named follow-up).
+**Request-path retries (JIN-313, N2; JIN-330).** The request-path sweep's DynamoDB calls (the row Query,
+the GetItems, the settle transaction and the plain delta-0 claim / delete) get 2 attempts
+(``SWEEP_DDB_CONFIG``): a retry of any of them is harmless (the transaction carries its token and, either
+way, both of its conditions). S3 stays at one attempt. The one-attempt counter handle and its
+proven-no-write retry are gone: there is no separate counter write to protect.
+
+**Busy and ambiguous settles (JIN-330).** A settle is now a transaction on the tenant row, so it can lose to
+(and cancel) other writers of that row; see docs/BATCH_JOBS.md for the analysis. What busy means: nothing
+was written, the row stays charged, a sweep settles it later (a temporary over-count, never drift). Media
+delete answers 204 anyway and makes the row due for pass 1 (D4c, ``content_handler``); media create answers
+201 (D4d); the sweep defers the row; site delete keeps its lease (503, retry after 45 s) and its unsettled
+rows stay charged until the sweep. ``GET /api/tenant``: one contended row adds at most 3 transaction calls
+and 0.24 s of backoff (0.08 + 0.16 s) before it is deferred.
 
 Residuals (also in docs/BATCH_JOBS.md):
 
 - No scheduled job: a dormant tenant settles on its next ``GET /api/tenant`` / quota failure, or ``--sweep``.
-- A crash between claim and adjust over-counts on a release, or under-counts by one file on a charge-back;
-  so does an adjust that fails with anything but throttling or a connect error, or a lost claim response
-  (N2, narrowed by JIN-313; the fix is claim and adjust in one transaction, a follow-up).
+- A busy settle (StorageBusyError) leaves the row charged until a sweep settles it: a temporary over-count
+  on a release, or a temporary under-count of one file on a charge-back (JIN-330; no drift).
 - The site delete lease is advisory: ``put_site`` rewrites the whole site row from an earlier read, so a site
   update racing a site delete can erase the lease (and with it N1's protection for that delete). The
   reserve and adopt transactions check it atomically. A tiny race remains between ``get_site``'s lazy
