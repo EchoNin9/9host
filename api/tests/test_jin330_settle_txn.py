@@ -371,6 +371,9 @@ def test_persistent_conflict_spends_the_budget_of_six_and_writes_nothing(ddb, op
         ddb.settle_upload_reservation("acme", KEY, 1000, 0)
     assert len(ops.txns()) == SETTLE_ATTEMPTS == 6
     assert len({t["ClientRequestToken"] for t in ops.txns()}) == 6
+    # Aurelius finding 1 (JIN-352): no backoff after the last attempt, so 5 sleeps (at most 0.08 * 31 = 2.48 s)
+    assert len(ops.sleeps) == 5
+    assert all(0.02 * 2 ** i <= s <= 0.08 * 2 ** i for i, s in enumerate(ops.sleeps))
     assert (charged(ddb), counter(ddb)) == (1000, 1100)
 
 
@@ -396,6 +399,7 @@ def test_the_budget_includes_the_tenant_gone_plain_write(ddb, ops):
         ddb.settle_upload_reservation("acme", KEY, 1000, 0)
     writes = [o for o, _ in ops.calls if o in ("TransactWriteItems", "UpdateItem")]
     assert writes == ["TransactWriteItems"] * 2 + ["UpdateItem"] * 4
+    assert len(ops.sleeps) == 3   # the plain path: no backoff after its last (4th) conflict
     assert charged(ddb) == 1000
 
 
@@ -440,6 +444,7 @@ def test_in_progress_at_the_end_of_the_budget_is_ambiguous_not_busy(ddb, ops):
     with pytest.raises(AmbiguousWriteError):
         ddb.settle_upload_reservation("acme", KEY, 1000, 0)
     assert len(ops.txns()) == 6
+    assert len(ops.sleeps) == 5   # in progress on the last attempt raises at once, no backoff first
     assert ts.AmbiguousWriteError in ts.AMBIGUOUS_WRITE_ERRORS
 
 

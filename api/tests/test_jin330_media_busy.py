@@ -5,6 +5,9 @@ their user-visible effect has happened.
 - T7 (D4c): media delete, busy at the final settle: 204; ``expires_at`` unchanged; a row with
   ``pass1_done`` true is made due (``pass1_done`` false, no ``sweep_retry_at``); the next sweep charges 0;
   the fallback write raising busy still answers 204; an ambiguous settle answers 204 and logs ERROR.
+  JIN-352 (Aurelius on PR #149, finding 2): the fallback re-reads the row and uses its *current* charge,
+  so a claim lost to a sweep's pass 1 before the busy settle still makes the row due. Finding 3: any other
+  error at the final settle (e.g. throttling) also answers 204 / 201, logs ERROR and runs the fallback.
 - T8 (D4d): media create, busy at the settle: 201; the MEDIA row exists; the next sweep settles the row. A
   late lander (pass 1 already ran, charged 0, then the object landed) is made due for pass 1 again, best
   effort (JIN-350 decision): not left for pass 2 a day later.
@@ -28,6 +31,7 @@ from tests.test_upload_reservations_flow import (  # noqa: F401
 
 CONFLICT = ClientError({"Error": {"Code": "TransactionCanceledException", "Message": "x"},
                         "CancellationReasons": [{"Code": "None"}, {"Code": "TransactionConflict"}]}, "TransactWriteItems")
+THROTTLED = ClientError({"Error": {"Code": "ThrottlingException", "Message": "x"}}, "TransactWriteItems")
 ITEM_CONFLICT = ClientError({"Error": {"Code": "TransactionConflictException", "Message": "x"}}, "UpdateItem")
 
 
@@ -163,6 +167,75 @@ def test_media_delete_ambiguous_settle_that_committed_is_not_reset(env, inject, 
     assert row["charged_bytes"] == 0 and row["pass1_done"] is True and counter(env) == BASE
 
 
+def test_media_delete_busy_after_losing_its_claim_to_pass_1_makes_the_row_due_at_its_current_charge(
+        env, inject, monkeypatch):
+    """Aurelius's probe (JIN-352, finding 2): a sweep's pass 1 commits 1000 -> 400 with ``pass1_done``
+    between the delete's read and its settle; the delete's claim (1000 -> 0) is lost, its re-read finds 400,
+    and the 400 -> 0 settle is busy. 204, and the row is due again (conditional on 400, not the stale 1000),
+    so the next sweep charges the deleted key 0 instead of pass 2 a day later."""
+    key = upload(env, 1000)
+    land(key, 400)
+    mid = create_media(env, key)                                      # inside the window: no settle yet
+    env.clock["now"] = P1
+    real = botocore.client.BaseClient._make_api_call                  # the inject spy
+    state = SimpleNamespace(raced=False)
+
+    def spy(self, op, params):
+        if _is_settle(op, params) and not state.raced:
+            state.raced = True                                        # pass 1 wins, just before the delete's settle
+            assert env.store.settle_upload_reservation("acme", key, 1000, 400, mark_pass1=True) == tenant_store.CLAIMED
+            inject.settle = CONFLICT                                  # every later settle is busy
+        return real(self, op, params)
+
+    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", spy)
+    delete_media(env, mid)                                            # 204
+    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", real)
+    assert state.raced and inject.resets == 1 and not exists(key)
+    row = res(env, key)
+    assert (row["charged_bytes"], row["pass1_done"], row.get("sweep_retry_at")) == (400, False, None)
+    assert counter(env) == BASE + 400 and ur.due_pass(row, P1) == 1
+    inject.settle = None
+    sweep(env, P1)                                                    # pass 1: HEAD 404 -> 0
+    assert res(env, key)["charged_bytes"] == 0 and counter(env) == BASE
+
+
+def test_media_delete_fallback_skips_a_row_already_released(env, inject, monkeypatch):
+    """The re-read finds the charge at 0 (released meanwhile): nothing to make due, no fallback write."""
+    key, mid, _ = uploaded_and_passed(env)
+    real = botocore.client.BaseClient._make_api_call
+    released = []
+
+    def spy(self, op, params):
+        if _is_settle(op, params) and not released:
+            released.append(real(self, op, params))                  # the release commits...
+            raise THROTTLED                                           # ...and the call still fails
+        return real(self, op, params)
+
+    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", spy)
+    delete_media(env, mid)                                            # 204
+    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", real)
+    assert inject.resets == 0
+    row = res(env, key)
+    assert (row["charged_bytes"], row["pass1_done"]) == (0, True) and counter(env) == BASE
+
+
+def test_media_delete_other_error_at_the_settle_answers_204_and_makes_the_row_due(env, inject, caplog):
+    """JIN-352, finding 3: a settle failing with neither busy nor a transport error (here a
+    ``ThrottlingException`` after botocore's retries) used to answer 500 with the object already gone."""
+    key, mid, _ = uploaded_and_passed(env)
+    inject.settle = THROTTLED
+    with caplog.at_level("ERROR", logger="content_handler"):
+        delete_media(env, mid)                                        # 204
+    assert inject.settles == 1 and inject.resets == 1 and not exists(key)
+    assert any("media delete release failed" in r.getMessage() and "ThrottlingException" in r.getMessage()
+               for r in caplog.records if r.levelname == "ERROR")
+    row = res(env, key)
+    assert (row["charged_bytes"], row["pass1_done"]) == (1000, False) and counter(env) == BASE + 1000
+    inject.settle = None
+    sweep(env, P1)
+    assert res(env, key)["charged_bytes"] == 0 and counter(env) == BASE
+
+
 def test_media_delete_inside_the_window_is_unchanged(env, inject):
     """No settle write inside the window (DEFERRED_TO_SWEEP), so no busy handling and no fallback write."""
     key = upload(env, 1000)
@@ -279,6 +352,24 @@ def test_media_create_fallback_read_failing_still_answers_201(env, inject, monke
     assert any("media create fallback read failed" in r.getMessage() for r in caplog.records)
     row = res(env, key)
     assert (row["charged_bytes"], row["pass1_done"]) == (0, True)    # left for pass 2: the stated residual
+
+
+def test_media_create_other_error_at_the_settle_answers_201_and_requeues_a_late_lander(env, inject, caplog):
+    """JIN-352, finding 3: a ``ThrottlingException`` at the settle used to answer 500 (and its retry 409)."""
+    key = late_lander(env)
+    inject.settle = THROTTLED
+    with caplog.at_level("ERROR", logger="content_handler"):
+        mid = create_media(env, key)                                  # 201
+    assert [m["id"] for m in env.store.list_content("acme", env.site, "MEDIA")] == [mid]
+    assert any("media create settle failed" in r.getMessage() and "ThrottlingException" in r.getMessage()
+               for r in caplog.records if r.levelname == "ERROR")
+    assert inject.resets == 1
+    row = res(env, key)
+    assert (row["charged_bytes"], row["pass1_done"]) == (0, False) and counter(env) == BASE
+    inject.settle = None
+    env.clock["now"] = P1 + 60
+    sweep(env, P1 + 60)
+    assert res(env, key)["charged_bytes"] == 400 and counter(env) == BASE + 400
 
 
 @pytest.mark.parametrize("fallback", [ITEM_CONFLICT, RuntimeError("boom")], ids=["busy", "other"])
