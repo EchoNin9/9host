@@ -456,7 +456,8 @@ def test_seed_from_scratch_plans_and_writes_the_same_versions(monkeypatch):
         "release_versions_created": 10, "token_release_versions_created": 6}
     assert {t["slug"]: store.get_template(t["slug"])["latest_version"] for t in seed_templates.TEMPLATES} == \
         {s: 6 if s == "personal-resume" else 5 for s in LEGACY_SLUGS}
-    for slug, v in latest_versions("fresh").items():
+    for slug in LEGACY_SLUGS:
+        v = store.get_template_version(slug, store.get_template(slug)["latest_version"])
         assert v["tokens"] == contrast_tokens(slug) and is_schema2(v["tokens_schema"])
 
 

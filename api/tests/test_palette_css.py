@@ -53,6 +53,7 @@ KEPT: dict[str, dict[tuple[str, str], str]] = {
         (".page-nav a:hover", "color"): "#fff on primary: a primary concern, not bg/text",
     },
     "writer-journal": {},
+    "boutique-studio": {},
 }
 IGNORED_PROPS = {"box-shadow", "white-space"}  # translucent shadows read on any background
 

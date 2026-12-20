@@ -76,5 +76,18 @@
    "heading": "#1c1917"
   },
   "palette_css": ""
+ },
+ "boutique-studio": {
+  "defaults": {
+   "primary": "#14532d",
+   "secondary": "#1f2937",
+   "bg": "#f7f6f2",
+   "text": "#141815",
+   "surface": "#ffffff",
+   "border": "#dfddd5",
+   "muted": "#4b5550",
+   "heading": "#141815"
+  },
+  "palette_css": ""
  }
 }

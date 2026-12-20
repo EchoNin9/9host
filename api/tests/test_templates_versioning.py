@@ -595,6 +595,44 @@ def test_writer_journal_seed_and_free_tier_visibility(api, dynamodb_table):
     assert match["published_version"] == 1
 
 
+def test_boutique_studio_seed_and_business_tier_gating(api, dynamodb_table):
+    store = DynamoDBTenantStore(dynamodb_table)
+    seed_templates.seed(store)
+    head = store.get_template("boutique-studio")
+    assert head["tier_required"] == "BUSINESS"
+    assert head["published_version"] == 0
+    # Unpublished draft is hidden from tenant gallery until superadmin publishes V1.
+    assert "boutique-studio" not in _tenant_templates(api)
+    code, _ = sa(api, "POST", f"{T}/boutique-studio/publish", {"version": 1})
+    assert code == 200
+
+    # FREE and PRO tenants cannot see or select boutique-studio.
+    for tier in ("FREE", "PRO"):
+        store.update_tenant("acme", {"tier": tier})
+        assert "boutique-studio" not in _tenant_templates(api)
+        code, body = call("POST", "/api/tenant/sites", owner(api), body={
+            "name": "Studio Test",
+            "slug": f"studio-{tier.lower()}",
+            "template_id": "boutique-studio",
+        })
+        assert code == 403 and "BUSINESS" in body["error"]
+
+    # BUSINESS and VIP tenants can see and select boutique-studio once published.
+    for tier in ("BUSINESS", "VIP"):
+        store.update_tenant("acme", {"tier": tier})
+        code, body = call("GET", "/api/templates", owner(api))
+        assert code == 200
+        match = next(t for t in body["templates"] if t["slug"] == "boutique-studio")
+        assert match["tier_required"] == "BUSINESS"
+        assert match["published_version"] == 1
+        code, res = call("POST", "/api/tenant/sites", owner(api), body={
+            "name": f"Studio {tier}",
+            "slug": f"studio-{tier.lower()}",
+            "template_id": "boutique-studio",
+        })
+        assert code == 201 and res["site"]["template_id"] == "boutique-studio"
+
+
 def test_seed_release_keeps_the_meaning_of_an_empty_allowlist(monkeypatch):
     monkeypatch.setattr(seed_templates, "V2_TEMPLATES", [])
     store = InMemoryTenantStore()
@@ -659,3 +697,41 @@ def test_writer_journal_seed_and_free_tier_visibility(api, dynamodb_table):
     match = next(t for t in body["templates"] if t["slug"] == "writer-journal")
     assert match["tier_required"] == "FREE"
     assert match["published_version"] == 1
+
+
+def test_boutique_studio_seed_and_business_tier_gating(api, dynamodb_table):
+    store = DynamoDBTenantStore(dynamodb_table)
+    seed_templates.seed(store)
+    head = store.get_template("boutique-studio")
+    assert head["tier_required"] == "BUSINESS"
+    assert head["published_version"] == 0
+    # Unpublished draft is hidden from tenant gallery until superadmin publishes V1.
+    assert "boutique-studio" not in _tenant_templates(api)
+    code, _ = sa(api, "POST", f"{T}/boutique-studio/publish", {"version": 1})
+    assert code == 200
+
+    # FREE and PRO tenants cannot see or select boutique-studio.
+    for tier in ("FREE", "PRO"):
+        store.update_tenant("acme", {"tier": tier})
+        assert "boutique-studio" not in _tenant_templates(api)
+        code, body = call("POST", "/api/tenant/sites", owner(api), body={
+            "name": "Studio Test",
+            "slug": f"studio-{tier.lower()}",
+            "template_id": "boutique-studio",
+        })
+        assert code == 403 and "BUSINESS" in body["error"]
+
+    # BUSINESS and VIP tenants can see and select boutique-studio once published.
+    for tier in ("BUSINESS", "VIP"):
+        store.update_tenant("acme", {"tier": tier})
+        code, body = call("GET", "/api/templates", owner(api))
+        assert code == 200
+        match = next(t for t in body["templates"] if t["slug"] == "boutique-studio")
+        assert match["tier_required"] == "BUSINESS"
+        assert match["published_version"] == 1
+        code, res = call("POST", "/api/tenant/sites", owner(api), body={
+            "name": f"Studio {tier}",
+            "slug": f"studio-{tier.lower()}",
+            "template_id": "boutique-studio",
+        })
+        assert code == 201 and res["site"]["template_id"] == "boutique-studio"

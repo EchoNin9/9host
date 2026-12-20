@@ -1,4 +1,147 @@
 {
+ "boutique-studio--blocks": {
+  "draft": {
+   "404.html": "2bfa0c7482a38ed13b153df2a189e56cf381649256178f45b20da9465664c9d9",
+   "about/index.html": "42e85e3381d7ab654a8626c64f679a023cd675095d0ce07e64d0e8ff3d1bc2f5",
+   "blog/index.html": "632058a70533a3201675f6acc3896af86719b23b70c7f8e15c1c1b04bc901d34",
+   "contact/index.html": "adb6bd5f87efebe9dbb58783d1957c07a5ca7be88ce86bf888b0b55c456dcaea",
+   "events/index.html": "a249953a1c895d1d2846ffbe9220d6057397d512c0bf0e65ce86470389b09524",
+   "gallery/index.html": "7c9031c53bd1f53235b0ba582318bdffa4a8d566666f6cc6066c6ef63ffa7607",
+   "index.html": "c25a3443a36ed98c4c4a09a944c6c1dacce77188cb7b13b667719a3b201b10ff",
+   "no-doc/index.html": "d4f6d944e3a2873badb6b7c79c07b37e2ba4e5117db0f52ffcb0de1fc9b2a0ed",
+   "posts/hello/index.html": "adaececdf1e7bb00037fb1d50d282533c13897be25af99424cc70249ba4f4a47",
+   "posts/older/index.html": "b7abd7deeca045e1b730c6a0a509af40b32bd22868524676f5987406527a0751"
+  },
+  "live": {
+   "404.html": "11130a72de6c69345309889e2297992e13958ac13990ad373501401e94d8f29b",
+   "about/index.html": "def28bf636cc2155ee0846a742d7250192d484989513caec47ba29b209feedf4",
+   "blog/index.html": "b39e4250bdc4a3fa6f6f0530e06193667d99887723e20d069b3b10a7542fd8a9",
+   "contact/index.html": "47cb3d497aa6758a7c50eab437bdead37555038381a135086926169345185648",
+   "events/index.html": "2164f8f418472910f1d2d4c1780a1f9b737c2a133c5e213e04987a3a94bf4d12",
+   "gallery/index.html": "d3ce76baaebd77d0d8ba0d1345229706c8d51834112cece1325c4ed913afc1ad",
+   "index.html": "3adaa08c11a800b6e8be990851f34261e76d4f4773e093dd4fe0bd0d7507dba2",
+   "no-doc/index.html": "b0bbebfd3397efcf8e53c53947d77a19a2f3e7cf533feea86241ee55e1e94823",
+   "posts/hello/index.html": "9e201e4a9afe0c425fba6377db8fbc9dc253c6fba27e5a220a6164ee4636b1db",
+   "posts/older/index.html": "1d4b7e639416b9ea67d5c3c524a98b432383a7de482b21576035bcbb3c618c3a",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "0763b25be2418d1e3e5f5f7ce0656095d53c90ebe8621d7bc1bbf1e0dc6d28d0"
+  }
+ },
+ "boutique-studio--branding-all": {
+  "draft": {
+   "404.html": "2b8323ce3763cf0b2c0075451b0b17a64c9a171513857b0ee5c9659f265e6f07",
+   "about/index.html": "e4174dcc780fc71a3140a2a2c05905728c24402ffed5379ac7857c6dbfcca959",
+   "blog/index.html": "f2adfda43df0e04e78be463e22b09b779e6eae1491357f3996870338de0349b9",
+   "contact/index.html": "35c9470777cbe560a556048d6807f2d521eff3d9a26eacfe0c6dba0df86748c7",
+   "events/index.html": "78600fda301c5a441d5507af79a0101fe9dcbfcde35ec15c8dadea637b82fe5d",
+   "gallery/index.html": "517f0008a930d0a6c30e9a8137a91235bce6cb372382ed7da416e534bc0dbd7c",
+   "index.html": "a85944c2633822b121968e485b0b3e642b74780849892ceb123d5ffdb7b026b0",
+   "no-doc/index.html": "8a35408c98ca80016a5d713a1b2e9dabf0fdd2f351003978a267a9ff6ea3680c",
+   "posts/hello/index.html": "47216ed2ddace8e33300eaa45691464cb1b8ff747f82fea058b1b61c0311b8ae",
+   "posts/older/index.html": "c615fc3c990cdf8f01e155022698767d979021dd4c2b43e2158097b49dea010d"
+  },
+  "live": {
+   "404.html": "4a6269a5ba7f01e51e7831d3c9957f0f830f981981371cf493dfae9c53c3eb78",
+   "about/index.html": "479d65707d8dfc0499ecf8cc1e80e03218d64bf64f4a8cd232ef75441779bd52",
+   "blog/index.html": "03c59e6f8c9cfecea18e3714b026324e972f1bff08e74f180bdea917ebdf4c62",
+   "contact/index.html": "123b4eb431d04295f886700b5016fab5929d2a0edee7bf99b6fa21dc8dfc1acc",
+   "events/index.html": "c78678d427f68181a16d5c78afbd1c4827b74e649554561bc1f50cea3f2af459",
+   "gallery/index.html": "7dcefe97c3954baf97e5f9d70ea53112d023cea755e553fedd6e77cee715fe74",
+   "index.html": "ff42a9a66db3c8c7ed7ffeb244028ac0e182296d719e9a1330c68f78b607b2f7",
+   "no-doc/index.html": "ed6dd6246176e56a2f64076612d430c4c201844dbb8dc9aab2aab52640d2645c",
+   "posts/hello/index.html": "f45de201d576361ca07c0dab05099982309567f4882f83b194fcb965a5ae4f58",
+   "posts/older/index.html": "ab247bcb82336db249fc946c39d3e09d9eed27cc43d293264c946b43b7da70c0",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "0763b25be2418d1e3e5f5f7ce0656095d53c90ebe8621d7bc1bbf1e0dc6d28d0"
+  }
+ },
+ "boutique-studio--legacy-richtext": {
+  "draft": {
+   "404.html": "79f5a5d40c2441d4f613463f23b1c5be6b97af4fc20679e8edfc49eca95e1115",
+   "about/index.html": "3c16c1041977cccb91499cdb7569371040ffa6c7acfe8f1d90b6207ab53f728e",
+   "blog/index.html": "aee543e8b13b059dc2c0619d71ba4d93674100584d5007ffdcfdc6d26393d019",
+   "contact/index.html": "9c69404d36b176bfecb356b8ae37009ae63844187577c59a311ffabe3faaf398",
+   "events/index.html": "4322a21a10c496dd63b4d7684c8e632173d7dffaed4399999c9d7ed8e82dcf7b",
+   "gallery/index.html": "fc1709fb0f64673167e079aa79a9a336de9dac39ad8c827c616064cab8c2ad09",
+   "index.html": "932aafba9c516dfcddcc323bdfd34b8871a08c9717cf7e5a7c50884c5ee84069",
+   "posts/hello/index.html": "20239a15ed94a7826355c708183d8fafa2343184d53ad2b01f7cac51ff418d10",
+   "posts/older/index.html": "e9e19858ce66cc85862169dcb3b09de0de6135b3ca384588fcbec72921e50dda"
+  },
+  "live": {
+   "404.html": "fa6f9aa1b2fbb88e09a089f6b938dfad77aa347b0db30b226556793c9fa4a4d9",
+   "about/index.html": "bc9c89e198f36204f27faf486b5babbee8ff6768405c9a57b30ff31fa1548258",
+   "blog/index.html": "f384f47070f4deff0ffa6e8f6320b5375e0948762ec5466bf093dd2b3db29d22",
+   "contact/index.html": "0b7b7f29619c254c56a02a5aaa4a8d4af34f218850d171582df44f15b94c2613",
+   "events/index.html": "de48eb7a5af90adcbe27455f13bde18e0f089889820aeea9e9315b2a5bc94441",
+   "gallery/index.html": "db42c06a834ce73f765ca131d907d6d876b30f0923962c07110489167603ffe4",
+   "index.html": "912f22f7311ced4acfb136040785a50a234e95ee33df59ec997a6166ada4aaa0",
+   "posts/hello/index.html": "72feb7a644684688d5569424b5cb7965c6132f1f3aa249fe33dd36b2088beca5",
+   "posts/older/index.html": "7884952d5079fe3d5ebd8428e6657a0957ca2abbfa024cb1b003b95177501a24",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "8ce4198c59e90f6185cdf58acde630bce3f8252837b8cff1fb777b3067fc5ba0",
+   "style.css": "606d469fb9ff9cd01e1e774cd26c072d8f7a8939dce3443aa380c9d699e2ae63"
+  }
+ },
+ "boutique-studio--no-branding": {
+  "draft": {
+   "404.html": "0d12e547ff228b2263eb246d87c91ed1587a9bc5762ba8c6a73297a612989169",
+   "about/index.html": "d16f795b085e9adf78da741ab9d8fe34f03242b2e229d18927fa9930e5b04fff",
+   "blog/index.html": "e34edf8ba31e14aa2f899e4452c7b2ae6218e5e0915ac068c1a59228d5b013d1",
+   "contact/index.html": "eb0f87dadf2d8e0d963dafdaa6ad2e17804e39ac020721c8f7044d1d75715377",
+   "events/index.html": "195da2340705689e552dec55d1df6e31d803842c8e734f845a0ec73a718379ac",
+   "gallery/index.html": "193ac569a314017cd4d71fe54d2c69f6fb85d54d89dc58cce24752b4b503eff9",
+   "index.html": "70b27ddc75cae3a560019a635651d46627dfea5f21f0fbdc14569175271ff9fd",
+   "no-doc/index.html": "b1269c50348cda5f339648c6b53e28d5c5cf6e9ce08893dc3e7a4aeab513c26e",
+   "posts/hello/index.html": "f9df25b359e3eb34ecc0ec7a0359c2d9d969400f1186ad4b0204bf4e7eb36977",
+   "posts/older/index.html": "1b86e8c7dc903d9cf10ede72241f4415d0b4abc812d79dea1e313ccc0a5d7683"
+  },
+  "live": {
+   "404.html": "ff495453e012c9425245692aca89615194ab96f5d87c0f3e077ecc0a11591ca7",
+   "about/index.html": "2990186de43254d231a11ea77e5b8887cad4a73903641f2c0bcb184e2f4453ed",
+   "blog/index.html": "207ef81ff357f8ecbb6d5535d599c431c6df2392ad6530aa447470e32b398f95",
+   "contact/index.html": "193980a53c440e61e336ce85e6bd7e171169ba0a125c12eaa7cefd23fafeb7d7",
+   "events/index.html": "863d3de2bf76fb6789f4a478f9e70dafd6f9b4ff98ee0acf3d33e8409f5889b0",
+   "gallery/index.html": "2c3ebb1a14b24addde253ee701f3ab980a5fd5bdccda8cc489cce4bb3d8d7f62",
+   "index.html": "bf14395ff3c64479791efaae62d616ff948b0eecf451b56f876d66e7d07a7a1b",
+   "no-doc/index.html": "bb82309c3b353f9ba3f4b682f0955e09c003758586d13c5d65eb65126accad37",
+   "posts/hello/index.html": "169c05900852984dbcd95b25efc13bcc6913410c9c1507801a9b0bc57ae235ba",
+   "posts/older/index.html": "6d1215141c3c0f5be4d93d13f3f5816fa46008bceb6ff34f809eb318ef5b5c25",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "0763b25be2418d1e3e5f5f7ce0656095d53c90ebe8621d7bc1bbf1e0dc6d28d0"
+  }
+ },
+ "boutique-studio--tokens": {
+  "draft": {
+   "404.html": "88c86b8f7d4a752a4fd3ead92dd5187a26da23087d65b0a6b296c2dae2c46349",
+   "about/index.html": "9add0e77b2a1442b075e98e397c50a0c6dd24b111241f09e60a630e8e06bb22c",
+   "blog/index.html": "d72b33ada1c04a5a8011f12c4d12b8971a0e396c6aee23e3ec2c647b5ccb3fb4",
+   "contact/index.html": "df5c7effca246ed5438cc0f8ede09ff39e86c123e737621fa8222bff625edfaf",
+   "events/index.html": "1ded6b52d374a76756c61458ef0664352c0e21dcc4373ff0d9c6b406d5757a30",
+   "gallery/index.html": "facb2fd3f2b4b9307cced9b01a860b15d3ad82d8bca1f65eb45c0c6cdc9bbe54",
+   "index.html": "f61d2b23f24f1cee87b57aa0de6697e57e0752355a28d52fb50f514b45f7c510",
+   "no-doc/index.html": "d0874055571c4faf44c0b1b81469f8257c3ab1c93375d72b9c483c53c9149fc4",
+   "posts/hello/index.html": "731625aef5f4bcb65fa81f02ca3dbcdcbcccadef136c01ebc49ffbda9406a56b",
+   "posts/older/index.html": "9e9112111f2ac778295b41d2d82da923ed5576cd31dfa4ad9ad7112a0927f36f"
+  },
+  "live": {
+   "404.html": "05ec4bc53213569e121572a74d1da1e9ca5108c4f0a46be07574d1d1c1757dd6",
+   "about/index.html": "0d00e8f0f7410dc46ae75027769b79ee52a4b1b0771c8f80885e61695b287570",
+   "blog/index.html": "f981962d94e0d49569d4066d93f2d9eb264f2b399222a0ead61bf16938328020",
+   "contact/index.html": "8b84687975a602378cfab1e54995901a3244a69f3471e543ac79d8129a744ef6",
+   "events/index.html": "46e456a870e1cfde92e5f89b01592eaac7d7574ccd440a082a58a5c47de1e06a",
+   "gallery/index.html": "7fd17046a74a8f34bda663af33c0e993f3047d30d8a4118c538102a58f99b4a0",
+   "index.html": "aeb2b9166810e466bee4cbaae176d2da3579fb8a78c575fcc07040d37e3911ac",
+   "no-doc/index.html": "ff43a6ead71e860ef1ae151b9832a0828baab6cb58edf9011b8e3160a0f00771",
+   "posts/hello/index.html": "195e6e56be427ac9fb2dd5a078b7f7fdf56266201fcbb8142870a8b6b74f42c5",
+   "posts/older/index.html": "6aeca370d4051956c1e7d7e46025f0d6b4350bbff4b2aa4f0c37689f38eadaba",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "e144df489dc0b5439e8a4515f0ad4389783259bc8ea8b3b4e818bac3c98784df"
+  }
+ },
  "business-generic--blocks": {
   "draft": {
    "404.html": "72113814c510742c962297bf60256d2255a04c04be36264de738ad342af3f71a",
