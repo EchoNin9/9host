@@ -5,7 +5,9 @@ their user-visible effect has happened.
 - T7 (D4c): media delete, busy at the final settle: 204; ``expires_at`` unchanged; a row with
   ``pass1_done`` true is made due (``pass1_done`` false, no ``sweep_retry_at``); the next sweep charges 0;
   the fallback write raising busy still answers 204; an ambiguous settle answers 204 and logs ERROR.
-- T8 (D4d): media create, busy at the settle: 201; the MEDIA row exists; the next sweep settles the row.
+- T8 (D4d): media create, busy at the settle: 201; the MEDIA row exists; the next sweep settles the row. A
+  late lander (pass 1 already ran, charged 0, then the object landed) is made due for pass 1 again, best
+  effort (JIN-350 decision): not left for pass 2 a day later.
 
 Through ``handler.lambda_handler`` against moto DynamoDB and the moto 9host-media bucket. Busy and
 ambiguous outcomes are injected above botocore's retry loop.
@@ -183,6 +185,7 @@ def test_media_create_busy_at_the_settle_answers_201_and_the_sweep_settles(env, 
     with caplog.at_level("WARNING", logger="content_handler"):
         mid = create_media(env, key)                                  # 201
     assert inject.settles == tenant_store.SETTLE_ATTEMPTS
+    assert inject.resets == 0                                         # pass 1 not run: already due, no write
     assert [m["id"] for m in env.store.list_content("acme", env.site, "MEDIA")] == [mid]
     assert res(env, key)["charged_bytes"] == 1000 and counter(env) == BASE + 1000
     assert any("media create settle busy" in r.getMessage() for r in caplog.records)
@@ -203,6 +206,87 @@ def test_media_create_ambiguous_settle_answers_201_and_logs_error(env, inject, c
     sweep(env, P1)
     assert res(env, key)["charged_bytes"] == 400 and counter(env) == BASE + 400
 
+
+
+def late_lander(env):
+    """Pass 1 ran before the object landed (charged 0, ``pass1_done`` true); then 400 B landed."""
+    key = upload(env, 1000)
+    env.clock["now"] = P1
+    sweep(env, P1)
+    land(key, 400)
+    row = res(env, key)
+    assert (row["charged_bytes"], row["pass1_done"], counter(env)) == (0, True, BASE)
+    assert ur.due_pass(row, P1 + 3600) is None                        # would otherwise wait for pass 2
+    return key
+
+
+@pytest.mark.parametrize("fail", [CONFLICT, ReadTimeoutError(endpoint_url="https://dynamodb")], ids=["busy", "ambiguous"])
+def test_media_create_late_lander_busy_is_made_due_and_the_next_sweep_charges_it(env, inject, fail):
+    """Codex finding on PR #149 / JIN-350 (a): without the requeue the 400 B stay uncounted until pass 2."""
+    key = late_lander(env)
+    inject.settle = fail
+    create_media(env, key)                                            # 201
+    assert inject.resets == 1
+    row = res(env, key)
+    assert (row["charged_bytes"], row["pass1_done"], row.get("sweep_retry_at")) == (0, False, None)
+    assert counter(env) == BASE and ur.due_pass(row, P1 + 60) == 1
+    inject.settle = None
+    env.clock["now"] = P1 + 60
+    sweep(env, P1 + 60)                                               # pass 1 again: the object's size
+    assert res(env, key)["charged_bytes"] == 400 and counter(env) == BASE + 400
+
+
+def test_media_create_late_lander_ambiguous_settle_that_committed_is_left_alone(env, inject, monkeypatch):
+    """The charge-back committed and its response was lost every time: the fallback reads charged == size
+    and writes nothing."""
+    key = late_lander(env)
+    real = botocore.client.BaseClient._make_api_call
+    committed = []
+
+    def spy(self, op, params):
+        if _is_settle(op, params):
+            if not committed:
+                committed.append(real(self, op, params))
+            raise ReadTimeoutError(endpoint_url="https://dynamodb")
+        if _is_reset(op, params):
+            raise AssertionError("no fallback write expected")
+        return real(self, op, params)
+
+    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", spy)
+    create_media(env, key)                                            # 201
+    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", real)
+    row = res(env, key)
+    assert (row["charged_bytes"], row["pass1_done"]) == (400, True) and counter(env) == BASE + 400
+
+
+def test_media_create_fallback_read_failing_still_answers_201(env, inject, monkeypatch, caplog):
+    key = late_lander(env)
+    inject.settle = CONFLICT
+    before = inject.settles                              # the late_lander sweep's own settle
+    real = botocore.client.BaseClient._make_api_call     # the inject spy (it counts settles)
+
+    def spy(self, op, params):
+        if op == "GetItem" and params["Key"]["sk"].startswith("UPLOADRES#") and inject.settles > before:
+            raise ReadTimeoutError(endpoint_url="https://dynamodb")   # the fallback's read
+        return real(self, op, params)
+
+    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", spy)
+    with caplog.at_level("WARNING", logger="content_handler"):
+        create_media(env, key)                                        # 201
+    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", real)
+    assert inject.settles - before == tenant_store.SETTLE_ATTEMPTS    # busy, not an early ambiguous read
+    assert inject.resets == 0
+    assert any("media create fallback read failed" in r.getMessage() for r in caplog.records)
+    row = res(env, key)
+    assert (row["charged_bytes"], row["pass1_done"]) == (0, True)    # left for pass 2: the stated residual
+
+
+@pytest.mark.parametrize("fallback", [ITEM_CONFLICT, RuntimeError("boom")], ids=["busy", "other"])
+def test_media_create_fallback_write_failing_still_answers_201(env, inject, fallback):
+    key = late_lander(env)
+    inject.settle, inject.reset = CONFLICT, fallback
+    create_media(env, key)                                            # 201
+    assert inject.resets >= 1 and res(env, key)["pass1_done"] is True
 
 @pytest.mark.parametrize("kind", ["memory", "dynamodb"])
 def test_make_upload_reservation_due_is_conditional_and_row_only(request, kind):

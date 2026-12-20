@@ -97,7 +97,8 @@ proven-no-write retry are gone: there is no separate counter write to protect.
 (and cancel) other writers of that row; see docs/BATCH_JOBS.md for the analysis. What busy means: nothing
 was written, the row stays charged, a sweep settles it later (a temporary over-count, never drift). Media
 delete answers 204 anyway and makes the row due for pass 1 (D4c, ``content_handler``); media create answers
-201 (D4d); the sweep defers the row; site delete keeps its lease (503, retry after 45 s) and its unsettled
+201 and, for a late lander (pass 1 already ran), makes the row due for pass 1 again (D4d); the sweep defers
+the row; site delete keeps its lease (503, retry after 45 s) and its unsettled
 rows stay charged until the sweep. ``GET /api/tenant``: one contended row adds at most 3 transaction calls
 and 0.24 s of backoff (0.08 + 0.16 s) before it is deferred.
 
@@ -105,7 +106,9 @@ Residuals (also in docs/BATCH_JOBS.md):
 
 - No scheduled job: a dormant tenant settles on its next ``GET /api/tenant`` / quota failure, or ``--sweep``.
 - A busy settle (StorageBusyError) leaves the row charged until a sweep settles it: a temporary over-count
-  on a release, or a temporary under-count of one file on a charge-back (JIN-330; no drift).
+  on a release, or a temporary under-count of one file on a charge-back (JIN-330; no drift). If a media
+  create's busy charge-back of a late lander is followed by a failed best-effort requeue too, that file
+  stays uncounted until pass 2 (``expires_at + 24 h``).
 - The site delete lease is advisory: ``put_site`` rewrites the whole site row from an earlier read, so a site
   update racing a site delete can erase the lease (and with it N1's protection for that delete). The
   reserve and adopt transactions check it atomically. A tiny race remains between ``get_site``'s lazy
