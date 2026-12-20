@@ -47,6 +47,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 import boto3
+from botocore.exceptions import ClientError
 
 from blocks import DocValidationError, RenderContext, legacy_doc, normalize_own_links, render_doc, validate_doc
 from html_sanitizer import sanitize_html
@@ -327,9 +328,9 @@ def _settle_created_media(store, tenant_slug: str, item: dict) -> None:
     charged; the sweep settles it. JIN-311: inside the upload window a lower size is DEFERRED_TO_SWEEP (a
     replay may still land).
 
-    JIN-330 D4d: the MEDIA row already exists, so a busy store (StorageBusyError: nothing written) or an
-    ambiguous settle (row and counter agree either way) is logged, not answered as 5xx (a retry would get
-    409). If pass 1 has not run the row is already due. If it has (a late lander: pass 1 saw no object and
+    JIN-330 D4d: the MEDIA row already exists, so a busy store (StorageBusyError: nothing written), an
+    ambiguous settle (row and counter agree either way) or any other error (JIN-352, e.g. throttling; the
+    transaction is atomic) is logged, not answered as 5xx (a retry would get 409). If pass 1 has not run the row is already due. If it has (a late lander: pass 1 saw no object and
     charged 0, then the object landed), the row would wait for pass 2, about a day; so, best effort, it is
     made due for pass 1 again (``_requeue_created_media``), which then charges the object's size. Residual:
     if that fallback also fails, the late lander stays uncounted until pass 2 (``expires_at + 24 h``),
@@ -346,6 +347,16 @@ def _settle_created_media(store, tenant_slug: str, item: dict) -> None:
         logger.error("media create settle outcome unknown tenant=%s key=%s size=%s (%s); left to the sweep",
                      tenant_slug, s3_key, size, type(e).__name__)
         _requeue_created_media(store, tenant_slug, s3_key, size)
+    except Exception as e:  # JIN-352: e.g. throttling; the MEDIA row exists, so still 201 (the transaction is atomic)
+        logger.error("media create settle failed tenant=%s key=%s size=%s (%s); left to the sweep",
+                     tenant_slug, s3_key, size, _error_label(e))
+        _requeue_created_media(store, tenant_slug, s3_key, size)
+
+
+def _error_label(e: Exception) -> str:
+    """For a log line: the exception type, plus the AWS error code of a ClientError (no message text)."""
+    code = (getattr(e, "response", None) or {}).get("Error", {}).get("Code") if isinstance(e, ClientError) else None
+    return f"{type(e).__name__} {code}" if code else type(e).__name__
 
 
 def _requeue_created_media(store, tenant_slug: str, s3_key: str, size: int) -> None:
@@ -364,6 +375,24 @@ def _requeue_created_media(store, tenant_slug: str, s3_key: str, size: int) -> N
     if row is None or not row.get("pass1_done") or int(row["charged_bytes"]) == int(size):
         return
     _make_row_due(store, tenant_slug, s3_key, int(row["charged_bytes"]), "media create")
+
+
+def _requeue_deleted_media(store, tenant_slug: str, s3_key: str) -> None:
+    """JIN-330 D4c (JIN-352), best effort: after a media-delete release that was busy, ambiguous or failed,
+    re-read the row (strongly consistent) and, when it still exists with a charge above 0, make it due for
+    pass 1 (``_make_row_due``, conditional on that *current* charge). The charge from the delete's first read
+    is not used: ``settle_charge`` may have lost a claim to a sweep (e.g. pass 1 committed 1000 -> 400 with
+    ``pass1_done``) before going busy, and a condition on the old charge would then fail. A settle that did
+    commit leaves no row or a charge of 0 and is skipped. Any failure is logged and ignored: still 204."""
+    try:
+        row = store.get_upload_reservation(tenant_slug, s3_key)
+    except Exception as e:
+        logger.warning("media delete fallback read failed tenant=%s key=%s (%s); left to pass 2",
+                       tenant_slug, s3_key, type(e).__name__)
+        return
+    if row is None or int(row["charged_bytes"]) <= 0:
+        return
+    _make_row_due(store, tenant_slug, s3_key, int(row["charged_bytes"]), "media delete")
 
 
 def _make_row_due(store, tenant_slug: str, s3_key: str, charged: int, context: str) -> None:
@@ -392,8 +421,9 @@ def _delete_media(store, s3, tenant_slug: str, site_id: str, item_id: str, item:
        HEAD size until the winner (or pass 2) settles it.
     4. Delete the object. Failed: release nothing (the row and the object both stay).
     5. Release the key's charge through its row (``settle_charge`` to 0). JIN-330 D4c: the MEDIA row and
-       the object are gone by now, so a busy store (WARNING) or an ambiguous settle (ERROR) answers 204
-       anyway: the row is left charged and made due for the next sweep (``_make_row_due``).
+       the object are gone by now, so a busy store (WARNING), an ambiguous settle (ERROR) or any other
+       error (ERROR, JIN-352) answers 204 anyway: the row is left charged and, re-read, made due for the
+       next sweep at its current charge (``_requeue_deleted_media``).
 
     Returns an error response (409) or None (the caller answers 204)."""
     if item is None:
@@ -431,12 +461,17 @@ def _delete_media(store, s3, tenant_slug: str, site_id: str, item_id: str, item:
     except StorageBusyError:
         logger.warning("media delete release busy tenant=%s key=%s charged=%s; left to the next sweep",
                        tenant_slug, s3_key, charged)
-        _make_row_due(store, tenant_slug, s3_key, charged, "media delete")
+        _requeue_deleted_media(store, tenant_slug, s3_key)
         return None
     except AMBIGUOUS_WRITE_ERRORS as e:
         logger.error("media delete release outcome unknown tenant=%s key=%s charged=%s (%s); left to the next sweep",
                      tenant_slug, s3_key, charged, type(e).__name__)
-        _make_row_due(store, tenant_slug, s3_key, charged, "media delete")
+        _requeue_deleted_media(store, tenant_slug, s3_key)
+        return None
+    except Exception as e:  # JIN-352: e.g. throttling; the MEDIA row and the object are gone, so still 204
+        logger.error("media delete release failed tenant=%s key=%s charged=%s (%s); left to the next sweep",
+                     tenant_slug, s3_key, charged, _error_label(e))
+        _requeue_deleted_media(store, tenant_slug, s3_key)
         return None
     if status == DEFERRED_TO_SWEEP:  # the upload URL may still be replayed: pass 1 settles the key
         logger.info("media delete inside the upload window tenant=%s key=%s; release deferred to the sweep",

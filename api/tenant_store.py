@@ -1280,7 +1280,8 @@ class DynamoDBTenantStore(_StoreBase):
         token: str | None = None
         backoffs = 0
         in_progress = False
-        for _ in range(self.settle_attempts):
+        for attempt in range(self.settle_attempts):
+            last = attempt == self.settle_attempts - 1   # no backoff after the last attempt (as retry_on_conflict)
             if shape == "plain":   # the tenant is gone: today's single-item claim / delete, one attempt
                 write = self.table.delete_item if row_kind == "Delete" else self.table.update_item
                 try:
@@ -1290,7 +1291,8 @@ class DynamoDBTenantStore(_StoreBase):
                         return LOST
                     if _error_code(e) != "TransactionConflictException":
                         raise
-                    _sleep(_conflict_backoff(backoffs))
+                    if not last:
+                        _sleep(_conflict_backoff(backoffs))
                     backoffs += 1
                     continue
                 return TENANT_GONE_CLAIMED
@@ -1304,7 +1306,8 @@ class DynamoDBTenantStore(_StoreBase):
                 code = _error_code(e)
                 in_progress = code == "TransactionInProgressException"
                 if in_progress:   # the same transaction is still running: ask again with the same token
-                    _sleep(_conflict_backoff(backoffs))
+                    if not last:
+                        _sleep(_conflict_backoff(backoffs))
                     backoffs += 1
                     continue
                 if code == "TransactionConflictException":
@@ -1319,7 +1322,8 @@ class DynamoDBTenantStore(_StoreBase):
                 if kind == LOST:
                     return LOST
                 if kind == SETTLE_CONFLICT:
-                    _sleep(_conflict_backoff(backoffs))
+                    if not last:
+                        _sleep(_conflict_backoff(backoffs))
                     backoffs += 1
                     continue
                 failed.add(shape)

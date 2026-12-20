@@ -369,7 +369,7 @@ def test_dead_code_is_gone():
     assert hasattr(tenant_store.DynamoDBTenantStore, "adjust_storage_bytes")   # kept: site delete's row-less release
 
 
-def test_request_path_sweep_spends_a_budget_of_three_then_defers(env, boto):
+def test_request_path_sweep_spends_a_budget_of_three_then_defers(env, boto, monkeypatch):
     """D4: GET /api/tenant's sweep settles with ``SWEEP_SETTLE_ATTEMPTS`` (3), so one contended row adds at
     most 3 transaction calls and 2 backoff sleeps (each at most 0.08 s * 2**i). The busy row is deferred
     5 min with nothing written; GET still answers 200."""
@@ -377,8 +377,11 @@ def test_request_path_sweep_spends_a_budget_of_three_then_defers(env, boto):
     conflict = ClientError({"Error": {"Code": "TransactionCanceledException", "Message": "x"},
                             "CancellationReasons": [{"Code": "None"}, {"Code": "TransactionConflict"}]}, "TransactWriteItems")
     boto.plan["TransactWriteItems"] = [raise_(conflict)] * 10
+    sleeps: list[float] = []
+    monkeypatch.setattr(tenant_store, "_sleep", sleeps.append)
     assert call("GET", "/api/tenant", env.tok)[0] == 200
     assert len(boto.settles()) == ur.SWEEP_SETTLE_ATTEMPTS == 3
+    assert len(sleeps) == 2 and sum(sleeps) <= 0.08 + 0.16   # JIN-352: no backoff after the last attempt
     assert res(env, key)["charged_bytes"] == 1000 and counter(env) == BASE + 1000
     assert res(env, key)["sweep_retry_at"] == P1 + ur.RETRY_DELAY_S
 

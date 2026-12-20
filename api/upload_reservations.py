@@ -96,10 +96,11 @@ proven-no-write retry are gone: there is no separate counter write to protect.
 **Busy and ambiguous settles (JIN-330).** A settle is now a transaction on the tenant row, so it can lose to
 (and cancel) other writers of that row; see docs/BATCH_JOBS.md for the analysis. What busy means: nothing
 was written, the row stays charged, a sweep settles it later (a temporary over-count, never drift). Media
-delete answers 204 anyway and makes the row due for pass 1 (D4c, ``content_handler``); media create answers
-201 and, for a late lander (pass 1 already ran), makes the row due for pass 1 again (D4d); the sweep defers
-the row; site delete keeps its lease (503, retry after 45 s) and its unsettled
-rows stay charged until the sweep. ``GET /api/tenant``: one contended row adds at most 3 transaction calls
+delete answers 204 anyway and makes the row due for pass 1 at its re-read charge (D4c, ``content_handler``);
+media create answers 201 and, for a late lander (pass 1 already ran), makes the row due for pass 1 again
+(D4d). Since JIN-352 both also do so for any other settle error (e.g. throttling, logged at ERROR). The
+sweep defers the row; site delete keeps its lease (503, retry after 45 s) and its unsettled rows stay
+charged until the sweep. ``GET /api/tenant``: one contended row adds at most 3 transaction calls
 and 0.24 s of backoff (0.08 + 0.16 s) before it is deferred.
 
 Residuals (also in docs/BATCH_JOBS.md):
