@@ -169,6 +169,7 @@ resource "aws_lambda_function" "api" {
       CLOUDNS_CF_TARGET       = aws_cloudfront_distribution.sites.domain_name
       SITE_HOSTS_KVS_ARN      = aws_cloudfront_key_value_store.site_hosts.arn
       CLOUDFLARE_SECRET_ARN   = local.cloudflare_secret_name
+      API_ORIGIN_VERIFY       = var.api_origin_verify_mode # ADR-0005: off | log | enforce
     }
   }
 

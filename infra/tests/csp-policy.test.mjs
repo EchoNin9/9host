@@ -268,7 +268,8 @@ test('attachments: staging→app_stage, production→app, sites→site/site_prev
     }
     return out;
   };
-  assert.deepEqual(behaviours(cf, 'staging'), { default: 'app_stage', '/media/*': 'media' });
+  // ADR-0005 step A: staging also serves /api/* with its own headers policy (production gets it in step B).
+  assert.deepEqual(behaviours(cf, 'staging'), { default: 'app_stage', '/media/*': 'media', '/api/*': 'api_edge' });
   assert.deepEqual(behaviours(cf, 'production'), { default: 'app', '/media/*': 'media' });
   assert.deepEqual(behaviours(cf, 'sites'),
     { default: 'site', '/media/*': 'media', '/preview*': 'site_preview', '/site/*': 'site' });

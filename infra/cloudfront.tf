@@ -4,7 +4,8 @@
 #                            production -> app.{domain}
 #   Public Sites & Landing:  sites      -> *.{domain}, {landing}, www.{landing}
 # S3 origins with OAC. ACM certs (us-east-1). Admin SPA routing via cf-spa-routing.js.
-# The Admin SPA calls API Gateway directly (VITE_API_URL), so there is no /api/* behavior.
+# ADR-0005 (JIN-127): staging also serves /api/* (WAF web ACL -> 9host-api-edge, api_edge.tf); production
+# still calls API Gateway directly (VITE_API_URL) until step B.
 # ------------------------------------------------------------------------------
 
 # Origin Access Control — CloudFront accesses S3 via SigV4 (no public bucket)
@@ -44,6 +45,27 @@ resource "aws_cloudfront_distribution" "staging" {
     origin_access_control_id = aws_cloudfront_origin_access_control.frontend.id
   }
 
+  # ADR-0005: unpublished edge HTTP API (api_edge.tf). The domain and header value are sensitive, so
+  # plans don't print them; CloudFront overwrites any viewer-sent X-9host-Origin-Verify.
+  origin {
+    domain_name = local.api_edge_origin_domain
+    origin_id   = local.api_edge_origin_id
+
+    custom_origin_config {
+      http_port                = 80
+      https_port               = 443
+      origin_protocol_policy   = "https-only"
+      origin_ssl_protocols     = ["TLSv1.2"]
+      origin_read_timeout      = 30
+      origin_keepalive_timeout = 5
+    }
+
+    custom_header {
+      name  = "X-9host-Origin-Verify"
+      value = local.api_origin_verify_value
+    }
+  }
+
   # Task 8.1: Media — /media/{tenant}/{site}/{filename} → 9host-media (staging)
   ordered_cache_behavior {
     path_pattern               = "/media/*"
@@ -69,6 +91,19 @@ resource "aws_cloudfront_distribution" "staging" {
     min_ttl     = 0
     default_ttl = 86400
     max_ttl     = 31536000
+  }
+
+  # ADR-0005: same-origin API. No caching; every viewer header but Host (Authorization,
+  # X-Tenant-Slug, X-Impersonate-Tenant), query string and body reach the API.
+  ordered_cache_behavior {
+    path_pattern               = "/api/*"
+    target_origin_id           = local.api_edge_origin_id
+    allowed_methods            = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+    cached_methods             = ["GET", "HEAD"]
+    viewer_protocol_policy     = "redirect-to-https"
+    cache_policy_id            = local.cf_cache_policy_caching_disabled
+    origin_request_policy_id   = local.cf_origin_request_policy_all_viewer_except_host
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.api_edge.id
   }
 
   default_cache_behavior {
@@ -109,6 +144,9 @@ resource "aws_cloudfront_distribution" "staging" {
       restriction_type = "none"
     }
   }
+
+  # ADR-0005: per-IP API rate limits (rules scoped to /api/*).
+  web_acl_id = aws_wafv2_web_acl.api_edge["staging"].arn
 
   tags = {
     Name = "9host-frontend-staging"

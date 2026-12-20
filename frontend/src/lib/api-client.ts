@@ -99,9 +99,16 @@ export interface ApiClient extends Transport {
   forTenant(tenantSlug: string, opts?: { impersonate?: boolean }): TenantApi
 }
 
-function apiBase(): string {
-  const url = import.meta.env.VITE_API_URL as string | undefined
-  return url ? url.replace(/\/$/, "") : ""
+/**
+ * API origin. `VITE_API_URL=self` (ADR-0005) means same-origin: `/api/*` on the host serving the SPA,
+ * behind CloudFront + WAF. One build then works on both stage and app (main.yml syncs one build into
+ * both buckets). An absolute URL still works; unset means the API isn't configured.
+ */
+export function apiBase(): string {
+  const url = (import.meta.env.VITE_API_URL as string | undefined)?.trim()
+  if (!url) return ""
+  if (url === "self") return window.location.origin
+  return url.replace(/\/$/, "")
 }
 
 /**

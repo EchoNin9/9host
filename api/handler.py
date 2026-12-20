@@ -28,6 +28,7 @@ from analytics_handler import get_analytics_handler
 from billing_handler import billing_checkout_handler, billing_portal_handler
 from content_handler import ENTITIES as CONTENT_ENTITIES, content_handler
 from domains_handler import domains_handler
+import origin_verify
 from draft_handler import draft_token_handler
 from publish_handler import draft_publish_handler, publish_handler
 from request_context import (
@@ -231,6 +232,9 @@ def lambda_handler(event: dict, context: dict) -> dict:
 def _lambda_handler_impl(event: dict, context: dict) -> dict:
     path = (event.get("rawPath") or event.get("path") or "").rstrip("/")
     method = (event.get("requestContext", {}).get("http", {}).get("method") or event.get("httpMethod") or "GET").upper()
+    denied = origin_verify.check(event, path, method)  # ADR-0005: did it come through CloudFront + WAF?
+    if denied:
+        return denied
     if method == "OPTIONS":
         return {"statusCode": 200, "headers": CORS_HEADERS, "body": ""}
     handler = _EXACT_LOOKUP.get((method, path))

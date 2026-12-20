@@ -4,8 +4,10 @@ const fetchAuthSession = vi.fn()
 vi.mock("aws-amplify/auth", () => ({ fetchAuthSession: () => fetchAuthSession() }))
 
 import {
+  apiBase,
   apiClient,
   getAuthMode,
+  templateCssUrl,
   getToken,
   COGNITO_TOKEN_KEY,
   SITE_TOKEN_KEY,
@@ -160,5 +162,31 @@ describe("tenant scoping and impersonation headers", () => {
     )
     const r = await apiClient.forTenant("acme").request("/api/tenant/domains", { method: "POST", body: {} })
     expect(r).toEqual({ ok: false, status: 409, error: "Hostname already exists", code: "cloudflare_conflict" })
+  })
+})
+
+describe("API base (ADR-0005)", () => {
+  it("VITE_API_URL=self uses the page's own origin, so /api/* goes through CloudFront + WAF", async () => {
+    vi.stubEnv("VITE_API_URL", "self")
+
+    expect(apiBase()).toBe(window.location.origin)
+    expect(templateCssUrl("classic", 2)).toBe(`${window.location.origin}/api/templates/classic/css?version=2`)
+
+    cognitoSession("cognito-jwt")
+    await apiClient.request("/api/tenants")
+    expect(fetchMock.mock.calls[0][0]).toBe(`${window.location.origin}/api/tenants`)
+  })
+
+  it("an absolute URL is used as before, without a trailing slash", () => {
+    vi.stubEnv("VITE_API_URL", "https://abc.execute-api.us-east-1.amazonaws.com/")
+    expect(apiBase()).toBe("https://abc.execute-api.us-east-1.amazonaws.com")
+  })
+
+  it("unset or blank means not configured", async () => {
+    vi.stubEnv("VITE_API_URL", " ")
+    expect(apiBase()).toBe("")
+    const res = await apiClient.request("/api/tenants")
+    expect(res).toMatchObject({ ok: false, status: 0 })
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

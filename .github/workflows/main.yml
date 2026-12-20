@@ -78,6 +78,14 @@ jobs:
           ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
           tofu init -reconfigure -backend-config="bucket=9host-tofu-state-${ACCOUNT_ID}" -backend-config="key=9host/terraform.tfstate" -backend-config="region=${{ vars.AWS_REGION || 'us-east-1' }}" -backend-config="dynamodb_table=9host-tofu-state-lock"
 
+      # ADR-0005: this repo's Actions logs are public; keep the 9host-api-edge id out of them.
+      # Masks it once it exists in state (the first creation is redacted in the apply step below).
+      - name: Mask edge API id
+        working-directory: infra
+        run: |
+          EDGE_ID=$(tofu state show -no-color aws_apigatewayv2_api.edge 2>/dev/null | awk -F'"' '/^ *id *=/{print $2; exit}' || true)
+          if [ -n "$EDGE_ID" ]; then echo "::add-mask::$EDGE_ID"; fi
+
       - name: Get API URL
         id: api-url
         working-directory: infra
@@ -115,7 +123,11 @@ jobs:
 
       - name: OpenTofu apply
         working-directory: infra
-        run: tofu apply -auto-approve -no-color -var="github_org_repo=${{ github.repository }}" -var='domains=["echo9.net"]'
+        # ADR-0005: redact the edge API id from its "Creation complete [id=...]" line.
+        run: |
+          set -o pipefail
+          tofu apply -auto-approve -no-color -var="github_org_repo=${{ github.repository }}" -var='domains=["echo9.net"]' 2>&1 \
+            | sed -E '/aws_apigatewayv2_api\.edge/ s/\[id=[^]]*\]/[id=***]/'
 
       - name: Seed platform templates
         run: |

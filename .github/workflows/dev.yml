@@ -78,12 +78,13 @@ jobs:
           ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
           tofu init -reconfigure -backend-config="bucket=9host-tofu-state-${ACCOUNT_ID}" -backend-config="key=9host/terraform.tfstate" -backend-config="region=${{ vars.AWS_REGION || 'us-east-1' }}" -backend-config="dynamodb_table=9host-tofu-state-lock"
 
-      - name: Get API URL
-        id: api-url
+      # ADR-0005: this repo's Actions logs are public; keep the 9host-api-edge id out of them.
+      # Masks it once it exists in state (the first creation is redacted in the apply step below).
+      - name: Mask edge API id
         working-directory: infra
         run: |
-          URL=$(tofu output -raw api_gateway_invoke_url 2>/dev/null || echo "")
-          echo "url=${URL:-${{ vars.VITE_API_URL }}}" >> $GITHUB_OUTPUT
+          EDGE_ID=$(tofu state show -no-color aws_apigatewayv2_api.edge 2>/dev/null | awk -F'"' '/^ *id *=/{print $2; exit}' || true)
+          if [ -n "$EDGE_ID" ]; then echo "::add-mask::$EDGE_ID"; fi
 
       - name: Build frontend
         working-directory: frontend
@@ -92,7 +93,9 @@ jobs:
           VITE_COGNITO_USER_POOL_ID: ${{ vars.VITE_COGNITO_USER_POOL_ID }}
           VITE_COGNITO_CLIENT_ID: ${{ vars.VITE_COGNITO_CLIENT_ID }}
           VITE_COGNITO_REGION: ${{ vars.VITE_COGNITO_REGION || 'us-east-1' }}
-          VITE_API_URL: ${{ steps.api-url.outputs.url }}
+          # ADR-0005 step A: same-origin API, stage.echo9.net/api/* -> CloudFront + WAF -> 9host-api-edge.
+          # main.yml keeps the execute-api URL until step B.
+          VITE_API_URL: self
           # T-31: block editor (Puck); also on in main.yml
           VITE_ENABLE_BLOCK_EDITOR: "true"
 
@@ -116,7 +119,11 @@ jobs:
 
       - name: OpenTofu apply
         working-directory: infra
-        run: tofu apply -auto-approve -no-color -var="github_org_repo=${{ github.repository }}" -var='domains=["echo9.net"]'
+        # ADR-0005: redact the edge API id from its "Creation complete [id=...]" line.
+        run: |
+          set -o pipefail
+          tofu apply -auto-approve -no-color -var="github_org_repo=${{ github.repository }}" -var='domains=["echo9.net"]' 2>&1 \
+            | sed -E '/aws_apigatewayv2_api\.edge/ s/\[id=[^]]*\]/[id=***]/'
 
       - name: Seed platform templates
         run: |

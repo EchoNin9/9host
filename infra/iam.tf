@@ -267,7 +267,7 @@ data "aws_iam_policy_document" "deploy" {
       "logs:DeleteRetentionPolicy",
       "logs:ListTagsForResource"
     ]
-    resources = ["arn:aws:logs:*:*:log-group:/aws/lambda/9host-*"]
+    resources = ["arn:aws:logs:*:*:log-group:/aws/lambda/9host-*", "arn:aws:logs:*:*:log-group:aws-waf-logs-9host-*"]
   }
 
   # Lambda: deploy + read for OpenTofu state refresh (GetFunction, GetPolicy, etc.)
@@ -303,7 +303,7 @@ data "aws_iam_policy_document" "deploy" {
       "apigateway:PATCH",
       "apigateway:DELETE"
     ]
-    resources = ["arn:aws:apigateway:*::/apis/*", "arn:aws:apigateway:*::/apis/*/*"]
+    resources = ["arn:aws:apigateway:*::/apis", "arn:aws:apigateway:*::/apis/*", "arn:aws:apigateway:*::/apis/*/*", "arn:aws:apigateway:*::/tags/*"] # /apis: ADR-0005 creates 9host-api-edge
   }
 
   statement {
@@ -336,34 +336,28 @@ data "aws_iam_policy_document" "deploy" {
     resources = ["arn:aws:events:*:*:rule/9host-*"]
   }
 
+  # ADR-0005: wildcards keep 9host-deploy under IAM's 6144-character limit. *Polic* covers the
+  # response-headers, cache and origin-request policies; *Distribution* includes the web ACL link.
   statement {
     sid    = "CloudFront"
     effect = "Allow"
     actions = [
-      "cloudfront:CreateDistribution",
-      "cloudfront:UpdateDistribution",
-      "cloudfront:GetDistribution",
-      "cloudfront:GetDistributionConfig",
-      "cloudfront:DeleteDistribution",
-      "cloudfront:TagResource",
-      "cloudfront:ListTagsForResource",
-      "cloudfront:ListDistributions",
-      "cloudfront:CreateOriginAccessControl",
-      "cloudfront:GetOriginAccessControl",
-      "cloudfront:UpdateOriginAccessControl",
-      "cloudfront:DeleteOriginAccessControl",
-      "cloudfront:ListOriginAccessControls",
+      "cloudfront:*Distribution*",
+      "cloudfront:*OriginAccessControl*",
+      "cloudfront:*Function*", # T-21: includes TestFunction (CI smoke test)
+      "cloudfront:*Polic*",    # SEC-26 / ADR-0005
       "cloudfront:CreateInvalidation",
-      "cloudfront:CreateFunction",
-      "cloudfront:UpdateFunction",
-      "cloudfront:GetFunction",
-      "cloudfront:DeleteFunction",
-      "cloudfront:PublishFunction",
-      "cloudfront:DescribeFunction",
-      "cloudfront:ListFunctions",
-      "cloudfront:TestFunction", # T-21: CI smoke-tests the DEVELOPMENT stage before publishing
-      "cloudfront:*ResponseHeadersPolic*" # SEC-26: security headers policies
+      "cloudfront:TagResource",
+      "cloudfront:ListTagsForResource"
     ]
+    resources = ["*"]
+  }
+
+  # ADR-0005: WAF web ACLs for /api/* and their CloudWatch log delivery (aws-waf-logs-9host-*).
+  statement {
+    sid       = "WAF"
+    effect    = "Allow"
+    actions   = ["wafv2:*", "logs:*LogDelivery*", "logs:*ResourcePolic*"]
     resources = ["*"]
   }
 

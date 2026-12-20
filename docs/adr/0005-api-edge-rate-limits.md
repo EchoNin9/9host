@@ -1,6 +1,6 @@
-# ADR-0005: Per-client API rate limits with CloudFront `/api/*` and a WAFv2 web ACL
+# ADR-0005: Per-client API rate limits with CloudFront `/api/*`, WAFv2 and an unpublished edge API
 
-- **Status:** Proposed (JIN-127, T-59 F-8 follow-up). Needs the Aurelius gap review, then the owner's approval of the cost and of each `.tf` plan.
+- **Status:** Proposed, revision 2 (JIN-127, T-59 F-8 follow-up). Revision 2 applies the Aurelius gap review (JIN-363, verdict REVISE): blockers B1–B3, majors M1–M6 and the minors. The owner's approval of the cost and of each `tofu plan` is still needed.
 - **Date:** 2026-12-20
 - **Deciders:** Adam (owner), Capper (review), Kotter (author)
 
@@ -8,130 +8,188 @@
 
 ## Context
 
-- `infra/api_gateway.tf` (SEC-06) has one stage-wide throttle on the HTTP API `9host-api`: 100 req/s with a burst of 200. Every caller shares it, so one anonymous client flooding a public route can get **every** tenant 429s (T-59 F-8).
+- `infra/api_gateway.tf` (SEC-06) has one stage-wide throttle on the HTTP API `9host-api`: 100 req/s with a burst of 200. Every caller shares it, so one client flooding a public route can get **every** tenant 429s (T-59 F-8).
 - AWS WAF can't be associated with an API Gateway **HTTP API**, only with REST APIs, CloudFront, ALB and similar.
-- The SPA calls the API cross-origin at `VITE_API_URL` = `https://my4b1z5wdg.execute-api.us-east-1.amazonaws.com` (`frontend/src/lib/api-client.ts` `apiBase()`).
+- The SPA calls the API cross-origin at `VITE_API_URL` = the `9host-api` execute-api URL (`frontend/src/lib/api-client.ts` `apiBase()`).
+- **That hostname can't be hidden again.** The repo is public and names it (`scripts/landing-thumbs/README.md`), and the app CSP sends it on every response (`infra/cloudfront.tf` `csp_api`).
 - Facts checked on 2026-12-20 (read-only):
-  - **One tofu state and one API serve both stage and prod.** `dev.yml` and `main.yml` init the same backend key (`9host/terraform.tfstate`) in the same account. A merge to `develop` applies infra changes to **both** `stage.echo9.net` and `app.echo9.net`.
-  - **`main.yml` syncs the prod build into the staging bucket as well** as the production bucket. A build with a hard-coded host would therefore be served on the other hostname.
-  - No WAFv2 web ACL exists yet (scope CLOUDFRONT), and no 9host distribution has one attached.
-  - Traffic over the last 30 days: `app.echo9.net` about 19.6k requests, `stage.echo9.net` about 20.4k, and the API about 17.0k.
-  - No backend code reads the client IP (`sourceIp` / `X-Forwarded-For`), so putting CloudFront in front changes no app logic.
-  - Neither app distribution has a `custom_error_response`, so API 4xx/5xx responses pass through unchanged (they aren't rewritten to `index.html`).
-- **Anonymous API routes** (`api/handler.py` `_EXACT_ROUTES` / `_PREFIX_ROUTES`; every other route goes through `RequestContext` auth):
+  - **One tofu state, one API, one Lambda and one table serve both stage and prod.** `dev.yml` and `main.yml` init the same backend key. A merge to `develop` applies infra changes to **both** `stage.echo9.net` and `app.echo9.net`.
+  - **`main.yml` syncs the prod build into the staging bucket too** (`main.yml` "Sync frontend to S3").
+  - No WAFv2 web ACL exists. No 9host distribution has one.
+  - Traffic over the last 30 days: `app.` about 19.6k requests, `stage.` about 20.4k, the API about 17.0k.
+  - No backend code reads the client IP. The Lambda's only invoke permission is API Gateway.
+  - Neither app distribution has a `custom_error_response`.
+  - The CI deploy policy `9host-deploy` is at **6081 of IAM's 6144 characters**. It has no `wafv2` actions and can't create a new API: its API Gateway grant covers `/apis/*` only, not `/apis`.
+- **Anonymous API routes** (`api/handler.py`). Every other route needs a Cognito or site token:
 
   | Route | Caller |
   |---|---|
-  | `POST /api/auth/site-login` | SPA `/site-login` (TUSER password login; app-level lockout already exists) |
+  | `POST /api/auth/site-login` | SPA `/site-login`. Bcrypt check; lockout is per account (`site_auth_handler.py`) |
   | `GET /api/templates/{slug}/css` | SPA editor canvas and template previews; `scripts/landing-thumbs` |
-  | `GET /api/health` | monitoring |
-  | `POST /api/webhooks/stripe` | Stripe servers (signature-checked; billing is off) |
+  | `GET /api/health` | No monitor is configured in the repo or infra |
+  | `POST /api/webhooks/stripe` | Stripe, signature-checked. Billing is off; whether an endpoint is live is unknown |
 
-  Signup (`POST /api/tenants`) and the slug check (`GET /api/validate-slug`) require a Cognito token, so the brief's "signup, slug check" fall under the authenticated rule. They stay rate-limited per IP.
+  `handler.py` strips trailing slashes before routing, so `/api/auth/site-login/` reaches the login handler. Signup (`POST /api/tenants`) and the slug check need a Cognito token.
 
 ## Decision
 
-### 1. Put CloudFront in front of the API as an `/api/*` behaviour on the existing app distributions (same origin)
+### 1. A second, unpublished HTTP API as the CloudFront origin (review B1)
 
-- Add the API as a second custom origin on `aws_cloudfront_distribution.staging` and `.production`:
-  - The domain comes from `aws_apigatewayv2_api.main.api_endpoint` with `https://` stripped.
-  - `https-only`, TLSv1.2, and a 30 s read timeout (the Lambda and HTTP API maximum is 30 s).
-- Add an `ordered_cache_behavior` for `path_pattern = "/api/*"`:
-  - All seven methods, with `compress = true` and `redirect-to-https`.
-  - Cache policy **Managed-CachingDisabled**.
-  - Origin request policy **Managed-AllViewerExceptHostHeader**. This forwards every viewer header (`Authorization`, `X-Tenant-Slug`, `Content-Type`, …), the query string and the body, but not `Host`, which API Gateway needs to be its own.
-  - No function association and no response-headers policy (the API sets its own headers).
-- **Why not a new `api.echo9.net` distribution:**
-  - It needs a new DNS record and a more-specific alias beside the sites wildcard `*.echo9.net`, which touches ADR-0001's routing.
-  - It keeps CORS preflights on every write.
-  - It needs a new CSP `connect-src` host.
-  - The same-origin behaviour needs none of that. `connect-src 'self'` and `style-src 'self'` already cover `/api/*` and the template CSS, so **no CSP edit is needed**. This also keeps the change clear of JIN-140, which edits the sites CSP in `cloudfront.tf`.
-- **Frontend: a same-origin API base.** `apiBase()` accepts `VITE_API_URL=self` and resolves it to `window.location.origin`. One build then works on both `stage.` and `app.`, which matters because `main.yml` syncs one build into both buckets. An absolute URL still works as today, so tests and harnesses are unchanged.
+- **Why not just check a header:**
+  - A header check in the Lambda runs **behind** the stage throttle, so a direct flood on the published execute-api host would still drain the bucket that CloudFront's traffic draws from.
+  - F-8 would survive: the attacker would just see 403 instead of 200.
+- **The fix is a separate throttle bucket.** A new `aws_apigatewayv2_api.edge` (`9host-api-edge`) has the same Lambda proxy integration and its own `$default` stage with its own 100/200 throttle. **CloudFront is its only caller.**
+- **Keeping its id unpublished:**
+  - The id is never in a bundle, the CSP, a doc or a `tofu output`.
+  - The origin domain and the origin-verify value are wrapped in `sensitive()`, so plans print `(sensitive value)`.
+  - The CI workflows add a GitHub `::add-mask::` for the id once it exists in state.
+  - On the first creation, the apply output's `[id=…]` for `aws_apigatewayv2_api.edge` is redacted by a `sed` filter.
+- **The origin-verify header stays as a second layer.**
+  - CloudFront adds `X-9host-Origin-Verify` on the edge origin. If a viewer sends that header, CloudFront overwrites it.
+  - The value is `sha256("<jwt signing key>:9host-origin-v1")`, the same derivation pattern as the preview key, so there is no new secret.
+  - The Lambda checks it with a constant-time compare, controlled by `API_ORIGIN_VERIFY` = `off` / `log` / `enforce`.
+  - If the JWT key can't be read, the check **fails open** and logs the failure. The check protects availability, and other routes already fail without that key.
+- **Old `9host-api` at step C:** set `disable_execute_api_endpoint` (or a throttle of about 1 req/s), so the public host stops reaching the Lambda.
+- **Residual risk: this is secrecy by obscurity.** If the edge id leaks and is flooded, the impact is today's F-8 (no worse). The response is a rotation: bump `var.api_edge_generation` in one PR, which replaces the edge API with a new id (runbook).
+- **HTTP APIs have no idle cost.**
+- **Rejected: Lambda Function URL + OAC.** It is the only hard close, but with OAC signing on, CloudFront **replaces the viewer's `Authorization` header** with its own SigV4 signature. Every POST/PUT would also need `x-amz-content-sha256` from the client. Both mean a client-wide auth change.
+- **Rejected: migrate to a REST API with a regional WAF.** It is a bigger migration (payload v1, new stage), and I couldn't confirm whether WAF evaluation precedes the stage throttle.
 
-### 2. WAFv2 web ACL `9host-api-edge` (scope CLOUDFRONT, us-east-1), shared by both app distributions
+### 2. Put CloudFront in front of the API as an `/api/*` behaviour on the existing app distributions (same origin)
 
-- New file `infra/api_edge.tf`. Default action is **Allow**.
-- A blocked request gets a custom response: **429** with `{"error":"Too many requests. Try again in a few minutes."}` and `Retry-After: 300`.
-- Every rule is scoped down to `URI path starts with /api/`, so SPA asset requests are never counted or blocked.
+- The edge API is a custom origin on `aws_cloudfront_distribution.staging` (step A) and `.production` (step B): `https-only`, TLSv1.2, 30 s read timeout.
+- An `ordered_cache_behavior` for `path_pattern = "/api/*"` has:
+  - all seven methods;
+  - cache policy **Managed-CachingDisabled** (`4135ea2d-…`);
+  - origin request policy **Managed-AllViewerExceptHostHeader** (`b689b0a8-…`).
+- Those policies forward `Authorization` on GET too (AWS docs: "all headers in the viewer request except for the Host header"), plus `X-Tenant-Slug` and `X-Impersonate-Tenant`, the query string and the body.
+- The two managed IDs are hard-coded, with no data source, so the deploy role needs no extra read action.
+- **The rev-1 fallback cache policy is dropped.** Its key would omit `X-Impersonate-Tenant`, and any non-CachingDisabled policy reintroduces 10 s caching of errors.
+- **The `/api/*` behaviour gets its own response-headers policy (review M5):**
+  - `nosniff`, HSTS, `frame-options DENY`, `referrer-policy no-referrer`;
+  - CSP `default-src 'none'; frame-ancestors 'none'`.
 
-| Priority | Rule | Key | Limit (per 5 min window) | Scope-down (and `/api/`) |
-|---|---|---|---|---|
-| 0 | `anon-site-login` | IP | **20** (about 1 every 15 s) | `POST /api/auth/site-login` |
-| 1 | `anon-unauthenticated` | IP | **300** (1 req/s) | no `Authorization` header (catches template CSS, health and any route probed without a token) |
-| 2 | `api-per-ip` | IP | **3000** (10 req/s) | none (all `/api/*`, authenticated included) |
-| 3 | `aws-ip-reputation` | — | AWS managed `AWSManagedRulesAmazonIpReputationList` | starts in **Count** mode, then moves to Block after a week of clean metrics |
+  API responses now share an origin with the SPA that holds the site token in `localStorage`. This policy lives in `api_edge.tf`, not in the CSP locals.
+- **Why not a new `api.` distribution:** it needs DNS beside the `*.echo9.net` wildcard, keeps CORS preflights, and needs a new CSP host.
+- **No CSP edit:** `connect-src 'self'` and `style-src 'self'` already cover same-origin `/api/*`.
+- **JIN-140:** steps A and B edit **the same file, different blocks**. They change the staging/production distribution blocks; JIN-140 changes the CSP locals. Whoever lands second re-plans.
+- **Frontend:** `apiBase()` accepts `VITE_API_URL=self` and resolves it to `window.location.origin`. An absolute URL keeps working.
 
-- **Limits are first proposals.** Rules 0–2 also start in **Count** mode for the stage soak. The stage verification (below) moves them to Block.
-- 3000 per 5 min is about 6× the busiest observed admin session (editor load plus autosave). It is still small next to the 100 req/s stage throttle, so one IP can no longer use up the shared stage throttle.
-- An office behind one NAT shares one counter. The rule-2 limit leaves headroom for that, and it is a single number to raise.
-- The client IP is the viewer IP CloudFront sees. No `X-Forwarded-For` trust is needed or used.
-- The Stripe webhook comes from Stripe's IP pool, has no `Authorization` header, and is low volume. It sits under rule 1's 300 per 5 min per source IP. No exemption is needed unless the owner turns billing on at volume.
-- CloudWatch metrics and sampled requests are on (free). **WAF full logging is off** (it has a cost; it can be added later).
-- WCU: well under the 1500 included per web ACL (no WCU surcharge).
+### 3. WAFv2: one web ACL per protected distribution (review M2, B2)
 
-### 3. Close the execute-api bypass: an origin-verify header checked in the Lambda
+- Created by `for_each` over `var.api_edge_waf_mode`, a map of environment to `count` or `block`. Step A has `{ staging = "count" }`; step B adds `production = "count"`.
+- Each environment soaks in Count and moves to Block on its own schedule.
+- Under the pricing from 1 Feb 2027, separate ACLs cost the same as one shared ACL (billing is per protected resource).
 
-- CloudFront adds the origin custom header `X-9host-Origin-Verify: <value>` on the API origin. Clients can't see or set it, because CloudFront overwrites a viewer-sent header of the same name.
-- The **value is derived, not a new secret:** `sha256("<jwt signing key>:9host-origin-v1")`. This is the same pattern as the preview-function key (`cloudfront.tf`, `9host-preview-v1`). It adds no Secrets Manager cost ($0.40/mo per secret avoided), and the Lambda already loads that key through `secrets_cache`.
-  - Rotating the JWT key rotates this value in the same apply. Requests in flight during that apply can see a mismatch until the warm Lambda's `secrets_cache` refreshes. In `enforce` mode, those requests get a brief 403 burst, so the runbook rotates with the mode set to `log`.
-  - The value is in tofu state, as the JWT key already is.
-- The check sits in `handler.py` `_lambda_handler_impl` before routing, with a constant-time compare. It is controlled by a new Lambda env var `API_ORIGIN_VERIFY`, set from tofu `var.api_origin_verify_mode`:
-  - `off` (default): no check.
-  - `log`: an unverified request is served, and one structured log line is written (path, method, no header values).
-  - `enforce`: an unverified request gets `403 {"error":"Forbidden"}`.
-- **Why not CloudFront OAC to a Lambda Function URL (IAM auth):**
-  - It closes the bypass with SigV4, but OAC requires viewers to send `x-amz-content-sha256` on every POST/PUT. That is a client-wide change.
-  - It also drops the HTTP API stage throttle backstop.
-  - Rejected for now. It could be revisited if API Gateway is ever retired.
-- **Why not an API Gateway custom domain with `disable_execute_api_endpoint`:** the custom domain is itself publicly resolvable, so it would still need the header check.
-- **The stage throttle in `api_gateway.tf` stays unchanged** as the global backstop.
+**Rules.** Every rule is scoped to URI paths starting with `/api/` and keyed on the viewer IP (5-minute window). A blocked request gets **429**, `Retry-After: 300` and a JSON body.
 
-### 4. Rollout (each step is its own PR and its own owner-approved `tofu plan`)
+| Priority | Rule | Limit per IP per 5 min | Scope-down (and `/api/`) |
+|---|---|---|---|
+| 0 | `anon-site-login` | **20** | URI starts with `/api/auth/site-login`, after URL_DECODE + LOWERCASE. A trailing slash or encoding can't escape it (review M1) |
+| 1 | `anon-no-auth` | **300** | `/api/*` with no `Authorization` header |
+| 2 | `anon-routes` | **300** | An anonymous route prefix: `/api/auth/`, `/api/templates/`, `/api/health`, `/api/webhooks/`, whatever headers are sent. A junk `Authorization` header can't escape it (review M1) |
+| 3 | `api-per-ip` | **3000** | All `/api/*` |
+| 4 | `aws-ip-reputation` | — | AWS managed `AWSManagedRulesAmazonIpReputationList` |
 
-A merge to `develop` applies to the shared state, so "stage first" is enforced per distribution in the config. It doesn't come from the branch.
+Rules 1 and 2 are two rules because WAF allows only three nested and/or/not levels under a scope-down (`tofu validate` rejected `or → and → not`). Each has its own counter.
+
+- **Limits are first proposals, and the soak decides them.** 3000 per 5 min is about 6× the busiest observed admin session.
+- **Logging (review M6):** each ACL logs to its own CloudWatch log group, `aws-waf-logs-9host-api-edge-<env>`, kept 90 days, the same as the API logs (`infra/logs.tf`).
+  - The logging filter keeps only COUNT or BLOCK matches.
+  - The `authorization` and `cookie` headers are redacted.
+  - Without logs the soak has no data: sampled requests last only 3 hours.
+- **Residual risks:**
+  - Per-IP limits don't stop a distributed flood. The edge API throttle remains the backstop, and Shield Standard covers L3/L4.
+  - AWS doesn't document IPv6 prefix grouping (SUSPECTED), so a client rotating inside a /64 may evade per-IP limits.
+  - WAF detection is "usually below 30 seconds" but can take "up to several minutes". So the claim is "bounded quickly", not "never touches the throttle".
+
+### 4. CI permissions (review B3)
+
+- `9host-deploy` gains:
+  - `wafv2:*`;
+  - the WAF log-delivery actions (`logs:*LogDelivery*`, `logs:*ResourcePolic*`);
+  - log groups `aws-waf-logs-9host-*`;
+  - `apigateway` on `/apis` and `/tags/*` (needed to create the edge API).
+- To stay under 6144 characters, the CloudFront statement's long explicit list becomes wildcards: `*Distribution*`, `*OriginAccessControl*`, `*Function*`, `*Polic*`, tags, invalidation.
+- The existing targeted `-target=aws_iam_policy.deploy` step applies the policy before the main apply, so there's no part-way failure.
+
+### 5. Rollout (each step is its own PR and its own owner-approved `tofu plan`)
 
 | Step | PR to `develop` | Live effect |
 |---|---|---|
-| A | `api_edge.tf` (ACL, rules in **Count**); API origin + `/api/*` + `web_acl_id` on **staging only**; Lambda `API_ORIGIN_VERIFY=log`; `apiBase()` same-origin support + tests; `dev.yml` `VITE_API_URL=self` | Stage SPA calls `stage.echo9.net/api/*` through WAF; prod unchanged |
-| A-verify | none | Stage soak, then rules 0–2 moved to **Block** in a small follow-up PR; **flood test** (below) |
-| B | Same origin/behaviour/ACL on **production**; `main.yml` `VITE_API_URL=self` | Prod cut over when the owner merges `develop` → `main` |
-| C | `API_ORIGIN_VERIFY=enforce`; `docs/STRIPE.md` / `stripe-config.md` webhook URL → `https://app.echo9.net/api/webhooks/stripe`; `scripts/landing-thumbs/README.md` host → `https://app.echo9.net`; `docs/API.md` + RUNBOOK note | Direct execute-api calls get 403. **Precondition:** at least 7 days of `log` lines showing no legitimate unverified callers, and the owner has moved any live Stripe webhook endpoint (owner action in the Stripe dashboard) |
+| A | `api_edge.tf`: edge API, staging ACL (Count), logging, response-headers policy. `/api/*` + `web_acl_id` on **staging only**. IAM. Lambda `API_ORIGIN_VERIFY=log`. `apiBase()` `self` + tests. `dev.yml` `VITE_API_URL=self`. Masking/redaction in both workflows. Break-glass runbook | Stage SPA → `stage.echo9.net/api/*` → WAF → edge API. Prod unchanged. Old API unchanged |
+| A-verify | none | Soak and flood tests (below). Then a small PR sets `staging = "block"` |
+| B | Production origin/behaviour, `production = "count"` ACL. `main.yml` `VITE_API_URL=self` | Prod cut over when the owner merges to `main`. Soak at least 7 days in Count, then a PR sets `production = "block"` |
+| C | `API_ORIGIN_VERIFY=enforce`; old API `disable_execute_api_endpoint`; docs (Stripe webhook URL → `https://app.echo9.net/api/webhooks/stripe`, landing-thumbs host); CSP `csp_api` removal follow-up | Direct calls to the old host fail |
 
-**Rollback:**
-- A/B: set `VITE_API_URL` back to the execute-api URL in the workflow and redeploy. The ACL and behaviour can stay (they are inert without callers).
-- C: set `var.api_origin_verify_mode` back to `log` or `off`.
+- **Step C precondition (review M3):** B is **released to `main`**, and there are at least 7 days, counted from that release, with zero `origin_verify_miss` lines except reviewed ones. One Lambda serves both hosts, so `enforce` goes live for prod at the `develop` merge. Also:
+  - The owner has moved any live Stripe webhook.
+  - Tabs still running an old bundle get errors until they reload (accepted).
+- **During A-verify (review M4):**
+  - A `main` release overwrites the staging bucket with a bundle built for execute-api, which silently takes stage off the WAF path. So the soak starts and ends with a check that the stage bundle has no `execute-api` string. If a release happened, the soak window restarts.
+  - Right after a `dev.yml` deploy, the distribution can still be propagating (`wait_for_deployment = false`). For a few minutes `/api/*` may hit the SPA behaviour. It heals itself.
+- **Rollback:**
+  - A/B: set `VITE_API_URL` back to the execute-api URL in the workflow and redeploy (old API untouched until C).
+  - C: set `API_ORIGIN_VERIFY` back to `log` and re-enable the old endpoint.
+  - Fast path for a bad rule: `docs/runbooks/api-waf-break-glass.md`.
 
-**Stage verification (acceptance):**
-1. Flood `POST /api/auth/site-login` (and unauthenticated `GET /api/health`) on `stage.echo9.net` from one IP that is **not** the owner's, using a GitHub Actions runner or CloudShell. Use about 60 requests in 2 minutes and expect 429 once the limit is crossed. WAF rate rules act about 30–60 s after the threshold is crossed.
-2. During the block, a second client (the owner's browser) still gets normal 200/401 responses on the same routes, and full admin/editor flows work: sign-in, tenant switch, page edit + autosave, publish, media upload URL, domains, users.
-3. Check the WAF `BlockedRequests` metric for the rule, and that `9host-api` logs show only verified requests from stage.
+### 6. Acceptance (review M6)
+
+**Step A (stage):**
+1. An authenticated `GET /api/tenant` through `stage.echo9.net` returns 200.
+2. Admin and editor flows work through `/api/*`: sign-in, tenant switch, page edit + autosave, publish, media upload URL, domains, users, impersonation.
+3. Stage bundle contains no `execute-api`.
+4. `9host-api-edge` gets traffic; `origin_verify_miss` lines appear only for the old API.
+5. **Forged header:** `X-9host-Origin-Verify: x` sent through CloudFront is overwritten (the request still verifies). Sent directly to the old API, it logs a miss.
+6. **Per-rule floods** from one non-owner IP (a GitHub Actions runner), with rules temporarily in Block. Each flood records time-to-block and whether a second client (the owner's browser) is unaffected throughout:
+
+   | Rule | Flood |
+   |---|---|
+   | 0 | More than 20 `POST /api/auth/site-login` against a **nonexistent site**, so no real account locks |
+   | 1 | More than 300 `GET /api/health` with no `Authorization` header |
+   | 2 | More than 300 `GET /api/health` with a junk `Authorization` header |
+   | 3 | More than 3000 authenticated-shape requests with a junk token (cheap 401s) |
+
+7. WAF logs show the matches with `authorization` redacted.
+
+**Soak exit (per environment):** at least 7 days in Count, every COUNT match in the logs reviewed, and zero matches from known-legitimate sessions. Otherwise the limit is raised and the soak restarts.
+
+**Step B (prod):** items 1–4 on `app.echo9.net` after release; a 7-day Count soak; then Block.
+
+**Step C:** a direct call to the old host fails, and the app and stage flows pass again.
 
 ## Cost (flagged for owner approval before any apply)
 
-| Item | Monthly |
-|---|---|
-| Web ACL (one, shared by stage + app) | $5.00 |
-| 4 rules × $1 (3 rate-based + 1 AWS managed group; the IP-reputation group has no subscription fee) | $4.00 |
-| WAF requests: $0.60 per million. Every request to both app distributions is inspected (about 40k/mo today; 1M/mo would be $0.60) | about $0.03 |
-| CloudFront requests and transfer for `/api/*` (about 17k/mo) | $0 (inside the CloudFront always-free tier: 10M requests, 1 TB) |
-| Origin-verify value (derived; no new secret) | $0 |
-| **Total** | **about $9/month** (about $8 without the IP-reputation group) |
+AWS WAF pricing changes on **1 Feb 2027**: "billed for protected resources, requests, and premium requests". That is $0.01 per hour per protected resource; "a web ACL associated with 10 resources counts as 10 protected resources". Web ACL and rule fees end.
 
-WAF logging, Bot Control, ATP/ACFP and Shield Advanced are **not** included. Each has its own cost and needs its own approval.
+| Item | Until 31 Jan 2027 | From 1 Feb 2027 |
+|---|---|---|
+| Stage ACL (step A on) | $5 + 5 rules × $1 = $10 | $7.30 |
+| Prod ACL (step B on) | $10 | $7.30 |
+| WAF requests (about 40k/mo; $0.60 per million) | about $0.03 | about $0.03 |
+| WAF logs (filtered to matches; $0.50/GB ingest) | about $0 | about $0 |
+| CloudFront `/api/*` requests (about 17k/mo) | $0 (always-free tier) | $0 |
+| Edge HTTP API ($1 per million) | moves existing calls; no net change | same |
+| **Total with stage + prod protected** | **about $20/month** | **about $14.60/month** |
+
+- **Cheaper option, for the owner to choose:** protect prod only in steady state, about $7.30/month from Feb. Stage would then need its own edge API so an unprotected stage can't drain prod's bucket, and the stage ACL would be attached only for soaks.
+- **Considered and not chosen: CloudFront flat-rate plans** (Free $0, Pro $15 per distribution, WAF included). The Free plan has no header-based rules, no custom response and no WAF logs. It also can't be used while a distribution has legacy `forwarded_values` behaviours, which both app distributions do. Feasibility is SUSPECTED; this is from the feature table only.
+- **Not included:** Bot Control, ATP/ACFP, Shield Advanced.
 
 ## Consequences
 
 - **Positive:**
-  - A single IP flooding anonymous routes is cut off at the edge without spending the shared 100 req/s throttle, so other tenants keep working.
-  - The API calls become same-origin, which removes CORS preflights (one fewer round trip per write).
-  - No CSP or DNS changes.
+  - One IP flooding the API is cut off at the edge within about 30 s (sometimes minutes).
+  - After C, the public execute-api host no longer reaches the Lambda, so F-8's shared bucket is gone.
+  - API calls become same-origin, so there are no CORS preflights.
+  - No CSP or DNS change.
 - **Negative / trade-offs:**
-  - About $9/month of fixed cost.
-  - An `/api/*` request now takes an extra CloudFront hop. Edge-to-regional latency is small, but cold paths add some.
-  - Per-IP limits don't stop a distributed flood. The stage throttle stays the backstop, and AWS Shield Standard (free, automatic on CloudFront) covers L3/L4.
-  - Until step C, the execute-api URL remains a bypass.
-  - Coupling the origin-verify value to the JWT key means rotating one rotates both. That is acceptable because both live in one apply.
-- **Open questions for review:**
-  1. Does Managed-AllViewerExceptHostHeader forward `Authorization` on **GET**? AWS docs say CloudFront strips it on GET/HEAD unless it is in the cache policy, and a CachingDisabled policy can't list headers. Step A verifies authenticated `GET /api/tenant` through `stage.echo9.net` before anything else. **Fallback:** a custom cache policy `9host-api-nocache` (min 0, default 0, max 1 s; `Authorization` + `X-Tenant-Slug` + all query strings in the key). It forwards the header and never shares a response across tokens.
-  2. Are the rule limits (20 / 300 / 3000 per 5 min) right? They start in Count mode, so the soak data decides.
-  3. Is a live Stripe webhook endpoint configured today (billing is off)? If so, the owner moves it before step C.
+  - About $14.60/month.
+  - An extra CloudFront hop.
+  - The edge API's protection is obscurity plus a header check (rotation is cheap).
+  - Distributed floods are not covered.
+  - Rotating the JWT key rotates the origin-verify value. In `enforce` that means minutes of 403s (CloudFront propagation + 300 s `secrets_cache` TTL), so rotate with the mode at `log`.
+  - Stage and prod still share one table and one Lambda (out of scope).
+- **Follow-ups after C:**
+  - Remove `csp_api` from the app CSP. It is pinned by `infra/tests/csp-policy.test.mjs` and `scripts/check_csp_headers.sh`.
+  - Point `scripts/landing-thumbs` at `app.echo9.net`.

@@ -320,7 +320,7 @@ We verified live API access against `https://api.cloudns.net/dns/records.json` f
 7. **ClouDNS `@` / `www`:** only when the standalone landing site is ready, point `@` (`180304152`) and `www` (`180304155`) at wherever it is hosted (today they are web redirects to `https://tools.e9.cx`). Never point them at the sites distribution `d2nqdv42n1qlhv`.
 8. **Existing ACM-era custom domains** re-register with Cloudflare on their next status check and stay `PENDING_VALIDATION` until the tenant points `CNAME -> proxy.echonin9.com`; delete orphaned ACM certs by hand.
 
-Known spec deviations: there is no `aws_cloudfront_distribution.frontend` (the SPA is `staging` + `production`), no `/api/*` CloudFront behaviour (SPA calls API Gateway via `VITE_API_URL`), and `cf-preview-content.js` uses `crypto.createHmac` (CloudFront Functions have no `crypto.subtle`).
+Known spec deviations: there is no `aws_cloudfront_distribution.frontend` (the SPA is `staging` + `production`), no `/api/*` CloudFront behaviour on production yet (ADR-0005 adds it to staging first; until step B the prod SPA calls API Gateway via `VITE_API_URL`), and `cf-preview-content.js` uses `crypto.createHmac` (CloudFront Functions have no `crypto.subtle`).
 
 ---
 
