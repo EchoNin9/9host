@@ -19,7 +19,8 @@ vi.hoisted(() => {
     disconnect() {}
   } as unknown as typeof ResizeObserver
 })
-import { CANVAS_RESET_CSS, CanvasCss, keepCanvasLight } from "@/editor/canvas-css"
+import { CANVAS_RESET_CSS, CanvasCss } from "@/editor/canvas-css"
+import { keepCanvasLight } from "@/editor/keep-canvas-light"
 import { CanvasStyles } from "@/editor/template-preset-editor"
 
 afterEach(() => {

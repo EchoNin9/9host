@@ -10,7 +10,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import type { BlockDoc } from "@/editor/block-env"
 import { makeBlockConfig, PUCK_UI, PUCK_VIEWPORTS, toDoc, toPuckData } from "@/editor/puck-config"
 import { BlockPicker } from "@/editor/block-picker"
-import { CANVAS_RESET_CSS, CANVAS_WRAPPER_CSS, keepCanvasLight } from "@/editor/canvas-css"
+import { CANVAS_RESET_CSS, CANVAS_WRAPPER_CSS } from "@/editor/canvas-css"
+import { keepCanvasLight } from "@/editor/keep-canvas-light"
 
 const TokensCssContext = createContext("")
 
