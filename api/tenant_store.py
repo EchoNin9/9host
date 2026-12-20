@@ -294,6 +294,7 @@ class TenantStore(Protocol):
     def settle_upload_reservation(self, tenant_slug: str, s3_key: str, old: int, new: int, *,
                                   mark_pass1: bool = False, delete_row: bool = False) -> str: ...
     def defer_upload_reservation(self, tenant_slug: str, s3_key: str, retry_at: int) -> None: ...
+    def make_upload_reservation_due(self, tenant_slug: str, s3_key: str, old: int) -> bool: ...
     def acquire_site_delete_lease(self, tenant_slug: str, site_id: str, now_epoch: int,
                                   ttl_s: int = SITE_DELETE_LEASE_S) -> tuple[str, str | None]: ...
     def release_site_delete_lease(self, tenant_slug: str, site_id: str, token: str) -> None: ...
@@ -484,6 +485,10 @@ class _StoreBase:
         """Delete the row only if it exists with charged_bytes == old."""
         raise NotImplementedError
 
+    def _reset_pass1(self, pk: str, sk: str, old: int) -> bool:
+        """SET pass1_done = false and REMOVE sweep_retry_at, only if the row exists with charged_bytes == old."""
+        raise NotImplementedError
+
     def _set_lease(self, pk: str, sk: str, now: int, until: int, token: str) -> bool:
         """SET deleting_until/delete_token if the row exists and holds no unexpired lease."""
         raise NotImplementedError
@@ -590,6 +595,12 @@ class _StoreBase:
     def defer_upload_reservation(self, tenant_slug: str, s3_key: str, retry_at: int) -> None:
         """Best effort: the sweep skips the row until ``retry_at`` (epoch s)."""
         self._set_attrs_if_exists(pk_tenant(tenant_slug), sk_upload_reservation(s3_key), {"sweep_retry_at": int(retry_at)})
+
+    def make_upload_reservation_due(self, tenant_slug: str, s3_key: str, old: int) -> bool:
+        """JIN-330 D4c: make the row due for pass 1 on the next sweep (``pass1_done = false``, no
+        ``sweep_retry_at``), only while ``charged_bytes == old``; the charge and ``expires_at`` are left
+        as they are. False if the row changed or is gone. A row-only write: no counter change."""
+        return self._reset_pass1(pk_tenant(tenant_slug), sk_upload_reservation(s3_key), int(old))
 
     # JIN-297: site delete lease
     def acquire_site_delete_lease(self, tenant_slug: str, site_id: str, now_epoch: int,
@@ -1189,6 +1200,12 @@ class DynamoDBTenantStore(_StoreBase):
         return self._conditional(lambda: self.table.delete_item(
             Key={"pk": pk, "sk": sk}, ConditionExpression="charged_bytes = :old", ExpressionAttributeValues={":old": old}))
 
+    def _reset_pass1(self, pk: str, sk: str, old: int) -> bool:
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        return self._conditional(lambda: self.table.update_item(
+            Key={"pk": pk, "sk": sk}, UpdateExpression="SET pass1_done = :false REMOVE sweep_retry_at",
+            ConditionExpression="charged_bytes = :old", ExpressionAttributeValues={":false": False, ":old": old}))
+
     @staticmethod
     def _settle_row_op(pk: str, sk: str, old: int, new: int, mark_pass1: bool, delete_row: bool) -> tuple[str, dict]:
         """The row half of a settle: ("Delete" | "Update", its parameters), conditional on ``charged_bytes = :old``."""
@@ -1670,6 +1687,15 @@ class InMemoryTenantStore(_StoreBase):
         if self._charged_is(pk, sk, old) is None:
             return False
         del self.items[(pk, sk)]
+        return True
+
+    def _reset_pass1(self, pk: str, sk: str, old: int) -> bool:
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        row = self._charged_is(pk, sk, old)
+        if row is None:
+            return False
+        row["pass1_done"] = False
+        row.pop("sweep_retry_at", None)
         return True
 
     def _settle_with_counter(self, tenant_slug: str, pk: str, sk: str, old: int, new: int,

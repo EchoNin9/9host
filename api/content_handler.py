@@ -52,7 +52,9 @@ from publish_handler import _collect_content
 from request_context import RequestContext, respond
 from reserved_slugs import HOME_PAGE_PATH, RESERVED_PAGE_PATHS
 import upload_reservations
-from tenant_store import SITE_UNAVAILABLE, DynamoDBTenantStore, StaleWriteError, site_delete_leased
+from tenant_store import (
+    AMBIGUOUS_WRITE_ERRORS, SITE_UNAVAILABLE, DynamoDBTenantStore, StaleWriteError, StorageBusyError, site_delete_leased,
+)
 from upload_reservations import DEFERRED_TO_SWEEP, GAVE_UP, NO_ROW, adopt_key, head_size, settle_charge
 
 S3_MEDIA_BUCKET = "9host-media"
@@ -316,12 +318,38 @@ def _new_item(store, tenant_slug: str, site_id: str, entity: str, body: dict, s3
 
 
 def _settle_created_media(store, tenant_slug: str, item: dict) -> None:
-    """JIN-297: a new MEDIA row's key with a reservation row is charged its actual size (claim-then-
-    adjust); no row: no counter change. A crash here leaves the reservation charged; the sweep settles it.
-    JIN-311: inside the upload window a lower size is DEFERRED_TO_SWEEP (a replay may still land)."""
+    """JIN-297: a new MEDIA row's key with a reservation row is charged its actual size (the row and the
+    counter in one transaction, JIN-330); no row: no counter change. A crash here leaves the reservation
+    charged; the sweep settles it. JIN-311: inside the upload window a lower size is DEFERRED_TO_SWEEP (a
+    replay may still land).
+
+    JIN-330 D4d: the MEDIA row already exists, so a busy store (StorageBusyError: nothing written) or an
+    ambiguous settle (row and counter agree either way) is logged, not answered as 5xx (a retry would get
+    409). No row write is needed: if the charge still differs from the object's size, pass 1 has not run,
+    so the row is already due for the next sweep."""
     s3_key, size = item.get("s3_key") or "", int(item.get("size_bytes") or 0)
-    if s3_key:
+    if not s3_key:
+        return
+    try:
         settle_charge(store, tenant_slug, s3_key, size)  # NO_ROW (legacy) / GAVE_UP / DEFERRED: nothing to do
+    except StorageBusyError:
+        logger.warning("media create settle busy tenant=%s key=%s size=%s; left to the sweep", tenant_slug, s3_key, size)
+    except AMBIGUOUS_WRITE_ERRORS as e:
+        logger.error("media create settle outcome unknown tenant=%s key=%s size=%s (%s); left to the sweep",
+                     tenant_slug, s3_key, size, type(e).__name__)
+
+
+def _leave_release_to_sweep(store, tenant_slug: str, s3_key: str, charged: int) -> None:
+    """JIN-330 D4c, best effort: make the row due for pass 1 on the next sweep (``pass1_done = false``, no
+    ``sweep_retry_at``, conditional on ``charged_bytes = charged``). Pass 1 then HEADs the deleted key (404)
+    and charges 0. ``expires_at``, the row's lifetime and the pass-2 backstop are unchanged. Any failure
+    (the row changed, a busy store, anything else) is logged and ignored."""
+    try:
+        if not store.make_upload_reservation_due(tenant_slug, s3_key, charged):
+            logger.info("media delete fallback: reservation changed meanwhile tenant=%s key=%s", tenant_slug, s3_key)
+    except Exception as e:  # best effort: the row stays charged until pass 1 or pass 2 settles it
+        logger.warning("media delete fallback write failed tenant=%s key=%s charged=%s (%s)",
+                       tenant_slug, s3_key, charged, type(e).__name__)
 
 
 def _delete_media(store, s3, tenant_slug: str, site_id: str, item_id: str, item: dict | None = None) -> dict | None:
@@ -335,7 +363,9 @@ def _delete_media(store, s3, tenant_slug: str, site_id: str, item_id: str, item:
     3. Claim the MEDIA row. Lost: another delete won and releases; a row we adopted stays charged at its
        HEAD size until the winner (or pass 2) settles it.
     4. Delete the object. Failed: release nothing (the row and the object both stay).
-    5. Release the key's charge through its row (``settle_charge`` to 0).
+    5. Release the key's charge through its row (``settle_charge`` to 0). JIN-330 D4c: the MEDIA row and
+       the object are gone by now, so a busy store (WARNING) or an ambiguous settle (ERROR) answers 204
+       anyway: the row is left charged and made due for the next sweep (``_leave_release_to_sweep``).
 
     Returns an error response (409) or None (the caller answers 204)."""
     if item is None:
@@ -367,7 +397,19 @@ def _delete_media(store, s3, tenant_slug: str, site_id: str, item_id: str, item:
         return None
     if row is None:
         return None  # nothing adopted, or adopted and already removed by pass 2: nothing to release
-    status, _ = settle_charge(store, tenant_slug, s3_key, 0, row=row)
+    charged = int(row["charged_bytes"])
+    try:
+        status, _ = settle_charge(store, tenant_slug, s3_key, 0, row=row)
+    except StorageBusyError:
+        logger.warning("media delete release busy tenant=%s key=%s charged=%s; left to the next sweep",
+                       tenant_slug, s3_key, charged)
+        _leave_release_to_sweep(store, tenant_slug, s3_key, charged)
+        return None
+    except AMBIGUOUS_WRITE_ERRORS as e:
+        logger.error("media delete release outcome unknown tenant=%s key=%s charged=%s (%s); left to the next sweep",
+                     tenant_slug, s3_key, charged, type(e).__name__)
+        _leave_release_to_sweep(store, tenant_slug, s3_key, charged)
+        return None
     if status == DEFERRED_TO_SWEEP:  # the upload URL may still be replayed: pass 1 settles the key
         logger.info("media delete inside the upload window tenant=%s key=%s; release deferred to the sweep",
                     tenant_slug, s3_key)
