@@ -811,3 +811,41 @@ def test_creative_portfolio_seed_and_pro_tier_gating(api, dynamodb_table):
             "template_id": "creative-portfolio",
         })
         assert code == 201 and res["site"]["template_id"] == "creative-portfolio"
+
+
+def test_saas_product_seed_and_business_tier_gating(api, dynamodb_table):
+    store = DynamoDBTenantStore(dynamodb_table)
+    seed_templates.seed(store)
+    head = store.get_template("saas-product")
+    assert head["tier_required"] == "BUSINESS"
+    assert head["published_version"] == 0
+    # Unpublished draft is hidden from tenant gallery until superadmin publishes V1.
+    assert "saas-product" not in _tenant_templates(api)
+    code, _ = sa(api, "POST", f"{T}/saas-product/publish", {"version": 1})
+    assert code == 200
+
+    # FREE and PRO tenants cannot see or select saas-product.
+    for tier in ("FREE", "PRO"):
+        store.update_tenant("acme", {"tier": tier})
+        assert "saas-product" not in _tenant_templates(api)
+        code, body = call("POST", "/api/tenant/sites", owner(api), body={
+            "name": "SaaS Test",
+            "slug": f"saas-{tier.lower()}",
+            "template_id": "saas-product",
+        })
+        assert code == 403 and "BUSINESS" in body["error"]
+
+    # BUSINESS and VIP tenants can see and select saas-product once published.
+    for tier in ("BUSINESS", "VIP"):
+        store.update_tenant("acme", {"tier": tier})
+        code, body = call("GET", "/api/templates", owner(api))
+        assert code == 200
+        match = next(t for t in body["templates"] if t["slug"] == "saas-product")
+        assert match["tier_required"] == "BUSINESS"
+        assert match["published_version"] == 1
+        code, res = call("POST", "/api/tenant/sites", owner(api), body={
+            "name": f"SaaS {tier}",
+            "slug": f"saas-{tier.lower()}",
+            "template_id": "saas-product",
+        })
+        assert code == 201 and res["site"]["template_id"] == "saas-product"

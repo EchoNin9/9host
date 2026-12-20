@@ -335,6 +335,7 @@ export const TEMPLATE_PRIMARY_INK: Record<string, (eff: EffectiveColors) => stri
   "boutique-studio": () => ".site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n",
   "cafe-restaurant": () => ".site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n",
   "creative-portfolio": () => ".site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n",
+  "saas-product": () => ".site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n",
 }
 
 /**
@@ -392,6 +393,7 @@ export const TEMPLATE_DEFAULT_COLORS: Record<string, Record<string, string>> = {
   "boutique-studio": { primary: "#14532d", secondary: "#1f2937", bg: "#f7f6f2", text: "#141815", surface: "#ffffff", border: "#dfddd5", muted: "#4b5550", heading: "#141815" },
   "cafe-restaurant": { primary: "#9a3412", secondary: "#166534", bg: "#fdf8f3", text: "#292018", surface: "#ffffff", border: "#e8ddd1", muted: "#5c4d42", heading: "#292018" },
   "creative-portfolio": { primary: "#e5a93c", secondary: "#94a3b8", bg: "#111214", text: "#f3f4f6", surface: "#1a1c20", border: "#2e3138", muted: "#9ca3af", heading: "#ffffff" },
+  "saas-product": { primary: "#4338ca", secondary: "#0369a1", bg: "#ffffff", text: "#0f172a", surface: "#f8fafc", border: "#e2e8f0", muted: "#475569", heading: "#0f172a" },
 }
 
 export const TEMPLATE_PALETTE_CSS: Record<string, string> = {
@@ -420,4 +422,5 @@ export const TEMPLATE_PALETTE_CSS: Record<string, string> = {
   "boutique-studio": "",
   "cafe-restaurant": "",
   "creative-portfolio": "",
+  "saas-product": "",
 }

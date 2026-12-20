@@ -56,6 +56,7 @@ KEPT: dict[str, dict[tuple[str, str], str]] = {
     "boutique-studio": {},
     "cafe-restaurant": {},
     "creative-portfolio": {},
+    "saas-product": {},
 }
 IGNORED_PROPS = {"box-shadow", "white-space"}  # translucent shadows read on any background
 

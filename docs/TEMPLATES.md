@@ -36,6 +36,7 @@ both test suites when the two drift (see "Parity goldens" below).
 | `writer-journal` | Writer / Journal | FREE | `writer_journal.py` |
 | `boutique-studio` | Boutique Studio & Agency | BUSINESS | `boutique_studio.py` |
 | `creative-portfolio` | Creative Portfolio | PRO | `creative_portfolio.py` |
+| `saas-product` | SaaS & Product Launch | BUSINESS | `saas_product.py` |
 
 All template renderers subclass `TemplateRenderer` (`api/templates/base_layout.py`) and are registered in
 `TEMPLATE_RENDERERS` (`api/templates/__init__.py`). They share the block renderer, the chrome, the
@@ -224,6 +225,7 @@ rule would override are re-asserted after it.
 | `writer-journal` | `#8c2d19` `#44403c` `#8c2d19` `#faf7f2` `#1c1917` | `system-serif` / `system-serif` | 4px | 1rem |
 | `boutique-studio` | `#14532d` `#1f2937` `#14532d` `#f7f6f2` `#141815` | `system-serif` / `system-sans` | 4px | 1rem |
 | `creative-portfolio` | `#e5a93c` `#94a3b8` `#e5a93c` `#111214` `#f3f4f6` | `system-sans` / `system-sans` | 2px | 1rem |
+| `saas-product` | `#4338ca` `#0369a1` `#4338ca` `#ffffff` `#0f172a` | `system-sans` / `system-sans` | 8px | 1rem |
 
 A dash means the template's own stack has no catalogue equivalent (or its headings use the body
 face), so the literal stays. `api/tests/test_tokens_v2.py` proves V0002 renders every selector as

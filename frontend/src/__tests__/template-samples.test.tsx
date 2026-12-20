@@ -184,4 +184,18 @@ describe("both template pickers show each template's own sample", () => {
     expectDistinctSamples(frames())
     expect(frames()[0].getAttribute("srcdoc")).toContain('<h1 class="site-title">Low Tide</h1>')
   })
+
+  it("Change template gallery renders Business TierBadge for saas-product", async () => {
+    state.templates = [{ ...tpl("saas-product"), tier_required: "BUSINESS" } as Template]
+    const router = createMemoryRouter([{ path: "/acme/sites/:siteId/template", element: <SiteTemplateGallery /> }], {
+      initialEntries: ["/acme/sites/s1/template"],
+    })
+    render(
+      <TenantScopeContext.Provider value={{ tenantSlug: "acme", isSuperadminImpersonating: false, basePath: "/acme", api: {} as TenantApi }}>
+        <RouterProvider router={router} />
+      </TenantScopeContext.Provider>
+    )
+    await screen.findByRole("heading", { name: "Change template" })
+    expect(screen.getByText("Business")).toBeTruthy()
+  })
 })
