@@ -89,5 +89,18 @@
    "heading": "#141815"
   },
   "palette_css": ""
+ },
+ "cafe-restaurant": {
+  "defaults": {
+   "primary": "#9a3412",
+   "secondary": "#166534",
+   "bg": "#fdf8f3",
+   "text": "#292018",
+   "surface": "#ffffff",
+   "border": "#e8ddd1",
+   "muted": "#5c4d42",
+   "heading": "#292018"
+  },
+  "palette_css": ""
  }
 }

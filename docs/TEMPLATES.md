@@ -28,6 +28,7 @@ both test suites when the two drift (see "Parity goldens" below).
 | Slug | Name | Tier | Renderer (`api/templates/`) |
 |---|---|---|---|
 | `business-generic` | Business Generic | PRO | `business_generic.py` |
+| `cafe-restaurant` | Café & Restaurant | PRO | `cafe_restaurant.py` |
 | `musician-band` | Musician / Band | FREE | `musician_band.py` |
 | `personal-resume` | Personal Resume | FREE | `personal_resume.py` |
 | `personal-tech` | Personal Tech | FREE | `personal_tech.py` |
@@ -214,6 +215,7 @@ rule would override are re-asserted after it.
 | Template | `primary` `secondary` `accent` `bg` `text` | Fonts (heading / body) | `radius` | `spacing` |
 |---|---|---|---|---|
 | `business-generic` | `#2563eb` `#3b82f6` `#2563eb` `#fafbfc` `#1f2937` | `system-serif` / `system-sans` | 8px | 1rem |
+| `cafe-restaurant` | `#9a3412` `#166534` `#9a3412` `#fdf8f3` `#292018` | `system-serif` / `system-sans` | 8px | 1rem |
 | `musician-band` | `#e11d48` `#7c3aed` `#e11d48` `#0f0f0f` `#f5f5f5` | `system-serif` / — | 8px | 1rem |
 | `personal-resume` | `#2563eb` `#0c4a6e` `#2563eb` `#fafafa` `#334155` | `system-serif` / `system-sans` | 4px | 1rem |
 | `personal-tech` | `#58a6ff` `#3fb950` `#58a6ff` `#0e1117` `#c9d1d9` | — / `system-sans` | 8px | 1rem |

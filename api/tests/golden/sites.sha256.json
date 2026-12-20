@@ -285,6 +285,149 @@
    "style.css": "0e93eab17b296fd7c065323bd7f0df2205b81273994726f6b344bff744fe5e70"
   }
  },
+ "cafe-restaurant--blocks": {
+  "draft": {
+   "404.html": "49cc28882ab32e2c92f42c8b813338cc37f34db46c0d626e6afc76ec1c139bf5",
+   "about/index.html": "9eb65ebd3c89b4366f4e9dbfd038bb4a7f793a8079062348f3ee9a75f5024dc6",
+   "blog/index.html": "bd0db250b32c0030ab4120208f6485175223968c469b36d59fdc452e3ec4c0f3",
+   "contact/index.html": "56d83afc35618a363c921985b7a64cbc44b7761188c1ccf1ee2cf83587150670",
+   "events/index.html": "192281f40c033126558e7c171d7ef95415a91bf4aa0bbc076f9a54033fe1b6d2",
+   "gallery/index.html": "85ad6178b9752c5daf945ce8dbeeb813fac26fc270545c3b7b00dc1dfcc93a74",
+   "index.html": "fe39d9fc4ff35fed0201df62e934fa7ebeddd99edd718d09e0f3fd8fb6407b20",
+   "no-doc/index.html": "3309a5779a8bc6abe730b7d369a3bef0a560f0971393a21ca1ded3feb8ca7bdf",
+   "posts/hello/index.html": "a5f6775898aff2066a02c32e1cdceb0359d5301855700baf6940a5598e3e7bee",
+   "posts/older/index.html": "cbb7d00b707abe5df7785ae57afc843eff0b415435ab69acb48d9b9773fe6dbd"
+  },
+  "live": {
+   "404.html": "11130a72de6c69345309889e2297992e13958ac13990ad373501401e94d8f29b",
+   "about/index.html": "def28bf636cc2155ee0846a742d7250192d484989513caec47ba29b209feedf4",
+   "blog/index.html": "b39e4250bdc4a3fa6f6f0530e06193667d99887723e20d069b3b10a7542fd8a9",
+   "contact/index.html": "47cb3d497aa6758a7c50eab437bdead37555038381a135086926169345185648",
+   "events/index.html": "2164f8f418472910f1d2d4c1780a1f9b737c2a133c5e213e04987a3a94bf4d12",
+   "gallery/index.html": "d3ce76baaebd77d0d8ba0d1345229706c8d51834112cece1325c4ed913afc1ad",
+   "index.html": "3adaa08c11a800b6e8be990851f34261e76d4f4773e093dd4fe0bd0d7507dba2",
+   "no-doc/index.html": "b0bbebfd3397efcf8e53c53947d77a19a2f3e7cf533feea86241ee55e1e94823",
+   "posts/hello/index.html": "9e201e4a9afe0c425fba6377db8fbc9dc253c6fba27e5a220a6164ee4636b1db",
+   "posts/older/index.html": "1d4b7e639416b9ea67d5c3c524a98b432383a7de482b21576035bcbb3c618c3a",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "dad76e3927951afb36bd80d9b08b737eba63c6f6956a4bf294a85f5751a2b26a"
+  }
+ },
+ "cafe-restaurant--branding-all": {
+  "draft": {
+   "404.html": "e82d03a2afb6f3481b38643ef9875b05c7c5c1df76a6d17fc242fb6eab2f2ff4",
+   "about/index.html": "13ce5e1c1f4d0b6b79afb532b5544854ed48d4e3688a9bf7edca89c7166b17fc",
+   "blog/index.html": "bf46c7874b2a4dfcac1d6e57de9f694b5c3c9df5109bddd54dacafa9a9904038",
+   "contact/index.html": "3e55505fe068ec44d774ec5410f768a0ac6414c9948220df4b12f73547a4846d",
+   "events/index.html": "98d61839854a4ab36848b9bdd094d635c17a06d9fd22b706b38f2c391efc6328",
+   "gallery/index.html": "786f59ddb6a254bb31f6f7e053e9469eaa3094d12f7ca2cf9a538dc767bb4b05",
+   "index.html": "3d31c101642aec3775bf788360bcf863a748677409378fbc176c30d0fa39ec0c",
+   "no-doc/index.html": "ba29ada88aac033863938c2ac11e1a2d2c1cde65245255961f2693600807f3c5",
+   "posts/hello/index.html": "e32de400ceead9a3af891ec47e814afc78d7fabce4c8582144692241dfc960dd",
+   "posts/older/index.html": "9981fdef82434d56c62d867ad0518add1a8c1f0e896662eb585c985ea64def94"
+  },
+  "live": {
+   "404.html": "4a6269a5ba7f01e51e7831d3c9957f0f830f981981371cf493dfae9c53c3eb78",
+   "about/index.html": "479d65707d8dfc0499ecf8cc1e80e03218d64bf64f4a8cd232ef75441779bd52",
+   "blog/index.html": "03c59e6f8c9cfecea18e3714b026324e972f1bff08e74f180bdea917ebdf4c62",
+   "contact/index.html": "123b4eb431d04295f886700b5016fab5929d2a0edee7bf99b6fa21dc8dfc1acc",
+   "events/index.html": "c78678d427f68181a16d5c78afbd1c4827b74e649554561bc1f50cea3f2af459",
+   "gallery/index.html": "7dcefe97c3954baf97e5f9d70ea53112d023cea755e553fedd6e77cee715fe74",
+   "index.html": "ff42a9a66db3c8c7ed7ffeb244028ac0e182296d719e9a1330c68f78b607b2f7",
+   "no-doc/index.html": "ed6dd6246176e56a2f64076612d430c4c201844dbb8dc9aab2aab52640d2645c",
+   "posts/hello/index.html": "f45de201d576361ca07c0dab05099982309567f4882f83b194fcb965a5ae4f58",
+   "posts/older/index.html": "ab247bcb82336db249fc946c39d3e09d9eed27cc43d293264c946b43b7da70c0",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "dad76e3927951afb36bd80d9b08b737eba63c6f6956a4bf294a85f5751a2b26a"
+  }
+ },
+ "cafe-restaurant--legacy-richtext": {
+  "draft": {
+   "404.html": "a1bfc3760dbf7a54e1d815f1ce2570512da5f354089e4e6397d8c0e74a501a73",
+   "about/index.html": "f83d9957c7e6de2e7b295b15942e888c70a79bfcc34e76bd7ebc12f265484cb8",
+   "blog/index.html": "b78d5afdc575a43c73221fe449cbd44f00f8d388e555d45bc2e97b97ef4aeda0",
+   "contact/index.html": "99c7642ec76b71f843deb7c698c099ef391a9987e1cbdd4e2663358499e1549c",
+   "events/index.html": "c445ddbc7552681a8ca69a747cbfdba51716d8af17a5dec8ea0baa9921d04e7f",
+   "gallery/index.html": "d1bf523e921672fa7b28c65894a9a10d1a15577b13c4ef2bac5f0b6c82f0de7b",
+   "index.html": "4fefc216f4630caa42dcd8cf6b8df88a7b0190d39f5fc41f79178ea8e2e7100a",
+   "posts/hello/index.html": "3cb1db269cee21a41b4811f98960461096c966b9daea5e3f66eaa1f70e941713",
+   "posts/older/index.html": "dd0733b0ffb69dab439df407f61d9282f1d447dceb8f0cb638adb5939f1b0e61"
+  },
+  "live": {
+   "404.html": "fa6f9aa1b2fbb88e09a089f6b938dfad77aa347b0db30b226556793c9fa4a4d9",
+   "about/index.html": "bc9c89e198f36204f27faf486b5babbee8ff6768405c9a57b30ff31fa1548258",
+   "blog/index.html": "f384f47070f4deff0ffa6e8f6320b5375e0948762ec5466bf093dd2b3db29d22",
+   "contact/index.html": "0b7b7f29619c254c56a02a5aaa4a8d4af34f218850d171582df44f15b94c2613",
+   "events/index.html": "de48eb7a5af90adcbe27455f13bde18e0f089889820aeea9e9315b2a5bc94441",
+   "gallery/index.html": "db42c06a834ce73f765ca131d907d6d876b30f0923962c07110489167603ffe4",
+   "index.html": "912f22f7311ced4acfb136040785a50a234e95ee33df59ec997a6166ada4aaa0",
+   "posts/hello/index.html": "72feb7a644684688d5569424b5cb7965c6132f1f3aa249fe33dd36b2088beca5",
+   "posts/older/index.html": "7884952d5079fe3d5ebd8428e6657a0957ca2abbfa024cb1b003b95177501a24",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "8ce4198c59e90f6185cdf58acde630bce3f8252837b8cff1fb777b3067fc5ba0",
+   "style.css": "1eb77ec18108aa2cc68f4fee831284b6b41bab2ff39170e19fec321a7d7339ff"
+  }
+ },
+ "cafe-restaurant--no-branding": {
+  "draft": {
+   "404.html": "365437711f0c9d88b4485f14e0dcab72fb172e933e2a09bbf8ea0db1b65277b6",
+   "about/index.html": "fd71fbf294984693d42b25394ab8e98c0588029409c5d9a0bd2f4d9328aff36a",
+   "blog/index.html": "463ecf7dce73bcad537ea11f42809d47c80e6cd3f196d4f46a6dd17a070b08e5",
+   "contact/index.html": "3d35ab782c7cf675d490ce2402aa67f199c1de51f784ec62229cc0eca9da2e8e",
+   "events/index.html": "e774e84d0e19cefd19090ae34a9525071424380a07b360c76c30ac6c14ba142f",
+   "gallery/index.html": "e517d8ac5b7e9a7f21dd58039f275f2c7f328ae171a1a36f47ed675f646fbf52",
+   "index.html": "e5f88236af518baf8fcaef694f5bf81d1d9612abd15bd352af28f11a8713e913",
+   "no-doc/index.html": "79a6dbfec216ada27c2748b14bb26a972ff611a8cc984f480105c08d04b84a1c",
+   "posts/hello/index.html": "d8989a9ef702780fd70e7cf4c50da99f44b406e55db51f4a72f59af93dce2039",
+   "posts/older/index.html": "812ab3ff5453dc551fca7d501f42482feaf91b5076c6aa3548c69721344b8820"
+  },
+  "live": {
+   "404.html": "ff495453e012c9425245692aca89615194ab96f5d87c0f3e077ecc0a11591ca7",
+   "about/index.html": "2990186de43254d231a11ea77e5b8887cad4a73903641f2c0bcb184e2f4453ed",
+   "blog/index.html": "207ef81ff357f8ecbb6d5535d599c431c6df2392ad6530aa447470e32b398f95",
+   "contact/index.html": "193980a53c440e61e336ce85e6bd7e171169ba0a125c12eaa7cefd23fafeb7d7",
+   "events/index.html": "863d3de2bf76fb6789f4a478f9e70dafd6f9b4ff98ee0acf3d33e8409f5889b0",
+   "gallery/index.html": "2c3ebb1a14b24addde253ee701f3ab980a5fd5bdccda8cc489cce4bb3d8d7f62",
+   "index.html": "bf14395ff3c64479791efaae62d616ff948b0eecf451b56f876d66e7d07a7a1b",
+   "no-doc/index.html": "bb82309c3b353f9ba3f4b682f0955e09c003758586d13c5d65eb65126accad37",
+   "posts/hello/index.html": "169c05900852984dbcd95b25efc13bcc6913410c9c1507801a9b0bc57ae235ba",
+   "posts/older/index.html": "6d1215141c3c0f5be4d93d13f3f5816fa46008bceb6ff34f809eb318ef5b5c25",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "dad76e3927951afb36bd80d9b08b737eba63c6f6956a4bf294a85f5751a2b26a"
+  }
+ },
+ "cafe-restaurant--tokens": {
+  "draft": {
+   "404.html": "cd36b8a402b17670a2a40567f6aca0972bf14d01371489ef36c204e1edd132d9",
+   "about/index.html": "725762325e81722c2267a329c0af51de0561f56a3629d0b369be7429cca0ef40",
+   "blog/index.html": "44da7af5796253800fe9df41daf33413c7ef2f75cdd9e4c073ab337055da0bb4",
+   "contact/index.html": "068ff40bf71171fecc489a65f6e09dfcc4d8fa0c3ef1a3aa6308c2d2a10f368b",
+   "events/index.html": "83097306f29f779df459c0b1869644a0507dc909844c5b038ab3774003fa0062",
+   "gallery/index.html": "07aa29108296ab34d2e52cd9c0da18efec38f9ee9bb2ae62faef5da452b03202",
+   "index.html": "ebde797a8e9f97a4b4ce7318d5a92d2be2ee67c64ebff72b853de672004f20dd",
+   "no-doc/index.html": "17fc392ad1f52327f8d12392f9b7a1008340e376b9b68cd4ea254e222aeafabc",
+   "posts/hello/index.html": "72ee4bd1d9a7669790387441cbe0046910b1dfa8a78eb990d4ad5b005d0a68db",
+   "posts/older/index.html": "2c37ae0320745919b00f9df188b278114ac79fe3bf792704d6125ed080934100"
+  },
+  "live": {
+   "404.html": "05ec4bc53213569e121572a74d1da1e9ca5108c4f0a46be07574d1d1c1757dd6",
+   "about/index.html": "0d00e8f0f7410dc46ae75027769b79ee52a4b1b0771c8f80885e61695b287570",
+   "blog/index.html": "f981962d94e0d49569d4066d93f2d9eb264f2b399222a0ead61bf16938328020",
+   "contact/index.html": "8b84687975a602378cfab1e54995901a3244a69f3471e543ac79d8129a744ef6",
+   "events/index.html": "46e456a870e1cfde92e5f89b01592eaac7d7574ccd440a082a58a5c47de1e06a",
+   "gallery/index.html": "7fd17046a74a8f34bda663af33c0e993f3047d30d8a4118c538102a58f99b4a0",
+   "index.html": "aeb2b9166810e466bee4cbaae176d2da3579fb8a78c575fcc07040d37e3911ac",
+   "no-doc/index.html": "ff43a6ead71e860ef1ae151b9832a0828baab6cb58edf9011b8e3160a0f00771",
+   "posts/hello/index.html": "195e6e56be427ac9fb2dd5a078b7f7fdf56266201fcbb8142870a8b6b74f42c5",
+   "posts/older/index.html": "6aeca370d4051956c1e7d7e46025f0d6b4350bbff4b2aa4f0c37689f38eadaba",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "fb8605c5c40c508633ea4fd419d2e3b9025ac93cbcaf5859b95307a3a866cac9"
+  }
+ },
  "edge--branding-8-digit-hex": {
   "draft": {
    "404.html": "027e56d8ade286a27a65441b525734687dbf918faa925860a4541ba941191502",

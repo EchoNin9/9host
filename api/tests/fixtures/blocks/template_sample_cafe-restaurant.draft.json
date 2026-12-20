@@ -1,0 +1,131 @@
+{
+ "mode": "draft",
+ "context": {
+  "tenant_slug": "sample",
+  "site_id": "sample",
+  "media_base": "/media/",
+  "media": [],
+  "pages": [
+   {
+    "path": "menu",
+    "title": "Menu"
+   },
+   {
+    "path": "catering",
+    "title": "Catering"
+   },
+   {
+    "path": "visit",
+    "title": "Visit"
+   },
+   {
+    "path": "contact",
+    "title": "Contact"
+   }
+  ],
+  "posts": [],
+  "events": []
+ },
+ "doc": {
+  "schema": 1,
+  "root": {
+   "props": {
+    "title": "template_sample_cafe-restaurant"
+   }
+  },
+  "content": [
+   {
+    "type": "Banner",
+    "props": {
+     "id": "banner",
+     "text": "Autumn menu now serving — book your table for Friday supper.",
+     "tone": "accent"
+    }
+   },
+   {
+    "type": "Hero",
+    "props": {
+     "id": "hero",
+     "align": "center",
+     "heading": "Wood-fired sourdough & seasonal plates",
+     "subheading": "Neighbourhood bakery by morning, candlelit kitchen by night on Oak Street.",
+     "cta": {
+      "label": "View menu",
+      "link": {
+       "kind": "page",
+       "path": "menu"
+      }
+     },
+     "cta2": {
+      "label": "Hours & visit",
+      "link": {
+       "kind": "page",
+       "path": "visit"
+      }
+     }
+    }
+   },
+   {
+    "type": "Features",
+    "props": {
+     "id": "features",
+     "heading": "Made in-house every day",
+     "columns": 3,
+     "items": [
+      {
+       "icon": "coffee",
+       "title": "Specialty coffee",
+       "text": "Single-origin espresso and pour-over roasted weekly by local partners."
+      },
+      {
+       "icon": "leaf",
+       "title": "Local farm produce",
+       "text": "Vegetables, herbs and cheeses sourced directly from regional growers."
+      },
+      {
+       "icon": "clock",
+       "title": "Baked fresh daily",
+       "text": "Naturally leavened loaves, croissants and tarts out of the oven at 7am."
+      }
+     ]
+    }
+   },
+   {
+    "type": "Testimonials",
+    "props": {
+     "id": "testimonials",
+     "heading": "What regulars love",
+     "layout": "grid",
+     "items": [
+      {
+       "quote": "The cardamom buns are still warm at eight in the morning, and Friday dinner feels like eating in a friend's dining room.",
+       "name": "Hannah Mercer",
+       "role": "Neighbourhood regular"
+      },
+      {
+       "quote": "Thoughtful seasonal cooking without any fuss — our favourite spot for weekend brunch.",
+       "name": "David Patel",
+       "role": "Local food writer"
+      }
+     ]
+    }
+   },
+   {
+    "type": "CallToAction",
+    "props": {
+     "id": "cta",
+     "heading": "Book a table or order ahead",
+     "text": "Walk-ins always welcome at the counter; groups of six or more can book online.",
+     "layout": "boxed",
+     "button": {
+      "label": "Reserve or enquire",
+      "link": {
+       "kind": "page",
+       "path": "contact"
+      }
+     }
+    }
+   }
+  ]
+ }
+}
