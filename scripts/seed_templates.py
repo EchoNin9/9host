@@ -903,6 +903,213 @@ V2_TEMPLATES = [
             },
         },
     },
+    {
+        "slug": "creative-portfolio",
+        "name": "Creative Portfolio",
+        "description": "Gallery-first dark studio portfolio for photographers, visual artists, illustrators and filmmakers",
+        "tier_required": "PRO",
+        "components": {
+            "pages": ["home", "work", "exhibitions", "about", "contact"],
+            "sections": {
+                "home": ["hero", "card-grid", "stats", "cta"],
+                "work": ["overview", "gallery"],
+                "exhibitions": ["statement", "upcoming-shows"],
+                "about": ["bio", "disciplines"],
+                "contact": ["representation", "social"],
+            },
+            "defaults": {"theme": "dark", "layout": "single-column"},
+        },
+        "header": {"layout": "minimal", "sticky": False, "show_logo": True, "show_title": True},
+        "footer": {
+            "layout": "social",
+            "text": "Selected works & commissions · Available worldwide.",
+            "show_copyright": True,
+            "social": [
+                {"network": "instagram", "url": "https://instagram.com/example"},
+                {"network": "youtube", "url": "https://youtube.com/@example"},
+                {"network": "email", "url": "mailto:studio@example.com"},
+            ],
+        },
+        "page_presets": {
+            "_home": {
+                "schema": 1,
+                "root": {"props": {"title": "Home"}},
+                "content": [
+                    {
+                        "type": "Hero",
+                        "props": {
+                            "align": "left",
+                            "heading": "Selected works, 2022–2026",
+                            "subheading": "Architectural photography, editorial direction and quiet visual studies.",
+                            "cta": {"label": "View work", "link": {"kind": "page", "path": "work"}},
+                            "cta2": {"label": "Get in touch", "link": {"kind": "page", "path": "contact"}},
+                        },
+                    },
+                    {
+                        "type": "CardGrid",
+                        "props": {
+                            "heading": "Featured series",
+                            "columns": 3,
+                            "cards": [
+                                {
+                                    "title": "Concrete & Tide",
+                                    "text": "Monochrome studies of brutalist sea walls along the Atlantic coast.",
+                                    "link": {"kind": "page", "path": "work"},
+                                },
+                                {
+                                    "title": "Winter Light",
+                                    "text": "Large-format colour plates shot across northern studios in January.",
+                                    "link": {"kind": "page", "path": "work"},
+                                },
+                                {
+                                    "title": "Studio Portraits",
+                                    "text": "Quiet sittings with architects, ceramicists and independent filmmakers.",
+                                    "link": {"kind": "page", "path": "work"},
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        "type": "Stats",
+                        "props": {
+                            "heading": "Practice in numbers",
+                            "items": [
+                                {"value": "48", "label": "Commissions"},
+                                {"value": "12", "label": "Exhibitions"},
+                                {"value": "6", "label": "Monograph features"},
+                            ],
+                        },
+                    },
+                    {
+                        "type": "CallToAction",
+                        "props": {
+                            "heading": "Commission a series",
+                            "text": "Available for editorial assignments, monographs and architectural shoots.",
+                            "layout": "split",
+                            "button": {"label": "Enquire now", "link": {"kind": "page", "path": "contact"}},
+                        },
+                    },
+                ],
+            },
+            "work": {
+                "schema": 1,
+                "root": {"props": {"title": "Work"}},
+                "content": [
+                    {
+                        "type": "RichText",
+                        "props": {
+                            "html": (
+                                "<h2>Selected series</h2>"
+                                "<p>Each body of work is photographed on medium- and large-format film and sequenced for print, exhibition and editorial commissions.</p>"
+                            ),
+                        },
+                    },
+                    {
+                        "type": "Gallery",
+                        "props": {
+                            "source": "all",
+                            "columns": 3,
+                            "layout": "grid",
+                            "captions": True,
+                            "aspect": "landscape",
+                        },
+                    },
+                ],
+            },
+            "exhibitions": {
+                "schema": 1,
+                "root": {"props": {"title": "Exhibitions"}},
+                "content": [
+                    {
+                        "type": "RichText",
+                        "props": {
+                            "html": (
+                                "<h2>Exhibitions &amp; screenings</h2>"
+                                "<p>Upcoming gallery presentations, artist talks and monograph launches across Europe, North America and Japan.</p>"
+                            ),
+                        },
+                    },
+                    {
+                        "type": "EventList",
+                        "props": {
+                            "heading": "Upcoming shows",
+                            "count": 6,
+                            "display": "cards",
+                            "per_row": 2,
+                        },
+                    },
+                ],
+            },
+            "about": {
+                "schema": 1,
+                "root": {"props": {"title": "About"}},
+                "content": [
+                    {
+                        "type": "RichText",
+                        "props": {
+                            "html": (
+                                "<h2>Biography</h2>"
+                                "<p>Working between Lisbon, Montreal and Tokyo, the studio produces architectural photography, visual essays and art direction for cultural institutions and independent publishers.</p>"
+                                "<h3>Selected clients</h3>"
+                                "<p>Aperture, Domus, Kinfolk, Barbican Centre, Phaeton Press and Studio O.</p>"
+                            ),
+                        },
+                    },
+                    {
+                        "type": "Features",
+                        "props": {
+                            "heading": "Disciplines",
+                            "columns": 3,
+                            "items": [
+                                {
+                                    "icon": "camera",
+                                    "title": "Architectural photography",
+                                    "text": "Natural-light documentation of civic buildings, galleries and private residences.",
+                                },
+                                {
+                                    "icon": "sparkles",
+                                    "title": "Art direction",
+                                    "text": "Visual identity, campaign sequencing and print production for cultural releases.",
+                                },
+                                {
+                                    "icon": "award",
+                                    "title": "Archival editions",
+                                    "text": "Signed pigment prints and museum-grade framing produced in small numbered runs.",
+                                },
+                            ],
+                        },
+                    },
+                ],
+            },
+            "contact": {
+                "schema": 1,
+                "root": {"props": {"title": "Contact"}},
+                "content": [
+                    {
+                        "type": "RichText",
+                        "props": {
+                            "html": (
+                                "<h2>Representation &amp; licensing</h2>"
+                                "<p>For new commissions, print editions or archive licensing, write to "
+                                "<a href=\"mailto:studio@example.com\">studio@example.com</a>. Studio visits by appointment.</p>"
+                            ),
+                        },
+                    },
+                    {
+                        "type": "SocialLinks",
+                        "props": {
+                            "links": [
+                                {"network": "instagram", "url": "https://instagram.com/example"},
+                                {"network": "bluesky", "url": "https://bsky.app/profile/example"},
+                                {"network": "email", "url": "mailto:studio@example.com"},
+                            ],
+                            "style": "icons_labels",
+                        },
+                    },
+                ],
+            },
+        },
+    },
 ]
 
 

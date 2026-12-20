@@ -102,5 +102,18 @@
    "heading": "#292018"
   },
   "palette_css": ""
+ },
+ "creative-portfolio": {
+  "defaults": {
+   "primary": "#e5a93c",
+   "secondary": "#94a3b8",
+   "bg": "#111214",
+   "text": "#f3f4f6",
+   "surface": "#1a1c20",
+   "border": "#2e3138",
+   "muted": "#9ca3af",
+   "heading": "#ffffff"
+  },
+  "palette_css": ""
  }
 }

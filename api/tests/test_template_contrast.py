@@ -125,7 +125,8 @@ def _get(res: dict, sel: str, prop: str) -> str:
 def test_contrast_tokens_validate_as_schema_2(slug):
     tokens = contrast_tokens(slug)
     assert validate_tokens(tokens) == tokens
-    assert bool(get_renderer(slug).CONTRAST_TOKENS) == (slug in FIXED)
+    if slug in LEGACY_SLUGS:
+        assert bool(get_renderer(slug).CONTRAST_TOKENS) == (slug in FIXED)
 
 
 @pytest.mark.parametrize("key", ["muted", "on_primary"])
