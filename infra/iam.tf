@@ -353,14 +353,6 @@ data "aws_iam_policy_document" "deploy" {
     resources = ["*"]
   }
 
-  # ADR-0005: WAF web ACLs for /api/* and their CloudWatch log delivery (aws-waf-logs-9host-*).
-  statement {
-    sid       = "WAF"
-    effect    = "Allow"
-    actions   = ["wafv2:*", "logs:*LogDelivery*", "logs:*ResourcePolic*"]
-    resources = ["*"]
-  }
-
   # T-06: 9host-site-hosts-kvs (CloudFront KeyValueStore) + its __preview_jwt_secret__ key
   # T-16: wildcards keep 9host-deploy under IAM's 6144-char managed-policy limit.
   # Management actions stay on "*" (create/list cannot be scoped to a not-yet-known KVS ARN).
@@ -386,6 +378,15 @@ data "aws_iam_policy_document" "deploy" {
     sid       = "LogsDescribe"
     effect    = "Allow"
     actions   = ["logs:DescribeLogGroups"]
+    resources = ["*"]
+  }
+
+  # ADR-0005: WAF web ACLs for /api/* and their CloudWatch log delivery (aws-waf-logs-9host-*).
+  # Last, like LogsDescribe, so the plan diff doesn't shift the statements above.
+  statement {
+    sid       = "WAF"
+    effect    = "Allow"
+    actions   = ["wafv2:*", "logs:*LogDelivery*", "logs:*ResourcePolic*"]
     resources = ["*"]
   }
 }
