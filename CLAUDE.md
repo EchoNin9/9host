@@ -84,7 +84,7 @@ agent1 task 1.11, 1.12: CloudNS provider + DNS records for echo9.net
 | `GLOSSARY.md` | Ubiquitous language & deep-module definitions |
 | `docs/SPEC.md` | Technical specification for the 5 deep modules & 9 bug fixes |
 | `docs/UNATTENDED_ORCHESTRATION.md` | Unattended Opus 4.6 runbook & dependency-graphed tickets (`T-01`–`T-12`) |
-| `docs/adr/` | Architectural Decision Records (`ADR-0001`, `ADR-0002`, `ADR-0003` block editor + templates, `ADR-0004` site style, fonts, header/footer, nav, section props) |
+| `docs/adr/` | Architectural Decision Records (`ADR-0001`, `ADR-0002`, `ADR-0003` block editor + templates, `ADR-0004` site style, fonts, header/footer, nav, section props, `ADR-0005` anonymous API route throttles) |
 | `api/` | Lambda handler code (Python) |
 | `api/blocks/` | Block registry for the page editor (ADR-0003/0004): `catalog.py` (24 blocks, `validate_doc`, section props and section fonts, doc limits) and `core.py` (field validators, links, `render_doc`). Pure: no boto3. The React mirror and parity fixtures live in `frontend/src/editor/` |
 | `api/fonts/` | Self-hosted font catalogue (`catalog.py`, version `v1`, 27 families), the woff2 files (`files/`, copied into the Lambda package and the SPA `/fonts/v1/`) and `LICENSES/` |
