@@ -1,0 +1,133 @@
+{
+ "mode": "draft",
+ "context": {
+  "tenant_slug": "sample",
+  "site_id": "sample",
+  "media_base": "/media/",
+  "media": [],
+  "pages": [
+   {
+    "path": "work",
+    "title": "Work"
+   },
+   {
+    "path": "exhibitions",
+    "title": "Exhibitions"
+   },
+   {
+    "path": "about",
+    "title": "About"
+   },
+   {
+    "path": "contact",
+    "title": "Contact"
+   }
+  ],
+  "posts": [],
+  "events": []
+ },
+ "doc": {
+  "schema": 1,
+  "root": {
+   "props": {
+    "title": "template_sample_creative-portfolio"
+   }
+  },
+  "content": [
+   {
+    "type": "Hero",
+    "props": {
+     "id": "hero",
+     "align": "left",
+     "heading": "Light, form and architectural stillness",
+     "subheading": "Visual artist and editorial photographer working across Lisbon, Montreal and Tokyo.",
+     "cta": {
+      "label": "View work",
+      "link": {
+       "kind": "page",
+       "path": "work"
+      }
+     },
+     "cta2": {
+      "label": "Get in touch",
+      "link": {
+       "kind": "page",
+       "path": "contact"
+      }
+     }
+    }
+   },
+   {
+    "type": "CardGrid",
+    "props": {
+     "id": "cards",
+     "heading": "Recent series",
+     "columns": 3,
+     "cards": [
+      {
+       "title": "Concrete & Tide",
+       "text": "Monochrome studies of brutalist sea walls along the Atlantic coast.",
+       "link": {
+        "kind": "page",
+        "path": "work"
+       }
+      },
+      {
+       "title": "Winter Light",
+       "text": "Large-format colour plates shot across northern studios in January.",
+       "link": {
+        "kind": "page",
+        "path": "work"
+       }
+      },
+      {
+       "title": "Studio Portraits",
+       "text": "Quiet sittings with architects, ceramicists and independent filmmakers.",
+       "link": {
+        "kind": "page",
+        "path": "work"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "type": "Stats",
+    "props": {
+     "id": "stats",
+     "heading": "Selected milestones",
+     "items": [
+      {
+       "value": "14",
+       "label": "Solo shows"
+      },
+      {
+       "value": "60+",
+       "label": "Editorial features"
+      },
+      {
+       "value": "9",
+       "label": "Countries"
+      }
+     ]
+    }
+   },
+   {
+    "type": "CallToAction",
+    "props": {
+     "id": "cta",
+     "heading": "Representation & commissions",
+     "text": "Enquire about prints, licensing or upcoming 2027 editorial dates.",
+     "layout": "split",
+     "button": {
+      "label": "Enquire now",
+      "link": {
+       "kind": "page",
+       "path": "contact"
+      }
+     }
+    }
+   }
+  ]
+ }
+}

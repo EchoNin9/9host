@@ -772,3 +772,42 @@ def test_cafe_restaurant_seed_and_pro_tier_gating(api, dynamodb_table):
             "template_id": "cafe-restaurant",
         })
         assert code == 201 and res["site"]["template_id"] == "cafe-restaurant"
+
+
+def test_creative_portfolio_seed_and_pro_tier_gating(api, dynamodb_table):
+    store = DynamoDBTenantStore(dynamodb_table)
+    seed_templates.seed(store)
+    head = store.get_template("creative-portfolio")
+    assert head["tier_required"] == "PRO"
+    assert head["published_version"] == 0
+    v1 = store.get_template_version("creative-portfolio", 1)
+    assert v1["tokens"]["on_primary"] == "#111214"
+    # Unpublished draft is hidden from tenant gallery until superadmin publishes V1.
+    assert "creative-portfolio" not in _tenant_templates(api)
+    code, _ = sa(api, "POST", f"{T}/creative-portfolio/publish", {"version": 1})
+    assert code == 200
+
+    # FREE tenants cannot see or select creative-portfolio.
+    store.update_tenant("acme", {"tier": "FREE"})
+    assert "creative-portfolio" not in _tenant_templates(api)
+    code, body = call("POST", "/api/tenant/sites", owner(api), body={
+        "name": "Portfolio Free",
+        "slug": "portfolio-free",
+        "template_id": "creative-portfolio",
+    })
+    assert code == 403 and "PRO" in body["error"]
+
+    # PRO, BUSINESS, and VIP tenants can see and select creative-portfolio once published.
+    for tier in ("PRO", "BUSINESS", "VIP"):
+        store.update_tenant("acme", {"tier": tier})
+        code, body = call("GET", "/api/templates", owner(api))
+        assert code == 200
+        match = next(t for t in body["templates"] if t["slug"] == "creative-portfolio")
+        assert match["tier_required"] == "PRO"
+        assert match["published_version"] == 1
+        code, res = call("POST", "/api/tenant/sites", owner(api), body={
+            "name": f"Portfolio {tier}",
+            "slug": f"portfolio-{tier.lower()}",
+            "template_id": "creative-portfolio",
+        })
+        assert code == 201 and res["site"]["template_id"] == "creative-portfolio"
