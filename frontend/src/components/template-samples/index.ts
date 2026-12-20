@@ -17,6 +17,7 @@ import writerJournal from "./writer-journal.html?raw"
 import boutiqueStudio from "./boutique-studio.html?raw"
 import cafeRestaurant from "./cafe-restaurant.html?raw"
 import creativePortfolio from "./creative-portfolio.html?raw"
+import saasProduct from "./saas-product.html?raw"
 
 export interface TemplateSample {
   /** Block markup for <main>, as the published site renders it. */
@@ -35,6 +36,7 @@ const SAMPLES: Record<string, TemplateSample> = {
   "boutique-studio": { html: boutiqueStudio, nav: ["Projects", "Practice", "Team", "Contact"] },
   "cafe-restaurant": { html: cafeRestaurant, nav: ["Menu", "Catering", "Visit", "Contact"] },
   "creative-portfolio": { html: creativePortfolio, nav: ["Work", "Exhibitions", "About", "Contact"] },
+  "saas-product": { html: saasProduct, nav: ["Features", "Pricing", "Customers", "Contact"] },
 }
 
 const FALLBACK = "business-generic"
