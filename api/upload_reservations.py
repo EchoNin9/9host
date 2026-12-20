@@ -112,9 +112,9 @@ from typing import Callable
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import ClientError, ConnectTimeoutError, EndpointConnectionError
+from botocore.exceptions import ClientError
 
-from tenant_store import SITE_UNAVAILABLE, DynamoDBTenantStore
+from tenant_store import AMBIGUOUS_WRITE_ERRORS, LOST, SITE_UNAVAILABLE, DynamoDBTenantStore
 
 S3_MEDIA_BUCKET = "9host-media"
 UPLOAD_URL_TTL_SECONDS = 600  # presigned POST lifetime (upload_handler); storage_reconcile.MIN_REPORT_AGE derives from it
@@ -127,17 +127,17 @@ RETRY_DELAY_S = 300
 CLAIM_ATTEMPTS = 4
 SWEEP_LIMIT = 10
 SWEEP_BUDGET_S = 1.0
-# Request path, 2 s timeouts (JIN-313 N2): 2 attempts for the idempotent DynamoDB calls (row Query, GetItems,
-# conditional claim / delete); one attempt for the counter adjust (retried in code only when nothing was
-# written) and for S3. The CLI (--sweep) allows 2 attempts and longer timeouts.
+# Request path, 2 s timeouts (JIN-313 N2): 2 attempts for every DynamoDB call (row Query, GetItems and, since
+# JIN-330, the settle transaction, which carries a ClientRequestToken; the plain delta-0 claim / delete is
+# conditional), one for S3. The CLI (--sweep) allows 2 attempts and longer timeouts.
 SWEEP_DDB_CONFIG = Config(connect_timeout=2, read_timeout=2, retries={"total_max_attempts": 2})
-SWEEP_COUNTER_CONFIG = Config(connect_timeout=2, read_timeout=2, retries={"total_max_attempts": 1})
 SWEEP_S3_CONFIG = Config(connect_timeout=2, read_timeout=2, retries={"total_max_attempts": 1})
 CLI_BOTO_CONFIG = Config(connect_timeout=5, read_timeout=10, retries={"total_max_attempts": 2})
-# Adjust errors that prove nothing was written (safe to retry the non-idempotent counter adjust).
-NOTHING_WRITTEN_CODES = frozenset({"ProvisionedThroughputExceededException", "ThrottlingException",
-                                   "RequestLimitExceeded"})
-ADJUST_ATTEMPTS = 2
+# JIN-330: the request-path sweep's settle budget (writes per settle_upload_reservation call; elsewhere
+# tenant_store.SETTLE_ATTEMPTS = 6). 3 covers a release whose tenant is gone (B, C, the plain write) and caps
+# the conflict sleeps one contended row adds to GET /api/tenant at 0.08 + 0.16 s (6 would allow 2.48 s).
+# A busy row there costs nothing: it is deferred 5 min and settled by a later sweep.
+SWEEP_SETTLE_ATTEMPTS = 3
 
 # settle_charge outcomes
 SETTLED, NO_ROW, GAVE_UP, DEFERRED_TO_SWEEP = "settled", "no_row", "gave_up", "deferred_to_sweep"
@@ -150,36 +150,6 @@ logger = logging.getLogger(__name__)
 def now_epoch() -> int:
     """Wall clock in epoch seconds (patchable in tests)."""
     return int(time.time())
-
-
-_sleep = time.sleep  # patchable in tests
-
-
-def nothing_written(e: BaseException) -> bool:
-    """True only for errors that prove a DynamoDB write was not applied: throttling, or a failure to
-    connect at all. A read timeout (or anything else) may hide a committed write."""
-    if isinstance(e, ClientError):
-        return e.response.get("Error", {}).get("Code") in NOTHING_WRITTEN_CODES
-    return isinstance(e, (EndpointConnectionError, ConnectTimeoutError))
-
-
-def adjust_after_claim(store, tenant_slug: str, s3_key: str, delta: int) -> None:
-    """The adjust half of claim-then-adjust, after a won claim (JIN-313 N2). Retried only while the error
-    proves nothing was written; any other failure is logged at ERROR (the counter now drifts by
-    ``-delta`` until a reconcile) and re-raised."""
-    for attempt in range(ADJUST_ATTEMPTS):
-        try:
-            store.adjust_storage_bytes(tenant_slug, delta)
-            return
-        except Exception as e:
-            if attempt + 1 < ADJUST_ATTEMPTS and nothing_written(e):
-                logger.warning("storage adjust not applied tenant=%s key=%s delta=%s (%s); retrying",
-                               tenant_slug, s3_key, delta, type(e).__name__)
-                _sleep(0.05)
-                continue
-            logger.error("storage adjust failed after a won claim tenant=%s key=%s delta=%s (%s); the row is "
-                         "settled, the counter is not: reconcile", tenant_slug, s3_key, delta, type(e).__name__)
-            raise
 
 
 def head_size(s3, key: str, bucket: str = S3_MEDIA_BUCKET) -> int | None:
@@ -201,13 +171,20 @@ def in_upload_window(row: dict, now: int) -> bool:
 def settle_charge(store, tenant_slug: str, s3_key: str, new: int, *, row: dict | None = None,
                   mark_pass1: bool = False, delete_row: bool = False, sweep: bool = False,
                   now: int | None = None, attempts: int = CLAIM_ATTEMPTS) -> tuple[str, int | None]:
-    """Claim-then-adjust for one key (the invariant). ``row``: a recent read to start from (a lost
-    claim re-reads it strongly consistent). ``delete_row``: the claim is a conditional delete (pass 2).
-    ``sweep``: exempt from the window rule (only the sweep passes it). ``attempts``: claims to try.
+    """Settle one key's charge to ``new`` (the invariant): one ``store.settle_upload_reservation`` call,
+    which changes the row and the counter in one transaction (JIN-330). ``row``: a recent read to start
+    from (a lost claim re-reads it strongly consistent). ``delete_row``: the row is deleted (pass 2).
+    ``sweep``: exempt from the window rule (only the sweep passes it). ``attempts``: settles to try.
 
     Returns ``(SETTLED, old charged)``, ``(DEFERRED_TO_SWEEP, charged)`` when it would lower a charge
     inside the upload window (the row is left as it is), ``(NO_ROW, None)`` if there is no row (the
-    caller decides) or ``(GAVE_UP, None)`` when every claim was lost."""
+    caller decides) or ``(GAVE_UP, None)`` when every attempt lost the row's condition.
+
+    An ambiguous error (``tenant_store.AMBIGUOUS_WRITE_ERRORS``: a read timeout or other transport error
+    after botocore's attempts, or a TransactionInProgress the store could not resolve) is treated like a
+    lost claim: row and counter agree either way, so re-read and decide again, never re-apply the delta;
+    re-raised once ``attempts`` are spent. StorageBusyError (nothing written) propagates. After a replay
+    that reads as lost, the "old" charge reported can be the new one (cosmetic, the sweep report only)."""
     new = int(new)
     now = now_epoch() if now is None else int(now)
     for attempt in range(attempts):
@@ -220,13 +197,16 @@ def settle_charge(store, tenant_slug: str, s3_key: str, new: int, *, row: dict |
             return DEFERRED_TO_SWEEP, old  # the URL may still be replayed: pass 1 settles it
         if old == new and not (mark_pass1 or delete_row):
             return SETTLED, old  # nothing to claim
-        if delete_row:
-            claimed = store.delete_upload_reservation_if(tenant_slug, s3_key, old)
-        else:
-            claimed = store.claim_upload_reservation(tenant_slug, s3_key, old, new, mark_pass1=mark_pass1)
-        if claimed:
-            if new != old:
-                adjust_after_claim(store, tenant_slug, s3_key, new - old)
+        try:
+            outcome = store.settle_upload_reservation(tenant_slug, s3_key, old, new, mark_pass1=mark_pass1,
+                                                      delete_row=delete_row)
+        except AMBIGUOUS_WRITE_ERRORS as e:
+            if attempt + 1 >= attempts:
+                raise
+            logger.warning("reservation settle outcome unknown tenant=%s key=%s old=%s new=%s (%s); re-reading",
+                           tenant_slug, s3_key, old, new, type(e).__name__)
+            continue
+        if outcome != LOST:  # CLAIMED, or TENANT_GONE_CLAIMED (plain row write, no counter)
             return SETTLED, old
     return GAVE_UP, None
 
@@ -386,14 +366,12 @@ def _reset_sweep_clients() -> None:
 
 
 def sweep_store() -> DynamoDBTenantStore:
-    """The request-path sweep's store, cached: 2 attempts for its idempotent calls, a one-attempt handle
-    for the counter adjust (JIN-313 N2)."""
+    """The request-path sweep's store, cached: 2 attempts per DynamoDB call (JIN-313 N2), the settle
+    transaction included, and a settle budget of ``SWEEP_SETTLE_ATTEMPTS`` (JIN-330)."""
     store = _sweep_clients.get("store")
     if store is None:
-        name = os.environ.get("DYNAMODB_TABLE", "9host-main")
-        table = boto3.resource("dynamodb", config=SWEEP_DDB_CONFIG).Table(name)
-        counter_table = boto3.resource("dynamodb", config=SWEEP_COUNTER_CONFIG).Table(name)
-        store = _sweep_clients["store"] = DynamoDBTenantStore(table, counter_table=counter_table)
+        table = boto3.resource("dynamodb", config=SWEEP_DDB_CONFIG).Table(os.environ.get("DYNAMODB_TABLE", "9host-main"))
+        store = _sweep_clients["store"] = DynamoDBTenantStore(table, settle_attempts=SWEEP_SETTLE_ATTEMPTS)
     return store
 
 
@@ -409,9 +387,8 @@ def sweep_s3():
 def sweep_best_effort(tenant_slug: str, *, limit: int = SWEEP_LIMIT, budget_s: float = SWEEP_BUDGET_S) -> dict | None:
     """Request-path trigger: settle up to ``limit`` due rows within about ``budget_s``, stopping at the
     first deferred or failed row. Everything, including the due-row Query, uses the short-timeout
-    clients (N2: 2 attempts for the idempotent DynamoDB calls, one for the counter adjust and S3; the S3
-    one is created only when a row is due). Never raises: any failure is
-    logged and returns None."""
+    clients (N2: 2 attempts for the DynamoDB calls, one for S3; the S3 one is created only when a row is
+    due). Never raises: any failure is logged and returns None."""
     try:
         now = now_epoch()
         store = sweep_store()

@@ -38,8 +38,7 @@ JIN-297 (upload reservations, see upload_reservations.py):
   a row exists, the key's whole share of ``storage_used_bytes`` is its ``charged_bytes``.
   ``reserve_upload`` is the only transaction: counter ADD (quota condition) + row Put
   (``attribute_not_exists``) + a ConditionCheck that the site row exists and holds no delete lease.
-  ``claim_upload_reservation`` / ``delete_upload_reservation_if`` are the "claim" half of
-  claim-then-adjust (conditional on ``charged_bytes = :old``).
+  ``settle_upload_reservation`` changes a row's charge and the counter together (JIN-330, below).
 - Site delete lease: ``deleting_until`` (epoch s) + ``delete_token`` on ``SITE_META#{id}`` (or the
   legacy ``SITE#{id}`` row of a legacy-only site). Advisory: ``put_site`` is unconditional.
 - Every counter write retries ``TransactionConflict`` with jitter (``retry_on_conflict``) and raises
@@ -292,9 +291,6 @@ class TenantStore(Protocol):
                                      max_pages: int = DUE_RESERVATION_MAX_PAGES, **kw) -> list[dict]: ...
     def adopt_upload_reservation(self, tenant_slug: str, site_id: str, s3_key: str, size: int,
                                  expires_at: int, created_at: str, now_epoch: int) -> str: ...
-    def claim_upload_reservation(self, tenant_slug: str, s3_key: str, old: int, new: int,
-                                 mark_pass1: bool = False) -> bool: ...
-    def delete_upload_reservation_if(self, tenant_slug: str, s3_key: str, old: int) -> bool: ...
     def settle_upload_reservation(self, tenant_slug: str, s3_key: str, old: int, new: int, *,
                                   mark_pass1: bool = False, delete_row: bool = False) -> str: ...
     def defer_upload_reservation(self, tenant_slug: str, s3_key: str, retry_at: int) -> None: ...
@@ -555,13 +551,15 @@ class _StoreBase:
         """Put ``row`` (absent) and check the site row (present, no active lease) atomically."""
         raise NotImplementedError
 
-    def claim_upload_reservation(self, tenant_slug: str, s3_key: str, old: int, new: int,
-                                 mark_pass1: bool = False) -> bool:
-        """Claim step of claim-then-adjust: charged_bytes old -> new. False if the row changed or is gone."""
+    def _claim_upload_reservation(self, tenant_slug: str, s3_key: str, old: int, new: int,
+                                  mark_pass1: bool = False) -> bool:
+        """The plain single-item claim (no counter change): charged_bytes old -> new. False if the row
+        changed or is gone. Only for ``new == old`` (JIN-330: any other change goes through
+        ``settle_upload_reservation``'s transaction)."""
         return self._claim_charge(pk_tenant(tenant_slug), sk_upload_reservation(s3_key), int(old), int(new), mark_pass1)
 
-    def delete_upload_reservation_if(self, tenant_slug: str, s3_key: str, old: int) -> bool:
-        """Pass-2 claim: delete the row only while charged_bytes == old."""
+    def _delete_upload_reservation_if(self, tenant_slug: str, s3_key: str, old: int) -> bool:
+        """The plain single-item pass-2 delete (no counter change), only while charged_bytes == old."""
         return self._delete_charge_if(pk_tenant(tenant_slug), sk_upload_reservation(s3_key), int(old))
 
     def settle_upload_reservation(self, tenant_slug: str, s3_key: str, old: int, new: int, *,
@@ -579,8 +577,8 @@ class _StoreBase:
         may have committed: re-read, never re-apply."""
         pk, sk, old, new = pk_tenant(tenant_slug), sk_upload_reservation(s3_key), int(old), int(new)
         if new == old:
-            done = (self.delete_upload_reservation_if(tenant_slug, s3_key, old) if delete_row
-                    else self.claim_upload_reservation(tenant_slug, s3_key, old, new, mark_pass1=mark_pass1))
+            done = (self._delete_upload_reservation_if(tenant_slug, s3_key, old) if delete_row
+                    else self._claim_upload_reservation(tenant_slug, s3_key, old, new, mark_pass1=mark_pass1))
             return CLAIMED if done else LOST
         return self._settle_with_counter(tenant_slug, pk, sk, old, new, mark_pass1, delete_row)
 
@@ -1027,14 +1025,12 @@ class _StoreBase:
 class DynamoDBTenantStore(_StoreBase):
     """boto3-backed store over the 9host-main table."""
 
-    def __init__(self, table=None, counter_table=None, settle_attempts: int = SETTLE_ATTEMPTS):
-        """``counter_table``: the handle ``adjust_storage_bytes`` writes through (JIN-313: the request-path
-        sweep passes a one-attempt one, see upload_reservations.sweep_store). Default: ``table``.
-        ``settle_attempts``: the retry budget of one ``settle_upload_reservation`` call (JIN-330)."""
+    def __init__(self, table=None, settle_attempts: int = SETTLE_ATTEMPTS):
+        """``settle_attempts``: the retry budget of one ``settle_upload_reservation`` call (JIN-330; the
+        request-path sweep passes a smaller one, see upload_reservations.sweep_store)."""
         if table is None:
             table = boto3.resource("dynamodb").Table(os.environ.get("DYNAMODB_TABLE", "9host-main"))
         self.table = table
-        self.counter_table = table if counter_table is None else counter_table
         self.settle_attempts = int(settle_attempts)
 
     def _get(self, pk: str, sk: str, consistent: bool = False) -> dict | None:
@@ -1457,7 +1453,7 @@ class DynamoDBTenantStore(_StoreBase):
 
         def update(**kw) -> bool:
             def write():
-                result["resp"] = self.counter_table.update_item(Key=key, **kw)
+                result["resp"] = self.table.update_item(Key=key, **kw)
             return self._conditional(write)
 
         if delta >= 0:

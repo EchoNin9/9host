@@ -91,8 +91,7 @@ def test_r1c_site_delete_then_late_uploads_are_deleted_and_released_only_by_the_
 
 def test_m1_raising_a_charge_is_allowed_inside_the_window(env):
     key = upload(env, 1000)
-    assert env.store.claim_upload_reservation("acme", key, 1000, 100)
-    env.store.adjust_storage_bytes("acme", -900)
+    assert env.store.settle_upload_reservation("acme", key, 1000, 100) == tenant_store.CLAIMED
     assert ur.settle_charge(env.store, "acme", key, 500) == (ur.SETTLED, 100)
     assert res(env, key)["charged_bytes"] == 500 and counter(env) == BASE + 500
     assert ur.settle_charge(env.store, "acme", key, 200)[0] == ur.DEFERRED_TO_SWEEP  # lowering is not
@@ -468,11 +467,12 @@ def test_minor4_sweep_heads_and_deletes_in_the_given_bucket(env, monkeypatch):
 
 
 def test_minor5_boto_configs():
-    """JIN-313 N2: 2 attempts for the idempotent sweep DynamoDB calls, 1 for the counter adjust and S3."""
+    """JIN-313 N2: 2 attempts for the sweep's DynamoDB calls (JIN-330: the settle transaction included; the
+    one-attempt counter handle is gone), 1 for S3."""
     assert ur.SWEEP_DDB_CONFIG.retries["total_max_attempts"] == 2
-    assert ur.SWEEP_COUNTER_CONFIG.retries["total_max_attempts"] == 1  # (botocore adds mode=standard)
-    assert ur.SWEEP_S3_CONFIG.retries["total_max_attempts"] == 1
-    for cfg in (ur.SWEEP_DDB_CONFIG, ur.SWEEP_COUNTER_CONFIG, ur.SWEEP_S3_CONFIG):
+    assert not hasattr(ur, "SWEEP_COUNTER_CONFIG")
+    assert ur.SWEEP_S3_CONFIG.retries["total_max_attempts"] == 1  # (botocore adds mode=standard)
+    for cfg in (ur.SWEEP_DDB_CONFIG, ur.SWEEP_S3_CONFIG):
         assert (cfg.connect_timeout, cfg.read_timeout) == (2, 2)
     assert ur.CLI_BOTO_CONFIG.retries["total_max_attempts"] == 2
     batch = (ROOT / "docs" / "BATCH_JOBS.md").read_text()
