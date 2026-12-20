@@ -334,6 +334,7 @@ export const TEMPLATE_PRIMARY_INK: Record<string, (eff: EffectiveColors) => stri
   "writer-journal": () => ".site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n",
   "boutique-studio": () => ".site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n",
   "cafe-restaurant": () => ".site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n",
+  "creative-portfolio": () => ".site-nav a:hover,.posts-list a:hover{color:var(--brand-primary-ink)}\n",
 }
 
 /**
@@ -390,6 +391,7 @@ export const TEMPLATE_DEFAULT_COLORS: Record<string, Record<string, string>> = {
   "writer-journal": { primary: "#8c2d19", secondary: "#44403c", bg: "#faf7f2", text: "#1c1917", surface: "#ffffff", border: "#e7e0d6", muted: "#57534e", heading: "#1c1917" },
   "boutique-studio": { primary: "#14532d", secondary: "#1f2937", bg: "#f7f6f2", text: "#141815", surface: "#ffffff", border: "#dfddd5", muted: "#4b5550", heading: "#141815" },
   "cafe-restaurant": { primary: "#9a3412", secondary: "#166534", bg: "#fdf8f3", text: "#292018", surface: "#ffffff", border: "#e8ddd1", muted: "#5c4d42", heading: "#292018" },
+  "creative-portfolio": { primary: "#e5a93c", secondary: "#94a3b8", bg: "#111214", text: "#f3f4f6", surface: "#1a1c20", border: "#2e3138", muted: "#9ca3af", heading: "#ffffff" },
 }
 
 export const TEMPLATE_PALETTE_CSS: Record<string, string> = {
@@ -417,4 +419,5 @@ export const TEMPLATE_PALETTE_CSS: Record<string, string> = {
   "writer-journal": "",
   "boutique-studio": "",
   "cafe-restaurant": "",
+  "creative-portfolio": "",
 }
