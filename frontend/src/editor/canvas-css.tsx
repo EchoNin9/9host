@@ -14,6 +14,15 @@ const NO_SECTION_FONTS: SectionFonts = { heading: [], body: [] }
 export const CANVAS_RESET_CSS =
   "html{font-family:initial;line-height:normal;-webkit-text-size-adjust:auto;tab-size:8}body{font-size:medium;line-height:normal}" +
   /*
+   * JIN-308: the admin's dark theme (`html.dark{color-scheme:dark}`, and `body{bg-background
+   * text-foreground}` reading the .dark tokens) must not reach the site preview. keepCanvasLight
+   * strips the copied `dark` class; these are the belt to that: a published page starts from the
+   * browser's light scheme and an uncoloured body, so the canvas does too, whatever the admin theme.
+   * Unlayered (beats the admin's @layer base) and ahead of the template stylesheet, so a template's
+   * own html/body colours still win.
+   */
+  "html,html.dark{color-scheme:normal}body{background-color:initial;color:initial}" +
+  /*
    * The admin also declares --brand-* tokens for its own UI (index.css :root, and .dark for the dark
    * theme). Published CSS reads --brand-primary/--brand-accent as "the site chose a colour"
    * (`var(--brand-primary, var(--template-primary))`), so a site with no colour of its own showed the
@@ -35,6 +44,23 @@ export const CANVAS_WRAPPER_CSS =
   "[data-puck-component]:has(>.b-section--w-full):has(+[data-puck-component]>.b-section--w-full)>.b-section--w-full{margin-bottom:0}"
 
 /**
+ * JIN-308: Puck 0.24.0's CopyHostStyles copies the host <html> attributes into the canvas iframe,
+ * `class="dark"` included, which pulls the admin's dark theme into the site preview. Our iframe
+ * override renders as a portal child of CopyHostStyles, so our effect runs before Puck's and a
+ * one-off remove gets undone; this removes `dark` now and again whenever the class attribute changes,
+ * touching nothing else (so it can't loop). Returns the cleanup that stops watching.
+ */
+export function keepCanvasLight(doc: Document): () => void {
+  const html = doc.documentElement
+  html.classList.remove("dark")
+  const observer = new MutationObserver(() => {
+    if (html.classList.contains("dark")) html.classList.remove("dark")
+  })
+  observer.observe(html, { attributes: true, attributeFilter: ["class"] })
+  return () => observer.disconnect()
+}
+
+/**
  * Adds the template stylesheet to the Puck canvas iframe, then (once it has loaded, so the template's
  * --template-primary/bg/text are readable) one <style> with what Python appends to style.css: the
  * @font-face rules, derived colours, Site style and section font rules (ADR-0004 §1.2, §2.4, §5.4).
@@ -50,6 +76,7 @@ export function CanvasCss({ doc, href, colors, sections = NO_SECTION_FONTS, chil
 }) {
   // Defaults read from a loaded stylesheet, tagged with its document and URL so a stale read never applies.
   const [loadedCss, setLoadedCss] = useState<{ doc: Document; href: string; defaults: Record<string, string> } | null>(null)
+  useEffect(() => (doc ? keepCanvasLight(doc) : undefined), [doc])
   useEffect(() => {
     if (!doc) return
     const reset = doc.createElement("style")
