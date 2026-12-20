@@ -132,8 +132,10 @@ def read_sites(store, tenant_slug: str) -> tuple[set[str], set[str]]:
 
 
 def read_reservation_rows(store, tenant_slug: str) -> list[dict]:
-    """The tenant's upload reservation rows (one Query, read-only)."""
-    return store._query_prefix(pk_tenant(tenant_slug), UPLOADRES_PREFIX)
+    """The tenant's upload reservation rows (one strongly consistent Query, read-only). JIN-330: a pending
+    settle transaction's row exists until it commits, and the commit changes the counter at the same
+    instant, so "no rows" in this read means no reservation adjust is in flight for the tenant."""
+    return store._query_prefix(pk_tenant(tenant_slug), UPLOADRES_PREFIX, consistent=True)
 
 
 def read_reservations(store, tenant_slug: str, rows: list[dict] | None = None) -> dict[str, int]:

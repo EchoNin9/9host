@@ -29,9 +29,9 @@ releases the listed size of keys with no row (JIN-288).
 Reconcile ``--apply`` still skips any tenant with an ``UPLOADRES#`` row (a row-aware target is unsafe);
 its reports carry ``eligible_after`` (the latest pass-2 due time among the tenant's rows). Operator
 order: ``--sweep --apply``, a fresh dry run, wait until ``eligible_after``, ``--sweep --apply`` again if
-rows remain, then ``--apply --from-report`` (docs/BATCH_JOBS.md). Pass 2 deletes the row before its
-adjust, so "no rows" does not prove that no adjust is in flight (closed by the claim + adjust
-transaction follow-up).
+rows remain, then ``--apply --from-report`` (docs/BATCH_JOBS.md). JIN-330: pass 2 deletes the row in the
+same transaction as its counter change, and the reconcile reads the rows strongly consistent, so "no
+rows" proves that no reservation adjust is in flight.
 
 **Media delete order (JIN-313, N1).** Every check comes before anything irreversible: read the MEDIA row,
 read the key's reservation row; with none, HEAD the key and (200, size > 0) adopt it. The adoption is one
