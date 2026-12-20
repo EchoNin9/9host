@@ -115,5 +115,18 @@
    "heading": "#ffffff"
   },
   "palette_css": ""
+ },
+ "saas-product": {
+  "defaults": {
+   "primary": "#4338ca",
+   "secondary": "#0369a1",
+   "bg": "#ffffff",
+   "text": "#0f172a",
+   "surface": "#f8fafc",
+   "border": "#e2e8f0",
+   "muted": "#475569",
+   "heading": "#0f172a"
+  },
+  "palette_css": ""
  }
 }

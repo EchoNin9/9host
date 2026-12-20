@@ -1110,6 +1110,343 @@ V2_TEMPLATES = [
             },
         },
     },
+    {
+        "slug": "saas-product",
+        "name": "SaaS & Product Launch",
+        "description": "High-conversion product & SaaS site: feature grids, social proof, pricing tiers, FAQ and launch CTAs",
+        "tier_required": "BUSINESS",
+        "components": {
+            "pages": ["home", "features", "pricing", "customers", "contact"],
+            "sections": {
+                "home": ["banner", "hero", "stats", "features", "pricing", "faq", "cta"],
+                "features": ["hero", "features", "card-grid"],
+                "pricing": ["pricing", "faq"],
+                "customers": ["testimonials", "stats"],
+                "contact": ["channels", "buttons"],
+            },
+            "defaults": {"theme": "light", "layout": "single-column"},
+        },
+        "header": {"layout": "classic", "sticky": True, "show_logo": True, "show_title": True},
+        "footer": {
+            "layout": "columns",
+            "text": "Built for fast-moving product teams.",
+            "show_copyright": True,
+            "columns": [
+                {
+                    "heading": "Product",
+                    "links": [
+                        {"label": "Features", "link": {"kind": "page", "path": "features", "url": "", "new_tab": False}},
+                        {"label": "Pricing", "link": {"kind": "page", "path": "pricing", "url": "", "new_tab": False}},
+                    ],
+                },
+                {
+                    "heading": "Customers",
+                    "links": [
+                        {"label": "Case studies", "link": {"kind": "page", "path": "customers", "url": "", "new_tab": False}},
+                        {"label": "Blog", "link": {"kind": "blog", "path": "", "url": "", "new_tab": False}},
+                    ],
+                },
+                {
+                    "heading": "Company",
+                    "links": [
+                        {"label": "Contact", "link": {"kind": "page", "path": "contact", "url": "", "new_tab": False}},
+                    ],
+                },
+            ],
+        },
+        "page_presets": {
+            "_home": {
+                "schema": 1,
+                "root": {"props": {"title": "Home"}},
+                "content": [
+                    {
+                        "type": "Banner",
+                        "props": {
+                            "text": "Version 3.0 is live — instant rollbacks and team audit trails included.",
+                            "tone": "brand",
+                            "button": {"label": "See what's new", "link": {"kind": "page", "path": "features"}},
+                        },
+                    },
+                    {
+                        "type": "Hero",
+                        "props": {
+                            "align": "center",
+                            "heading": "The workflow engine your team actually enjoys",
+                            "subheading": "Automate handoffs, track releases and keep every stakeholder aligned from a single workspace.",
+                            "cta": {"label": "View pricing", "link": {"kind": "page", "path": "pricing"}},
+                            "cta2": {"label": "Explore features", "link": {"kind": "page", "path": "features"}},
+                        },
+                    },
+                    {
+                        "type": "Stats",
+                        "props": {
+                            "heading": "Trusted at scale",
+                            "section": {"bg": "tint", "width": "wide", "padding": "md"},
+                            "items": [
+                                {"value": "99.99%", "label": "Uptime SLA"},
+                                {"value": "4.2x", "label": "Faster releases"},
+                                {"value": "18,000+", "label": "Active teams"},
+                            ],
+                        },
+                    },
+                    {
+                        "type": "Features",
+                        "props": {
+                            "heading": "Everything you need to ship",
+                            "columns": 3,
+                            "items": [
+                                {"icon": "zap", "title": "Instant workflows", "text": "Trigger release checks and approvals automatically on every merge."},
+                                {"icon": "shield", "title": "Audit-ready security", "text": "Role-based permissions, SSO and immutable activity logs out of the box."},
+                                {"icon": "chart", "title": "Delivery analytics", "text": "Spot bottlenecks early with cycle-time and deployment frequency metrics."},
+                                {"icon": "cloud", "title": "Zero-downtime deploys", "text": "Progressive rollouts with one-click rollbacks across every region."},
+                                {"icon": "code", "title": "Developer-first API", "text": "Typed SDKs, webhooks and CLI tooling that fit your existing stack."},
+                                {"icon": "rocket", "title": "Ready in minutes", "text": "Connect your repository and invite your team without lengthy onboarding."},
+                            ],
+                        },
+                    },
+                    {
+                        "type": "PricingTable",
+                        "props": {
+                            "heading": "Simple, predictable pricing",
+                            "plans": [
+                                {
+                                    "name": "Starter",
+                                    "price": "$19",
+                                    "period": "/mo",
+                                    "features": ["Up to 5 team members", "Unlimited workflows", "Community support"],
+                                    "button": {"label": "Start free trial", "link": {"kind": "page", "path": "contact"}},
+                                },
+                                {
+                                    "name": "Team",
+                                    "price": "$49",
+                                    "period": "/mo",
+                                    "highlighted": True,
+                                    "features": ["Up to 25 team members", "Release approvals & audit trails", "Priority support"],
+                                    "button": {"label": "Get started", "link": {"kind": "page", "path": "contact"}},
+                                },
+                                {
+                                    "name": "Enterprise",
+                                    "price": "Custom",
+                                    "features": ["Unlimited seats", "SAML SSO & custom SLA", "Dedicated solutions engineer"],
+                                    "button": {"label": "Talk to sales", "link": {"kind": "page", "path": "contact"}},
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        "type": "FAQ",
+                        "props": {
+                            "heading": "Frequently asked questions",
+                            "items": [
+                                {
+                                    "question": "Is there a free trial?",
+                                    "answer": "<p>Yes. Every workspace includes a full 14-day trial with no credit card required.</p>",
+                                },
+                                {
+                                    "question": "Can we change plans as our team grows?",
+                                    "answer": "<p>Upgrade, downgrade or switch between monthly and annual billing at any time from your workspace settings.</p>",
+                                },
+                                {
+                                    "question": "Do you support SSO and audit logs?",
+                                    "answer": "<p>Team and Enterprise plans include immutable audit logs, with SAML SSO available on Enterprise.</p>",
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        "type": "CallToAction",
+                        "props": {
+                            "heading": "Ready to see it in action?",
+                            "text": "Start a 14-day trial in minutes — no credit card required.",
+                            "layout": "centered",
+                            "tone": "brand",
+                            "button": {"label": "Book a demo", "link": {"kind": "page", "path": "contact"}},
+                        },
+                    },
+                ],
+            },
+            "features": {
+                "schema": 1,
+                "root": {"props": {"title": "Features"}},
+                "content": [
+                    {
+                        "type": "Hero",
+                        "props": {
+                            "align": "left",
+                            "heading": "Built for high-velocity product teams",
+                            "subheading": "From pull request to production, keep every release predictable and observable.",
+                            "cta": {"label": "View pricing", "link": {"kind": "page", "path": "pricing"}},
+                        },
+                    },
+                    {
+                        "type": "Features",
+                        "props": {
+                            "heading": "Core capabilities",
+                            "columns": 4,
+                            "items": [
+                                {"icon": "zap", "title": "Automated gates", "text": "Enforce tests and sign-offs before any build reaches production."},
+                                {"icon": "shield", "title": "SOC 2 controls", "text": "Exportable compliance evidence and fine-grained access policies."},
+                                {"icon": "chart", "title": "Live telemetry", "text": "Track error budgets and latency regressions alongside each release."},
+                                {"icon": "code", "title": "Open webhooks", "text": "Stream release events to Slack, Jira or your own internal tools."},
+                            ],
+                        },
+                    },
+                    {
+                        "type": "CardGrid",
+                        "props": {
+                            "heading": "Built for every role",
+                            "columns": 3,
+                            "cards": [
+                                {
+                                    "title": "Engineering",
+                                    "text": "Ship smaller changes more often with automated feature flags and instant rollbacks.",
+                                    "link": {"kind": "page", "path": "customers"},
+                                },
+                                {
+                                    "title": "Product",
+                                    "text": "Coordinate staged rollouts and share live release notes without chasing status updates.",
+                                    "link": {"kind": "page", "path": "customers"},
+                                },
+                                {
+                                    "title": "Security & Ops",
+                                    "text": "Review every production change with verifiable approvals and zero manual spreadsheets.",
+                                    "link": {"kind": "page", "path": "contact"},
+                                },
+                            ],
+                        },
+                    },
+                ],
+            },
+            "pricing": {
+                "schema": 1,
+                "root": {"props": {"title": "Pricing"}},
+                "content": [
+                    {
+                        "type": "PricingTable",
+                        "props": {
+                            "heading": "Plans for every stage",
+                            "plans": [
+                                {
+                                    "name": "Starter",
+                                    "price": "$19",
+                                    "period": "/mo",
+                                    "features": ["Up to 5 team members", "Unlimited workflows", "Community support"],
+                                    "button": {"label": "Start free trial", "link": {"kind": "page", "path": "contact"}},
+                                },
+                                {
+                                    "name": "Team",
+                                    "price": "$49",
+                                    "period": "/mo",
+                                    "highlighted": True,
+                                    "features": ["Up to 25 team members", "Release approvals & audit trails", "Priority support"],
+                                    "button": {"label": "Get started", "link": {"kind": "page", "path": "contact"}},
+                                },
+                                {
+                                    "name": "Enterprise",
+                                    "price": "Custom",
+                                    "features": ["Unlimited seats", "SAML SSO & custom SLA", "Dedicated solutions engineer"],
+                                    "button": {"label": "Talk to sales", "link": {"kind": "page", "path": "contact"}},
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        "type": "FAQ",
+                        "props": {
+                            "heading": "Billing & security FAQ",
+                            "items": [
+                                {
+                                    "question": "What happens when our 14-day trial ends?",
+                                    "answer": "<p>You can choose a paid plan or pause your workspace without losing your configuration.</p>",
+                                },
+                                {
+                                    "question": "Do you offer annual billing discounts?",
+                                    "answer": "<p>Yes, annual plans include two months free compared with monthly billing.</p>",
+                                },
+                                {
+                                    "question": "Where is workspace data hosted?",
+                                    "answer": "<p>Choose US or EU data residency with encryption at rest and in transit.</p>",
+                                },
+                                {
+                                    "question": "Can we get a custom security review or DPA?",
+                                    "answer": "<p>Enterprise customers receive our SOC 2 Type II report, DPA and dedicated security review.</p>",
+                                },
+                            ],
+                        },
+                    },
+                ],
+            },
+            "customers": {
+                "schema": 1,
+                "root": {"props": {"title": "Customers"}},
+                "content": [
+                    {
+                        "type": "Testimonials",
+                        "props": {
+                            "heading": "What product leads say",
+                            "layout": "grid",
+                            "items": [
+                                {
+                                    "quote": "We cut release coordination time in half within our first month and haven't missed a Friday deploy window since.",
+                                    "name": "Maya Lin",
+                                    "role": "VP of Engineering, Northwind Cloud",
+                                },
+                                {
+                                    "quote": "Having release checklists, feature flags and audit logs in one place made our SOC 2 audit effortless.",
+                                    "name": "Daniel Okafor",
+                                    "role": "Head of Platform, LedgerFlow",
+                                },
+                                {
+                                    "quote": "Our product and engineering teams finally work from the same source of truth on every launch.",
+                                    "name": "Hannah Lindqvist",
+                                    "role": "Director of Product, HarborPay",
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        "type": "Stats",
+                        "props": {
+                            "heading": "Customer outcomes",
+                            "items": [
+                                {"value": "52%", "label": "Fewer rollback incidents"},
+                                {"value": "3.8x", "label": "Weekly deployment cadence"},
+                                {"value": "99.95%", "label": "Customer satisfaction"},
+                            ],
+                        },
+                    },
+                ],
+            },
+            "contact": {
+                "schema": 1,
+                "root": {"props": {"title": "Contact"}},
+                "content": [
+                    {
+                        "type": "RichText",
+                        "props": {
+                            "html": (
+                                "<h2>Talk to our team</h2>"
+                                "<p>Whether you're evaluating plans for a growing startup or need an enterprise security review, "
+                                "we're happy to walk through your workflow.</p>"
+                                "<p><strong>Sales:</strong> <a href=\"mailto:sales@example.com\">sales@example.com</a><br>"
+                                "<strong>Support:</strong> <a href=\"mailto:support@example.com\">support@example.com</a></p>"
+                            ),
+                        },
+                    },
+                    {
+                        "type": "ButtonGroup",
+                        "props": {
+                            "align": "left",
+                            "buttons": [
+                                {"label": "Book a demo", "link": {"kind": "external", "url": "https://example.com/demo"}, "style": "primary"},
+                                {"label": "Email support", "link": {"kind": "external", "url": "mailto:support@example.com"}, "style": "outline"},
+                            ],
+                        },
+                    },
+                ],
+            },
+        },
+    },
 ]
 
 
