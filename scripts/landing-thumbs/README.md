@@ -146,7 +146,7 @@ node scripts/landing-thumbs/contact-sheet.mjs --new $OUT/exports --old $OUT/old 
 
 `landing/index.html` and `landing/features.html` show three product frames: the block editor, the Site style panel and the Add a section dialog.
 - Each is a `<picture>`: phone crops at ≤ 640 px, desktop frames above that.
-- The old single files (`editor-blocks.webp`, `site-style.webp`, `section-patterns.webp`) stay in `landing/img/`. Nothing references them any more.
+- The old single files (`editor-blocks.webp`, `site-style.webp`, `section-patterns.webp`) were kept for one release, then removed in JIN-234.
 
 ## What was shot
 
