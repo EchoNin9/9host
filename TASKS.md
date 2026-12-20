@@ -457,7 +457,7 @@ Direct commits to `develop`, not PR merges, made before the T-40 build started. 
 | SEC-03 | Custom roles can only edit or delete `member` TUSERs | DONE `13553f3` | `403 "Custom roles may only manage: member."` |
 | SEC-04 | Re-check the TUSER row on every request; revoke tokens on delete/demote/reset | DONE `1b72d41` | `token_version` on the TUSER row, `tv` claim in the site-login JWT. |
 | SEC-05 | TXT ownership proof before Cloudflare/KVS; apex + `www` per domain | DONE `3353145` | `_9host-verify.{domain}` TXT. |
-| SEC-06 | API Gateway throttling | DONE `4ea1e51` | `$default` stage: 100 rps, burst 200, shared by all callers (per-client limits: F-8 / JIN-127). **Infra.** |
+| SEC-06 | API Gateway throttling | DONE `4ea1e51` | `$default` stage: 100 rps, burst 200, shared by all callers. Anonymous routes have their own lower throttles (F-8 / JIN-127, ADR-0005). **Infra.** |
 | SEC-07 | Tenant module toggles can't outlive a downgrade | DONE `dd41d91` | |
 | SEC-08 | Gallery page is PRO-only | DONE `dd41d91` | A non-PRO site with media loses `/gallery/` on its next publish. |
 | SEC-09 | Per-tier storage quota on upload | DONE `a75e9a2` | `413` over quota. |
@@ -519,7 +519,7 @@ Also in the range: `c88370c` (T-31 `AGENTS.md` note, docs only).
 | T-60 polish P9 | agent2 | Guided-flow resume; Puck internals | TODO | JIN-58 `fix-list`, polish. |
 | T-60 polish P10 | agent2 | Page editor at 360 px wide | TODO | JIN-58 `fix-list`, polish. |
 | T-60 polish P11 | agent2 | Admin layout polish | TODO | JIN-58 `fix-list`, polish. |
-| F-8 | agent1 | Per-client API rate limits (CloudFront + WAF in front of the HTTP API) | BACKLOG | JIN-127. Owner deferred and accepted the risk on 11 Dec (JIN-126); target before public launch. |
+| F-8 | agent1 | Anonymous-route throttles (per-client WAF limits rejected on cost) | IN REVIEW | JIN-127, ADR-0005. Owner rejected the WAF on cost (20 Dec 2026, PR #156 closed) and chose separate $0 route throttles for site-login, template CSS, health and the Stripe webhook. Not per-client. |
 | CSP PR-D | agent1 | Enforce CSP on prod `app.echo9.net` | BLOCKED | Draft #72 (JIN-145). Gate: JIN-148 (A1–A11 on prod against the new bundle), after the release. |
 | JIN-140 | agent1 | Allow only the Cloudflare Web Analytics beacon on tenant sites | BACKLOG | Owner decision (JIN-126): blocked for now. |
 | SEC-14 cleanup | owner | Remove leftover gsi4 keys from child rows: `backfill_gsi4_sites.py --cleanup-child-rows --apply` | TODO (owner decision) | Never applied: the read-only run on 12 Dec found 5 child rows. Slug checks already ignore them. |
