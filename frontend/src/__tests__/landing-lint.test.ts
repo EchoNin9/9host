@@ -4,20 +4,98 @@
  * The landing site ships under a CSP of script-src 'none' with no third-party origins. `develop`
  * deploys landing/ to preview.echo9.net and `main` to echo9.net (T-33), so a page that merges here
  * is public on preview at once and on the apex at the next release. This guards the things a hand-edited page can
- * get wrong: inline script/style, event handlers, mailto:/tel: links, assets from another origin,
+ * get wrong: inline script/style (only JSON-LD data blocks are allowed, JIN-382), event handlers, mailto:/tel: links, assets from another origin,
  * internal links to files that don't exist, and unfilled `[[…]]` placeholders.
  *
  * The placeholder check fails while the legal pages still hold the draft text: that is intended,
  * and is a second merge guard on top of the owner's approval.
  */
 import fs from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 
 const LANDING = path.resolve(__dirname, "../../../landing")
-const PAGES = fs.readdirSync(LANDING).filter((f) => f.endsWith(".html")).sort()
-const STYLESHEETS = fs.readdirSync(LANDING).filter((f) => f.endsWith(".css")).sort()
+
+/**
+ * Every file under `root` with extension `ext`, as posix paths relative to `root`, recursively
+ * (JIN-399, gap review JIN-397 M4): a page in a subdirectory gets the same lint as a top-level one.
+ */
+export function landingFiles(root: string, ext: string): string[] {
+  const walk = (rel: string): string[] =>
+    fs.readdirSync(path.join(root, rel), { withFileTypes: true }).flatMap((e) => {
+      const r = rel ? `${rel}/${e.name}` : e.name
+      if (e.isDirectory()) return walk(r)
+      return e.isFile() && e.name.endsWith(ext) ? [r] : []
+    })
+  return walk("").sort()
+}
+
+const PAGES = landingFiles(LANDING, ".html")
+const STYLESHEETS = landingFiles(LANDING, ".css")
 const read = (f: string) => fs.readFileSync(path.join(LANDING, f), "utf8")
+
+/** The one script form landing pages may carry: a JSON-LD data block, which never executes. */
+const JSON_LD_OPEN = '<script type="application/ld+json">'
+
+/**
+ * Problems with the `<script` elements in a page (JIN-382). The only allowed form is exactly
+ * `<script type="application/ld+json">` (no other attributes) whose body parses as JSON and holds
+ * no `<!--` and no `<script` or `</script` (which could end the block early or start another).
+ */
+export function scriptProblems(html: string): string[] {
+  const problems: string[] = []
+  const lower = html.toLowerCase()
+  let i = lower.indexOf("<script")
+  while (i !== -1) {
+    if (!html.startsWith(JSON_LD_OPEN, i)) {
+      problems.push(`disallowed tag: ${html.slice(i, i + 60)}`)
+      i = lower.indexOf("<script", i + 7)
+      continue
+    }
+    const bodyStart = i + JSON_LD_OPEN.length
+    const end = lower.indexOf("</script>", bodyStart)
+    if (end === -1) {
+      problems.push("unterminated JSON-LD block")
+      break
+    }
+    const body = html.slice(bodyStart, end)
+    if (/<!--/.test(body)) problems.push("<!-- inside a JSON-LD block")
+    if (/<\/?script/i.test(body)) problems.push("<script or </script inside a JSON-LD block")
+    try {
+      JSON.parse(body)
+    } catch {
+      problems.push("JSON-LD block does not parse as JSON")
+    }
+    i = lower.indexOf("<script", end + 9)
+  }
+  return problems
+}
+
+/** Parsed JSON-LD blocks of a page (call scriptProblems first). */
+export function jsonLd(html: string): unknown[] {
+  const out: unknown[] = []
+  let i = html.indexOf(JSON_LD_OPEN)
+  while (i !== -1) {
+    const start = i + JSON_LD_OPEN.length
+    const end = html.indexOf("</script>", start)
+    out.push(JSON.parse(html.slice(start, end)))
+    i = html.indexOf(JSON_LD_OPEN, end)
+  }
+  return out
+}
+
+/** Visible text of an HTML fragment: tags stripped, the entities landing/ uses decoded, whitespace collapsed. */
+export function visibleText(fragment: string): string {
+  const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", rsquo: "’", lsquo: "‘", ldquo: "“", rdquo: "”", mdash: "—", ndash: "–", hellip: "…" }
+  return fragment
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&([a-z]+);/gi, (m, n) => named[n.toLowerCase()] ?? m)
+    .replace(/[ \t\r\n]+/g, " ")
+    .trim()
+}
 
 /** Hosts that serve landing/ itself, so absolute links to them must also resolve to a file. */
 const OWN_HOSTS = new Set(["echo9.net", "www.echo9.net"])
@@ -81,8 +159,8 @@ describe("landing/*.html lint (JIN-167)", () => {
     const html = read(page)
     const all = tags(html)
 
-    it("has no <script>, <style>, inline style or on* event handler", () => {
-      expect(html).not.toMatch(/<script/i)
+    it("has no <script> other than JSON-LD, no <style>, inline style or on* event handler", () => {
+      expect(scriptProblems(html)).toEqual([])
       expect(html).not.toMatch(/<style/i)
       const bad = all.flatMap((t) =>
         [...t.attrs.keys()].filter((k) => k === "style" || /^on[a-z]+$/.test(k)).map((k) => `<${t.name} ${k}=…>`)
@@ -104,6 +182,7 @@ describe("landing/*.html lint (JIN-167)", () => {
           if (rel.includes("stylesheet") || rel.includes("preload") || rel.includes("modulepreload") || as === "font" || rel.includes("icon")) {
             urls.push(t.attrs.get("href") ?? "")
           }
+          if (t.attrs.has("imagesrcset")) urls.push(...srcsetUrls(t.attrs.get("imagesrcset")!))
         }
         if (t.name === "img" || t.name === "source") {
           if (t.attrs.has("src")) urls.push(t.attrs.get("src")!)
@@ -225,5 +304,223 @@ describe("legal pages: document basics (JIN-167)", () => {
     expect(html).toContain('<link rel="stylesheet" href="/site-v2.css">')
     expect(html).toContain('<header class="site-header">')
     expect(html).toContain('<footer class="site-footer">')
+  })
+})
+
+// --- JIN-399 (batch 3a): recursive globs, crawl files, JSON-LD, performance markup ----------------
+
+describe("landingFiles walks subdirectories (JIN-397 M4)", () => {
+  it("returns nested pages as posix paths relative to the root", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "landing-walk-"))
+    try {
+      fs.mkdirSync(path.join(dir, "ai", "deep"), { recursive: true })
+      for (const f of ["index.html", "a.css", "ai/index.html", "ai/deep/x.html", "ai/notes.txt"]) {
+        fs.writeFileSync(path.join(dir, f), "")
+      }
+      expect(landingFiles(dir, ".html")).toEqual(["ai/deep/x.html", "ai/index.html", "index.html"])
+      expect(landingFiles(dir, ".css")).toEqual(["a.css"])
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("the real landing/ glob still finds the top-level pages", () => {
+    expect(PAGES).toEqual(expect.arrayContaining(["index.html", "features.html", "404.html"]))
+  })
+})
+
+describe("scriptProblems: only JSON-LD data blocks (JIN-382, JIN-397 M2)", () => {
+  const ok = `${JSON_LD_OPEN}{"@context":"https://schema.org"}</script>`
+
+  it("accepts a well-formed JSON-LD block and a page with no script", () => {
+    expect(scriptProblems(`<head>${ok}</head>`)).toEqual([])
+    expect(scriptProblems("<p>no scripts</p>")).toEqual([])
+  })
+
+  it.each([
+    ["a bare <script>", "<script>alert(1)</script>"],
+    ["a module script", '<script type="module" src="/x.js"></script>'],
+    ["a src on the JSON-LD tag", '<script type="application/ld+json" src="/x.json"></script>'],
+    ["an extra attribute", '<script type="application/ld+json" nonce="x">{}</script>'],
+    ["single-quoted type", "<script type='application/ld+json'>{}</script>"],
+    ["upper-case SCRIPT", "<SCRIPT>alert(1)</SCRIPT>"],
+    ["a script after a valid block", `${ok}<script>alert(1)</script>`],
+    ["invalid JSON", `${JSON_LD_OPEN}{not json}</script>`],
+    ["<!-- in the body", `${JSON_LD_OPEN}{"a":"<!--"}</script>`],
+    ["a nested <script in the body", `${JSON_LD_OPEN}{"a":"<script>"}</script>`],
+    ["a </SCRIPT in the body", `${JSON_LD_OPEN}{"a":"</SCRIPT "}</script>`],
+    ["an unterminated block", `${JSON_LD_OPEN}{}`],
+  ])("rejects %s", (_, html) => {
+    expect(scriptProblems(html).length).toBeGreaterThan(0)
+  })
+})
+
+describe("visibleText", () => {
+  it("strips tags, decodes entities and collapses whitespace", () => {
+    expect(visibleText("  <p>Fonts &amp; <em>colours</em>,\n   visitors&#8217; &rsquo;</p> ")).toBe("Fonts & colours, visitors’ ’")
+  })
+})
+
+describe("crawl files (JIN-379 part 1)", () => {
+  const robots = read("robots.txt")
+  const sitemap = read("sitemap.xml")
+  const locs = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1])
+
+  it("robots.txt allows everything and points at the apex sitemap only", () => {
+    const lines = robots.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"))
+    expect(lines).toEqual(["User-agent: *", "Allow: /", "Sitemap: https://echo9.net/sitemap.xml"])
+  })
+
+  it("sitemap.xml is a urlset in the sitemaps.org 0.9 namespace", () => {
+    expect(sitemap.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true)
+    expect(sitemap).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')
+    expect(sitemap.trim().endsWith("</urlset>")).toBe(true)
+    expect([...sitemap.matchAll(/<url>\s*<loc>[^<]+<\/loc>\s*<\/url>/g)]).toHaveLength(locs.length)
+    expect(new Set(locs).size).toBe(locs.length)
+  })
+
+  it("every sitemap URL is on https://echo9.net/ and resolves to a landing file", () => {
+    for (const loc of locs) {
+      expect(loc).toMatch(/^https:\/\/echo9\.net\//)
+      expect(resolves(targetFile(new URL(loc).pathname, "index.html") ?? "index.html")).toBe(true)
+    }
+  })
+
+  it("lists exactly the canonical URL of every indexable page (none of the noindex ones)", () => {
+    const expected = PAGES.filter((p) => !/<meta name="robots" content="[^"]*noindex/i.test(read(p))).map((p) => {
+      const canonical = read(p).match(/<link rel="canonical" href="([^"]+)">/)
+      expect(canonical, `${p} has a canonical`).not.toBeNull()
+      return canonical![1]
+    })
+    expect([...locs].sort()).toEqual(expected.sort())
+    expect(locs).not.toContain("https://echo9.net/404.html")
+    expect(locs).toEqual(expect.arrayContaining(["https://echo9.net/", "https://echo9.net/features.html"]))
+  })
+})
+
+type Node = Record<string, unknown>
+
+describe("home page JSON-LD (JIN-382)", () => {
+  const html = read("index.html")
+  const blocks = jsonLd(html) as Node[]
+  const graph = (blocks[0]?.["@graph"] ?? []) as Node[]
+  const byType = (t: string) => graph.filter((n) => n["@type"] === t)
+
+  it("is one schema.org @graph with Organization, WebSite, SoftwareApplication and FAQPage", () => {
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0]["@context"]).toBe("https://schema.org")
+    expect(graph.map((n) => n["@type"]).sort()).toEqual(["FAQPage", "Organization", "SoftwareApplication", "WebSite"])
+  })
+
+  it("Organization: visible name, the existing logo, and sameAs only the GitHub org", () => {
+    const [org] = byType("Organization")
+    expect(org).toEqual({
+      "@type": "Organization",
+      "@id": "https://echo9.net/#organization",
+      name: "Echo9",
+      url: "https://echo9.net/",
+      logo: "https://echo9.net/favicon.svg",
+      sameAs: ["https://github.com/EchoNin9"],
+    })
+    expect(html).toMatch(/<h2 id="f-echo9">Echo9<\/h2>/)
+    expect(resolves("favicon.svg")).toBe(true)
+  })
+
+  it("WebSite: the visible site name, published by the Organization", () => {
+    const [site] = byType("WebSite")
+    expect(site).toEqual({
+      "@type": "WebSite",
+      "@id": "https://echo9.net/#website",
+      name: "9host by Echo9",
+      url: "https://echo9.net/",
+      publisher: { "@id": "https://echo9.net/#organization" },
+    })
+    expect(html).toContain("<title>9host by Echo9 · ")
+  })
+
+  it("SoftwareApplication: no offers, no ratings, description copied from the meta description", () => {
+    const [app] = byType("SoftwareApplication")
+    for (const k of ["offers", "aggregateRating", "review", "price"]) expect(app).not.toHaveProperty(k)
+    expect(app.name).toBe("9host")
+    expect(app.url).toBe("https://echo9.net/")
+    expect(app.description).toBe(visibleText(meta(html, "description") ?? ""))
+    expect(app.publisher).toEqual({ "@id": "https://echo9.net/#organization" })
+  })
+
+  it("FAQPage questions and answers equal the visible FAQ <details>, in order", () => {
+    const [faq] = byType("FAQPage")
+    const visible = [...html.matchAll(/<details>\s*<summary>([\s\S]*?)<\/summary>\s*<p>([\s\S]*?)<\/p>\s*<\/details>/g)].map((m) => ({
+      "@type": "Question",
+      name: visibleText(m[1]),
+      acceptedAnswer: { "@type": "Answer", text: visibleText(m[2]) },
+    }))
+    expect(visible.length).toBeGreaterThanOrEqual(8)
+    expect(faq.mainEntity).toEqual(visible)
+  })
+
+  it("every URL in the graph is on echo9.net or the allowed sameAs", () => {
+    const urls = JSON.stringify(blocks).match(/https?:\/\/[^"]+/g) ?? []
+    expect(urls.filter((u) => !u.startsWith("https://echo9.net/") && u !== "https://schema.org" && u !== "https://github.com/EchoNin9")).toEqual([])
+  })
+
+  it("no other landing page carries JSON-LD", () => {
+    expect(PAGES.filter((p) => p !== "index.html" && read(p).includes(JSON_LD_OPEN))).toEqual([])
+  })
+})
+
+describe("performance markup (JIN-387)", () => {
+  describe.each(PAGES)("%s", (page) => {
+    const html = read(page)
+    const all = tags(html)
+
+    it("every <img> has numeric width and height", () => {
+      const bad = all.filter((t) => t.name === "img" && !(/^\d+$/.test(t.attrs.get("width") ?? "") && /^\d+$/.test(t.attrs.get("height") ?? "")))
+      expect(bad.map((t) => t.raw.slice(0, 80))).toEqual([])
+    })
+
+    it("font preloads are crossorigin woff2 files that exist; image preloads point at files that exist", () => {
+      for (const t of all.filter((t) => t.name === "link" && (t.attrs.get("rel") ?? "").split(/\s+/).includes("preload"))) {
+        const as = t.attrs.get("as")
+        const href = t.attrs.get("href") ?? ""
+        expect(["font", "image"]).toContain(as)
+        if (as === "font") {
+          expect(t.attrs.has("crossorigin"), `${href} needs crossorigin`).toBe(true)
+          expect(t.attrs.get("type")).toBe("font/woff2")
+        }
+        const files = [href, ...srcsetUrls(t.attrs.get("imagesrcset") ?? "")]
+        for (const f of files) expect(resolves(targetFile(f, page) ?? ""), f).toBe(true)
+      }
+    })
+
+    it("heading levels never skip (h1 → h3 without an h2)", () => {
+      const levels = [...html.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<h([1-6])[\s>]/g)].map((m) => Number(m[1]))
+      const skips = levels.flatMap((l, i) => (i > 0 && l > levels[i - 1] + 1 ? [`h${levels[i - 1]} → h${l}`] : []))
+      expect(skips).toEqual([])
+      expect(levels.filter((l) => l === 1)).toHaveLength(1)
+    })
+  })
+
+  it("index.html preloads the hero image with the same srcset/sizes as the first showcase <img>", () => {
+    const all = tags(read("index.html"))
+    const img = all.find((t) => t.name === "img" && t.attrs.get("fetchpriority") === "high")!
+    const pre = all.find((t) => t.name === "link" && t.attrs.get("rel") === "preload" && t.attrs.get("as") === "image")!
+    expect(pre.attrs.get("href")).toBe(img.attrs.get("src"))
+    expect(pre.attrs.get("imagesrcset")).toBe(img.attrs.get("srcset"))
+    expect(pre.attrs.get("imagesizes")).toBe(img.attrs.get("sizes"))
+    expect(pre.attrs.get("fetchpriority")).toBe("high")
+    expect(img.attrs.has("loading")).toBe(false)
+  })
+
+  it("features.html preloads its above-the-fold <picture> per media query and does not lazy-load it", () => {
+    const all = tags(read("features.html"))
+    const img = all.find((t) => t.name === "img" && t.attrs.get("fetchpriority") === "high")!
+    expect(img.attrs.get("src")).toBe("/img/editor-blocks-1600.webp")
+    expect(img.attrs.has("loading")).toBe(false)
+    const source = all.find((t) => t.name === "source" && (t.attrs.get("srcset") ?? "").includes("editor-blocks-crop"))!
+    const pre = all.filter((t) => t.name === "link" && t.attrs.get("rel") === "preload" && t.attrs.get("as") === "image")
+    expect(pre.map((p) => [p.attrs.get("media"), p.attrs.get("imagesrcset"), p.attrs.get("imagesizes")])).toEqual([
+      [source.attrs.get("media"), source.attrs.get("srcset"), source.attrs.get("sizes")],
+      ["(min-width: 641px)", img.attrs.get("srcset"), img.attrs.get("sizes")],
+    ])
   })
 })

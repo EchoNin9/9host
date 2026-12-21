@@ -235,9 +235,10 @@ describe("raw-HTML sinks in the admin SPA", () => {
 // links end up in the canvas. The admin UI and the landing site self-host their fonts.
 
 const REPO = path.resolve(__dirname, "../../..")
-// Every landing page and stylesheet by glob (JIN-167), so a new page can't skip the check.
-const LANDING_FILES = fs
-  .readdirSync(path.join(REPO, "landing"))
+// Every landing page and stylesheet by glob (JIN-167), recursively (JIN-399, JIN-397 M4), so a new
+// page can't skip the check, even in a subdirectory.
+const LANDING_FILES = (fs.readdirSync(path.join(REPO, "landing"), { recursive: true }) as string[])
+  .map((f) => f.split(path.sep).join("/"))
   .filter((f) => f.endsWith(".html") || f.endsWith(".css"))
   .sort()
   .map((f) => `landing/${f}`)
