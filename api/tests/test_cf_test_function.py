@@ -2,7 +2,8 @@
 
 Covers the --suite switch (site-content stays the default), the scratch path for a function that doesn't
 exist yet (Runtime cloudfront-js-2.0, idempotent, always deleted), the existing-function path (DEVELOPMENT
-updated then restored to LIVE) and every failure rule (FunctionErrorMessage, wrong result, compute > 50).
+updated then restored to LIVE), every failure rule (FunctionErrorMessage, wrong result, compute > 50) and
+the www redirect comparison (query order-insensitive across keys, order-sensitive within a key).
 One test runs the real infra/cf-www-redirect.js under node as the stub's runtime, when node is installed.
 """
 import importlib.util
@@ -100,16 +101,23 @@ def result(output, error=None, compute="12"):
     return r
 
 
-def ideal_www(code, ev):
-    """What a correct www-redirect function returns for the suite's events."""
+def ideal_www(code, ev, key_order=lambda keys: keys):
+    """What a correct www-redirect function returns for the suite's events (fails open on a bad item).
+
+    key_order plays the real runtime's unstable enumeration order of request.querystring keys.
+    """
     req = ev["request"]
     host = (req["headers"].get("host") or {}).get("value", "")
     if host.lower() != "www.echo9.net":
         return result({"request": req})
     parts = []
-    for k, e in req["querystring"].items():
-        for v in [i["value"] for i in e["multiValue"]] if e.get("multiValue") else [e["value"]]:
-            parts.append(f"{k}={v}")
+    qs = req["querystring"]
+    for k in key_order(list(qs)):
+        e = qs[k]
+        values = [i.get("value") for i in e["multiValue"]] if e.get("multiValue") else [e["value"]]
+        if not all(isinstance(v, str) for v in values):
+            return result({"request": req})
+        parts.extend(f"{k}={v}" for v in values)
     loc = "https://echo9.net" + req["uri"] + ("?" + "&".join(parts) if parts else "")
     return result({"response": {"statusCode": 301, "statusDescription": "Moved Permanently",
                                 "headers": {"location": {"value": loc}, "cache-control": {"value": "max-age=3600"}}}})
@@ -123,6 +131,7 @@ def ideal_site(code, ev):
 
 
 WWW_ARGS = ["--name", "9host-www-redirect", "--code", WWW_CODE, "--suite", "www-redirect"]
+N_WWW = 9  # cases in the www-redirect suite
 
 
 def existing(name, live=True):
@@ -139,11 +148,11 @@ def test_scratch_path_creates_tests_and_deletes_with_the_ci_suffix(capsys):
     assert cf.names("create") == [scratch]
     cfg = [c[2] for c in cf.calls if c[0] == "create"][0]
     assert cfg["Runtime"] == "cloudfront-js-2.0"
-    assert set(cf.names("test")) == {scratch} and len(cf.names("test")) == 7
+    assert set(cf.names("test")) == {scratch} and len(cf.names("test")) == N_WWW
     assert cf.names("delete") == [scratch] and cf.functions == {}
     assert cf.names("update") == []  # the real name is never touched
     assert "9host-www-redirect does not exist yet" in out and f"deleted {scratch}" in out
-    assert out.count("raw TestResult:") == 7
+    assert out.count("raw TestResult:") == N_WWW
     assert "FAIL" not in out
 
 
@@ -257,11 +266,21 @@ def _respond(out):
     out["response"] = {"statusCode": 200}
 
 
+def _redirect_malformed(req, out):
+    """A function that skips the bad multiValue item instead of failing open."""
+    if "bogus" in json.dumps(req["querystring"]) and out.get("request"):
+        out.pop("request")
+        out["response"] = {"statusCode": 301, "headers": {"location": {"value": "https://echo9.net/x?y=1"},
+                                                          "cache-control": {"value": "max-age=3600"}}}
+
+
 @pytest.mark.parametrize("label,change", [
     ("location", _set_header("location", "https://www.echo9.net/")),
     ("cache-control", _set_header("cache-control", "max-age=31536000")),
     ("status", lambda req, out: out.get("response") and out["response"].update(statusCode=302)),
-    ("ungrouped multi-value", _set_header("location", "https://echo9.net/x?y=1&z=2&y=3", only_if="y=3")),
+    ("swapped within-key order", _set_header("location", "https://echo9.net/x?y=3&y=1&z=2", only_if="y=3")),
+    ("percent-encoding decoded", _set_header("location", "https://echo9.net/x?q=a b&c&r=a b", only_if="%26")),
+    ("malformed item redirected", _redirect_malformed),
     ("non-www uri altered", _on_request(lambda out: out["request"].update(uri="/x/index.html"))),
     ("non-www query altered", _on_request(lambda out: out["request"].update(querystring={}))),
     ("non-www responded", _on_request(_respond)),
@@ -272,12 +291,101 @@ def test_wrong_results_fail(capsys, label, change):
 
 def test_www_suite_cases_pin_the_plan():
     args = type("A", (), {"mapped_host": "m", "unmapped_host": "u"})()
-    cases = {label: ev["request"] for label, ev, _ in mod.suite_cases("www-redirect", args)}
-    assert list(cases) == ["www /x?y=1", "www /", "www /x?y=1&z=2&y=3", "apex /x?y=1", "apex /",
+    suite = mod.suite_cases("www-redirect", args)
+    assert len(suite) == N_WWW
+    cases = {label: ev["request"] for label, ev, _ in suite}
+    checks = {label: check for label, _, check in suite}
+    assert list(cases) == ["www /x?y=1", "www /", "www /x?y=1&z=2&y=3", "www /x percent-encoded",
+                           "www /x malformed multiValue (fail open)", "apex /x?y=1", "apex /",
                            "preview /x?y=1", "no Host /x?y=1"]
     assert cases["no Host /x?y=1"]["headers"] == {}
     assert cases["www /x?y=1&z=2&y=3"]["querystring"] == {
         "y": {"value": "1", "multiValue": [{"value": "1"}, {"value": "3"}]}, "z": {"value": "2"}}
+    assert cases["www /x percent-encoded"]["uri"] == "/x"
+    assert cases["www /x percent-encoded"]["querystring"] == {"q": {"value": "a%20b%26c"}, "r": {"value": "a+b"}}
+    assert cases["www /x malformed multiValue (fail open)"]["uri"] == "/x"
+    assert cases["www /x malformed multiValue (fail open)"]["querystring"] == {
+        "y": {"value": "1", "multiValue": [{"bogus": 1}]}}
+    assert checks["www /x malformed multiValue (fail open)"] is mod.pass_through_check
+
+
+def test_www_suite_passes_whatever_order_the_runtime_enumerates_keys(capsys):
+    # dev.yml run 50762019182: the real runtime returned ?z=2&y=1&y=3, node returns ?y=1&y=3&z=2
+    for order in (lambda keys: keys, lambda keys: keys[::-1]):
+        mod.main(WWW_ARGS, cf=FakeCF(lambda c, e, order=order: ideal_www(c, e, key_order=order)))
+        out = capsys.readouterr().out
+        assert out.count(": OK") == N_WWW and "FAIL" not in out
+
+
+# ------------------------------------------------------------------- the redirect comparison
+def _redirect(location, status=301, cache="max-age=3600"):
+    return {"response": {"statusCode": status, "statusDescription": "Moved Permanently",
+                         "headers": {"location": {"value": location}, "cache-control": {"value": cache}}}}
+
+
+MULTI = mod.redirect_check("https://echo9.net/x?y=1&y=3&z=2")
+
+
+@pytest.mark.parametrize("location", [
+    "https://echo9.net/x?y=1&y=3&z=2",  # y first (node)
+    "https://echo9.net/x?z=2&y=1&y=3",  # z first (the real runtime, run 50762019182)
+    "https://echo9.net/x?y=1&z=2&y=3",  # keys interleaved: grouping is not asserted, only per-key order
+])
+def test_redirect_check_is_order_insensitive_across_keys(location):
+    assert MULTI(_redirect(location), None)
+
+
+@pytest.mark.parametrize("label,out", [
+    ("missing pair", _redirect("https://echo9.net/x?y=1&z=2")),
+    ("missing key", _redirect("https://echo9.net/x?y=1&y=3")),
+    ("extra pair", _redirect("https://echo9.net/x?y=1&y=3&z=2&w=4")),
+    ("duplicate pair", _redirect("https://echo9.net/x?y=1&y=3&z=2&z=2")),
+    ("swapped within-key order", _redirect("https://echo9.net/x?y=3&y=1&z=2")),
+    ("different host", _redirect("https://www.echo9.net/x?y=1&y=3&z=2")),
+    ("host suffix", _redirect("https://echo9.net.evil.test/x?y=1&y=3&z=2")),
+    ("http", _redirect("http://echo9.net/x?y=1&y=3&z=2")),
+    ("different path", _redirect("https://echo9.net/y?y=1&y=3&z=2")),
+    ("path prefix", _redirect("https://echo9.net/x/?y=1&y=3&z=2")),
+    ("no query", _redirect("https://echo9.net/x")),
+    ("empty pair", _redirect("https://echo9.net/x?y=1&&y=3&z=2")),
+    ("bare key instead of z=2", _redirect("https://echo9.net/x?y=1&y=3&z")),
+    ("decoded value", _redirect("https://echo9.net/x?y=1&y=3&z=%32")),
+    ("wrong cache-control", _redirect("https://echo9.net/x?y=1&y=3&z=2", cache="max-age=31536000")),
+    ("302", _redirect("https://echo9.net/x?y=1&y=3&z=2", status=302)),
+    ("request returned too", {**_redirect("https://echo9.net/x?y=1&y=3&z=2"), "request": {"uri": "/x"}}),
+    ("no location", {"response": {"statusCode": 301, "headers": {"cache-control": {"value": "max-age=3600"}}}}),
+])
+def test_redirect_check_rejects(label, out):
+    assert not MULTI(out, None), label
+
+
+@pytest.mark.parametrize("expected,good,bad", [
+    ("https://echo9.net/x?y=1", "https://echo9.net/x?y=1", ["https://echo9.net/x?y=2", "https://echo9.net/x?y=1&y=1",
+                                                          "https://echo9.net/x?y=1&", "https://echo9.net/x"]),
+    ("https://echo9.net/", "https://echo9.net/", ["https://echo9.net/?", "https://echo9.net/?y=1",
+                                                  "https://echo9.net", "https://echo9.net/x"]),
+    ("https://echo9.net/x?q=a%20b%26c&r=a+b", "https://echo9.net/x?r=a+b&q=a%20b%26c",
+     ["https://echo9.net/x?q=a b&c&r=a+b", "https://echo9.net/x?q=a%20b%26c&r=a%2Bb",
+      "https://echo9.net/x?q=a%20b%26c&r=a b"]),
+])
+def test_redirect_check_single_key_and_no_query_stay_exact(expected, good, bad):
+    check = mod.redirect_check(expected)
+    assert check(_redirect(good), None)
+    for location in bad:
+        assert not check(_redirect(location), None), location
+
+
+def test_query_pairs_splits_on_amp_then_first_equals_without_decoding():
+    assert mod.query_pairs("y=1&z=2&y=3") == {"y": ["1", "3"], "z": ["2"]}
+    assert mod.query_pairs("a=b=c&d&e=") == {"a": ["b=c"], "d": [None], "e": [""]}
+    assert mod.query_pairs("q=a%20b%26c&r=a+b") == {"q": ["a%20b%26c"], "r": ["a+b"]}
+    assert mod.query_pairs("") is None and mod.query_pairs("a&&b") is None and mod.query_pairs("&") is None
+
+
+def test_redirect_check_refuses_a_bad_expected_location():
+    for bad in ("https://www.echo9.net/x", "/x?y=1", "https://echo9.net/x?", "https://echo9.net/x?a&&b"):
+        with pytest.raises(ValueError):
+            mod.redirect_check(bad)
 
 
 # ------------------------------------------------------------- the real function under node
@@ -299,4 +407,4 @@ def test_real_www_redirect_function_passes_the_suite_under_node(capsys, tmp_path
         return result(json.loads(p.stdout))
     mod.main(WWW_ARGS, cf=FakeCF(run))
     out = capsys.readouterr().out
-    assert out.count(": OK") == 7 and "FAIL" not in out
+    assert out.count(": OK") == N_WWW and "FAIL" not in out

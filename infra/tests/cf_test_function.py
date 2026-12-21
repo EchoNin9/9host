@@ -17,7 +17,8 @@ Function that doesn't exist yet (JIN-400: the first apply creates it), the scrat
   Use a different --scratch-suffix for a local run than CI's default.
 
 Suites: site-content (default; mapped host -> rewrite, unmapped host -> 404) and www-redirect
-(www -> the exact 301; apex, preview and no Host -> the request with uri/querystring unchanged).
+(www -> the 301, its query compared order-insensitively across keys; a malformed www querystring,
+apex, preview and no Host -> the request with uri/querystring unchanged).
 
 Exit 1 on any FunctionErrorMessage, an unexpected result, or ComputeUtilization > 50.
 The raw TestResult of every case is printed.
@@ -63,14 +64,53 @@ def qs_values(qs):
     return out
 
 
+def query_pairs(query):
+    """'y=1&z=2&y=3' -> {'y': ['1', '3'], 'z': ['2']}: split on '&', then on the first '=', no decoding.
+
+    A bare key ('a') maps to None, so 'a' and 'a=' stay different. None for an empty query or an
+    empty pair ('a&&b'), which the check rejects.
+    """
+    if not query:
+        return None
+    pairs = {}
+    for pair in query.split("&"):
+        if not pair:
+            return None
+        key, sep, value = pair.partition("=")
+        pairs.setdefault(key, []).append(value if sep else None)
+    return pairs
+
+
+def _split_location(location):
+    """(path, query pairs or None for no '?') of a Location that starts with APEX_ORIGIN, else None."""
+    if not isinstance(location, str) or not location.startswith(APEX_ORIGIN):
+        return None
+    path, sep, query = location[len(APEX_ORIGIN):].partition("?")
+    if not sep:
+        return path, None
+    pairs = query_pairs(query)
+    return None if pairs is None else (path, pairs)
+
+
 def redirect_check(location):
+    """The www -> apex 301: exact status, cache-control, origin and path.
+
+    The query is compared order-insensitively across keys but order-sensitively within a key:
+    the real cloudfront-js-2.0 runtime does not enumerate request.querystring keys in a stable
+    order (dev.yml run 50762019182 got ?z=2&y=1&y=3 where node gives ?y=1&y=3&z=2).
+    A single-key query is therefore still compared exactly.
+    """
+    want = _split_location(location)
+    if want is None:
+        raise ValueError(f"bad expected location {location!r}")
+
     def check(out, ev):
         resp = out.get("response") or {}
         headers = resp.get("headers") or {}
         return (not out.get("request")
                 and resp.get("statusCode") == 301
-                and (headers.get("location") or {}).get("value") == location
-                and (headers.get("cache-control") or {}).get("value") == "max-age=3600")
+                and (headers.get("cache-control") or {}).get("value") == "max-age=3600"
+                and _split_location((headers.get("location") or {}).get("value")) == want)
     return check
 
 
@@ -94,11 +134,17 @@ def suite_cases(suite, args):
     if suite == "www-redirect":
         y1 = {"y": {"value": "1"}}
         multi = {"y": {"value": "1", "multiValue": [{"value": "1"}, {"value": "3"}]}, "z": {"value": "2"}}
+        encoded = {"q": {"value": "a%20b%26c"}, "r": {"value": "a+b"}}
+        malformed = {"y": {"value": "1", "multiValue": [{"bogus": 1}]}}
         return [
             ("www /x?y=1", event("www.echo9.net", "/x", y1), redirect_check(APEX_ORIGIN + "/x?y=1")),
             ("www /", event("www.echo9.net", "/"), redirect_check(APEX_ORIGIN + "/")),
             ("www /x?y=1&z=2&y=3", event("www.echo9.net", "/x", multi),
-             redirect_check(APEX_ORIGIN + "/x?y=1&y=3&z=2")),
+             redirect_check(APEX_ORIGIN + "/x?y=1&y=3&z=2")),  # key order is not stable in the runtime
+            ("www /x percent-encoded", event("www.echo9.net", "/x", encoded),
+             redirect_check(APEX_ORIGIN + "/x?q=a%20b%26c&r=a+b")),  # values byte-for-byte, no decoding
+            ("www /x malformed multiValue (fail open)", event("www.echo9.net", "/x", malformed),
+             pass_through_check),
             ("apex /x?y=1", event("echo9.net", "/x", y1), pass_through_check),
             ("apex /", event("echo9.net", "/"), pass_through_check),
             ("preview /x?y=1", event("preview.echo9.net", "/x", y1), pass_through_check),

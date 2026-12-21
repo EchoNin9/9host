@@ -282,6 +282,7 @@ test('www: 301 to the apex for /, a path and a query string', () => {
 
 test('www: multi-value keys use multiValue only, grouped by key (y=1&z=2&y=3 -> y=1&y=3&z=2)', () => {
   const h = www();
+  // node-only key order: the real runtime's key order is not stable, so cf_test_function.py compares order-insensitively
   assertRedirect(h(wwwReq('/x', 'www.echo9.net', { y: multi('1', '3'), z: q('2') })),
     'https://echo9.net/x?y=1&y=3&z=2');
   // multiValue already holds the first value: it is never emitted twice
