@@ -63,10 +63,22 @@ export function PublishControls({
   const gated = reason !== null
   const disabled = !gated && (busy !== null || blocked)
   return (
-    // Narrow: the reason goes under the buttons, right-aligned. Wide: one line to their left.
+    // Narrow: the reason goes under the buttons, right-aligned; below 640 px it wraps to their width
+    // (w-0 + min-w-full: it never widens the column, JIN-366). Wide: to their left, in a fixed
+    // 8.5rem column that does not shrink, so it always takes two lines rather than squeezing to one
+    // word per line or pushing Publish off the header (136 px: the no-template reason's narrowest
+    // two-line width, JIN-375).
     <div className={cn("flex gap-x-2 gap-y-1", compact ? "flex-col-reverse items-end" : "items-center", className)}>
       {reason && (
-        <span id={reasonId} className={cn("text-xs text-muted-foreground", compact ? "text-right" : "whitespace-nowrap")}>
+        <span
+          id={reasonId}
+          className={cn(
+            "text-xs text-muted-foreground",
+            compact
+              ? "text-right max-sm:w-0 max-sm:min-w-full"
+              : "w-[8.5rem] shrink-0 whitespace-normal text-right leading-tight text-balance"
+          )}
+        >
           {reason}
         </span>
       )}
