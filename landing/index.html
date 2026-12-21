@@ -22,10 +22,11 @@
   <meta name="twitter:image" content="https://echo9.net/og-image-v2.png">
   <meta name="twitter:image:alt" content="9host by Echo9: the words Build a website that looks like yours on a dark background with a mint glow, above previews of four sites made from 9host templates: a résumé, a band, an accountancy firm and a bakery.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <!-- JIN-387: fetch the LCP image and the h1's fonts early (crossorigin is required for font preloads, or the font downloads twice). -->
+  <!-- JIN-387: fetch the LCP image early, and the h1's fonts early on desktop only, where the h1 is the LCP element and its font swap
+       shifted the layout (on mobile, early fonts slowed the LCP image; JIN-408 M2). crossorigin is required, or the font downloads twice. -->
   <link rel="preload" as="image" imagesrcset="/img/template-personal-tech-560.webp 560w, /img/template-personal-tech-1120.webp 1120w" imagesizes="(max-width: 866px) 260px, (max-width: 1400px) 30vw, 420px" fetchpriority="high">
-  <link rel="preload" as="font" type="font/woff2" href="/fonts/geist-latin-wght-normal.woff2" crossorigin>
-  <link rel="preload" as="font" type="font/woff2" href="/fonts/instrument-serif-latin-400-italic.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/geist-latin-wght-normal.woff2" media="(min-width: 867px)" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/instrument-serif-latin-400-italic.woff2" media="(min-width: 867px)" crossorigin>
   <link rel="stylesheet" href="/site-v2.css">
   <!-- JIN-382: structured data. A JSON-LD data block never executes, so the CSP (script-src 'none') is unchanged.
        Names and descriptions are copied from visible text and the meta description (landing-lint checks them, and FAQ parity). -->

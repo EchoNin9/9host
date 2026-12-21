@@ -85,6 +85,15 @@ export function jsonLd(html: string): unknown[] {
   return out
 }
 
+/** jsonLd() for describe bodies: an invalid block yields [] so the per-test checks report it, not a collection crash. */
+const jsonLdOrEmpty = (html: string): unknown[] => {
+  try {
+    return jsonLd(html)
+  } catch {
+    return []
+  }
+}
+
 /** Visible text of an HTML fragment: tags stripped, the entities landing/ uses decoded, whitespace collapsed. */
 export function visibleText(fragment: string): string {
   const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", rsquo: "’", lsquo: "‘", ldquo: "“", rdquo: "”", mdash: "—", ndash: "–", hellip: "…" }
@@ -428,13 +437,14 @@ function walkJson(v: unknown, visit: (key: string, value: unknown, node: Node) =
 
 describe("JSON-LD on landing pages (JIN-382)", () => {
   it.each(PAGES)("%s carries JSON-LD only if listed, and then exactly one block", (page) => {
+    expect(scriptProblems(read(page))).toEqual([])
     expect(jsonLd(read(page))).toHaveLength(JSON_LD_PAGES.includes(page) ? 1 : 0)
   })
 
   describe.each(JSON_LD_PAGES)("%s", (page) => {
     const html = read(page)
-    const [block] = jsonLd(html) as Node[]
-    const graph = (block?.["@graph"] ?? []) as Node[]
+    const [block = {}] = jsonLdOrEmpty(html) as Node[]
+    const graph = (block["@graph"] ?? []) as Node[]
     const canonical = html.match(/<link rel="canonical" href="([^"]+)">/)![1]
 
     it("is an object with the schema.org @context and an @graph of allowed types only", () => {
@@ -443,7 +453,7 @@ describe("JSON-LD on landing pages (JIN-382)", () => {
       expect(block["@context"]).toBe("https://schema.org")
       expect(Array.isArray(graph) && graph.length > 0).toBe(true)
       for (const n of graph) expect(GRAPH_TYPES).toContain(n["@type"])
-      walkJson(graph.map(({ "@type": _top, ...rest }) => rest), (k, v) => {
+      walkJson(graph.map((n) => Object.fromEntries(Object.entries(n).filter(([k]) => k !== "@type"))), (k, v) => {
         if (k === "@type") expect(NESTED_TYPES).toContain(v)
       })
     })
@@ -471,7 +481,7 @@ describe("JSON-LD on landing pages (JIN-382)", () => {
 
 describe("home page JSON-LD content (JIN-382)", () => {
   const html = read("index.html")
-  const graph = ((jsonLd(html)[0] as Node)["@graph"] ?? []) as Node[]
+  const graph = (((jsonLdOrEmpty(html)[0] ?? {}) as Node)["@graph"] ?? []) as Node[]
   const one = (t: string) => {
     const nodes = graph.filter((n) => n["@type"] === t)
     expect(nodes, t).toHaveLength(1)
@@ -509,40 +519,54 @@ describe("home page JSON-LD content (JIN-382)", () => {
     expect(html).toContain("<title>9host by Echo9 · ")
   })
 
-  it("SoftwareApplication: description is the meta description, verbatim", () => {
-    const app = one("SoftwareApplication")
-    expect(app.name).toBe("9host")
-    expect(app.description).toBe(visibleText(meta(html, "description") ?? ""))
-    expect(app.publisher).toEqual({ "@id": "https://echo9.net/#organization" })
+  it("SoftwareApplication: pinned exactly; description is the meta description, verbatim", () => {
+    expect(one("SoftwareApplication")).toEqual({
+      "@type": "SoftwareApplication",
+      name: "9host",
+      url: "https://echo9.net/",
+      applicationCategory: "DesignApplication",
+      description: visibleText(meta(html, "description") ?? ""),
+      publisher: { "@id": "https://echo9.net/#organization" },
+    })
+  })
+
+  it("FAQPage carries only @type, @id and mainEntity", () => {
+    expect(Object.keys(one("FAQPage")).sort()).toEqual(["@id", "@type", "mainEntity"])
   })
 
   it("FAQPage questions and answers equal the visible FAQ, in order", () => {
     const list = html.match(/<div class="faq-list">([\s\S]*?)\n {8}<\/div>/)
     expect(list).not.toBeNull()
-    const items = [...list![1].matchAll(/<details>([\s\S]*?)<\/details>/g)].map((m) => m[1])
+    const items = [...list![1].matchAll(/<details\b[^>]*>([\s\S]*?)<\/details>/g)].map((m) => m[1])
     expect(items.length).toBeGreaterThanOrEqual(8)
     const visible = items.map((inner) => {
       // One <summary> and one <p> per item; a multi-paragraph answer must be a deliberate change here.
       const m = inner.match(/^\s*<summary>([\s\S]*?)<\/summary>\s*<p>([\s\S]*?)<\/p>\s*$/)
       expect(m, inner.slice(0, 80)).not.toBeNull()
+      expect(m![2], "one paragraph per answer").not.toMatch(/<\/?p\b/)
       return { "@type": "Question", name: visibleText(m![1]), acceptedAnswer: { "@type": "Answer", text: visibleText(m![2]) } }
     })
     expect(one("FAQPage").mainEntity).toEqual(visible)
   })
 })
 
-/** `(max-width: Npx)` → the media query covering everything wider, with no fractional-width gap. */
-const complement = (media: string) => {
-  const m = media.match(/^\(max-width: (\d+)px\)$/)
-  return m ? `(min-width: ${m[1]}.01px)` : null
-}
+/**
+ * The exact logical complement of a single media feature, for the preload of a <picture>'s fallback
+ * <img>. Not "(min-width: N.01px)": Chromium compares lengths with a 1/64 px tolerance, so at N px
+ * both preloads would match and download (JIN-408 M1). Anything unrecognised is "unsupported", so
+ * an unscoped fallback preload fails instead of meaning "no media needed".
+ */
+const complement = (media: string) => (/^\([^()]+\)$/.test(media) ? `not all and ${media}` : "unsupported")
 
-/** Font URLs (root-relative) that some @font-face in a landing stylesheet uses. */
-const fontFaceUrls = new Set(
+/** Font URL (root-relative) → unicode-range of the @font-face in a landing stylesheet that uses it. */
+const fontFaceUrls = new Map(
   STYLESHEETS.flatMap((sheet) =>
-    [...read(sheet).matchAll(/@font-face\s*{[^}]*}/g)].flatMap((f) =>
-      [...f[0].matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)].map((u) => `/${path.posix.normalize(path.posix.join(path.posix.dirname(sheet), u[1]))}`)
-    )
+    [...read(sheet).matchAll(/@font-face\s*{[^}]*}/g)].flatMap((f) => {
+      const range = f[0].match(/unicode-range:\s*([^;]+);/)?.[1] ?? ""
+      return [...f[0].matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)].map(
+        (u) => [`/${path.posix.normalize(path.posix.join(path.posix.dirname(sheet), u[1]))}`, range] as const
+      )
+    })
   )
 )
 
@@ -561,9 +585,13 @@ describe("performance markup (JIN-387)", () => {
       for (const t of preloads.filter((t) => t.attrs.get("as") === "font")) {
         const href = t.attrs.get("href") ?? ""
         expect(href.startsWith("/fonts/"), href).toBe(true)
+        // Anonymous CORS, as @font-face fetches use; anything else (use-credentials) downloads twice.
         expect(t.attrs.has("crossorigin"), `${href} needs crossorigin`).toBe(true)
+        expect(["", "anonymous"]).toContain(t.attrs.get("crossorigin"))
         expect(t.attrs.get("type")).toBe("font/woff2")
         expect(fontFaceUrls.has(href), `${href} is used by an @font-face`).toBe(true)
+        // Only the basic-latin subset is worth preloading; latin-ext loads on demand via unicode-range.
+        expect(fontFaceUrls.get(href), `${href} is the latin subset`).toMatch(/U\+0000-00FF/)
       }
     })
 
@@ -604,9 +632,10 @@ describe("performance markup (JIN-387)", () => {
     })
   })
 
-  it("complement() closes the fractional-width gap", () => {
-    expect(complement("(max-width: 640px)")).toBe("(min-width: 640.01px)")
-    expect(complement("(min-width: 1px)")).toBeNull()
+  it("complement() is the exact logical complement, with no gap or overlap", () => {
+    expect(complement("(max-width: 640px)")).toBe("not all and (max-width: 640px)")
+    expect(complement("")).toBe("unsupported")
+    expect(complement("(min-width: 1px) and (max-width: 2px)")).toBe("unsupported")
   })
 
   it("the LCP images are high priority and eager: home showcase card 1, features editor screenshot", () => {
@@ -615,6 +644,11 @@ describe("performance markup (JIN-387)", () => {
       expect(imgs.map((t) => t.attrs.get("src"))).toEqual([src])
       expect(imgs[0].attrs.has("loading")).toBe(false)
     }
+    // JIN-408 M2 decision: home font preloads only where the h1 is the LCP element and the font swap
+    // shifted it (desktop, >= 867 px, the showcase's large layout). On mobile the LCP is the showcase
+    // image, and early fonts slowed it ~0.26 s under throttling for a 0.045 CLS gain.
+    const homeFonts = tags(read("index.html")).filter((t) => t.name === "link" && t.attrs.get("as") === "font")
+    expect(homeFonts.map((t) => t.attrs.get("media"))).toEqual(["(min-width: 867px)", "(min-width: 867px)"])
     const pre = (page: string) => tags(read(page)).filter((t) => t.name === "link" && t.attrs.get("as") === "image")
     expect(pre("index.html")).toHaveLength(1)
     expect(pre("features.html")).toHaveLength(2)
