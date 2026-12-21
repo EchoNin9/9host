@@ -1,8 +1,7 @@
 # ------------------------------------------------------------------------------
 # Runbook task F: standalone (www.)echo9.net landing website (owner decision 2026-11-11).
 # The landing page is its own static website (repo landing/), NOT a tenant site:
-# it is never mapped in 9host-site-hosts-kvs. Its only CloudFront Function is the
-# www -> apex 301 (JIN-400, cf-www-redirect.js; apex requests pass through untouched).
+# it is never mapped in 9host-site-hosts-kvs and has no CloudFront Function.
 # Keep var.serve_landing_domain = false and var.landing_site = null.
 #
 # Two buckets and two distributions (T-33, JIN-227), the same CSP on both:
@@ -13,8 +12,7 @@
 # A specific alias may coexist with *.{domain} on the sites distribution.
 # Alias move ordering: landing drops preview. (wait_for_deployment = true) before
 # landing_preview claims it (depends_on), or CloudFront answers CNAMEAlreadyExists.
-# CI syncs content: aws s3 sync landing/ s3://<bucket>/ --delete (see docs/RUNBOOK_POST_CUTOVER.md §3 F),
-# with the woff2 fonts uploaded separately with an immutable Cache-Control (JIN-387/JIN-400).
+# CI syncs content: aws s3 sync landing/ s3://<bucket>/ --delete (see docs/RUNBOOK_POST_CUTOVER.md §3 F).
 # ------------------------------------------------------------------------------
 
 locals {
@@ -76,12 +74,6 @@ resource "aws_cloudfront_distribution" "landing" {
     viewer_protocol_policy     = "redirect-to-https"
     response_headers_policy_id = aws_cloudfront_response_headers_policy.landing.id # SEC-26, JIN-135
     cache_policy_id            = local.managed_caching_optimized_policy_id
-
-    # JIN-400: www.echo9.net -> https://echo9.net 301; every other host passes through untouched.
-    function_association {
-      event_type   = "viewer-request"
-      function_arn = aws_cloudfront_function.www_redirect.arn
-    }
   }
 
   # The OAC grant is s3:GetObject only (no ListBucket), so S3 answers 403 for a
@@ -116,18 +108,6 @@ resource "aws_cloudfront_distribution" "landing" {
   tags = {
     Name = "9host-landing"
   }
-}
-
-# JIN-400: www.echo9.net -> https://echo9.net 301 (viewer-request on landing's default behaviour
-# only; not on landing_preview). No KVS. CI runs it in the real runtime before the apply
-# (infra/tests/cf_test_function.py --suite www-redirect, on a scratch copy while it doesn't exist).
-resource "aws_cloudfront_function" "www_redirect" {
-  name    = "9host-www-redirect"
-  runtime = "cloudfront-js-2.0"
-  comment = "www.echo9.net -> https://echo9.net 301 (other hosts untouched)"
-  publish = true
-
-  code = file("${path.module}/cf-www-redirect.js")
 }
 
 # Only the 9host-landing distribution may read the bucket (OAC, SigV4).

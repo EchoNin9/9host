@@ -520,7 +520,7 @@ resource "aws_cloudfront_distribution" "sites" {
 
 # ------------------------------------------------------------------------------
 # SEC-26: security response headers.
-#   app_stage — admin SPA on stage.: HSTS, nosniff, no framing, referrer policy, CSP, X-Robots-Tag noindex (JIN-400).
+#   app_stage — admin SPA on stage.: HSTS, nosniff, no framing, referrer policy, CSP.
 #   app       — admin SPA on app. (prod): the same headers; its CSP lags app_stage by one phase.
 #   site      — public sites (default, /site/*): nosniff + referrer policy + CSP. No HSTS: the same
 #               responses reach tenant custom domains via Cloudflare, and a pinned HSTS would outlive them.
@@ -666,19 +666,12 @@ resource "aws_cloudfront_response_headers_policy" "app_stage" {
       }
     }
   }
-  # JIN-400: the admin SPA is never indexed. One custom_headers_config (the landing_preview shape):
-  # the fixed X-Robots-Tag plus a dynamic item for the report-only CSP.
-  custom_headers_config {
-    items {
-      header   = "X-Robots-Tag"
-      value    = "noindex, nofollow"
-      override = true
-    }
-    dynamic "items" {
-      for_each = local.csp_policies["app_stage"].mode == "report_only" ? [local.csp_policies["app_stage"].value] : []
-      content {
+  dynamic "custom_headers_config" {
+    for_each = local.csp_policies["app_stage"].mode == "report_only" ? [local.csp_policies["app_stage"].value] : []
+    content {
+      items {
         header   = "Content-Security-Policy-Report-Only"
-        value    = items.value
+        value    = custom_headers_config.value
         override = true
       }
     }
@@ -712,19 +705,12 @@ resource "aws_cloudfront_response_headers_policy" "app" {
       }
     }
   }
-  # JIN-400: the admin SPA is never indexed. One custom_headers_config (the landing_preview shape):
-  # the fixed X-Robots-Tag plus a dynamic item for the report-only CSP.
-  custom_headers_config {
-    items {
-      header   = "X-Robots-Tag"
-      value    = "noindex, nofollow"
-      override = true
-    }
-    dynamic "items" {
-      for_each = local.csp_policies["app"].mode == "report_only" ? [local.csp_policies["app"].value] : []
-      content {
+  dynamic "custom_headers_config" {
+    for_each = local.csp_policies["app"].mode == "report_only" ? [local.csp_policies["app"].value] : []
+    content {
+      items {
         header   = "Content-Security-Policy-Report-Only"
-        value    = items.value
+        value    = custom_headers_config.value
         override = true
       }
     }
