@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- JIN-225: capture-only composition for echo9.net's 1200×630 share card (landing/og-image-v2.png).
+     Never ships: it lives outside landing/ and is served only by og-capture.mjs, which mounts this
+     folder at /__og/ and landing/ at /. It reuses the live hero's classes and site-v2.css so the
+     card matches the site; the <style> below only fixes the frame to 1200×630 and lays out the
+     four cards in a static row (no marquee, no edge mask, no pause control). -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>9host share card (capture only)</title>
+  <link rel="stylesheet" href="/site-v2.css">
+  <style>
+    html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #0c0c0e; }
+    .og-hero {
+      box-sizing: border-box; width: 1200px; height: 630px; min-height: 0;
+      padding: 58px 0 0; display: flex; flex-direction: column; align-items: center;
+    }
+    .og-hero .hero-copy { max-width: 1000px; text-align: center; }
+    .og-hero .eyebrow { margin-bottom: 14px; font-size: 15px; }
+    .og-hero h1 { font-size: 78px; line-height: 1; }
+    .og-hero .lede { margin-top: 18px; font-size: 20px; line-height: 1.5; max-width: 600px; text-wrap: balance; }
+    .og-cards {
+      --card-w: 272px; --gap: 20px;
+      display: flex; gap: var(--gap); margin-top: 36px; padding: 0;
+    }
+  </style>
+</head>
+<body>
+  <section class="hero og-hero" aria-labelledby="og-title">
+    <div class="hero-copy">
+      <p class="eyebrow">9host by Echo9 · Website builder</p>
+      <h1 id="og-title">Build a website that looks like <em>yours.</em></h1>
+      <p class="lede">Pick a template, drag in what you need and publish. You won't write a line of code.</p>
+    </div>
+    <ul class="og-cards" role="list">
+      <li class="showcase-card og-card"><img src="/img/template-resume-1120.webp" width="1120" height="840" alt=""><span class="showcase-label">Résumé</span></li>
+      <li class="showcase-card og-card"><img src="/img/template-musician-1120.webp" width="1120" height="840" alt=""><span class="showcase-label">Musician &amp; Band</span></li>
+      <li class="showcase-card og-card"><img src="/img/template-services-1120.webp" width="1120" height="840" alt=""><span class="showcase-label">Professional Services</span></li>
+      <li class="showcase-card og-card"><img src="/img/template-business-1120.webp" width="1120" height="840" alt=""><span class="showcase-label">Business</span></li>
+    </ul>
+  </section>
+</body>
+</html>

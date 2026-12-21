@@ -235,3 +235,48 @@ SHARP_MODULE=/tmp/jin190-tools/node_modules/sharp node scripts/landing-thumbs/c3
 SHARP_MODULE=/tmp/jin190-tools/node_modules/sharp node scripts/landing-thumbs/c3-contact-sheet-step2.mjs --raw jin191-deliverables/raw --shots <verify>/shots-after --pick 4 --out jin191-deliverables/contact
 node scripts/landing-thumbs/c3-verify.mjs --root landing --out <verify>   # currentSrc matrix, CLS, CSP, payload, shots, Firefox
 ```
+
+## og card (JIN-225)
+
+`og-capture.mjs` builds echo9.net's 1200×630 share card, `landing/og-image-v2.png`, which `og:image` and
+`twitter:image` on `index.html` and `features.html` point at. `landing/og-image.png` (T-29b) is left untouched as
+the rollback and is removed in a later housekeeping ticket.
+
+It is not a straight hero capture: at 1200×630 the live hero's showcase starts below the fold (JIN-372, B1). Instead
+`og-card.html` (capture-only, never shipped) composes the card from the live pieces.
+
+**Inputs**
+- `og-card.html` in this folder: loads `/site-v2.css` and the landing fonts, reuses the hero's markup and classes
+  (`.hero`, `.eyebrow`, `h1 em`, `.lede`, `.showcase-card`, `.showcase-label`); its `<style>` only fixes the
+  1200×630 frame and lays the cards out in a static row (no marquee, no edge mask, no pause control).
+- `landing/site-v2.css`, `landing/fonts/*`, and `landing/img/template-{resume,musician,services,business}-1120.webp`,
+  left to right. Personal & Tech is left out on purpose: its near-black page vanishes on the dark card.
+
+**Re-run** (from the repo root, in a clean worktree; tools as installed on lin-home):
+
+```sh
+PLAYWRIGHT_MODULE=/tmp/jin179-pw/node_modules/playwright/index.mjs \
+SHARP_MODULE=/tmp/jin190-tools/node_modules/sharp \
+PLAYWRIGHT_BROWSERS_PATH=/home/adam/.cache/ms-playwright \
+  node scripts/landing-thumbs/og-capture.mjs            # --out <file> to write elsewhere, --raw <file> to keep the unquantised screenshot
+```
+
+The script serves `landing/` at `/` and this folder at `/__og/` from a local static server, then renders in Chromium
+(Playwright 1.66) at 1200×630, DPR 1, `colorScheme: 'dark'`, `reducedMotion: 'reduce'`, after `document.fonts.ready`
+and every `img` is `complete && naturalWidth > 0`.
+
+**Checks** (any failure exits non-zero and writes nothing). It prints a table of each card's stem, label and rect, and requires:
+- exactly 4 `.og-card img`, 4 distinct stems, in the order résumé, musician, services, business, each the `-1120` file;
+- each card ≥ 70% of its width and ≥ 150 px of its height inside the clip, with its top 35% (the headline band) fully in frame;
+- no two cards overlapping; the h1 fully inside the clip; Geist and Instrument Serif italic loaded;
+- output, via `sharp(out).metadata()`: PNG, 1200×630, `isPalette: true`, ≤ 208 KB. It prints the byte size and sha256.
+
+The encode is `png({ palette: true, colours: 256, effort: 10, compressionLevel: 9 })` on purpose (sharp's default
+dither keeps the mint glow free of banding; JIN-225 measured ≤ 3/255 error in the glow). The numbers are a minimum:
+look at the image and check each card's headline reads at 1:1.
+
+`frontend/src/__tests__/landing-lint.test.ts` (JIN-372 M3) guards the result in CI: the `og:image` file exists under
+`landing/`, is a 1200×630 PNG ≤ 208 KB, `twitter:image` equals `og:image`, and `og:image:alt` equals
+`twitter:image:alt` and is non-empty.
+
+Shot on 2026-12-21 at develop `d4a88f3`: 78,484 B, sha256 `e0115cb91a34036596a0f31c6db71ff4029edd926a27555b7f27f2682652a754`.

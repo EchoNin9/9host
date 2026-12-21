@@ -160,6 +160,56 @@ describe("landing/*.html lint (JIN-167)", () => {
   })
 })
 
+/** content of `<meta property|name="key">`, or null. */
+function meta(html: string, key: string): string | null {
+  const t = tags(html).find((t) => t.name === "meta" && (t.attrs.get("property") === key || t.attrs.get("name") === key))
+  return t ? (t.attrs.get("content") ?? "") : null
+}
+
+/** Width and height from a PNG's IHDR chunk, or null if the bytes are not a PNG. */
+function pngSize(buf: Buffer): { width: number; height: number } | null {
+  const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  if (buf.length < 24 || !buf.subarray(0, 8).equals(sig) || buf.toString("latin1", 12, 16) !== "IHDR") return null
+  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) }
+}
+
+describe("share card (JIN-225, JIN-372 M3)", () => {
+  const OG_MAX_BYTES = 208 * 1024
+
+  it("pngSize reads IHDR and rejects non-PNG bytes", () => {
+    const ihdr = Buffer.alloc(24)
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(ihdr)
+    ihdr.write("IHDR", 12, "latin1")
+    ihdr.writeUInt32BE(1200, 16)
+    ihdr.writeUInt32BE(630, 20)
+    expect(pngSize(ihdr)).toEqual({ width: 1200, height: 630 })
+    expect(pngSize(Buffer.from("RIFF0000WEBPVP8 0000000000"))).toBeNull()
+  })
+
+  describe.each(["index.html", "features.html"])("%s", (page) => {
+    const html = read(page)
+    const og = meta(html, "og:image")
+
+    it("og:image is a ≤ 208 KB 1200×630 PNG under landing/", () => {
+      expect(og).toMatch(/^https:\/\/echo9\.net\/[^?#]+\.png$/)
+      const file = og!.replace(/^https:\/\/echo9\.net\//, "")
+      expect(resolves(file)).toBe(true)
+      const buf = fs.readFileSync(path.join(LANDING, file))
+      expect(pngSize(buf)).toEqual({ width: 1200, height: 630 })
+      expect(buf.length).toBeLessThanOrEqual(OG_MAX_BYTES)
+      expect(meta(html, "og:image:width")).toBe("1200")
+      expect(meta(html, "og:image:height")).toBe("630")
+    })
+
+    it("twitter:image matches og:image, and both alts match and are non-empty", () => {
+      expect(meta(html, "twitter:image")).toBe(og)
+      const alt = meta(html, "og:image:alt")
+      expect(alt?.trim()).toBeTruthy()
+      expect(meta(html, "twitter:image:alt")).toBe(alt)
+    })
+  })
+})
+
 describe("legal pages: document basics (JIN-167)", () => {
   it.each([
     ["privacy.html", "Privacy Policy"],
