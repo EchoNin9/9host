@@ -17,8 +17,8 @@ Function that doesn't exist yet (JIN-400: the first apply creates it), the scrat
   Use a different --scratch-suffix for a local run than CI's default.
 
 Suites: site-content (default; mapped host -> rewrite, unmapped host -> 404) and www-redirect
-(www -> the 301, its query compared order-insensitively across keys; a malformed www querystring,
-apex, preview and no Host -> the request with uri/querystring unchanged).
+(www -> the 301, its query compared order-insensitively across keys; apex, preview and no Host ->
+the request with uri/querystring unchanged).
 
 Exit 1 on any FunctionErrorMessage, an unexpected result, or ComputeUtilization > 50.
 The raw TestResult of every case is printed.
@@ -135,7 +135,7 @@ def suite_cases(suite, args):
         y1 = {"y": {"value": "1"}}
         multi = {"y": {"value": "1", "multiValue": [{"value": "1"}, {"value": "3"}]}, "z": {"value": "2"}}
         encoded = {"q": {"value": "a%20b%26c"}, "r": {"value": "a+b"}}
-        malformed = {"y": {"value": "1", "multiValue": [{"bogus": 1}]}}
+        # test-function answers a schema-invalid event with ServiceUnavailable, so fail-open is pinned in node only
         return [
             ("www /x?y=1", event("www.echo9.net", "/x", y1), redirect_check(APEX_ORIGIN + "/x?y=1")),
             ("www /", event("www.echo9.net", "/"), redirect_check(APEX_ORIGIN + "/")),
@@ -143,8 +143,6 @@ def suite_cases(suite, args):
              redirect_check(APEX_ORIGIN + "/x?y=1&y=3&z=2")),  # key order is not stable in the runtime
             ("www /x percent-encoded", event("www.echo9.net", "/x", encoded),
              redirect_check(APEX_ORIGIN + "/x?q=a%20b%26c&r=a+b")),  # values byte-for-byte, no decoding
-            ("www /x malformed multiValue (fail open)", event("www.echo9.net", "/x", malformed),
-             pass_through_check),
             ("apex /x?y=1", event("echo9.net", "/x", y1), pass_through_check),
             ("apex /", event("echo9.net", "/"), pass_through_check),
             ("preview /x?y=1", event("preview.echo9.net", "/x", y1), pass_through_check),

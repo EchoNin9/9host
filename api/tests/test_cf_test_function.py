@@ -102,7 +102,7 @@ def result(output, error=None, compute="12"):
 
 
 def ideal_www(code, ev, key_order=lambda keys: keys):
-    """What a correct www-redirect function returns for the suite's events (fails open on a bad item).
+    """What a correct www-redirect function returns for the suite's events.
 
     key_order plays the real runtime's unstable enumeration order of request.querystring keys.
     """
@@ -114,9 +114,7 @@ def ideal_www(code, ev, key_order=lambda keys: keys):
     qs = req["querystring"]
     for k in key_order(list(qs)):
         e = qs[k]
-        values = [i.get("value") for i in e["multiValue"]] if e.get("multiValue") else [e["value"]]
-        if not all(isinstance(v, str) for v in values):
-            return result({"request": req})
+        values = [i["value"] for i in e["multiValue"]] if e.get("multiValue") else [e["value"]]
         parts.extend(f"{k}={v}" for v in values)
     loc = "https://echo9.net" + req["uri"] + ("?" + "&".join(parts) if parts else "")
     return result({"response": {"statusCode": 301, "statusDescription": "Moved Permanently",
@@ -131,7 +129,7 @@ def ideal_site(code, ev):
 
 
 WWW_ARGS = ["--name", "9host-www-redirect", "--code", WWW_CODE, "--suite", "www-redirect"]
-N_WWW = 9  # cases in the www-redirect suite
+N_WWW = 8  # cases in the www-redirect suite
 
 
 def existing(name, live=True):
@@ -266,21 +264,12 @@ def _respond(out):
     out["response"] = {"statusCode": 200}
 
 
-def _redirect_malformed(req, out):
-    """A function that skips the bad multiValue item instead of failing open."""
-    if "bogus" in json.dumps(req["querystring"]) and out.get("request"):
-        out.pop("request")
-        out["response"] = {"statusCode": 301, "headers": {"location": {"value": "https://echo9.net/x?y=1"},
-                                                          "cache-control": {"value": "max-age=3600"}}}
-
-
 @pytest.mark.parametrize("label,change", [
     ("location", _set_header("location", "https://www.echo9.net/")),
     ("cache-control", _set_header("cache-control", "max-age=31536000")),
     ("status", lambda req, out: out.get("response") and out["response"].update(statusCode=302)),
     ("swapped within-key order", _set_header("location", "https://echo9.net/x?y=3&y=1&z=2", only_if="y=3")),
     ("percent-encoding decoded", _set_header("location", "https://echo9.net/x?q=a b&c&r=a b", only_if="%26")),
-    ("malformed item redirected", _redirect_malformed),
     ("non-www uri altered", _on_request(lambda out: out["request"].update(uri="/x/index.html"))),
     ("non-www query altered", _on_request(lambda out: out["request"].update(querystring={}))),
     ("non-www responded", _on_request(_respond)),
@@ -294,19 +283,18 @@ def test_www_suite_cases_pin_the_plan():
     suite = mod.suite_cases("www-redirect", args)
     assert len(suite) == N_WWW
     cases = {label: ev["request"] for label, ev, _ in suite}
-    checks = {label: check for label, _, check in suite}
     assert list(cases) == ["www /x?y=1", "www /", "www /x?y=1&z=2&y=3", "www /x percent-encoded",
-                           "www /x malformed multiValue (fail open)", "apex /x?y=1", "apex /",
-                           "preview /x?y=1", "no Host /x?y=1"]
+                           "apex /x?y=1", "apex /", "preview /x?y=1", "no Host /x?y=1"]
     assert cases["no Host /x?y=1"]["headers"] == {}
     assert cases["www /x?y=1&z=2&y=3"]["querystring"] == {
         "y": {"value": "1", "multiValue": [{"value": "1"}, {"value": "3"}]}, "z": {"value": "2"}}
     assert cases["www /x percent-encoded"]["uri"] == "/x"
     assert cases["www /x percent-encoded"]["querystring"] == {"q": {"value": "a%20b%26c"}, "r": {"value": "a+b"}}
-    assert cases["www /x malformed multiValue (fail open)"]["uri"] == "/x"
-    assert cases["www /x malformed multiValue (fail open)"]["querystring"] == {
-        "y": {"value": "1", "multiValue": [{"bogus": 1}]}}
-    assert checks["www /x malformed multiValue (fail open)"] is mod.pass_through_check
+    # test-function rejects schema-invalid events (ServiceUnavailable), so no malformed event is sent;
+    # fail-open is pinned in node (edge-functions.test.mjs)
+    for entry in (e for req in cases.values() for e in req["querystring"].values()):
+        assert isinstance(entry["value"], str)
+        assert all(set(i) == {"value"} and isinstance(i["value"], str) for i in entry.get("multiValue", []))
 
 
 def test_www_suite_passes_whatever_order_the_runtime_enumerates_keys(capsys):
