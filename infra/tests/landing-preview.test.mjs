@@ -24,15 +24,33 @@ const stripComments = (s) => s.replace(/\s+#.*$/gm, '').replace(/^\s*#.*$/gm, ''
 const resource = (type, name) => stripComments(block(tf, `resource "${type}" "${name}" {`));
 const dist = (name) => resource('aws_cloudfront_distribution', name);
 const removeBlock = (s, header) => (s.includes(header) ? s.replace(block(s, header), '') : s);
+const removeAll = (s, header) => { while (s.includes(header)) s = removeBlock(s, header); return s; };
+const fnAssoc = (s) => {
+  const out = [];
+  for (let i = s.indexOf('function_association {'); i >= 0; i = s.indexOf('function_association {', i + 1)) {
+    out.push(block(s.slice(i), 'function_association {').replace(/\s+/g, ' '));
+  }
+  return out;
+};
+// Every cache behaviour of a distribution, default first.
+const behaviours = (d) => {
+  const out = [block(d, 'default_cache_behavior {')];
+  for (let i = d.indexOf('ordered_cache_behavior {'); i >= 0; i = d.indexOf('ordered_cache_behavior {', i + 1)) {
+    out.push(block(d.slice(i), 'ordered_cache_behavior {'));
+  }
+  return out;
+};
 
 // Everything that may differ between the two distributions (see the T-33 plan): aliases, the
-// certificate, the origin bucket and ID, comment, tags, the headers policy (preview adds noindex)
-// and the cutover ordering fields (depends_on / wait_for_deployment, PR-2 and rollback).
+// certificate, the origin bucket and ID, comment, tags, the headers policy (preview adds noindex),
+// the cutover ordering fields (depends_on / wait_for_deployment, PR-2 and rollback) and the
+// function associations (JIN-400: landing has the www -> apex redirect, preview has none).
 function comparable(name) {
   let s = dist(name);
   s = s.replace(/^resource "aws_cloudfront_distribution" "\w+" \{/, '');
   s = removeBlock(s, 'viewer_certificate {');
   s = removeBlock(s, 'tags = {');
+  s = removeAll(s, 'function_association {');
   s = s.replace(/^\s*depends_on\s*=\s*\[[^\]]*\]/gm, '');
   for (const field of ['aliases', 'comment', 'domain_name', 'origin_id', 'target_origin_id',
     'response_headers_policy_id', 'wait_for_deployment']) {
@@ -96,4 +114,20 @@ test('preview bucket mirrors the landing bucket controls and only the preview di
   assert.match(p, /"AWS:SourceArn"\s*=\s*aws_cloudfront_distribution\.landing_preview\.arn/);
   assert.match(p, /depends_on\s*=\s*\[aws_s3_bucket_public_access_block\.landing_preview\]/);
   assert.equal([...p.matchAll(/Action\s*=/g)].length, 1, 'one statement only');
+});
+
+// JIN-400: the www -> apex 301 runs on every behaviour of landing (so a future behaviour can't
+// miss it) and on none of landing_preview's.
+test('landing: every behaviour has exactly the www_redirect viewer-request association', () => {
+  const want = 'function_association { event_type = "viewer-request" function_arn = aws_cloudfront_function.www_redirect.arn }';
+  const all = behaviours(dist('landing'));
+  assert.ok(all.length >= 1);
+  for (const b of all) assert.deepEqual(fnAssoc(b), [want], b.split('\n')[0]);
+  // and nowhere else in the distribution
+  assert.equal(fnAssoc(dist('landing')).length, all.length);
+});
+
+test('landing_preview has no function_association', () => {
+  assert.deepEqual(fnAssoc(dist('landing_preview')), []);
+  assert.ok(!/function_association|aws_cloudfront_function/.test(dist('landing_preview')));
 });
