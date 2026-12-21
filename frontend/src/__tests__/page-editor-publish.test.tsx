@@ -510,9 +510,48 @@ describe("narrow screens", () => {
     expectControlsIn(where)
   })
 
-  // JIN-307: at 640 px a long live badge ran under Preview (no-template reason widens the actions).
-  // In the bar it may wrap from the sm breakpoint up; the header and phones keep it on one line.
+  // JIN-366: gated states (no permission, no template) need up to 1433 px of header on a fine
+  // pointer, and more on a coarse one, so they keep the compact bar up to 1439 px. Publisher
+  // states keep JIN-307's 1280 px switch.
   it.each([
+    { gate: "member", width: 1279, coarse: false, where: "bar" },
+    { gate: "member", width: 1280, coarse: false, where: "bar" },
+    { gate: "member", width: 1366, coarse: false, where: "bar" },
+    { gate: "member", width: 1366, coarse: true, where: "bar" },
+    { gate: "member", width: 1439, coarse: false, where: "bar" },
+    { gate: "member", width: 1440, coarse: false, where: "header" },
+    { gate: "member", width: 1440, coarse: true, where: "header" },
+    { gate: "no-template", width: 1366, coarse: false, where: "bar" },
+    { gate: "no-template", width: 1439, coarse: true, where: "bar" },
+    { gate: "no-template", width: 1440, coarse: false, where: "header" },
+    { gate: "publisher", width: 1366, coarse: false, where: "header" },
+    { gate: "publisher", width: 1366, coarse: true, where: "header" },
+    { gate: "publisher", width: 1439, coarse: false, where: "header" },
+  ] as const)("$gate at $width px (coarse: $coarse): controls in the $where", async ({ gate, width, coarse, where }) => {
+    h.width = width
+    h.coarse = coarse
+    if (gate === "member") h.role = "member"
+    if (gate === "no-template") site = { ...site, template_id: undefined }
+    serverPage = { ...serverPage, status: "PUBLISHED", published_at: serverPage!.updated_at }
+    await openEditor()
+    const bar = document.querySelector("[data-editor-compact-bar]") as HTMLElement | null
+    const header = screen.getByTestId("puck-header")
+    const home = where === "bar" ? bar : header
+    expect(home).toBeTruthy()
+    expect(within(home!).getByRole("button", { name: "Publish" })).toBeTruthy()
+    expect(within(home!).getByRole("button", { name: /^Preview$/ })).toBeTruthy()
+    expect(home!.querySelector("[data-live-state]")).toBeTruthy()
+    expect(home!.querySelector("[data-save-state]")).toBeTruthy()
+    if (where === "bar") expect(within(header).queryByRole("button", { name: "Publish" })).toBeNull()
+    else expect(bar).toBeNull()
+    expect(screen.getAllByRole("button", { name: "Publish" })).toHaveLength(1)
+    expect(document.querySelectorAll("[data-save-state]")).toHaveLength(1)
+  })
+
+  // JIN-307 let the bar's badge wrap from 640 px; JIN-366 lets it wrap at every width (it ran
+  // under the buttons on phones). The header keeps it on one line.
+  it.each([
+    { width: 390, where: "bar", wraps: true },
     { width: 1024, where: "bar", wraps: true },
     { width: 1440, where: "header", wraps: false },
   ] as const)("live badge at $width px ($where) may wrap: $wraps", async ({ width, wraps }) => {
@@ -521,7 +560,54 @@ describe("narrow screens", () => {
     site = { ...site, template_id: undefined }
     await openEditor()
     const badge = document.querySelector("[data-live-state]")!
-    expect(badge.classList.contains("sm:whitespace-normal")).toBe(wraps)
-    expect(badge.classList.contains("whitespace-nowrap")).toBe(true)
+    for (const c of ["min-w-0", "shrink", "whitespace-normal"]) expect(badge.classList.contains(c)).toBe(wraps)
+    expect([...badge.classList].some((c) => c.startsWith("sm:"))).toBe(false)
+    if (!wraps) expect(badge.classList.contains("whitespace-nowrap")).toBe(true)
+  })
+
+  // JIN-366: "Offline, not saved" + Retry could not wrap and ran under the buttons on phones.
+  // In the bar the save status may wrap (label and Retry); the header keeps it on one line.
+  it.each([
+    { width: 390, where: "bar", wraps: true },
+    { width: 1024, where: "bar", wraps: true },
+    { width: 1440, where: "header", wraps: false },
+  ] as const)("save status at $width px ($where) may wrap: $wraps", async ({ width, wraps }) => {
+    h.width = width
+    await openEditor()
+    const box = document.querySelector("[data-save-state]")!
+    const label = box.querySelector("[role=status]")!
+    expect(box.classList.contains("flex-wrap")).toBe(wraps)
+    expect(box.classList.contains("min-w-0")).toBe(wraps)
+    expect(label.classList.contains("whitespace-normal")).toBe(wraps)
+    expect(label.classList.contains("whitespace-nowrap")).toBe(!wraps)
+  })
+
+  // JIN-366: the gate reason in the header (gated states, from 1440 px): a definite 8.5rem width
+  // that does not shrink, wrapping to two lines, instead of one nowrap line.
+  it.each(["member", "no-template"] as const)("%s: the header reason has a fixed width and wraps", async (gate) => {
+    if (gate === "member") h.role = "member"
+    else site = { ...site, template_id: undefined }
+    h.width = 1440
+    await openEditor()
+    const btn = within(screen.getByTestId("puck-header")).getByRole("button", { name: "Publish" })
+    const reason = document.getElementById(btn.getAttribute("aria-describedby")!)!
+    for (const c of ["w-[8.5rem]", "shrink-0", "whitespace-normal", "text-right", "leading-tight", "text-balance"])
+      expect(reason.classList.contains(c)).toBe(true)
+    expect(reason.classList.contains("whitespace-nowrap")).toBe(false)
+  })
+
+  // JIN-366: in the bar, below 640 px only, the reason wraps to the buttons' width.
+  it("the compact-bar reason wraps to the buttons' width below 640 px only", async () => {
+    h.role = "member"
+    h.width = 390
+    await openEditor()
+    const bar = document.querySelector("[data-editor-compact-bar]") as HTMLElement
+    const btn = within(bar).getByRole("button", { name: "Publish" })
+    const reason = document.getElementById(btn.getAttribute("aria-describedby")!)!
+    expect(bar.contains(reason)).toBe(true)
+    for (const c of ["max-sm:w-0", "max-sm:min-w-full", "text-right"]) expect(reason.classList.contains(c)).toBe(true)
+    // No unprefixed width rule: from 640 px it lays out as before.
+    expect(reason.classList.contains("w-0")).toBe(false)
+    expect(reason.classList.contains("w-[8.5rem]")).toBe(false)
   })
 })

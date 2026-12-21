@@ -101,35 +101,50 @@ interface Actions {
   pagePublished: boolean
   publishing: PublishAction | null
   requestPublish: (action: PublishAction) => void
-  /** Below 1280 px, on any pointer, the controls live in our compact bar, not the Puck header (see `useCompactEditorBar`). */
+  /**
+   * The controls live in our compact bar, not the Puck header: below 1280 px on any pointer, and
+   * below 1440 px when Publish is gated (see `useCompactEditorBar`).
+   */
   narrow: boolean
 }
 const ActionsContext = createContext<Actions | null>(null)
 
 /**
- * Below this width the Puck header can't hold the controls. Depending on state it needs
- * 771–1433 px with a fine pointer and 981–1223 px with a coarse one (44 px tap targets).
+ * Below this width the Puck header can't hold the controls of a publisher (Publish enabled):
+ * depending on state they need up to ~1280 px with a fine pointer and ~1223 px with a coarse one
+ * (44 px tap targets).
  */
 const COMPACT_EDITOR = "(max-width: 1279px)"
+/**
+ * Gated states (no permission or no template) also show the reason next to Publish. They need up
+ * to 1433 px of header on a fine pointer and more on a coarse one (JIN-366), so below 1440 px they
+ * keep the compact bar.
+ */
+const COMPACT_EDITOR_GATED = "(max-width: 1439px)"
 
 /**
  * JIN-307: below 1280 px the controls go in the compact bar on any pointer (desktop window,
- * tablet or phone), so Publish never runs off the Puck header. From 1280 px up they stay in
- * the header. One width query, no pointer condition.
+ * tablet or phone), so Publish never runs off the Puck header. JIN-366: when Publish is gated
+ * (the user can't publish, or the site has no template) the bar holds up to 1439 px. Width
+ * queries only, no pointer condition. Both hooks run on every render (rules of hooks).
  */
-function useCompactEditorBar() {
-  return useMediaQuery(COMPACT_EDITOR)
+function useCompactEditorBar(gated: boolean) {
+  const narrow = useMediaQuery(COMPACT_EDITOR)
+  const narrowForGated = useMediaQuery(COMPACT_EDITOR_GATED)
+  return narrow || (gated && narrowForGated)
 }
 
 /** Save state, live badge, Preview, Publish: in the Puck header (wide) or the compact bar (narrow), never both. */
 function EditorControls({ a, compact }: { a: Actions; compact: boolean }) {
   const state = (
     <>
-      <SaveStatus state={a.saveState} onRetry={a.retry} />
-      {/* Compact bar from 640 px, where Preview gets its label: the badge may wrap rather than run
-          under Preview when the actions column is wide (JIN-307: the no-template reason with
-          "Draft · still on the live site…" at 640 px). Phones keep the one-line badge. */}
-      <LiveBadge state={a.live} className={cn(compact && "sm:min-w-0 sm:shrink sm:whitespace-normal")} />
+      {/* Compact bar: "Offline, not saved" and Retry may wrap rather than run under the buttons
+          on a phone (JIN-366). The header keeps one line. */}
+      <SaveStatus state={a.saveState} onRetry={a.retry} wrap={compact} />
+      {/* Compact bar, every width: the badge may wrap rather than run under Preview/Publish
+          (JIN-307: no-template reason with "Draft · still on the live site…" at 640 px; JIN-366:
+          the same on phones). The header keeps the one-line badge. */}
+      <LiveBadge state={a.live} className={cn(compact && "min-w-0 shrink whitespace-normal")} />
     </>
   )
   const actions = (
@@ -350,7 +365,10 @@ function Editor({ siteId, pagePath, templateSlug, hasTemplate, templateVersion, 
 }) {
   const { api } = useTenantScope()
   const { canPublish } = useTenantRole()
-  const narrow = useCompactEditorBar()
+  // Same inputs as PublishControls' gate reason: a gated Publish carries a visible reason, so the
+  // header needs more room and the compact bar holds to 1439 px (JIN-366).
+  const gated = !canPublish || !hasTemplate
+  const narrow = useCompactEditorBar(gated)
   const config = useMemo(() => makeBlockConfig(), [])
   // Sample images a pattern insert added to the site's media (T-54): shown on the canvas and in pickers.
   const [addedMedia, setAddedMedia] = useState<MediaRow[]>([])
