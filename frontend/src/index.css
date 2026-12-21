@@ -435,3 +435,9 @@ body {
     flex-wrap: wrap;
   }
 }
+/* JIN-366, any pointer: when the header is squeezed, the page title may break a long word instead
+   of pushing the editor controls off the right edge (it was a min-content flex item). */
+[data-puck-shell] [class*="_PuckHeader-title_"] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

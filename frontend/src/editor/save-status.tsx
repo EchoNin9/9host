@@ -48,10 +48,12 @@ function saveStateLabel(s: SaveState): string {
   return s.offline ? "Offline, not saved" : "Save failed"
 }
 
-export function SaveStatus({ state, onRetry, className }: {
+export function SaveStatus({ state, onRetry, className, wrap = false }: {
   state: SaveState
   onRetry: () => void
   className?: string
+  /** The label and Retry may wrap (the page editor's compact bar, JIN-366). Otherwise one line. */
+  wrap?: boolean
 }) {
   const at = state.kind === "saved" ? state.at : null
   const now = useNow(at)
@@ -66,13 +68,14 @@ export function SaveStatus({ state, onRetry, className }: {
     : failed && state.offline ? CloudOff
     : AlertCircle
   return (
-    <div className={cn("flex items-center gap-1.5 text-sm", className)} data-save-state={kind}>
+    <div className={cn("flex items-center gap-1.5 text-sm", wrap && "min-w-0 flex-wrap", className)} data-save-state={kind}>
       <span
         role="status"
         aria-live="polite"
         title={failed ? state.error : at ? `Saved at ${timeFmt.format(at)}` : undefined}
         className={cn(
-          "inline-flex items-center gap-1.5 whitespace-nowrap",
+          "inline-flex items-center gap-1.5",
+          wrap ? "min-w-0 whitespace-normal" : "whitespace-nowrap",
           kind === "saved" && "text-muted-foreground",
           kind === "saving" && "text-muted-foreground",
           kind === "unsaved" && "text-foreground",

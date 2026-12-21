@@ -25,5 +25,14 @@ describe("Puck version pin (touch-target CSS overrides)", () => {
     const css = fs.readFileSync(path.join(root, "node_modules/@puckeditor/core/dist/no-external.css"), "utf8")
     expect(css).toMatch(/\._IconButton_[a-z0-9]+_1 \{/)
     expect(css).toMatch(/\._ViewportControls-actionsInner_[a-z0-9]+_\d+ \{/)
+    // JIN-366: the header title override (it may break a long word when the header is squeezed).
+    expect(css).toMatch(/\._PuckHeader-title_[a-z0-9]+_\d+ \{/)
+  })
+
+  it("index.css still carries the JIN-366 header title override", () => {
+    const css = fs.readFileSync(path.join(root, "src/index.css"), "utf8")
+    expect(css).toMatch(
+      /\[data-puck-shell\] \[class\*="_PuckHeader-title_"\] \{\s*min-width: 0;\s*overflow-wrap: anywhere;\s*\}/,
+    )
   })
 })
