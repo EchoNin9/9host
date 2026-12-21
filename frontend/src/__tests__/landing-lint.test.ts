@@ -41,7 +41,7 @@ const JSON_LD_OPEN = '<script type="application/ld+json">'
 /**
  * Problems with the `<script` elements in a page (JIN-382). The only allowed form is exactly
  * `<script type="application/ld+json">` (no other attributes) whose body parses as JSON and holds
- * no `<!--` and no `<script` or `</script` (which could end the block early or start another).
+ * no `<` at all, so no `<!--`, `<script` or `</script` that could end the block early or start another.
  */
 export function scriptProblems(html: string): string[] {
   const problems: string[] = []
@@ -60,8 +60,8 @@ export function scriptProblems(html: string): string[] {
       break
     }
     const body = html.slice(bodyStart, end)
-    if (/<!--/.test(body)) problems.push("<!-- inside a JSON-LD block")
-    if (/<\/?script/i.test(body)) problems.push("<script or </script inside a JSON-LD block")
+    // No "<" at all: covers <!--, <script and </script in one rule (escape as \u003c if ever needed).
+    if (body.includes("<")) problems.push("< inside a JSON-LD block")
     try {
       JSON.parse(body)
     } catch {
@@ -125,15 +125,16 @@ function targetFile(urlPath: string, fromPage: string): string | null {
   const bare = urlPath.split("#")[0].split("?")[0]
   if (bare === "") return null
   const abs = bare.startsWith("/") ? bare : path.posix.join("/", path.posix.dirname(fromPage), bare)
-  const rel = abs.endsWith("/") ? `${abs}index.html` : abs
+  // Only the root maps to index.html: the landing distribution has no directory-index rewrite
+  // (default_root_object covers "/" only), so "/dir/" would 404 in prod (JIN-397 M4).
+  const rel = abs === "/" ? "/index.html" : abs
   return decodeURIComponent(rel.slice(1))
 }
 
 function resolves(file: string): boolean {
   const p = path.join(LANDING, file)
   if (!p.startsWith(LANDING + path.sep)) return false
-  if (fs.existsSync(p) && fs.statSync(p).isFile()) return true
-  return fs.existsSync(path.join(p, "index.html"))
+  return fs.existsSync(p) && fs.statSync(p).isFile()
 }
 
 /** Every `[[` in a page, with a little context: any token, closed or not, not only `[[DATE]]`. */
@@ -327,6 +328,12 @@ describe("landingFiles walks subdirectories (JIN-397 M4)", () => {
   it("the real landing/ glob still finds the top-level pages", () => {
     expect(PAGES).toEqual(expect.arrayContaining(["index.html", "features.html", "404.html"]))
   })
+
+  it("only / maps to index.html: a directory link would 404 without an index rewrite", () => {
+    expect(targetFile("/", "index.html")).toBe("index.html")
+    expect(targetFile("/img/", "index.html")).toBe("img/")
+    expect(resolves("img/")).toBe(false)
+  })
 })
 
 describe("scriptProblems: only JSON-LD data blocks (JIN-382, JIN-397 M2)", () => {
@@ -349,6 +356,7 @@ describe("scriptProblems: only JSON-LD data blocks (JIN-382, JIN-397 M2)", () =>
     ["<!-- in the body", `${JSON_LD_OPEN}{"a":"<!--"}</script>`],
     ["a nested <script in the body", `${JSON_LD_OPEN}{"a":"<script>"}</script>`],
     ["a </SCRIPT in the body", `${JSON_LD_OPEN}{"a":"</SCRIPT "}</script>`],
+    ["any < in the body", `${JSON_LD_OPEN}{"a":"1 < 2"}</script>`],
     ["an unterminated block", `${JSON_LD_OPEN}{}`],
   ])("rejects %s", (_, html) => {
     expect(scriptProblems(html).length).toBeGreaterThan(0)
@@ -366,9 +374,10 @@ describe("crawl files (JIN-379 part 1)", () => {
   const sitemap = read("sitemap.xml")
   const locs = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1])
 
-  it("robots.txt allows everything and points at the apex sitemap only", () => {
+  it("robots.txt allows everything, disallows nothing, and points at the apex sitemap only", () => {
     const lines = robots.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"))
     expect(lines).toEqual(["User-agent: *", "Allow: /", "Sitemap: https://echo9.net/sitemap.xml"])
+    expect(robots).not.toMatch(/^\s*Disallow:\s*\S/im)
   })
 
   it("sitemap.xml is a urlset in the sitemaps.org 0.9 namespace", () => {
@@ -382,7 +391,7 @@ describe("crawl files (JIN-379 part 1)", () => {
   it("every sitemap URL is on https://echo9.net/ and resolves to a landing file", () => {
     for (const loc of locs) {
       expect(loc).toMatch(/^https:\/\/echo9\.net\//)
-      expect(resolves(targetFile(new URL(loc).pathname, "index.html") ?? "index.html")).toBe(true)
+      expect(resolves(targetFile(new URL(loc).pathname, "index.html")!), loc).toBe(true)
     }
   })
 
@@ -400,95 +409,190 @@ describe("crawl files (JIN-379 part 1)", () => {
 
 type Node = Record<string, unknown>
 
-describe("home page JSON-LD (JIN-382)", () => {
-  const html = read("index.html")
-  const blocks = jsonLd(html) as Node[]
-  const graph = (blocks[0]?.["@graph"] ?? []) as Node[]
-  const byType = (t: string) => graph.filter((n) => n["@type"] === t)
+/** Pages allowed to carry JSON-LD, one block each (JIN-397 review of JIN-399, M4). */
+const JSON_LD_PAGES = ["index.html"]
+const GRAPH_TYPES = ["Organization", "WebSite", "SoftwareApplication", "FAQPage"]
+const NESTED_TYPES = ["Question", "Answer"]
+/** Commercial claims nobody has supplied: never in structured data, at any depth (JIN-382). */
+const FORBIDDEN_KEYS = ["offers", "aggregateRating", "review", "price", "priceCurrency", "award"]
 
-  it("is one schema.org @graph with Organization, WebSite, SoftwareApplication and FAQPage", () => {
-    expect(blocks).toHaveLength(1)
-    expect(blocks[0]["@context"]).toBe("https://schema.org")
-    expect(graph.map((n) => n["@type"]).sort()).toEqual(["FAQPage", "Organization", "SoftwareApplication", "WebSite"])
+function walkJson(v: unknown, visit: (key: string, value: unknown, node: Node) => void) {
+  if (Array.isArray(v)) v.forEach((x) => walkJson(x, visit))
+  else if (v && typeof v === "object") {
+    for (const [k, x] of Object.entries(v as Node)) {
+      visit(k, x, v as Node)
+      walkJson(x, visit)
+    }
+  }
+}
+
+describe("JSON-LD on landing pages (JIN-382)", () => {
+  it.each(PAGES)("%s carries JSON-LD only if listed, and then exactly one block", (page) => {
+    expect(jsonLd(read(page))).toHaveLength(JSON_LD_PAGES.includes(page) ? 1 : 0)
   })
 
-  it("Organization: visible name, the existing logo, and sameAs only the GitHub org", () => {
-    const [org] = byType("Organization")
-    expect(org).toEqual({
+  describe.each(JSON_LD_PAGES)("%s", (page) => {
+    const html = read(page)
+    const [block] = jsonLd(html) as Node[]
+    const graph = (block?.["@graph"] ?? []) as Node[]
+    const canonical = html.match(/<link rel="canonical" href="([^"]+)">/)![1]
+
+    it("is an object with the schema.org @context and an @graph of allowed types only", () => {
+      expect(typeof block === "object" && block !== null && !Array.isArray(block)).toBe(true)
+      expect(Object.keys(block).sort()).toEqual(["@context", "@graph"])
+      expect(block["@context"]).toBe("https://schema.org")
+      expect(Array.isArray(graph) && graph.length > 0).toBe(true)
+      for (const n of graph) expect(GRAPH_TYPES).toContain(n["@type"])
+      walkJson(graph.map(({ "@type": _top, ...rest }) => rest), (k, v) => {
+        if (k === "@type") expect(NESTED_TYPES).toContain(v)
+      })
+    })
+
+    it("has no offers, ratings, reviews or prices at any depth", () => {
+      const found: string[] = []
+      walkJson(block, (k) => {
+        if (FORBIDDEN_KEYS.includes(k)) found.push(k)
+      })
+      expect(found).toEqual([])
+    })
+
+    it("every url is the page canonical; every echo9.net URL resolves; other URLs are only the GitHub sameAs", () => {
+      walkJson(block, (k, v) => {
+        if (k === "url") expect(v).toBe(canonical)
+      })
+      const urls = JSON.stringify(block).match(/https?:\/\/[^"]+/g) ?? []
+      for (const u of urls.filter((u) => u.startsWith("https://echo9.net/"))) {
+        expect(resolves(targetFile(new URL(u).pathname, page)!), u).toBe(true)
+      }
+      expect(urls.filter((u) => !u.startsWith("https://echo9.net/") && u !== "https://schema.org" && u !== "https://github.com/EchoNin9")).toEqual([])
+    })
+  })
+})
+
+describe("home page JSON-LD content (JIN-382)", () => {
+  const html = read("index.html")
+  const graph = ((jsonLd(html)[0] as Node)["@graph"] ?? []) as Node[]
+  const one = (t: string) => {
+    const nodes = graph.filter((n) => n["@type"] === t)
+    expect(nodes, t).toHaveLength(1)
+    return nodes[0]
+  }
+
+  it("has one of each: Organization, WebSite, SoftwareApplication, FAQPage", () => {
+    expect(graph.map((n) => n["@type"]).sort()).toEqual([...GRAPH_TYPES].sort())
+  })
+
+  it("Organization: visible names, sameAs only the GitHub org, no logo until the owner supplies one", () => {
+    expect(one("Organization")).toEqual({
       "@type": "Organization",
       "@id": "https://echo9.net/#organization",
       name: "Echo9",
+      legalName: "Echo9 Solutions",
       url: "https://echo9.net/",
-      logo: "https://echo9.net/favicon.svg",
       sameAs: ["https://github.com/EchoNin9"],
     })
     expect(html).toMatch(/<h2 id="f-echo9">Echo9<\/h2>/)
-    expect(resolves("favicon.svg")).toBe(true)
+    expect(read("privacy.html")).toContain("Echo9 Solutions")
   })
 
-  it("WebSite: the visible site name, published by the Organization", () => {
-    const [site] = byType("WebSite")
+  it("WebSite: name and alternate names are the brand strings already on the page", () => {
+    const site = one("WebSite")
     expect(site).toEqual({
       "@type": "WebSite",
       "@id": "https://echo9.net/#website",
-      name: "9host by Echo9",
+      name: "Echo9",
+      alternateName: ["Echo9 · 9host", "9host by Echo9"],
       url: "https://echo9.net/",
       publisher: { "@id": "https://echo9.net/#organization" },
     })
+    expect(meta(html, "og:site_name")).toBe("Echo9 · 9host")
     expect(html).toContain("<title>9host by Echo9 · ")
   })
 
-  it("SoftwareApplication: no offers, no ratings, description copied from the meta description", () => {
-    const [app] = byType("SoftwareApplication")
-    for (const k of ["offers", "aggregateRating", "review", "price"]) expect(app).not.toHaveProperty(k)
+  it("SoftwareApplication: description is the meta description, verbatim", () => {
+    const app = one("SoftwareApplication")
     expect(app.name).toBe("9host")
-    expect(app.url).toBe("https://echo9.net/")
     expect(app.description).toBe(visibleText(meta(html, "description") ?? ""))
     expect(app.publisher).toEqual({ "@id": "https://echo9.net/#organization" })
   })
 
-  it("FAQPage questions and answers equal the visible FAQ <details>, in order", () => {
-    const [faq] = byType("FAQPage")
-    const visible = [...html.matchAll(/<details>\s*<summary>([\s\S]*?)<\/summary>\s*<p>([\s\S]*?)<\/p>\s*<\/details>/g)].map((m) => ({
-      "@type": "Question",
-      name: visibleText(m[1]),
-      acceptedAnswer: { "@type": "Answer", text: visibleText(m[2]) },
-    }))
-    expect(visible.length).toBeGreaterThanOrEqual(8)
-    expect(faq.mainEntity).toEqual(visible)
-  })
-
-  it("every URL in the graph is on echo9.net or the allowed sameAs", () => {
-    const urls = JSON.stringify(blocks).match(/https?:\/\/[^"]+/g) ?? []
-    expect(urls.filter((u) => !u.startsWith("https://echo9.net/") && u !== "https://schema.org" && u !== "https://github.com/EchoNin9")).toEqual([])
-  })
-
-  it("no other landing page carries JSON-LD", () => {
-    expect(PAGES.filter((p) => p !== "index.html" && read(p).includes(JSON_LD_OPEN))).toEqual([])
+  it("FAQPage questions and answers equal the visible FAQ, in order", () => {
+    const list = html.match(/<div class="faq-list">([\s\S]*?)\n {8}<\/div>/)
+    expect(list).not.toBeNull()
+    const items = [...list![1].matchAll(/<details>([\s\S]*?)<\/details>/g)].map((m) => m[1])
+    expect(items.length).toBeGreaterThanOrEqual(8)
+    const visible = items.map((inner) => {
+      // One <summary> and one <p> per item; a multi-paragraph answer must be a deliberate change here.
+      const m = inner.match(/^\s*<summary>([\s\S]*?)<\/summary>\s*<p>([\s\S]*?)<\/p>\s*$/)
+      expect(m, inner.slice(0, 80)).not.toBeNull()
+      return { "@type": "Question", name: visibleText(m![1]), acceptedAnswer: { "@type": "Answer", text: visibleText(m![2]) } }
+    })
+    expect(one("FAQPage").mainEntity).toEqual(visible)
   })
 })
+
+/** `(max-width: Npx)` → the media query covering everything wider, with no fractional-width gap. */
+const complement = (media: string) => {
+  const m = media.match(/^\(max-width: (\d+)px\)$/)
+  return m ? `(min-width: ${m[1]}.01px)` : null
+}
+
+/** Font URLs (root-relative) that some @font-face in a landing stylesheet uses. */
+const fontFaceUrls = new Set(
+  STYLESHEETS.flatMap((sheet) =>
+    [...read(sheet).matchAll(/@font-face\s*{[^}]*}/g)].flatMap((f) =>
+      [...f[0].matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)].map((u) => `/${path.posix.normalize(path.posix.join(path.posix.dirname(sheet), u[1]))}`)
+    )
+  )
+)
 
 describe("performance markup (JIN-387)", () => {
   describe.each(PAGES)("%s", (page) => {
     const html = read(page)
     const all = tags(html)
+    const preloads = all.filter((t) => t.name === "link" && (t.attrs.get("rel") ?? "").split(/\s+/).includes("preload"))
 
     it("every <img> has numeric width and height", () => {
       const bad = all.filter((t) => t.name === "img" && !(/^\d+$/.test(t.attrs.get("width") ?? "") && /^\d+$/.test(t.attrs.get("height") ?? "")))
       expect(bad.map((t) => t.raw.slice(0, 80))).toEqual([])
     })
 
-    it("font preloads are crossorigin woff2 files that exist; image preloads point at files that exist", () => {
-      for (const t of all.filter((t) => t.name === "link" && (t.attrs.get("rel") ?? "").split(/\s+/).includes("preload"))) {
-        const as = t.attrs.get("as")
+    it("font preloads are crossorigin woff2 that an @font-face actually uses", () => {
+      for (const t of preloads.filter((t) => t.attrs.get("as") === "font")) {
         const href = t.attrs.get("href") ?? ""
-        expect(["font", "image"]).toContain(as)
-        if (as === "font") {
-          expect(t.attrs.has("crossorigin"), `${href} needs crossorigin`).toBe(true)
-          expect(t.attrs.get("type")).toBe("font/woff2")
-        }
-        const files = [href, ...srcsetUrls(t.attrs.get("imagesrcset") ?? "")]
-        for (const f of files) expect(resolves(targetFile(f, page) ?? ""), f).toBe(true)
+        expect(href.startsWith("/fonts/"), href).toBe(true)
+        expect(t.attrs.has("crossorigin"), `${href} needs crossorigin`).toBe(true)
+        expect(t.attrs.get("type")).toBe("font/woff2")
+        expect(fontFaceUrls.has(href), `${href} is used by an @font-face`).toBe(true)
+      }
+    })
+
+    it("every image preload mirrors an eager <img>/<source>: same srcset, sizes and media", () => {
+      for (const t of preloads) expect(["font", "image"]).toContain(t.attrs.get("as"))
+      // Walk <picture>s so a fallback <img> knows its sources' media.
+      const media: { el: (typeof all)[number]; media: string | null; img: (typeof all)[number] }[] = []
+      for (const pic of html.matchAll(/<picture>([\s\S]*?)<\/picture>/g)) {
+        const inner = tags(pic[1])
+        const img = inner.find((x) => x.name === "img")!
+        const sources = inner.filter((x) => x.name === "source")
+        for (const s of sources) media.push({ el: s, media: s.attrs.get("media") ?? null, img })
+        const comp = sources.length === 1 ? complement(sources[0].attrs.get("media") ?? "") : sources.length === 0 ? null : "unsupported"
+        media.push({ el: img, media: comp, img })
+      }
+      for (const img of all.filter((x) => x.name === "img")) {
+        if (!media.some((m) => m.el.raw === img.raw)) media.push({ el: img, media: null, img })
+      }
+      for (const pre of preloads.filter((t) => t.attrs.get("as") === "image")) {
+        const srcset = pre.attrs.get("imagesrcset")
+        expect(srcset, "image preloads use imagesrcset").toBeTruthy()
+        expect(pre.attrs.has("href"), "no href: old Safari would fetch it instead of the srcset pick").toBe(false)
+        const matches = media.filter((m) => m.el.attrs.get("srcset") === srcset && m.el.attrs.get("sizes") === pre.attrs.get("imagesizes"))
+        // The home marquee repeats its cards (aria-hidden copies), so one preload can serve several
+        // identical <img>s; they must agree on media, and the one that matters must be eager.
+        expect(matches.length, srcset).toBeGreaterThan(0)
+        expect([...new Set(matches.map((m) => m.media))]).toEqual([pre.attrs.get("media") ?? null])
+        expect(matches.some((m) => m.img.attrs.get("loading") !== "lazy"), "a preloaded image is not lazy").toBe(true)
+        for (const u of srcsetUrls(srcset!)) expect(resolves(targetFile(u, page)!), u).toBe(true)
       }
     })
 
@@ -500,27 +604,19 @@ describe("performance markup (JIN-387)", () => {
     })
   })
 
-  it("index.html preloads the hero image with the same srcset/sizes as the first showcase <img>", () => {
-    const all = tags(read("index.html"))
-    const img = all.find((t) => t.name === "img" && t.attrs.get("fetchpriority") === "high")!
-    const pre = all.find((t) => t.name === "link" && t.attrs.get("rel") === "preload" && t.attrs.get("as") === "image")!
-    expect(pre.attrs.get("href")).toBe(img.attrs.get("src"))
-    expect(pre.attrs.get("imagesrcset")).toBe(img.attrs.get("srcset"))
-    expect(pre.attrs.get("imagesizes")).toBe(img.attrs.get("sizes"))
-    expect(pre.attrs.get("fetchpriority")).toBe("high")
-    expect(img.attrs.has("loading")).toBe(false)
+  it("complement() closes the fractional-width gap", () => {
+    expect(complement("(max-width: 640px)")).toBe("(min-width: 640.01px)")
+    expect(complement("(min-width: 1px)")).toBeNull()
   })
 
-  it("features.html preloads its above-the-fold <picture> per media query and does not lazy-load it", () => {
-    const all = tags(read("features.html"))
-    const img = all.find((t) => t.name === "img" && t.attrs.get("fetchpriority") === "high")!
-    expect(img.attrs.get("src")).toBe("/img/editor-blocks-1600.webp")
-    expect(img.attrs.has("loading")).toBe(false)
-    const source = all.find((t) => t.name === "source" && (t.attrs.get("srcset") ?? "").includes("editor-blocks-crop"))!
-    const pre = all.filter((t) => t.name === "link" && t.attrs.get("rel") === "preload" && t.attrs.get("as") === "image")
-    expect(pre.map((p) => [p.attrs.get("media"), p.attrs.get("imagesrcset"), p.attrs.get("imagesizes")])).toEqual([
-      [source.attrs.get("media"), source.attrs.get("srcset"), source.attrs.get("sizes")],
-      ["(min-width: 641px)", img.attrs.get("srcset"), img.attrs.get("sizes")],
-    ])
+  it("the LCP images are high priority and eager: home showcase card 1, features editor screenshot", () => {
+    for (const [page, src] of [["index.html", "/img/template-personal-tech-560.webp"], ["features.html", "/img/editor-blocks-1600.webp"]]) {
+      const imgs = tags(read(page)).filter((t) => t.name === "img" && t.attrs.get("fetchpriority") === "high")
+      expect(imgs.map((t) => t.attrs.get("src"))).toEqual([src])
+      expect(imgs[0].attrs.has("loading")).toBe(false)
+    }
+    const pre = (page: string) => tags(read(page)).filter((t) => t.name === "link" && t.attrs.get("as") === "image")
+    expect(pre("index.html")).toHaveLength(1)
+    expect(pre("features.html")).toHaveLength(2)
   })
 })

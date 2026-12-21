@@ -23,12 +23,12 @@
   <meta name="twitter:image:alt" content="9host by Echo9: the words Build a website that looks like yours on a dark background with a mint glow, above previews of four sites made from 9host templates: a résumé, a band, an accountancy firm and a bakery.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <!-- JIN-387: fetch the LCP image and the h1's fonts early (crossorigin is required for font preloads, or the font downloads twice). -->
-  <link rel="preload" as="image" href="/img/template-personal-tech-560.webp" imagesrcset="/img/template-personal-tech-560.webp 560w, /img/template-personal-tech-1120.webp 1120w" imagesizes="(max-width: 866px) 260px, (max-width: 1400px) 30vw, 420px" fetchpriority="high">
+  <link rel="preload" as="image" imagesrcset="/img/template-personal-tech-560.webp 560w, /img/template-personal-tech-1120.webp 1120w" imagesizes="(max-width: 866px) 260px, (max-width: 1400px) 30vw, 420px" fetchpriority="high">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/geist-latin-wght-normal.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/instrument-serif-latin-400-italic.woff2" crossorigin>
   <link rel="stylesheet" href="/site-v2.css">
   <!-- JIN-382: structured data. A JSON-LD data block never executes, so the CSP (script-src 'none') is unchanged.
-       Every string is copied from visible text or the meta description; landing-lint checks FAQ parity. -->
+       Names and descriptions are copied from visible text and the meta description (landing-lint checks them, and FAQ parity). -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -37,8 +37,8 @@
         "@type": "Organization",
         "@id": "https://echo9.net/#organization",
         "name": "Echo9",
+        "legalName": "Echo9 Solutions",
         "url": "https://echo9.net/",
-        "logo": "https://echo9.net/favicon.svg",
         "sameAs": [
           "https://github.com/EchoNin9"
         ]
@@ -46,7 +46,11 @@
       {
         "@type": "WebSite",
         "@id": "https://echo9.net/#website",
-        "name": "9host by Echo9",
+        "name": "Echo9",
+        "alternateName": [
+          "Echo9 · 9host",
+          "9host by Echo9"
+        ],
         "url": "https://echo9.net/",
         "publisher": {
           "@id": "https://echo9.net/#organization"
@@ -57,7 +61,6 @@
         "name": "9host",
         "url": "https://echo9.net/",
         "applicationCategory": "DesignApplication",
-        "operatingSystem": "Web browser",
         "description": "Build a website with a drag-and-drop editor: 24 blocks, 37 ready-made sections, 9 page layouts, multiple templates, 12 colour palettes and 10 font pairings. Publish with HTTPS to an echo9.net address or your own domain.",
         "publisher": {
           "@id": "https://echo9.net/#organization"
