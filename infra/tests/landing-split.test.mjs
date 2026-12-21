@@ -40,3 +40,40 @@ test('edge_records.py points preview at the preview distribution', () => {
   const py = readFileSync(join(root, 'infra/cloudns/scripts/edge_records.py'), 'utf8');
   assert.match(py, /"preview":\s*"cloudfront_landing_preview_domain"/);
 });
+
+// JIN-387/JIN-400: landing woff2 fonts get an immutable one-year Cache-Control as S3 object metadata,
+// in both workflows, each to its own bucket: sync everything else, then cp the fonts, then invalidate.
+const LANDING_STEP = {
+  'dev.yml': 'LANDING_PREVIEW_BUCKET',
+  'main.yml': 'LANDING_BUCKET',
+};
+for (const [wf, bucket] of Object.entries(LANDING_STEP)) {
+  test(`${wf}: landing sync excludes the woff2 fonts, then cp stamps them immutable, then invalidates`, () => {
+    const src = code(`.github/workflows/${wf}`);
+    const lines = src.split('\n').map((l) => l.trim());
+    const sync = `aws s3 sync landing/ "s3://\${${bucket}}/" --delete --exclude "fonts/*.woff2"`;
+    const cp = `aws s3 cp landing/fonts/ "s3://\${${bucket}}/fonts/" --recursive --exclude "*" --include "*.woff2"`
+      + ' --content-type font/woff2 --cache-control "public, max-age=31536000, immutable"';
+    const iSync = lines.indexOf(sync);
+    const iCp = lines.indexOf(cp);
+    const iInv = lines.findIndex((l) => l.startsWith('aws cloudfront create-invalidation') && l.includes('LANDING'));
+    assert.ok(iSync >= 0, `${wf}: missing ${sync}`);
+    assert.ok(iCp > iSync, `${wf}: font cp must follow the sync`);
+    assert.ok(iInv > iCp, `${wf}: invalidation must follow the font cp`);
+    // landing/ is synced exactly once, and never without the font exclusion
+    assert.equal(lines.filter((l) => l.startsWith('aws s3 sync landing/')).length, 1, wf);
+    assert.equal(lines.filter((l) => l.startsWith('aws s3 cp landing/')).length, 1, wf);
+  });
+}
+
+// JIN-400: the www redirect function is smoke-tested in the real runtime after the sites function
+// and before the apply that publishes it, in both workflows.
+for (const wf of ['dev.yml', 'main.yml']) {
+  test(`${wf}: www-redirect test-function step runs after the site-content one and before tofu apply`, () => {
+    const lines = code(`.github/workflows/${wf}`).split('\n').map((l) => l.trim());
+    const site = lines.indexOf('run: python infra/tests/cf_test_function.py --name 9host-site-content --code infra/cf-site-content.js');
+    const www = lines.indexOf('run: python infra/tests/cf_test_function.py --name 9host-www-redirect --code infra/cf-www-redirect.js --suite www-redirect');
+    const apply = lines.findIndex((l) => /^run: tofu apply -auto-approve/.test(l) && !l.includes('-target='));
+    assert.ok(site >= 0 && www > site && apply > www, `${wf}: site ${site}, www ${www}, apply ${apply}`);
+  });
+}

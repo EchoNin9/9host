@@ -22,6 +22,10 @@
   <meta name="twitter:image" content="https://echo9.net/og-image-v2.png">
   <meta name="twitter:image:alt" content="9host by Echo9: the words Build a website that looks like yours on a dark background with a mint glow, above previews of four sites made from 9host templates: a résumé, a band, an accountancy firm and a bakery.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <!-- JIN-387: the editor screenshot is the LCP image; one preload per <picture> branch, same media, srcset and sizes. -->
+  <link rel="preload" as="image" media="(max-width: 640px)" imagesrcset="/img/editor-blocks-crop-720.webp 720w, /img/editor-blocks-crop-1080.webp 1080w" imagesizes="92vw" fetchpriority="high">
+  <link rel="preload" as="image" media="not all and (max-width: 640px)" imagesrcset="/img/editor-blocks-800.webp 800w, /img/editor-blocks-1600.webp 1600w" imagesizes="(max-width: 900px) 93vw, (max-width: 1264px) 53vw, 625px" fetchpriority="high">
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/geist-latin-wght-normal.woff2" crossorigin>
   <link rel="stylesheet" href="/site-v2.css">
 </head>
 <body>
@@ -76,15 +80,16 @@
     </section>
 
     <!-- 5. Alternating feature rows -->
-    <section class="section features" id="features-detail" aria-label="Editor, style, menus and pages">
+    <section class="section features" id="features-detail" aria-labelledby="features-detail-title">
       <div class="wrap">
+        <h2 class="sr-only" id="features-detail-title">Editor, style, menus and pages</h2>
         <article class="feature-row" id="editor">
           <div class="feature-media">
             <div class="window">
               <div class="window-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="window-title">Block editor</span></div>
               <picture>
                 <source media="(max-width: 640px)" type="image/webp" srcset="/img/editor-blocks-crop-720.webp 720w, /img/editor-blocks-crop-1080.webp 1080w" sizes="92vw" width="1080" height="1295">
-                <img src="/img/editor-blocks-1600.webp" srcset="/img/editor-blocks-800.webp 800w, /img/editor-blocks-1600.webp 1600w" sizes="(max-width: 900px) 93vw, (max-width: 1264px) 53vw, 625px" width="1600" height="1000" loading="lazy" decoding="async" alt="The block picker, with categories such as Media and Lists, beside the page editor with the Testimonials block selected; its settings list each quote and offer a visual picker for a grid or single layout.">
+                <img src="/img/editor-blocks-1600.webp" srcset="/img/editor-blocks-800.webp 800w, /img/editor-blocks-1600.webp 1600w" sizes="(max-width: 900px) 93vw, (max-width: 1264px) 53vw, 625px" width="1600" height="1000" decoding="async" fetchpriority="high" alt="The block picker, with categories such as Media and Lists, beside the page editor with the Testimonials block selected; its settings list each quote and offer a visual picker for a grid or single layout.">
               </picture>
             </div>
           </div>
