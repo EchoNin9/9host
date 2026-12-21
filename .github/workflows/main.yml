@@ -113,6 +113,12 @@ jobs:
       - name: Smoke-test sites CloudFront Function (test-function)
         run: python infra/tests/cf_test_function.py --name 9host-site-content --code infra/cf-site-content.js
 
+      # JIN-400: the www -> apex redirect function, in the real runtime, before the apply publishes it.
+      # Tests the DEVELOPMENT stage of 9host-www-redirect, or a scratch copy (9host-www-redirect-ci-scratch,
+      # deleted afterwards) while the function doesn't exist yet.
+      - name: Smoke-test www redirect CloudFront Function (test-function)
+        run: python infra/tests/cf_test_function.py --name 9host-www-redirect --code infra/cf-www-redirect.js --suite www-redirect
+
       - name: OpenTofu apply
         working-directory: infra
         run: tofu apply -auto-approve -no-color -var="github_org_repo=${{ github.repository }}" -var='domains=["echo9.net"]'
@@ -156,5 +162,10 @@ jobs:
         run: |
           LANDING_BUCKET=$(cd infra && tofu output -raw s3_landing_bucket)
           LANDING_DIST=$(cd infra && tofu output -raw cloudfront_landing_distribution_id)
-          aws s3 sync landing/ "s3://${LANDING_BUCKET}/" --delete
+          # JIN-387/JIN-400: fonts carry an immutable one-year Cache-Control as S3 object metadata
+          # (not a CloudFront headers policy, which would also pin 404s and the www 301). The font
+          # filenames aren't fingerprinted, so a changed font needs a new filename. cp always re-stamps
+          # the metadata; a woff2 removed from landing/ is left in the bucket (excluded from --delete).
+          aws s3 sync landing/ "s3://${LANDING_BUCKET}/" --delete --exclude "fonts/*.woff2"
+          aws s3 cp landing/fonts/ "s3://${LANDING_BUCKET}/fonts/" --recursive --exclude "*" --include "*.woff2" --content-type font/woff2 --cache-control "public, max-age=31536000, immutable"
           aws cloudfront create-invalidation --distribution-id "$LANDING_DIST" --paths "/*"

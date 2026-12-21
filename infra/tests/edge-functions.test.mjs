@@ -257,3 +257,162 @@ test('site: SEC-12 /media/ served only for the host\'s own tenant', async () => 
   assert.equal((await h(req('/site/acme/s1/media/acme/s1/draft/index.html', 'band.echo9.net'))).uri,
     BASE + '/media/acme/s1/draft/index.html');
 });
+
+// -------------------------------------------------------------- cf-www-redirect.js (JIN-400)
+const www = () => load('cf-www-redirect.js', {});
+const wwwReq = (uri, host, querystring = {}) => ({
+  request: { method: 'GET', uri, headers: host === undefined ? {} : { host: { value: host } }, querystring, cookies: {} },
+});
+const q = (v) => ({ value: v });
+const multi = (...vs) => ({ value: vs[0], multiValue: vs.map(q) });
+const assertRedirect = (out, location, msg) => {
+  assert.equal(out.statusCode, 301, msg);
+  assert.equal(out.statusDescription, 'Moved Permanently', msg);
+  assert.deepEqual(out.headers, { location: { value: location }, 'cache-control': { value: 'max-age=3600' } }, msg);
+  assert.ok(!('uri' in out), `${msg}: a response, not a request`);
+};
+
+test('www: 301 to the apex for /, a path and a query string', () => {
+  const h = www();
+  assertRedirect(h(wwwReq('/', 'www.echo9.net')), 'https://echo9.net/', '/');
+  assertRedirect(h(wwwReq('/x', 'www.echo9.net', { y: q('1') })), 'https://echo9.net/x?y=1', '/x?y=1');
+  assertRedirect(h(wwwReq('/features.html', 'www.echo9.net')), 'https://echo9.net/features.html', 'features');
+  assertRedirect(h(wwwReq('/fonts/a.woff2', 'www.echo9.net')), 'https://echo9.net/fonts/a.woff2', 'font');
+});
+
+test('www: multi-value keys use multiValue only, grouped by key (y=1&z=2&y=3 -> y=1&y=3&z=2)', () => {
+  const h = www();
+  assertRedirect(h(wwwReq('/x', 'www.echo9.net', { y: multi('1', '3'), z: q('2') })),
+    'https://echo9.net/x?y=1&y=3&z=2');
+  // multiValue already holds the first value: it is never emitted twice
+  assertRedirect(h(wwwReq('/', 'www.echo9.net', { a: multi('1', '1') })), 'https://echo9.net/?a=1&a=1');
+  // a multiValue with a single entry
+  assertRedirect(h(wwwReq('/', 'www.echo9.net', { a: multi('1') })), 'https://echo9.net/?a=1');
+});
+
+test('www: values stay as received (percent-encoding, +, %0d%0a not decoded)', () => {
+  const h = www();
+  assertRedirect(h(wwwReq('/s', 'www.echo9.net', { q: q('a%20b%26c'), r: q('a+b') })),
+    'https://echo9.net/s?q=a%20b%26c&r=a+b');
+  assertRedirect(h(wwwReq('/s', 'www.echo9.net', { x: q('%0d%0aSet-Cookie:%20a=b') })),
+    'https://echo9.net/s?x=%0d%0aSet-Cookie:%20a=b');
+  // empty values: written as the bare key
+  assertRedirect(h(wwwReq('/', 'www.echo9.net', { a: q(''), b: q(''), c: q('1') })), 'https://echo9.net/?a&b&c=1');
+  // the empty querystring object CloudFront sends with no query: no "?"
+  assertRedirect(h(wwwReq('/p', 'www.echo9.net', {})), 'https://echo9.net/p');
+});
+
+test('www: anything outside printable ASCII in the query drops the query string', () => {
+  const h = www();
+  for (const v of ['a b', 'a\r\nSet-Cookie: x=y', 'café', 'a\tb', 'a\u0000b', ' ']) {
+    assertRedirect(h(wwwReq('/x', 'www.echo9.net', { y: q(v) })), 'https://echo9.net/x', JSON.stringify(v));
+  }
+  assertRedirect(h(wwwReq('/x', 'www.echo9.net', { 'k y': q('1') })), 'https://echo9.net/x', 'key with a space');
+  assertRedirect(h(wwwReq('/x', 'www.echo9.net', { y: multi('1', 'a\nb') })), 'https://echo9.net/x', 'multiValue');
+});
+
+test('www: Host match is case-insensitive', () => {
+  const h = www();
+  for (const host of ['WWW.ECHO9.NET', 'Www.Echo9.Net']) {
+    assertRedirect(h(wwwReq('/x', host, { y: q('1') })), 'https://echo9.net/x?y=1', host);
+  }
+});
+
+test('www: the redirect origin is constant; //evil.com/x stays on https://echo9.net', () => {
+  const h = www();
+  assertRedirect(h(wwwReq('//evil.com/x', 'www.echo9.net')), 'https://echo9.net//evil.com/x');
+  assertRedirect(h(wwwReq('/\\evil.com', 'www.echo9.net')), 'https://echo9.net/\\evil.com');
+  assertRedirect(h(wwwReq('/@evil.com', 'www.echo9.net')), 'https://echo9.net/@evil.com');
+  // other headers never reach the location
+  const ev = wwwReq('/x', 'www.echo9.net');
+  ev.request.headers['x-forwarded-host'] = { value: 'evil.com' };
+  assertRedirect(h(ev), 'https://echo9.net/x');
+});
+
+test('www: apex, preview, hostile and missing Host return the identical request object, untouched', () => {
+  const h = www();
+  for (const host of ['echo9.net', 'ECHO9.NET', 'preview.echo9.net', 'www.echo9.net.evil.com', 'evil.com',
+    'wwwXecho9.net', 'www.echo9.net:443', 'xwww.echo9.net', '', undefined]) {
+    for (const [uri, qs] of [['/', {}], ['/x', { y: q('1') }], ['/fonts/a.woff2', {}], ['//evil.com/x', {}],
+      ['/dir/', {}], ['/a', { y: multi('1', '3'), z: q('2') }]]) {
+      const ev = wwwReq(uri, host, qs);
+      const snapshot = JSON.stringify(ev);
+      const out = h(ev);
+      assert.equal(out, ev.request, `${host} ${uri}: same object`);
+      assert.equal(JSON.stringify(ev), snapshot, `${host} ${uri}: not modified`);
+      assert.ok(!JSON.stringify(out).includes('Moved'), `${host} ${uri}`);
+    }
+  }
+  // hostile hosts never appear in any output
+  for (const host of ['www.echo9.net.evil.com', 'evil.com']) {
+    const out = h(wwwReq('/x', host));
+    assert.ok(!('statusCode' in out) && !('location' in (out.headers || {})), host);
+  }
+});
+
+test('www: no /dir/ rewrite on any host (M2)', () => {
+  const h = www();
+  assert.equal(h(wwwReq('/dir/', 'echo9.net')).uri, '/dir/');
+  assert.equal(h(wwwReq('/dir', 'echo9.net')).uri, '/dir');
+  assertRedirect(h(wwwReq('/dir/', 'www.echo9.net')), 'https://echo9.net/dir/');
+});
+
+test('www: malformed events never throw and pass the request through (fail open)', () => {
+  const h = www();
+  const host = { host: { value: 'www.echo9.net' } };
+  const cases = [
+    { request: { uri: '/x', querystring: {} } }, // no headers
+    { request: { uri: '/x', headers: null, querystring: {} } },
+    { request: { uri: '/x', headers: { host: null }, querystring: {} } },
+    { request: { uri: '/x', headers: { host: {} }, querystring: {} } },
+    { request: { uri: '/x', headers: { host: { value: 42 } }, querystring: {} } },
+    { request: { uri: '/x', headers: host } }, // no querystring
+    { request: { uri: '/x', headers: host, querystring: null } },
+    { request: { uri: '/x', headers: host, querystring: 'y=1' } },
+    { request: { uri: '/x', headers: host, querystring: { y: null } } },
+    { request: { uri: '/x', headers: host, querystring: { y: {} } } },
+    { request: { uri: '/x', headers: host, querystring: { y: { value: 1 } } } },
+    { request: { uri: '/x', headers: host, querystring: { y: { multiValue: [{}] } } } }, // entry without value
+    { request: { uri: '/x', headers: host, querystring: { y: { value: '1', multiValue: [{ value: '1' }, null] } } } },
+    { request: { uri: '/x', headers: host, querystring: { y: { value: '1', multiValue: [{ value: '1' }, { value: 3 }] } } } },
+    { request: { uri: '/x', headers: host, querystring: { y: { multiValue: {} } } } },
+    { request: { headers: host, querystring: {} } }, // no uri
+    { request: { uri: 'x', headers: host, querystring: {} } },
+    { request: { uri: '', headers: host, querystring: {} } },
+    { request: { uri: '/café', headers: host, querystring: {} } }, // path not printable ASCII
+    { request: { uri: '/a\r\nb', headers: host, querystring: {} } },
+  ];
+  for (const ev of cases) {
+    let out;
+    assert.doesNotThrow(() => { out = h(ev); }, JSON.stringify(ev));
+    assert.equal(out, ev.request, JSON.stringify(ev));
+  }
+  for (const ev of [{}, { request: null }, { request: undefined }, undefined, null]) {
+    assert.doesNotThrow(() => h(ev), JSON.stringify(ev));
+  }
+});
+
+test('www: source has no imports, KVS or async/await (cloudfront-js-2.0, M3)', () => {
+  const src = readFileSync(join(here, '..', 'cf-www-redirect.js'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '');
+  assert.ok(!/\basync\b|\bawait\b/.test(src), 'async/await');
+  assert.ok(!/\bimport\b|\brequire\s*\(|\bkvs\b/.test(src), 'import/require/kvs');
+  assert.ok(!/=>|`|\blet\b|\bconst\b|\bclass\b/.test(src), 'ES5 only');
+  assert.match(src, /catch \(e\)/, 'catch binding');
+  assert.match(src, /var APEX_ORIGIN = 'https:\/\/echo9\.net';/);
+});
+
+test('www: tf resource is cloudfront-js-2.0, published, no KVS, and loads cf-www-redirect.js', () => {
+  const tf = readFileSync(join(here, '..', 'landing.tf'), 'utf8');
+  const start = tf.indexOf('resource "aws_cloudfront_function" "www_redirect" {');
+  assert.ok(start >= 0, 'missing aws_cloudfront_function.www_redirect');
+  const body = tf.slice(start, tf.indexOf('\n}\n', start) + 2).replace(/\s+#.*$/gm, '');
+  assert.match(body, /\n\s*name\s*=\s*"9host-www-redirect"\n/);
+  assert.match(body, /\n\s*runtime\s*=\s*"cloudfront-js-2\.0"\n/);
+  assert.match(body, /\n\s*publish\s*=\s*true\n/);
+  assert.match(body, /\n\s*code\s*=\s*file\("\$\{path\.module\}\/cf-www-redirect\.js"\)\n/);
+  assert.ok(!/key_value_store/.test(body), 'no KVS association');
+  // the CI scratch copy is created with the same runtime
+  const py = readFileSync(join(here, 'cf_test_function.py'), 'utf8');
+  assert.match(py, /^RUNTIME = "cloudfront-js-2\.0"$/m);
+});
