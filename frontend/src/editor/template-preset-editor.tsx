@@ -11,12 +11,15 @@ import type { BlockDoc } from "@/editor/block-env"
 import { makeBlockConfig, PUCK_UI, PUCK_VIEWPORTS, toDoc, toPuckData } from "@/editor/puck-config"
 import { BlockPicker } from "@/editor/block-picker"
 import { CANVAS_RESET_CSS, CANVAS_WRAPPER_CSS } from "@/editor/canvas-css"
+import { keepCanvasLight } from "@/editor/keep-canvas-light"
 
 const TokensCssContext = createContext("")
 
 export function CanvasStyles({ doc, href, children }: { doc?: Document; href: string; children: ReactNode }) {
   const tokensCss = useContext(TokensCssContext)
   const styleRef = useRef<HTMLStyleElement | null>(null)
+  // Same as the page editor canvas: the admin's dark theme stays out of the site preview (JIN-308).
+  useEffect(() => (doc ? keepCanvasLight(doc) : undefined), [doc])
   useEffect(() => {
     if (!doc) return
     // Same reset as the page editor canvas, so the admin stylesheet Puck copies in can't restyle blocks.
