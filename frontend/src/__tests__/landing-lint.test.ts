@@ -559,12 +559,12 @@ describe("home page JSON-LD content (JIN-382)", () => {
 const complement = (media: string) => (/^\([^()]+\)$/.test(media) ? `not all and ${media}` : "unsupported")
 
 /** Font URL (root-relative) → unicode-range of the @font-face in a landing stylesheet that uses it. */
-const fontFaceUrls = new Map(
+const fontFaceUrls = new Map<string, string>(
   STYLESHEETS.flatMap((sheet) =>
     [...read(sheet).matchAll(/@font-face\s*{[^}]*}/g)].flatMap((f) => {
       const range = f[0].match(/unicode-range:\s*([^;]+);/)?.[1] ?? ""
       return [...f[0].matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)].map(
-        (u) => [`/${path.posix.normalize(path.posix.join(path.posix.dirname(sheet), u[1]))}`, range] as const
+        (u): [string, string] => [`/${path.posix.normalize(path.posix.join(path.posix.dirname(sheet), u[1]))}`, range]
       )
     })
   )
