@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>9host by Echo9 · Build a website that looks like yours</title>
-  <meta name="description" content="Build a website with a drag-and-drop editor: 24 blocks, 37 ready-made sections, 9 page layouts, multiple templates, 12 colour palettes and 10 font pairings. Publish with HTTPS to an echo9.net address or your own domain.">
+  <title>9host by Echo9 · Website builder with hosting included</title>
+  <meta name="description" content="A website builder with hosting included: 24 blocks, 37 ready-made sections and multiple templates. Publish on an echo9.net address or your own domain.">
   <link rel="canonical" href="https://echo9.net/">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0e0f12" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Echo9 · 9host">
-  <meta property="og:title" content="9host · Build a website that looks like yours">
-  <meta property="og:description" content="A drag-and-drop editor with 24 blocks, 37 ready-made sections and multiple templates. Use your own colours, fonts and domain.">
+  <meta property="og:title" content="9host by Echo9 · Website builder with hosting included">
+  <meta property="og:description" content="A website builder with hosting included: 24 blocks, 37 ready-made sections and multiple templates. Publish on an echo9.net address or your own domain.">
   <meta property="og:url" content="https://echo9.net/">
   <meta property="og:image" content="https://echo9.net/og-image-v2.png">
   <meta property="og:image:width" content="1200">
@@ -41,7 +41,8 @@
         "legalName": "Echo9 Solutions",
         "url": "https://echo9.net/",
         "sameAs": [
-          "https://github.com/EchoNin9"
+          "https://github.com/EchoNin9",
+          "https://github.com/adamjinks"
         ]
       },
       {
@@ -62,7 +63,7 @@
         "name": "9host",
         "url": "https://echo9.net/",
         "applicationCategory": "DesignApplication",
-        "description": "Build a website with a drag-and-drop editor: 24 blocks, 37 ready-made sections, 9 page layouts, multiple templates, 12 colour palettes and 10 font pairings. Publish with HTTPS to an echo9.net address or your own domain.",
+        "description": "A website builder with hosting included: 24 blocks, 37 ready-made sections and multiple templates. Publish on an echo9.net address or your own domain.",
         "publisher": {
           "@id": "https://echo9.net/#organization"
         }
@@ -84,7 +85,7 @@
             "name": "Can I use my own domain?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Every site starts on an echo9.net address. To use a domain you own, add one CNAME record at your DNS provider. We issue and renew the TLS certificate for you."
+              "text": "Yes. Every site starts on an echo9.net address. To use a domain you own, add a TXT record to prove it's yours, then point the domain at 9host: an ALIAS or ANAME record for a bare domain such as example.com, and a CNAME for www or another subdomain. The Domains page shows the exact records. We issue and renew the TLS certificate for you."
             }
           },
           {
@@ -186,7 +187,7 @@
       <div class="wrap hero-inner">
         <div class="hero-copy">
           <p class="eyebrow">Website builder · Echo9</p>
-          <h1 id="hero-title">Build a website that looks like <em>yours.</em></h1>
+          <h1 id="hero-title">Build and host a website that looks like <em>yours.</em></h1>
           <p class="lede">Pick a template, drag in what you need and publish. You won't write a line of code.</p>
           <div class="hero-actions">
             <a class="btn btn-primary btn-lg" href="https://app.echo9.net/signup">Get started</a>
@@ -218,7 +219,7 @@
       <div class="wrap">
         <div class="gallery-head">
           <div>
-            <h2 id="templates-title">Multiple templates. Endless ways to make them&nbsp;yours.</h2>
+            <h2 id="templates-title">Website templates you can make your&nbsp;own.</h2>
           </div>
           <p class="section-lede">Start with the one closest to what you have in mind, then adjust any colour, font or section. You can switch templates later and keep your pages.</p>
         </div>
@@ -241,7 +242,7 @@
           <li class="gallery-card">
             <img src="/img/template-musician-560.webp" srcset="/img/template-musician-560.webp 560w, /img/template-musician-1120.webp 1120w" sizes="(max-width: 640px) 92vw, (max-width: 1024px) 47vw, (max-width: 1264px) 31vw, 384px" width="560" height="420" loading="lazy" decoding="async" alt="A Musician &amp; Band site in Midnight: tall poster-style capitals on deep navy, blue ticket buttons and a row of tour dates.">
             <div class="gallery-caption">
-              <h3>Musician &amp; Band</h3>
+              <h3><a href="/musician-website.html">Musician &amp; Band</a></h3>
               <p>For bands, DJs, solo artists and venues</p>
             </div>
           </li>
@@ -272,9 +273,12 @@
     <section class="band" id="features" aria-labelledby="features-title">
       <div class="wrap band-inner">
         <div class="band-copy">
-          <h2 id="features-title">The editor: drag in a block, click to edit&nbsp;it.</h2>
+          <h2 id="features-title">Drag&#8209;and&#8209;drop editing: click a block to edit&nbsp;it.</h2>
           <p class="band-lede">24 blocks, from heroes and galleries to pricing tables and FAQs. Everything saves as you go.</p>
-          <a class="band-link" href="/features.html#editor">Explore the editor <span aria-hidden="true">→</span></a>
+          <p class="band-links">
+            <a class="band-link" href="/features.html#editor">Explore the editor <span aria-hidden="true">→</span></a>
+            <a class="band-link" href="/website-builder.html">How building a site works <span aria-hidden="true">→</span></a>
+          </p>
         </div>
         <div class="band-media">
           <picture>
@@ -323,8 +327,9 @@
     <section class="band band-domains" aria-labelledby="domains-title">
       <div class="wrap">
         <div class="band-copy band-copy-center">
-          <h2 id="domains-title">An echo9.net address from day one. Your own domain whenever you want&nbsp;it.</h2>
-          <p class="band-lede">To connect a domain you own, add one CNAME record. We issue and renew the certificate for you.</p>
+          <h2 id="domains-title">Website hosting included: an echo9.net address from day one, your own domain whenever you want&nbsp;it.</h2>
+          <p class="band-lede">To connect a domain you own, add the DNS records we show you. We issue and renew the certificate for you.</p>
+          <p class="band-links band-links-center"><a class="band-link" href="/custom-domain.html">How connecting a domain works <span aria-hidden="true">→</span></a></p>
         </div>
         <ul class="domain-pair">
           <li class="domain-chip"><span class="domain-label">Included</span><span class="domain-host"><span class="dim">your-site</span>.echo9.net</span></li>
@@ -354,7 +359,7 @@
           </details>
           <details>
             <summary>Can I use my own domain?</summary>
-            <p>Yes. Every site starts on an echo9.net address. To use a domain you own, add one CNAME record at your DNS provider. We issue and renew the TLS certificate for you.</p>
+            <p>Yes. Every site starts on an echo9.net address. To use a domain you own, add a TXT record to prove it's yours, then point the domain at 9host: an ALIAS or ANAME record for a bare domain such as example.com, and a CNAME for www or another subdomain. The Domains page shows the exact records. We issue and renew the TLS certificate for you.</p>
           </details>
           <details>
             <summary>Can I change my template later?</summary>
@@ -421,6 +426,9 @@
         <ul>
           <li><a href="#faq">FAQ</a></li>
           <li><a href="#how">Guided setup</a></li>
+          <li><a href="/website-builder.html">Website builder</a></li>
+          <li><a href="/custom-domain.html">Custom domains</a></li>
+          <li><a href="/musician-website.html">Band websites</a></li>
         </ul>
       </nav>
       <nav class="footer-col" aria-labelledby="f-account">
