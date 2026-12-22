@@ -80,9 +80,9 @@
             <div class="mock" role="img" aria-label="Illustration of the DNS records for example.com: a TXT record named _9host-verify.example.com holding a verification token, an ALIAS record for example.com and a CNAME record for www.example.com, both pointing at the target shown on the Domains page.">
               <div class="mock-head"><span>DNS records</span><span class="mock-pill">example.com</span></div>
               <ul class="dns-records">
-                <li><span class="dns-type">TXT</span><span class="dns-name">_9host-verify.example.com</span><span class="dns-value">your verification token</span></li>
-                <li><span class="dns-type">ALIAS</span><span class="dns-name">example.com</span><span class="dns-value">target from your Domains page</span></li>
-                <li><span class="dns-type">CNAME</span><span class="dns-name">www.example.com</span><span class="dns-value">target from your Domains page</span></li>
+                <li><span class="dns-type">TXT</span> <span class="dns-name">_9host-verify.example.com</span> <span class="dns-value">your verification token</span></li>
+                <li><span class="dns-type">ALIAS</span> <span class="dns-name">example.com</span> <span class="dns-value">target from your Domains page</span></li>
+                <li><span class="dns-type">CNAME</span> <span class="dns-name">www.example.com</span> <span class="dns-value">target from your Domains page</span></li>
               </ul>
               <p class="mock-note">Illustration. Your Domains page lists the exact names and values for your domain.</p>
             </div>
@@ -94,7 +94,7 @@
               <li>Access to its DNS settings, at your registrar or DNS host</li>
               <li>For a bare domain like example.com: a DNS host that supports ALIAS, ANAME or CNAME flattening, because a plain CNAME isn't allowed there</li>
             </ul>
-            <p>Using www or another subdomain only? Then an ordinary CNAME record is enough for the address itself.</p>
+            <p>Using a subdomain such as shop.example.com instead? Then an ordinary CNAME record is enough for the address itself.</p>
           </div>
         </article>
       </div>
@@ -139,7 +139,7 @@
     <section class="section" aria-labelledby="detail-title">
       <div class="wrap prose-block">
         <h2 id="detail-title">Good to know.</h2>
-        <p>The Domains page is the source of truth. It shows the records for your domain, including any extra TXT record needed while the certificate is set up, and the status of each one, so you can see what is still waiting.</p>
+        <p>The Domains page is the source of truth. It shows the records for your domain, including any extra TXT record needed while the certificate is set up, and the status of the domain and its certificate, so you can see what is still waiting.</p>
         <p>The www address is connected together with its bare domain rather than on its own. Forgot to tick www the first time? Use Add www on the Domains page afterwards.</p>
         <p>The same publishing applies on your domain as on echo9.net: pages served over HTTPS from a global CDN, a Content-Security-Policy on the published site, and a saved version for each publish that you can roll back to. Building the site itself is covered on the <a href="/website-builder.html">website builder</a> page.</p>
         <p>Have a band or a venue? See what a <a href="/musician-website.html">band website</a> on your own domain can hold, or compare <a href="/features.html">all features</a>.</p>

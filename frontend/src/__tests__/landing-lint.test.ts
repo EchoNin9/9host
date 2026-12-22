@@ -671,6 +671,14 @@ const MARKETING = ["index.html", "features.html", "website-builder.html", "custo
 const INTENT = ["website-builder.html", "custom-domain.html", "musician-website.html"]
 
 const decode = (s: string) => visibleText(s)
+/** Entities decoded and whitespace collapsed, tags and attributes kept: for phrase scans across the whole source. */
+const html_decode = (s: string) =>
+  s
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/[\s\u00a0]+/g, " ")
 const titleOf = (html: string) => decode(html.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? "")
 const canonicalOf = (html: string) => html.match(/<link rel="canonical" href="([^"]+)">/)?.[1] ?? null
 const mainOf = (html: string) => html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1] ?? ""
@@ -780,24 +788,37 @@ describe("header and footer are the same on every page (JIN-402 M6 #9)", () => {
 })
 
 /** Owner card 7aab7d68 (dont_claim): no price-like wording on the marketing pages, anywhere in the source. */
-const FREE_WORDS = /\bfree\b|no[ -]cost|no[ -]charge|no extra cost|\$0\b|\bgratis\b|\bcomplimentary\b/i
+const FREE_WORDS =
+  /\bfree\b|no[ -](?:extra |additional )?(?:cost|charge|fee)s?\b|without (?:a )?(?:charge|cost|fee)|costs? nothing|\$0\b|\bgratis\b|\bcomplimentary\b/i
 /** Claims nobody supplied (research ground truth; gap review M6 #5). */
 const FORBIDDEN_CLAIMS = /\buptime\b|\bSLA\b|99\.9|\bguarantee|\bunlimited\b|canadian (hosting|servers|data)|proxy\.echonin9\.com/i
 
 describe("copy guards (JIN-402 M6 #2–#5)", () => {
   it("the guard patterns catch what they should", () => {
-    for (const s of ["Free plan", "at no cost", "no-charge", "$0/month", "gratis", "complimentary domain"]) expect(s).toMatch(FREE_WORDS)
-    for (const s of ["freedom", "carefree", "free-form"].slice(0, 2)) expect(s).not.toMatch(FREE_WORDS)
+    for (const s of ["Free plan", "at no cost", "no-charge", "$0/month", "gratis", "complimentary domain", "no additional cost", "without charge", "it costs nothing", "no fees"]) {
+      expect(s).toMatch(FREE_WORDS)
+    }
+    for (const s of ["freedom", "carefree", "no costume", "nothing costs more"]) expect(s).not.toMatch(FREE_WORDS)
+    // "free-form" does match \bfree\b, deliberately: the guard errs strict.
+    expect("free-form").toMatch(FREE_WORDS)
     for (const s of ["99.9% uptime", "an SLA", "unlimited sites", "Canadian servers", "CNAME to proxy.echonin9.com", "guaranteed"]) {
       expect(s).toMatch(FORBIDDEN_CLAIMS)
     }
   })
-  it.each(MARKETING)("%s never says free (or a synonym), anywhere in its source", (page) => {
-    const hits = stripComments(readOr(page)).match(new RegExp(FREE_WORDS.source, "gi"))
-    expect(hits).toBeNull()
+  it.each(MARKETING)("%s never says free (or a synonym), in its source or its decoded text", (page) => {
+    const src = stripComments(readOr(page))
+    // Decoded too, so entity-separated phrasings ("no&nbsp;cost") can't slip through the raw scan.
+    const decoded = html_decode(src)
+    expect(src.match(new RegExp(FREE_WORDS.source, "gi"))).toBeNull()
+    expect(decoded.match(new RegExp(FREE_WORDS.source, "gi"))).toBeNull()
   })
-  it.each(INTENT)("%s makes no uptime, SLA, unlimited, residency or proxy-target claims", (page) => {
+  it("the decoded scan catches entity-separated phrasings", () => {
+    expect(html_decode("no&nbsp;cost")).toMatch(FREE_WORDS)
+    expect(html_decode("at no&#160;charge")).toMatch(FREE_WORDS)
+  })
+  it.each(MARKETING)("%s makes no uptime, SLA, unlimited, residency or proxy-target claims", (page) => {
     expect(stripComments(readOr(page)).match(new RegExp(FORBIDDEN_CLAIMS.source, "gi"))).toBeNull()
+    expect(html_decode(stripComments(readOr(page))).match(new RegExp(FORBIDDEN_CLAIMS.source, "gi"))).toBeNull()
   })
   it.each(INTENT)("%s has at least 300 words in <main>", (page) => {
     expect(words(copyOf(readOr(page))).length).toBeGreaterThanOrEqual(300)
@@ -822,6 +843,20 @@ describe("copy guards (JIN-402 M6 #2–#5)", () => {
   })
 })
 
+describe("shared \"Keep reading\" list stays navigation (JIN-421 m12)", () => {
+  it.each(INTENT)("%s: each related item is one link of at most 20 words", (page) => {
+    const lists = [...readOr(page).matchAll(/<ul class="related">([\s\S]*?)<\/ul>/g)].map((m) => m[1])
+    expect(lists).toHaveLength(1)
+    const items = [...lists[0].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1])
+    expect(items.length).toBeGreaterThanOrEqual(2)
+    for (const it of items) {
+      expect(it.trim(), it).toMatch(/^<a href="\/[a-z-]+\.html">[\s\S]*<\/a>$/)
+      expect([...it.matchAll(/<a\b/g)]).toHaveLength(1)
+      expect(words(it).length, it).toBeLessThanOrEqual(20)
+    }
+  })
+})
+
 describe("product counts agree across pages (JIN-402 M6 #10)", () => {
   const COUNTS: [RegExp, string][] = [
     [/(\d+) blocks\b/g, "24"],
@@ -832,7 +867,11 @@ describe("product counts agree across pages (JIN-402 M6 #10)", () => {
     [/(\d+) (?:full-page|page) layouts\b/g, "9"],
   ]
   it.each(MARKETING)("%s", (page) => {
-    const text = visibleText(stripComments(readOr(page)).replace(/<head>[\s\S]*?<\/head>/, ""))
+    const src = stripComments(readOr(page))
+    const headText = [meta(src, "description"), meta(src, "og:description"), ...jsonLdOrEmpty(src).map((b) => JSON.stringify(b))]
+      .filter(Boolean)
+      .join(" ")
+    const text = `${visibleText(src.replace(/<head>[\s\S]*?<\/head>/, ""))} ${decode(headText)}`
     for (const [re, n] of COUNTS) for (const m of text.matchAll(re)) expect(m[1], m[0]).toBe(n)
   })
 })
@@ -879,6 +918,8 @@ describe("LCP markup on the intent pages (JIN-402 M6 #6)", () => {
       expect(hi.map((t) => t.attrs.get("src"))).toEqual([src])
       expect(hi[0].attrs.has("loading")).toBe(false)
       expect(pre).toHaveLength(1)
+      expect(pre[0].attrs.get("imagesrcset")).toBe(hi[0].attrs.get("srcset"))
+      expect(pre[0].attrs.get("imagesizes")).toBe(hi[0].attrs.get("sizes"))
     }
   })
 })

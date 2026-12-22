@@ -739,11 +739,10 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 .band-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; margin-top: 40px; }
 .band-links .band-link, .band-copy .band-links .band-link { margin-top: 0; }
 .band-links-center { justify-content: center; margin-top: 28px; }
-.feature-copy .band-links { margin-top: 24px; }
 .gallery-caption h3 a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
-/* The whole card is the hit area (stretched link): no 44px squeeze against the caption line below (tap audit). */
-.gallery-caption h3 a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-.gallery-card:has(.gallery-caption a:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
+/* Stretched link: the hit area is the whole caption band (.gallery-caption is the positioned ancestor), so the
+   44px target never squeezes against the caption line below it (tap audit). The link keeps its own focus ring. */
+.gallery-caption h3 a::after { content: ""; position: absolute; inset: 0; }
 .gallery-caption h3 a:hover { text-decoration-thickness: 2px; }
 .dns-records { display: grid; gap: 8px; }
 .dns-records li {
@@ -766,3 +765,7 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 .feature-copy h2 { font-size: clamp(28px, 3.4vw, 40px); letter-spacing: -0.03em; margin-bottom: 20px; }
 .feature-copy .ticks + p { margin-top: 20px; color: var(--muted); }
 .prose-block h2 { margin-bottom: 20px; }
+.nowrap { white-space: nowrap; }
+.feature-row + .feature-step { margin-top: clamp(72px, 10vw, 128px); }
+.feature-step h3 { font-size: clamp(28px, 3.4vw, 40px); letter-spacing: -0.03em; margin-bottom: 20px; }
+.feature-step { margin-inline: auto; padding-inline: var(--gutter); } /* same content box as a .wrap.prose-block section */
