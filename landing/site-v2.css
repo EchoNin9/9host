@@ -85,7 +85,7 @@
   --line-strong: #cfcfca;
   --accent: #0c7050;
   --accent-soft: #e1f5ec;
-  --btn-bg: #0c7050; /* mint, same as the app's --brand-primary (Adam, JIN-180) */
+  --btn-bg: #0c7050; /* mint, same as the app's --brand-primary (JIN-180) */
   --btn-ink: #ffffff;
   --btn-bg-hover: #0a5c42;
   --focus: #2457d6;
@@ -672,7 +672,7 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
    marketing sections, real list bullets. */
 .legal-intro h1 { font-size: clamp(40px, 6vw, 64px); }
 .legal-updated { margin-top: 18px; font-size: 15px; color: var(--muted); }
-.legal { padding-block: clamp(8px, 2vw, 24px) clamp(64px, 10vw, 120px); }
+.legal, .article { padding-block: clamp(8px, 2vw, 24px) clamp(64px, 10vw, 120px); }
 .prose { max-width: 68ch; color: var(--ink-2); }
 .prose > * + * { margin-top: 1em; }
 .prose h2 {
