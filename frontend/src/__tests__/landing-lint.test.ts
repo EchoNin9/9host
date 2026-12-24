@@ -10,6 +10,7 @@
  * The placeholder check fails while the legal pages still hold the draft text: that is intended,
  * and is a second merge guard on top of the owner's approval.
  */
+import crypto from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -159,8 +160,9 @@ describe("placeholder guard (JIN-167)", () => {
 })
 
 describe("landing/*.html lint (JIN-167)", () => {
-  it("finds the five landing pages", () => {
-    for (const f of ["index.html", "features.html", "404.html", "privacy.html", "terms.html"]) {
+  it("finds the landing pages, including the wave A intent pages and the wave B consulting page", () => {
+    // A contains-list, not a count: a deleted page fails here (JIN-419 S5).
+    for (const f of ["index.html", "features.html", "404.html", "privacy.html", "terms.html", "website-builder.html", "custom-domain.html", "musician-website.html", "consulting.html"]) {
       expect(PAGES).toContain(f)
     }
   })
@@ -275,8 +277,8 @@ describe("share card (JIN-225, JIN-372 M3)", () => {
     expect(pngSize(Buffer.from("RIFF0000WEBPVP8 0000000000"))).toBeNull()
   })
 
-  describe.each(["index.html", "features.html"])("%s", (page) => {
-    const html = read(page)
+  describe.each(["index.html", "features.html", "consulting.html"])("%s", (page) => {
+    const html = fs.existsSync(path.join(LANDING, page)) ? read(page) : ""
     const og = meta(html, "og:image")
 
     it("og:image is a ≤ 208 KB 1200×630 PNG under landing/", () => {
@@ -423,7 +425,8 @@ const JSON_LD_PAGES = ["index.html"]
 const GRAPH_TYPES = ["Organization", "WebSite", "SoftwareApplication", "FAQPage"]
 const NESTED_TYPES = ["Question", "Answer"]
 /** The only off-site URLs structured data may carry: owner-supplied profiles (JIN-382, JIN-402). */
-const SAME_AS = ["https://github.com/EchoNin9", "https://github.com/adamjinks"]
+// JIN-403: the owner removed the personal GitHub profile site-wide (JIN-438, "no personal names anywhere").
+const SAME_AS = ["https://github.com/EchoNin9"]
 /** Commercial claims nobody has supplied: never in structured data, at any depth (JIN-382). */
 const FORBIDDEN_KEYS = ["offers", "aggregateRating", "review", "price", "priceCurrency", "award"]
 
@@ -501,8 +504,8 @@ describe("home page JSON-LD content (JIN-382)", () => {
       name: "Echo9",
       legalName: "Echo9 Solutions",
       url: "https://echo9.net/",
-      // JIN-402: the owner added the adamjinks GitHub profile (JIN-396 card e46b0154, "profiles").
-      sameAs: ["https://github.com/EchoNin9", "https://github.com/adamjinks"],
+      // JIN-403: the owner removed the personal profile added in JIN-402 (JIN-438: no personal names on the site).
+      sameAs: ["https://github.com/EchoNin9"],
     })
     expect(html).toMatch(/<h2 id="f-echo9">Echo9<\/h2>/)
     expect(read("privacy.html")).toContain("Echo9 Solutions")
@@ -933,5 +936,321 @@ describe("LCP markup on the intent pages (JIN-402 M6 #6)", () => {
       expect(pre[0].attrs.get("imagesrcset")).toBe(hi[0].attrs.get("srcset"))
       expect(pre[0].attrs.get("imagesizes")).toBe(hi[0].attrs.get("sizes"))
     }
+  })
+})
+
+// --- JIN-403 (batch 5 wave B): /consulting.html, Echo9 Consulting ---------------------------------
+// Plan rev 3 on JIN-403, with Aurelius's reviews JIN-436 and JIN-437 applied. Owner decisions (JIN-434,
+// interaction fe736b75, JIN-438): the echo9.ai site belongs to an unrelated third party with no connection
+// to echo9.net and is never mentioned or linked; the page is "Echo9 Consulting" (AI consulting and AWS
+// platform engineering), vague but true, with no contact route; no personal names anywhere on the site;
+// /leadership.html is removed; echo9.net says "Sign in to Echo9".
+
+const PAGE = "consulting.html"
+/** Neutral Echo9 share card (owner-approved, JIN-434). */
+const HUB_OG = "https://echo9.net/og-echo9.png"
+/** Hosts any landing link may point to (JIN-437 T4, T5). Anything else, however encoded, fails. */
+const ALLOWED_HOSTS = new Set(["app.echo9.net", "echo9.net", "www.echo9.net", "tools.e9.cx"])
+/** Non-breaking spaces become plain spaces, so "no&nbsp;downtime" can't dodge a phrase guard (JIN-433 S5). */
+const nb = (s: string) => s.replace(/ /g, " ")
+/**
+ * Entities decoded (numeric with or without ";", and the named ones a disguise would use), Unicode
+ * NFKC-normalised (fullwidth dots) and zero-width characters removed (JIN-437 T5).
+ */
+const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", period: ".", sol: "/", colon: ":", commat: "@", dot: ".", hyphen: "-" }
+export const unmask = (s: string) =>
+  s
+    .replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);?/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&([a-z]+);/gi, (m, n) => NAMED[n.toLowerCase()] ?? m)
+    .normalize("NFKC")
+    .replace(/[​-‍⁠﻿­]/g, "")
+const textOf = (html: string) => nb(visibleText(mainOf(html)))
+/** Title, description and og:description, decoded and nbsp-normalised. */
+const headOf = (html: string) => nb([titleOf(html), meta(html, "description"), meta(html, "og:description")].map((s) => decode(s ?? "")).join(" "))
+/** The whole <head>, whitespace collapsed: every meta and link, not only the ones a test names (JIN-437 T2). */
+const headSource = (html: string) => (html.match(/<head>([\s\S]*?)<\/head>/)?.[1] ?? "").replace(/\s+/g, " ").trim()
+/** Names that carry a digit but are not figures. Only "Amazon S3", not a bare "S3" (JIN-436 S6). */
+const BRAND_DIGITS = /echo9|9host|\bAmazon S3\b/gi
+const figures = (s: string) => s.replace(BRAND_DIGITS, "").match(/\d+/g)
+/** The unrelated third party's domain, in plain and spelled-out forms (JIN-437 T5). "Echo9. AI" stays legal. */
+const COMPETITOR = /echo9\s*\.ai|echo9\s+dot\s+ai|echo\s*nine/i
+/** Vendor, client and competitor names that have no place on echo9.net. */
+const THIRD_PARTY =
+  /eleven ?labs|11 ?labs|\bclaude\b|\bgpt\b|chatgpt|copilot|openai|gemini|\bhum\b|rask|deepdub|heygen|\bveed\b|\bdescript\b|maestra|kapwing|camb\.?ai|dubformer|papercup|panjaya|dubverse|\bvozo\b|zoo digital|stellar suite|ooona|captionhub|anthropic|microsoft|azure|\bgoogle\b/i
+/**
+ * Personal names, a client and personal project names behind the source material, banned site-wide (owner,
+ * JIN-438). Stored as SHA-256 of lower-case words and word pairs so this public file doesn't spell the names
+ * out. That keeps them out of the file, not secret: short names can be guessed from their hash.
+ */
+const NAME_HASHES = new Set([
+  "f7f376a1fcd0d0e11a10ed1b6577c99784d3a6bbe669b1d13fae43eb64634f6e",
+  "e7c3dfdfa9d405cbadf2a961c5f5675377e546c66d60006d7fea50d8bc473812",
+  "c2dd0a9020f3122dcb09af810f377eef95354fdd62268be002bae305c21e4892",
+  "13b1f7ec5beaefc781e43a3b344371cd49923a8a05edd71844b92f56f6a08d38",
+  "5bfee0b88422d5db5ee5ced94413b2629a85a677bdb5a40c23b5f16c966f42f0",
+  "bd256c7b2c0dfe356e6e73e4551bf49478fd753010eb7be29a209d356797071a",
+  "3db5ef9d6ab2b84e2cfd5e05047e90a17c6e822c77d885011a813f8b2dad96e8",
+  "2e548064596f5d490254e971100822f52efbc2a8913f90c0c61e17518b12d4fd",
+])
+const sha = (s: string) => crypto.createHash("sha256").update(s).digest("hex")
+export function nameHits(text: string, banned: Set<string> = NAME_HASHES): string[] {
+  const w = unmask(text).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+  const grams = [...w, ...w.slice(1).map((x, i) => `${w[i]} ${x}`)]
+  return grams.filter((g) => banned.has(sha(g)))
+}
+/** The owner chose no contact route at all (interaction fe736b75). */
+const CONTACT = /mailto:|tel:|@|contact|get in touch|reach out|e-?mail|\bbook|enquir|inquir|linkedin|schedule/i
+/** "Don't describe how an engagement works" (owner, fe736b75): pricing, terms and sales wording (JIN-437). */
+const ENGAGEMENT = /pric|\brates?\b|\bfees?\b|retainer|engagement|proposal|\bcall (?:us|me)\b|phone|talk to|\bhire\b|\bquote/i
+/** First person reads as a track record nobody supplied (JIN-436 S3, JIN-437). */
+const FIRST_PERSON = /\b(?:we|our|us|ours|i|my|me)\b/i
+/** The AWS-only experience claim must not drift onto AI (JIN-436 B1, JIN-437). */
+const AI_EXPERIENCE = /\bAI\b[^.]{0,60}\bexperience\b|\bexperience\b[^.]{0,60}\bAI\b/
+/** Claims nobody supplied: clients, trust, credentials, and the source's figures in word form (JIN-436 S6). */
+const CLAIM_CREEP = /\bclients?\b|\bcustomers?\b|trusted|partner|certif|accredit|award|testimonial|case stud|decades?|\byears?\b|\bzero\b|outage|downtime/i
+/** Spelled-out figures: the digit guard can't see them (JIN-433 S7, JIN-437). */
+const NUMBER_WORDS =
+  /\b(?:twice|double[sd]?|half|halves|hundreds?|thousands?|millions?|billions?|dozens?|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\b|\btimes (?:faster|cheaper|more|less)\b/i
+/** Words from the rejected competitor-product version of the page, banned on every page (JIN-437 T5). */
+const COMPETITOR_RESIDUE = /subtitl|dubb|localiz|lip-?sync|rephrase|voice bank|broadcaster/i
+/** The six search terms the page is for (JIN-436 S1). An edit at the copy gate must not drop one silently. */
+const SEO_TERMS = ["AI consulting", "AWS platform engineering", "AWS consulting", "platform engineering consulting", "cloud leadership", "Echo9 leadership"]
+/** The approved section headings (JIN-437 T3): turning them into paragraphs would drop terms from headings. */
+const H2S = ["AI consulting.", "AWS platform engineering consulting.", "Cloud leadership.", "Where the AWS experience comes from.", "An example you can see: 9host."]
+/**
+ * SHA-256 of the page's visible <main> text, its title and descriptions, and its whole <head>: the copy
+ * submitted to the owner copy gate (JIN-436 S5, JIN-437 T2). Any copy change must update this hash in the
+ * same PR, where review sees it.
+ */
+const APPROVED_COPY: Record<string, string> = {
+  // Renamed copy for the short owner card (JIN-438 answer 3). Re-pin only with that sign-off.
+  "consulting.html": "a7989e254fea45f168380c0340aafc36820dff27fa04cf2cd451d8b9d2c16360",
+}
+const copyHash = (html: string) => sha(`${textOf(html)}\n${headOf(html)}\n${headSource(html)}`)
+const match = (re: RegExp, s: string) => s.match(new RegExp(re.source, re.flags.includes("i") ? "gi" : "g"))
+const BINARY = /\.(png|webp|jpe?g|gif|ico|woff2?)$/i
+const TEXT_FILES = landingFiles(LANDING, "").filter((f) => !BINARY.test(f))
+/** Every <a href> on a page, entity-decoded, so "echo9&period;ai" in a link is seen as a host. */
+const hrefsOf = (html: string) => tags(html).filter((t) => t.name === "a" && t.attrs.has("href")).map((t) => unmask(t.attrs.get("href")!))
+
+describe("the unrelated echo9.ai site is never mentioned or linked anywhere in landing/ (owner, JIN-434)", () => {
+  it("scans every text file, not only pages", () => {
+    expect(TEXT_FILES).toEqual(expect.arrayContaining(["index.html", PAGE, "site-v2.css", "sitemap.xml", "robots.txt", "favicon.svg"]))
+  })
+  it.each(TEXT_FILES)("%s: not in the source, the decoded source or the visible text", (f) => {
+    const src = read(f)
+    for (const view of [src, unmask(src), nb(visibleText(unmask(src)))]) expect(match(COMPETITOR, view)).toBeNull()
+  })
+  it.each(PAGES)("%s: every link goes to echo9.net, app.echo9.net or tools.e9.cx (JIN-437 T4, T5)", (page) => {
+    const bad = hrefsOf(readOr(page)).filter((h) => {
+      if (isSameOrigin(h)) return false
+      try {
+        return !ALLOWED_HOSTS.has(new URL(h).hostname)
+      } catch {
+        return true
+      }
+    })
+    expect(bad).toEqual([])
+  })
+  it.each(PAGES)("%s: none of the rejected competitor-product wording", (page) => {
+    expect(match(COMPETITOR_RESIDUE, nb(visibleText(unmask(readOr(page)))))).toBeNull()
+  })
+  it("the guards catch disguised forms and leave Echo9's own names alone", () => {
+    for (const s of ["echo9.ai", "ECHO9.AI", "echo9&#46;ai", "echo9&#46ai", "echo9&period;ai", "echo9&#8203;.ai", "echo9．ai", "echo9 .ai", "echo9 dot ai", "Echo Nine", "echonine.co"]) {
+      expect(unmask(s), s).toMatch(COMPETITOR)
+    }
+    expect(nb(visibleText(unmask("echo9<wbr>.ai and echo9.<b>ai</b>")))).toMatch(COMPETITOR)
+    for (const s of ["Echo9 AI", "Echo9. AI consulting", "echonin9", "proxy.echonin9.com", "Echo9 Tools", "Echo9 Consulting"]) expect(unmask(s), s).not.toMatch(COMPETITOR)
+    expect(new URL(unmask("https://echo9%2Eai/")).hostname).toBe("echo9.ai")
+    expect(new URL(unmask("https://echo9&period;ai/")).hostname).toBe("echo9.ai")
+  })
+})
+
+describe("no personal names anywhere on the site (owner, JIN-438)", () => {
+  it.each(TEXT_FILES)("%s", (f) => {
+    const src = read(f)
+    expect(nameHits(src)).toEqual([])
+    expect(nameHits(visibleText(unmask(src)))).toEqual([])
+  })
+  it("the hashed-word matcher finds words and word pairs, through entities and case", () => {
+    const zebra = new Set([sha("zebra"), sha("zebra crossing")])
+    expect(nameHits("A ZEBRA&#46; here", zebra)).toEqual(["zebra"])
+    expect(nameHits("github.com/zebra", zebra)).toEqual(["zebra"])
+    expect(nameHits("the zebra crossing", zebra)).toEqual(["zebra", "zebra crossing"])
+    expect(nameHits("zebras and zebrafish", zebra)).toEqual([])
+  })
+})
+
+describe("/leadership.html and /ai.html are gone (owner, JIN-434, JIN-438)", () => {
+  it("neither file exists, the sitemap lists neither and no page links to either", () => {
+    for (const f of ["leadership.html", "ai.html"]) {
+      expect(fs.existsSync(path.join(LANDING, f)), f).toBe(false)
+      expect(readOr("sitemap.xml")).not.toContain(f)
+      for (const p of PAGES) expect(readOr(p), `${p} → ${f}`).not.toContain(`/${f}`)
+    }
+  })
+})
+
+describe("consulting.html: indexable, in the sitemap, Echo9 head convention and share card (JIN-403)", () => {
+  const html = readOr(PAGE)
+  it("exists, has no robots meta and is listed in the sitemap", () => {
+    expect(PAGES).toContain(PAGE)
+    expect(html).not.toMatch(/<meta name="robots"/i)
+    expect(readOr("sitemap.xml")).toContain(`<loc>https://echo9.net/${PAGE}</loc>`)
+  })
+  it("title ends with ' · Echo9', og:site_name is Echo9, og tags mirror the page", () => {
+    expect(titleOf(html)).toMatch(/^[^·]+ · Echo9$/)
+    expect(meta(html, "og:site_name")).toBe("Echo9")
+    expect(meta(html, "og:type")).toBe("website")
+    expect(decode(meta(html, "og:title") ?? "")).toBe(titleOf(html))
+    expect(decode(meta(html, "og:description") ?? "")).toBe(decode(meta(html, "description") ?? ""))
+    expect(meta(html, "og:url")).toBe(canonicalOf(html))
+    expect(meta(html, "og:image")).toBe(HUB_OG)
+    expect(meta(html, "twitter:card")).toBe("summary_large_image")
+    expect(meta(html, "og:image:alt")).toBe("Echo9: the e9 mark and the name Echo9 in white on a dark background with a mint glow.")
+  })
+  it("carries no JSON-LD (JSON_LD_PAGES stays index.html only) and no HTML comment", () => {
+    expect(html).not.toContain("application/ld+json")
+    expect(html).not.toContain("<!--")
+  })
+})
+
+describe("consulting.html: the owner's consulting page, vague but true (JIN-391, JIN-436, JIN-437)", () => {
+  const html = readOr(PAGE)
+  const main = mainOf(html)
+  const text = `${textOf(html)} ${headOf(html)}`
+  const pageText = nb(visibleText(unmask(html.replace(/<head>[\s\S]*?<\/head>/, ""))))
+
+  it("title and h1 lead with Echo9 Consulting", () => {
+    expect(titleOf(html)).toMatch(/^Echo9 Consulting\b/)
+    expect(visibleText(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? "")).toMatch(/^Echo9 Consulting\b/)
+    expect(text).not.toMatch(/Echo9 AI/i)
+  })
+  it("has 300–500 words in <main>", () => {
+    const n = words(main).length
+    expect(n).toBeGreaterThanOrEqual(300)
+    expect(n).toBeLessThanOrEqual(500)
+  })
+  it("carries all six search terms, and the five approved headings (JIN-436 S1, JIN-437 T3)", () => {
+    for (const term of SEO_TERMS) expect(text.toLowerCase(), term).toContain(term.toLowerCase())
+    const h2s = [...main.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => visibleText(m[1]))
+    expect(h2s).toEqual(H2S)
+  })
+  it("states no figure, in digits or in words", () => {
+    expect(figures(text)).toBeNull()
+    expect(match(NUMBER_WORDS, text)).toBeNull()
+  })
+  it("makes no unsupplied claim: clients, trust, credentials, first person, AI experience, free, uptime", () => {
+    expect(match(CLAIM_CREEP, text)).toBeNull()
+    expect(match(FIRST_PERSON, text)).toBeNull()
+    expect(match(AI_EXPERIENCE, text)).toBeNull()
+    const src = html_decode(stripComments(html))
+    expect(match(FREE_WORDS, src)).toBeNull()
+    expect(match(FORBIDDEN_CLAIMS, src)).toBeNull()
+    expect(src.match(/\btrials?\b/gi)).toBeNull()
+  })
+  it("doesn't describe how an engagement works: no pricing, terms or sales wording (owner, fe736b75)", () => {
+    expect(match(ENGAGEMENT, text)).toBeNull()
+  })
+  it("names no vendor, client or competitor, and no legal entity or location", () => {
+    expect(match(THIRD_PARTY, text)).toBeNull()
+    expect(text).not.toMatch(/Echo9 Solutions|British Columbia|Canad|Vancouver|Toronto/i)
+  })
+  it("offers no contact route anywhere in the file: text, links or <main> markup (owner chose none; JIN-437 T4)", () => {
+    expect(match(CONTACT, pageText)).toBeNull()
+    expect(match(CONTACT, hrefsOf(html).join(" "))).toBeNull()
+    expect([...new Set(hrefsOf(main))].sort()).toEqual(["/", "/features.html"])
+  })
+  it("has nothing between the shared chrome and <main> (JIN-437 T1)", () => {
+    const body = html.match(/<body>([\s\S]*?)<\/body>/)?.[1] ?? ""
+    const rest = body
+      .replace(/<a class="skip-link"[^>]*>[\s\S]*?<\/a>/, "")
+      .replace(/<header class="site-header">[\s\S]*?<\/header>/, "")
+      .replace(/<main\b[^>]*>[\s\S]*?<\/main>/, "")
+      .replace(/<footer class="site-footer">[\s\S]*?<\/footer>/, "")
+    expect(rest.trim()).toBe("")
+  })
+  it("<main> uses only plain text elements and attributes, so nothing hides in markup (JIN-437 T3)", () => {
+    const inner = tags(main)
+    expect([...new Set(inner.map((t) => t.name))].sort()).toEqual(["a", "div", "h1", "h2", "li", "p", "section", "ul"])
+    expect([...new Set(inner.flatMap((t) => [...t.attrs.keys()]))].sort()).toEqual(["aria-labelledby", "class", "href", "id"])
+  })
+  it("copy, title, descriptions and the whole <head> are the owner-approved text (hash pin, JIN-436 S5, JIN-437 T2)", () => {
+    expect(copyHash(html), "copy changed: update APPROVED_COPY only with an owner-approved copy gate").toBe(APPROVED_COPY[PAGE])
+  })
+})
+
+describe("JIN-403 guard patterns catch what they should", () => {
+  it("figures, including the source's, in digits; Amazon S3 alone is a name", () => {
+    for (const s of ["S3 across 40 accounts", "100+ accounts", "20+ years", "22-app workspace"]) expect(figures(s), s).not.toBeNull()
+    expect(figures("Amazon S3 stores the sites; Echo9 and 9host")).toBeNull()
+  })
+  it("spelled-out figures, claim creep, first person, AI experience and engagement wording", () => {
+    for (const s of ["ten times faster", "halves the cost", "over a hundred languages", "twice as fast", "fifteen AWS accounts", "three national carriers"]) expect(s).toMatch(NUMBER_WORDS)
+    for (const s of ["more than one engine", "from one source", "the timing", "someone"]) expect(s).not.toMatch(NUMBER_WORDS)
+    for (const s of ["over two decades", "20 years", "zero-downtime migrations", "zero unplanned outages", "trusted by teams", "AWS partner", "certified architects", "a case study"]) {
+      expect(s).toMatch(CLAIM_CREEP)
+    }
+    for (const s of ["production use calls for", "planned to keep services running", "many AWS accounts"]) expect(s).not.toMatch(CLAIM_CREEP)
+    for (const s of ["We have delivered", "our engineers", "talk to us"]) expect(s).toMatch(FIRST_PERSON)
+    for (const s of ["The AI and AWS experience behind it", "experience with AI agents"]) expect(s).toMatch(AI_EXPERIENCE)
+    expect("The AWS experience behind it is deep.").not.toMatch(AI_EXPERIENCE)
+    for (const s of ["a fixed-price proposal", "day rates", "a monthly retainer", "how an engagement runs", "call us", "phone", "talk to", "hire", "request a quote"]) expect(s).toMatch(ENGAGEMENT)
+    for (const s of ["production use calls for", "Practical help with bringing AI into real systems"]) expect(s).not.toMatch(ENGAGEMENT)
+  })
+  it("contact routes, vendors and competitor residue", () => {
+    for (const s of ["mailto:x", "hello@echo9.net", "Contact us", "get in touch", "reach out", "email", "Book a call", "LinkedIn", "schedule a chat", "enquiries"]) expect(s).toMatch(CONTACT)
+    for (const s of ["production use calls for", "Sign in to Echo9", "Get started"]) expect(s).not.toMatch(CONTACT)
+    for (const s of ["ElevenLabs", "Claude", "GPT-4", "ChatGPT", "Copilot", "Gemini", "HUM TV", "Azure", "Google"]) expect(s).toMatch(THIRD_PARTY)
+    for (const s of ["description", "descriptive", "human review", "humble"]) expect(s).not.toMatch(THIRD_PARTY)
+    for (const s of ["AI subtitling", "dubbing", "localization", "lip-sync", "Rephrase-Fit", "voice bank", "TV broadcasters"]) expect(s).toMatch(COMPETITOR_RESIDUE)
+  })
+  it("phrase guards see through non-breaking spaces", () => {
+    expect(nb(visibleText("<p>zero&nbsp;downtime</p>"))).toMatch(CLAIM_CREEP)
+    expect(nb(visibleText("<p>get&nbsp;in&nbsp;touch</p>"))).toMatch(CONTACT)
+  })
+})
+
+describe("'Sign in to Echo9' on echo9.net, for 'echo 9 sign in' searches (owner, interaction fe736b75)", () => {
+  const withFooter = PAGES.filter((p) => /id="f-account"/.test(readOr(p)))
+  it.each(withFooter)("%s footer Account column says 'Sign in to Echo9'", (page) => {
+    const col = readOr(page).match(/<h2 id="f-account">Account<\/h2>([\s\S]*?)<\/nav>/)
+    expect(col).not.toBeNull()
+    expect(col![1]).toContain('<a href="https://app.echo9.net">Sign in to Echo9</a>')
+  })
+  it.each(PAGES.filter((p) => /class="nav-menu-signin"/.test(readOr(p))))("%s mobile menu says 'Sign in to Echo9'", (page) => {
+    expect(readOr(page)).toContain('<li class="nav-menu-signin"><a href="https://app.echo9.net">Sign in to Echo9</a></li>')
+  })
+  it.each(PAGES.filter((p) => /class="nav-signin"/.test(readOr(p))))("%s header pill stays 'Sign in' (JIN-307 width)", (page) => {
+    expect(readOr(page)).toContain('<a class="nav-signin" href="https://app.echo9.net">Sign in</a>')
+  })
+  it("the home page's <main> links 'Sign in to Echo9' to the console (JIN-437 T6)", () => {
+    expect(mainOf(readOr("index.html"))).toContain('<a class="text-cta" href="https://app.echo9.net">Sign in to Echo9 <span aria-hidden="true">→</span></a>')
+  })
+  it.each(PAGES)("%s: any text link to the console reads 'Sign in to Echo9'", (page) => {
+    for (const m of readOr(page).matchAll(/<a class="text-cta" href="https:\/\/app\.echo9\.net">([\s\S]*?)<\/a>/g)) {
+      expect(visibleText(m[1])).toBe("Sign in to Echo9 →")
+    }
+  })
+})
+
+describe("footer links the consulting page from the Echo9 column (JIN-391, JIN-419 N1)", () => {
+  it.each(PAGES.filter((p) => /id="f-echo9"/.test(readOr(p))))("%s", (page) => {
+    const col = readOr(page).match(/<h2 id="f-echo9">Echo9<\/h2>([\s\S]*?)<\/nav>/)
+    expect(col).not.toBeNull()
+    expect(col![1]).toMatch(/<a href="\/consulting\.html"( aria-current="page")?>Echo9 Consulting<\/a>/)
+  })
+  it("consulting.html marks its own footer link as the current page", () => {
+    expect(readOr(PAGE)).toContain('<a href="/consulting.html" aria-current="page">Echo9 Consulting</a>')
+  })
+})
+
+describe("every new-tab link has noopener (JIN-419 N3)", () => {
+  it.each(PAGES)("%s", (page) => {
+    const bad = tags(readOr(page)).filter(
+      (t) => t.name === "a" && t.attrs.get("target") === "_blank" && !(t.attrs.get("rel") ?? "").split(/\s+/).includes("noopener")
+    )
+    expect(bad.map((t) => t.raw.slice(0, 80))).toEqual([])
   })
 })
