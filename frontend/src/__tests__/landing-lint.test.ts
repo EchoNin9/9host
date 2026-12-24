@@ -818,6 +818,12 @@ describe("copy guards (JIN-402 M6 #2–#5)", () => {
     expect(src.match(new RegExp(FREE_WORDS.source, "gi"))).toBeNull()
     expect(decoded.match(new RegExp(FREE_WORDS.source, "gi"))).toBeNull()
   })
+  // Owner copy card item 7 (JIN-425): home keeps custom domains simple; the DNS steps live on /custom-domain.html.
+  it("index.html carries no DNS record steps and says connecting a domain is easy", () => {
+    const decoded = html_decode(stripComments(readOr("index.html")))
+    expect(decoded.match(/\b(?:TXT|CNAME|ALIAS|ANAME)\b|DNS record/gi)).toBeNull()
+    expect(decoded).toMatch(/adding your own custom domain is super easy/)
+  })
   it("the decoded scan catches entity-separated phrasings", () => {
     expect(html_decode("no&nbsp;cost")).toMatch(FREE_WORDS)
     expect(html_decode("at no&#160;charge")).toMatch(FREE_WORDS)
