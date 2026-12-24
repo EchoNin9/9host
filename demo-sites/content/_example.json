@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "_note": "Worked example of demo-sites/README.md. Not a real site: the seed script skips files starting with _.",
+  "site": {
+    "slug": "musician-band",
+    "name": "Nightjar Static",
+    "template": "musician-band",
+    "logo": "logo"
+  },
+  "style": {
+    "palette": "midnight",
+    "pairing": "poster",
+    "radius": "md",
+    "button": "pill"
+  },
+  "header": { "layout": "centered", "sticky": true },
+  "footer": {
+    "layout": "social",
+    "text": "Demo site built on 9host by Echo9",
+    "links": [
+      { "label": "Built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } },
+      { "label": "All blocks", "link": { "kind": "page", "path": "blocks" } }
+    ],
+    "social": [
+      { "network": "email", "url": "mailto:hello@example.com" },
+      { "network": "bandcamp", "url": "https://example.com/nightjar-static" }
+    ]
+  },
+  "nav": {
+    "auto_add": false,
+    "items": [
+      { "link": { "kind": "home" } },
+      { "link": { "kind": "events" }, "label": "Tour" },
+      { "label": "Music", "children": [
+        { "link": { "kind": "page", "path": "discography" } },
+        { "link": { "kind": "blog" }, "label": "News" }
+      ] }
+    ]
+  },
+  "media": [
+    { "ref": "logo", "file": "logo.webp", "caption": "Nightjar Static logo: a bird outline over a sound wave" },
+    { "ref": "hero-stage", "file": "hero-stage.webp", "caption": "The band on a small stage under deep blue lights", "sort_order": 1 },
+    { "ref": "record-sleeve", "file": "record-sleeve.webp", "caption": "Sleeve of the album Low Orbit, a grainy moon on black", "sort_order": 2 }
+  ],
+  "pages": [
+    {
+      "path": "_home",
+      "title": "Home",
+      "seo": {
+        "title": "Nightjar Static: late-night synth rock",
+        "description": "Tour dates, records and news from Nightjar Static, a fictional four-piece synth rock band.",
+        "image": { "media_id": "@hero-stage" }
+      },
+      "blocks": [
+        { "type": "Hero", "props": {
+          "heading": "Nightjar Static",
+          "subheading": "Late-night synth rock, played loud.",
+          "image": { "media_id": "@hero-stage" },
+          "layout": "split-left",
+          "height": "tall",
+          "cta": { "label": "See tour dates", "link": { "kind": "events" } }
+        } },
+        { "type": "EventList", "props": { "heading": "On tour", "count": 3, "display": "cards" } },
+        { "type": "Columns", "props": {
+          "count": 2,
+          "col_0": [ { "type": "RichText", "props": { "html": "<p>Four friends, two synths, one very old van.</p>" } } ],
+          "col_1": [ { "type": "Image", "props": { "image": { "media_id": "@record-sleeve" }, "alt": "Low Orbit album sleeve", "size": "medium" } } ]
+        } }
+      ]
+    },
+    {
+      "path": "discography",
+      "title": "Discography",
+      "seo": { "title": "Discography | Nightjar Static", "description": "Every Nightjar Static record, from the first EP to Low Orbit." },
+      "blocks": [
+        { "type": "ImageText", "props": {
+          "image": { "media_id": "@record-sleeve" },
+          "alt": "Low Orbit album sleeve",
+          "heading": "Low Orbit",
+          "html": "<p>Ten songs recorded live to tape in a converted church hall.</p>",
+          "side": "right",
+          "section": { "bg": "tint", "padding": "lg" }
+        } }
+      ]
+    },
+    {
+      "path": "blocks",
+      "title": "Blocks",
+      "seo": { "title": "Every block | Nightjar Static", "description": "A showcase of the template's blocks.", "noindex": true },
+      "blocks": [
+        { "type": "Banner", "props": { "text": "This page shows the blocks the brand pages don't use.", "tone": "info" } },
+        { "type": "Embed", "props": { "provider": "google_maps", "embed_id": "Main Street, Springfield", "title": "Map of the rehearsal space" } }
+      ]
+    }
+  ],
+  "posts": [
+    { "slug": "low-orbit-is-out", "title": "Low Orbit is out", "body": "<p>The new record is out on every format.</p>" }
+  ],
+  "events": [
+    { "title": "Friday late show", "event_date": "Every Friday, 9pm", "venue": "The Lantern Room", "location": "Harbour Street" }
+  ]
+}
