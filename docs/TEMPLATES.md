@@ -72,10 +72,16 @@ from the T-60 fix list on JIN-58:
 | `personal-resume` | V6 | V5 (T-60b `muted`) + T-60f `primary` |
 | `personal-tech` | V5 | V4 + T-60b `on_primary`, written as `tokens_schema: 2` |
 | `professional-services` | V5 | V4 + T-60b `primary`, `secondary`, `muted` |
+| `boutique-studio`, `cafe-restaurant`, `creative-portfolio`, `saas-product`, `writer-journal` | V1 | 24 blocks, 5 presets, `tokens_schema: 2` (JIN-440 D1) |
 
-V4 of all five was published on 11 Dec 2026 at 01:15 UTC, the T-60b versions at 06:52 UTC, and the
-T-60f versions at 07:53 UTC. New sites start on these versions. Existing sites keep their pin until
-the owner accepts the editor's "Update" offer.
+V4 of the first five was published on 11 Dec 2026 at 01:15 UTC, the T-60b versions at 06:52 UTC, and the
+T-60f versions at 07:53 UTC. V1 of the other five was published on 24 Dec 2026 at 05:13 UTC (JIN-457).
+New sites start on these versions. Existing sites keep their pin until the owner accepts the editor's
+"Update" offer.
+
+**Release checklist, after publishing a template version:** re-run the demo seed for that template
+(`scripts/seed_demo_sites.py --site <slug>`, then with `--apply`; `docs/BATCH_JOBS.md`) so the live demo at
+`https://<slug>.echo9.net` moves to the new version (the script runs `template-update`, then publishes).
 
 ---
 
