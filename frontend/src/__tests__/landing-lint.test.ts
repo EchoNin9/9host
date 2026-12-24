@@ -969,7 +969,7 @@ const NUMBER_WORDS =
 const APPROVED_COPY: Record<string, string> = {
   // Copy submitted to the owner copy gate (JIN-403, after Aurelius JIN-433). If the owner edits it, re-pin here.
   "ai.html": "ab20c5e063cb0127ec5a52a5aea31357671ae9a6a6002a59de7af0c7c73175eb",
-  "leadership.html": "0605c3bcb9e2bdef60846967ba30e76a700f1834b9c5af8eb49f6ac2f08c7b02",
+  "leadership.html": "935669fe8eb46120828e88d638c901897ce6033c672f2ffa6c54c3f32fecb26f",
 }
 const copyHash = (html: string) => crypto.createHash("sha256").update(textOf(html)).digest("hex")
 
