@@ -38,7 +38,7 @@
     { "ref": "wj-book-tidelines", "file": "wj-book-tidelines.webp", "caption": "Forest-green clothbound book resting beside brass dividers and a folded nautical chart", "sort_order": 3 },
     { "ref": "wj-book-railway", "file": "wj-book-railway.webp", "caption": "Misty northern spruce forest with snow-dusted old timber railway grade", "sort_order": 4 },
     { "ref": "wj-book-peat", "file": "wj-book-peat.webp", "caption": "Open cream linen notebook with hand-drawn ink contour lines and fountain pen", "sort_order": 5 },
-    { "ref": "wj-author-study", "file": "wj-author-study.webp", "caption": "Quiet writer's study desk facing pine trees with stacked atlases and ceramic mug", "sort_order": 6 },
+    { "ref": "wj-author-study", "file": "wj-author-study.webp", "caption": "A period wooden writing desk beside a green-curtained window, with an oil lamp, a quill and loose handwritten pages.", "sort_order": 6 },
     { "ref": "wj-field-bog", "file": "wj-field-bog.webp", "caption": "Weathered cedar boardwalk crossing a misty spruce-ringed coastal peatland", "sort_order": 7 },
     { "ref": "wj-avatar-arthur", "file": "wj-avatar-arthur.webp", "caption": "Woodcut-style portrait illustration of Arthur Pendelton", "sort_order": 8 },
     { "ref": "wj-avatar-miriam", "file": "wj-avatar-miriam.webp", "caption": "Woodcut-style portrait illustration of Miriam Halvorsdottir", "sort_order": 9 },
@@ -277,7 +277,7 @@
           "type": "ImageText",
           "props": {
             "image": { "media_id": "@wj-author-study" },
-            "alt": "Quiet writer's desk overlooking pine trees with fountain pen, compass, and stacked hardcover atlases",
+            "alt": "A period wooden writing desk beside a green-curtained window, with an oil lamp, a quill and loose handwritten pages.",
             "heading": "A note on the work",
             "html": "<p>Before turning full-time to essays and books, I spent nine years cataloguing county survey maps and municipal ferry ledgers for regional archives in New England. That work left me with an enduring habit: whenever I visit a coastal town, I look for the oldest remaining wharf stone before I look for a café.</p><p>I live in Portland, Maine, write first drafts in fountain ink, and keep a slowly growing archive of topographic maps and glass-plate coastal photographs.</p>",
             "button": { "label": "Explore the field gallery", "link": { "kind": "gallery" } },
