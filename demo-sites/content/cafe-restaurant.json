@@ -51,7 +51,7 @@
   "media": [
     { "ref": "logo", "file": "logo.webp", "caption": "Sunfold Canteen logo: a sunflower head drawn as a folded paper fan", "sort_order": 99,
       "_size": "600x600, transparent background", "_source": "Generate: flat two-colour logo, sunflower drawn as a folded paper fan, mustard yellow and charcoal, no text" },
-    { "ref": "hero-counter", "file": "hero-counter.webp", "caption": "The Sunfold counter at 8am: loaves stacked on yellow shelves, sun through tall warehouse windows", "sort_order": 1,
+    { "ref": "hero-counter", "file": "hero-counter.webp", "caption": "This morning's loaves, crackly and still warm, cooling on brown paper", "sort_order": 1,
       "_size": "2400x1600", "_source": "CC0 search 'bakery counter morning light warehouse' (Unsplash/Pexels CC0 only) or generate: bright café counter in an old brick warehouse, yellow shelves of bread, morning sun" },
     { "ref": "dish-bun", "file": "dish-bun.webp", "caption": "A tray of cardamom morning buns, still steaming", "sort_order": 2,
       "_size": "1200x900", "_source": "CC0 search 'cardamom buns tray'" },
@@ -59,7 +59,7 @@
       "_size": "1200x900", "_source": "CC0 search 'green shakshuka skillet'" },
     { "ref": "dish-toast", "file": "dish-toast.webp", "caption": "Thick toast with whipped ricotta, roast plums and honey", "sort_order": 4,
       "_size": "1200x900", "_source": "CC0 search 'ricotta toast plums honey'" },
-    { "ref": "dish-salad", "file": "dish-salad.webp", "caption": "Charred corn and runner bean salad scattered with marigold petals", "sort_order": 5,
+    { "ref": "dish-salad", "file": "dish-salad.webp", "caption": "Sweetcorn draining in a sieve, on its way into the corn and bean salad", "sort_order": 5,
       "_size": "1200x900", "_source": "CC0 search 'corn bean salad edible flowers'" },
     { "ref": "interior-tables", "file": "interior-tables.webp", "caption": "Long shared tables under the old seed-sorting chutes", "sort_order": 6,
       "_size": "2000x1333", "_source": "CC0 search 'long communal tables cafe industrial interior'" },
@@ -127,7 +127,7 @@
             { "image": { "media_id": "@dish-bun" }, "alt": "Cardamom morning buns on a tray", "title": "Cardamom morning bun", "text": "Laminated, knotted, rolled in sugar. Gone by ten.", "link": { "kind": "page", "path": "menu" } },
             { "image": { "media_id": "@dish-shakshuka" }, "alt": "Green shakshuka in a cast-iron pan", "title": "Green shakshuka", "text": "Chard, peas and two eggs, with yoghurt and dill.", "link": { "kind": "page", "path": "menu" } },
             { "image": { "media_id": "@dish-toast" }, "alt": "Toast with ricotta and roast plums", "title": "Ricotta and plum toast", "text": "Our sourdough, whipped ricotta, roast plums, honey.", "link": { "kind": "page", "path": "menu" } },
-            { "image": { "media_id": "@dish-salad" }, "alt": "Corn and bean salad with marigold petals", "title": "Corn and bean salad", "text": "Charred corn, runner beans, marigolds from the yard.", "link": { "kind": "page", "path": "menu" } }
+            { "image": { "media_id": "@dish-salad" }, "alt": "Sweetcorn kernels in a sieve, ready for the corn and bean salad", "title": "Corn and bean salad", "text": "Charred corn, runner beans, marigolds from the yard.", "link": { "kind": "page", "path": "menu" } }
           ]
         } },
         { "type": "Testimonials", "props": {
