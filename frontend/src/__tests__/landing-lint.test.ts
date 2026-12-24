@@ -749,10 +749,15 @@ describe("page → term map: one primary term per title (JIN-402 M1)", () => {
 })
 
 describe("internal links to the intent pages (JIN-402 M6 #1, Q1)", () => {
-  it.each(INTENT)("%s is linked from inside <main> on index and features", (page) => {
-    for (const from of ["index.html", "features.html"]) {
-      expect(mainOf(readOr(from)), `${from} → ${page}`).toMatch(new RegExp(`href="/${page.replace(".", "\\.")}"`))
-    }
+  const href = (page: string) => new RegExp(`href="/${page.replace(".", "\\.")}"`)
+  it.each(INTENT)("%s is linked from inside <main> on features", (page) => {
+    expect(mainOf(readOr("features.html")), page).toMatch(href(page))
+  })
+  it.each(INTENT.filter((p) => p !== "musician-website.html"))("%s is linked from inside <main> on index", (page) => {
+    expect(mainOf(readOr("index.html")), page).toMatch(href(page))
+  })
+  it("index <main> does not link the band page: owner removed the gallery-card link (JIN-402 copy card item 9)", () => {
+    expect(mainOf(readOr("index.html"))).not.toMatch(href("musician-website.html"))
   })
   it.each(INTENT)("%s links to the other intent pages and features from <main>", (page) => {
     const main = mainOf(readOr(page))
@@ -805,7 +810,8 @@ describe("copy guards (JIN-402 M6 #2–#5)", () => {
       expect(s).toMatch(FORBIDDEN_CLAIMS)
     }
   })
-  it.each(MARKETING)("%s never says free (or a synonym), in its source or its decoded text", (page) => {
+  // privacy.html and terms.html too: the owner removed "free" from them (JIN-402 copy card item 4).
+  it.each([...MARKETING, "privacy.html", "terms.html"])("%s never says free (or a synonym), in its source or its decoded text", (page) => {
     const src = stripComments(readOr(page))
     // Decoded too, so entity-separated phrasings ("no&nbsp;cost") can't slip through the raw scan.
     const decoded = html_decode(src)
