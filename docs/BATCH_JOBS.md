@@ -27,6 +27,7 @@ This file has two parts:
 | `scripts/csp_scan_sites.py` | read-only | none | always | no (pytest only) |
 | `scripts/check_csp_headers.sh <phase>` | read-only (public curl) | none | always | no (pytest only) |
 | `scripts/reconcile_storage_bytes.py` | dry run (read-only) | `--apply --from-report <json>` (`storage_used_bytes`); `--sweep --apply` (upload reservations) | default; `--sweep` | no |
+| `scripts/seed_demo_sites.py` | dry run (HTTP API reads, tenant `e9demo`) | `--apply` (HTTP API writes + publish) | default; `--offline` (no network) | no (pytest only) |
 
 ### `scripts/seed_templates.py`
 
@@ -42,6 +43,45 @@ Seeds and migrates the five platform templates in the `TENANT#_platform` partiti
 - **It never publishes.** Apart from creating a head (`published_version = 1`) it never touches `published_version`. Publishing a version and moving sites to it stay superadmin actions, so pinned sites are unaffected.
 - **Idempotent:** a second run prints the same plan with no writes.
 - **Output:** one line per action, then `Done. {heads_created, heads_updated, versions_created, token_versions_created, release_versions_created, token_release_versions_created}`. Exit 0, or a traceback.
+
+### `scripts/seed_demo_sites.py` (Demo sites seed)
+
+Builds the template demo sites at `https://<template>.echo9.net` in tenant `e9demo` (JIN-440) from
+`demo-sites/content/<slug>.json` (format: `demo-sites/README.md`). Unlike the scripts around it, it uses **only
+the public HTTP API**, logged in as an e9demo admin, so site creation, DNS, the KVS mapping, the template
+tier check and validation all go through the normal handlers. It needs no AWS credentials.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--apply` | off | Write and publish. Without it: a dry run that only reads (GETs) and prints the plan. |
+| `--site SLUG` | every file in `demo-sites/content/` (except `_*.json`) | One site; repeatable. |
+| `--offline` | off | No network: content checks, the server validators run locally, and the block coverage. For content PRs. |
+| `--content-dir` | `demo-sites/` | Where `content/` and `assets/` are. |
+| `--api` | `$NINEHOST_API_URL`, else the `9host-api` invoke URL | API base. |
+
+- **Credentials:** `E9DEMO_SEED_PASSWORD` (the Paperclip secret for `e9demo-seed@echo9.net`; `SEED_USERNAME`
+  overrides the user), or a ready token in `NINEHOST_ACCESS_TOKEN`. It logs in **once** per run with Cognito SRP
+  (`scripts/cognito_srp.py`); Cognito locks the user after repeated failed logins, so don't loop on a bad password.
+- **Tenant fixed to `e9demo`** (`X-Tenant-Slug`); there is no flag to change it.
+- **Before any call:** checks each file (keys, media refs, page paths, `/blocks/` is `noindex`, the footer
+  disclaimer and echo9.net link, assets exist and are WebP under 10 MB) and runs `validate_doc`, the chrome, nav
+  and style validators from `api/`. Any failure exits **2** with nothing sent.
+- **`--apply`, per site, in order:** create the site if missing (with its template; an existing site on another
+  template is an error, never switched) → `template-update` (pins the template's published version) → check
+  every block type against the site's `allowed_blocks` → media: upload files whose name isn't there yet
+  (`upload-url` + S3 POST + media `POST`), fix captions, delete media not in the file (matched by the `s3_key`
+  file-name suffix, so re-runs never upload twice) → site `PUT` (name, style, header, footer, nav, logo) → pages
+  (create or `PUT`, then delete pages not in the file, template presets included) → posts by slug and events by
+  title (create, update on a difference, delete the rest) → `page_order` / `home_page` → publish.
+- **Convergent and authoritative:** the JSON wins. Editor changes to a demo site are overwritten on the next run.
+- **Output:** the commit it ran from, one `+` / `~` / `-` / `*` line per change, then per site the blocks and
+  variant props used on each page and the allowed blocks not used. Record the commit on the site's task.
+- **Exit:** 0; 1 if any API call or upload failed (the other sites still run; a re-run picks up where it
+  stopped); 2 for invalid content or missing credentials.
+- **After it runs:** published HTML is cached for up to 5 minutes; invalidate `E1P9K5ZO6DTDWR` only if needed.
+  Verify with `scripts/csp_scan_sites.py --tenant e9demo`.
+- **Release checklist:** after publishing a new version of a template, re-run this for that template's site
+  (`docs/TEMPLATES.md` §1).
 
 ### `scripts/republish_all_sites.py`
 
