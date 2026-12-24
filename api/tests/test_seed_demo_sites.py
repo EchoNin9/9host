@@ -171,6 +171,18 @@ def test_files_starting_with_underscore_are_skipped(tmp_path):
     (lambda c: c["header"].update(layout="diagonal"), "header"),
     (lambda c: c.update(page_order=["_home"]), "page_order"),
     (lambda c: c["events"].append(dict(c["events"][0])), "listed twice"),
+    # JIN-466 finding 3: everything the API would reject mid-apply is caught first
+    (lambda c: c["pages"][1].update(path="disco_graphy"), "not a valid page path"),
+    (lambda c: c["pages"][1].update(path="discography-"), "not a valid page path"),
+    (lambda c: c["pages"][1].update(path="settings"), "reserved page path"),
+    (lambda c: c["pages"][1]["seo"].update(title="t" * 71), "longer than 70"),
+    (lambda c: c["pages"][1]["seo"].update(description="d" * 201), "longer than 200"),
+    (lambda c: c["events"][0].update(event_date="e" * 41), "longer than 40"),
+    (lambda c: c["media"][0].update(caption="c" * 501), "longer than 500"),
+    (lambda c: c["media"][1].update(sort_order="first"), "whole number"),
+    (lambda c: c.update(page_order=[1, "discography", "blocks"]), "page_order"),
+    (lambda c: c["posts"][0].update(slug="low_orbit"), "posts[0].slug"),
+    (lambda c: c["pages"][1].update(title="p" * 201), "longer than 200"),
 ])
 def test_invalid_content_exits_2_before_any_call(tree, mutate, message, capsys):
     c = copy.deepcopy(EXAMPLE)
@@ -192,6 +204,16 @@ def test_notes_are_stripped_and_presets_expand():
     assert style["accent"] == "#ffffff" and style["primary"] == "#8ab4ff" and style["heading_font"] == "bebas-neue"
     assert "palette" not in style and "pairing" not in style
     assert seed.strip_notes({"_a": 1, "b": [{"_c": 2, "d": 3}]}) == {"b": [{"d": 3}]}
+
+
+def test_text_caps_match_the_content_api():
+    import content_handler
+    assert all(content_handler.TEXT_CAPS[k] == v for k, v in seed.TEXT_CAPS.items())
+    middleware = __import__("middleware")
+    for ok in ("a", "disco-graphy", "a1"):
+        assert seed.PATH_RE.match(ok) and middleware.SLUG_PATTERN.match(ok)
+    for bad in ("disco_graphy", "trailing-", "-lead", "Upper"):
+        assert not seed.PATH_RE.match(bad) and not middleware.SLUG_PATTERN.match(bad)
 
 
 def test_file_of_strips_the_upload_prefix():
@@ -289,6 +311,28 @@ def test_existing_media_is_matched_by_file_name_and_duplicates_removed(tree):
     assert ("DELETE", f"/api/tenant/sites/{sid}/media/dup1") in fake.writes()
 
 
+def test_media_deletes_wait_for_a_successful_publish(tree):
+    """JIN-466 finding 1: replacing an image must not break the live site if a later step fails."""
+    fake = FakeApi()
+    assert run(tree, fake, "--apply") == 0
+    sid = next(iter(fake.sites))
+    old = next(m for m in fake.content[sid]["media"].values() if m["s3_key"].endswith("-hero-stage.webp"))
+    c = copy.deepcopy(EXAMPLE)
+    c["media"][1]["file"] = "hero-stage-v2.webp"
+    (tree / "assets" / "musician-band" / "hero-stage-v2.webp").write_bytes(b"RIFF....WEBPv2")
+    write(tree, c)
+    fake.fail = {("POST", "/publish"): 500}
+    assert run(tree, fake, "--apply") == 1
+    assert old["id"] in fake.content[sid]["media"]  # still there for the live pages
+    fake.fail = {}
+    fake.calls.clear()
+    assert run(tree, fake, "--apply") == 0
+    assert old["id"] not in fake.content[sid]["media"]
+    writes = fake.writes()
+    assert writes.index(("POST", f"/api/tenant/sites/{sid}/publish")) < writes.index(
+        ("DELETE", f"/api/tenant/sites/{sid}/media/{old['id']}"))
+
+
 def test_template_preset_pages_are_deleted(tree):
     fake = FakeApi()
     assert run(tree, fake, "--apply") == 0
@@ -363,6 +407,121 @@ def test_api_retries_busy_then_fails_with_status():
     with pytest.raises(seed.ApiError) as e:
         api.call("PUT", "/api/tenant/sites/s1", {})
     assert e.value.status == 400 and len(calls) == 3 and sleeps == [1, 2]
+
+
+class _Resp(io.BytesIO):
+    def __init__(self, body=b"", status=200):
+        super().__init__(body)
+        self.status = status
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def test_upload_sends_the_presigned_fields_then_the_file(tmp_path):
+    f = tmp_path / "hero-stage.webp"
+    f.write_bytes(b"RIFF\x00WEBPdata")
+    sent, sleeps = [], []
+
+    def opener(req, timeout):
+        sent.append(req)
+        if len(sent) == 1:
+            raise urllib.error.HTTPError(req.full_url, 503, "slow down", {}, io.BytesIO(b"<Error/>"))
+        return _Resp(status=204)
+
+    api = seed.Api("https://api.example", "tok", opener=opener, sleep=sleeps.append)
+    api.upload({"url": "https://9host-media.s3.amazonaws.com/", "fields": {"key": "e9demo/s/abcd1234-hero-stage.webp",
+                                                                          "policy": "P", "x-amz-signature": "S"}}, f)
+    assert len(sent) == 2 and sleeps == [1]
+    req = sent[-1]
+    boundary = req.headers["Content-type"].split("boundary=")[1]
+    body = req.data
+    assert "Authorization" not in req.headers  # the API token never goes to S3
+    parts = body.split(f"--{boundary}".encode())
+    names = [p.split(b'name="')[1].split(b'"')[0] for p in parts if b'name="' in p]
+    assert names == [b"key", b"policy", b"x-amz-signature", b"file"]  # S3 needs the file last
+    assert b"Content-Type: image/webp" in body and b"RIFF\x00WEBPdata\r\n" in body
+    assert body.endswith(f"--{boundary}--\r\n".encode())
+
+
+def test_upload_4xx_is_not_retried(tmp_path):
+    f = tmp_path / "a.webp"
+    f.write_bytes(b"x")
+    calls = []
+
+    def opener(req, timeout):
+        calls.append(1)
+        raise urllib.error.HTTPError(req.full_url, 403, "denied", {}, io.BytesIO(b"<Error>Policy</Error>"))
+
+    with pytest.raises(seed.ApiError) as e:
+        seed.Api("https://api.example", "tok", opener=opener, sleep=lambda s: None).upload(
+            {"url": "https://s3.example/", "fields": {"key": "k"}}, f)
+    assert e.value.status == 403 and calls == [1]
+
+
+@pytest.mark.parametrize("status, attempts", [(504, 1), (502, 1), (503, 3), (429, 3)])
+def test_creates_are_retried_only_when_the_api_wrote_nothing(status, attempts):
+    """JIN-466 finding 5: a POST behind a 502/504 may have been applied, so it is never resent."""
+    calls = []
+
+    def opener(req, timeout):
+        calls.append(req.get_method())
+        if len(calls) < 3:
+            raise urllib.error.HTTPError(req.full_url, status, "x", {}, io.BytesIO(b"{}"))
+        return _Resp(b'{"post": {"id": "p1"}}', 201)
+
+    api = seed.Api("https://api.example", "tok", opener=opener, sleep=lambda s: None)
+    if attempts == 1:
+        with pytest.raises(seed.ApiError):
+            api.call("POST", "/api/tenant/sites/s1/posts", {"slug": "x"})
+    else:
+        assert api.call("POST", "/api/tenant/sites/s1/posts", {"slug": "x"}) == {"post": {"id": "p1"}}
+    assert len(calls) == attempts
+
+
+def test_a_dropped_connection_on_a_create_is_not_resent():
+    calls = []
+
+    def opener(req, timeout):
+        calls.append(1)
+        raise urllib.error.URLError("connection reset")
+
+    with pytest.raises(seed.ApiError):
+        seed.Api("https://api.example", "tok", opener=opener, sleep=lambda s: None).call("POST", "/api/tenant/sites", {})
+    assert calls == [1]
+
+
+def test_an_unexpected_error_fails_one_site_not_the_run(tree, capsys):
+    fake = FakeApi()
+
+    def boom(*a, **k):
+        raise KeyError("surprise")
+    fake.upload = boom
+    assert run(tree, fake, "--apply") == 1
+    err = capsys.readouterr().err
+    assert "unexpected KeyError" in err and "failed: musician-band" in err
+
+
+def test_secrets_never_reach_the_output(tree, capsys, monkeypatch):
+    password, token = "Pw-Very-Secret-123", "tok.very.secret"
+
+    def bad_login(pool, client, user, pw):
+        assert pw == password
+        raise seed.CognitoAuthError("RespondToAuthChallenge: NotAuthorizedException: Incorrect username or password.")
+    monkeypatch.setattr(seed, "srp_login", bad_login)
+    assert seed.main(["--content-dir", str(tree)], env={"E9DEMO_SEED_PASSWORD": password}) == 1
+
+    def opener(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, 401, "no", {}, io.BytesIO(b'{"error": "Unauthorized"}'))
+    assert seed.main(["--content-dir", str(tree), "--apply"], env={},
+                     api_factory=lambda: seed.Api("https://api.example", token, opener=opener,
+                                                  sleep=lambda s: None)) == 1
+    out = capsys.readouterr()
+    assert password not in out.out + out.err and token not in out.out + out.err
+    assert "login failed" in out.err and "401" in out.err
 
 
 # --- SRP -------------------------------------------------------------------------------------------

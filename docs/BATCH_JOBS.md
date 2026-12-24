@@ -63,21 +63,33 @@ tier check and validation all go through the normal handlers. It needs no AWS cr
   overrides the user), or a ready token in `NINEHOST_ACCESS_TOKEN`. It logs in **once** per run with Cognito SRP
   (`scripts/cognito_srp.py`); Cognito locks the user after repeated failed logins, so don't loop on a bad password.
 - **Tenant fixed to `e9demo`** (`X-Tenant-Slug`); there is no flag to change it.
-- **Before any call:** checks each file (keys, media refs, page paths, `/blocks/` is `noindex`, the footer
-  disclaimer and echo9.net link, assets exist and are WebP under 10 MB) and runs `validate_doc`, the chrome, nav
-  and style validators from `api/`. Any failure exits **2** with nothing sent.
+- **Before any call:** checks each file (keys, media refs, page paths and post slugs against the server's slug
+  rule and reserved paths, the content API's text limits, `/blocks/` is `noindex`, the footer disclaimer and
+  echo9.net link, assets exist and are WebP under 10 MB) and runs `validate_doc`, `validate_seo`, the chrome, nav
+  and style validators from `api/` (run it with the repo venv: without them it refuses to run). Any failure exits
+  **2** with nothing sent.
 - **`--apply`, per site, in order:** create the site if missing (with its template; an existing site on another
   template is an error, never switched) → `template-update` (pins the template's published version) → check
-  every block type against the site's `allowed_blocks` → media: upload files whose name isn't there yet
-  (`upload-url` + S3 POST + media `POST`), fix captions, delete media not in the file (matched by the `s3_key`
-  file-name suffix, so re-runs never upload twice) → site `PUT` (name, style, header, footer, nav, logo) → pages
-  (create or `PUT`, then delete pages not in the file, template presets included) → posts by slug and events by
-  title (create, update on a difference, delete the rest) → `page_order` / `home_page` → publish.
+  every block type against the site's `allowed_blocks` (for a new site this happens just after it is created, so
+  a failure leaves an empty draft site) → media: upload files whose name isn't there yet (`upload-url` + S3 POST +
+  media `POST`) and fix captions, matched by the `s3_key` file-name suffix so re-runs never upload twice → site
+  `PUT` (name, style, header, footer, nav, logo) → pages (create or `PUT`, then delete pages not in the file,
+  template presets included) → posts by slug and events by title (create, update on a difference, delete the rest)
+  → `page_order` / `home_page` → publish → **only then** delete media not in the file (and duplicates), so a failed
+  run never leaves live pages pointing at deleted objects → if any media was deleted, publish again (media has no
+  draft state, so the gallery page lists every row until the next publish).
 - **Convergent and authoritative:** the JSON wins. Editor changes to a demo site are overwritten on the next run.
+  Every run republishes (a new published version), even with nothing to change.
+- **Known limit (JIN-468):** publish never prunes `published/current/`, so a page or post deleted by the script
+  disappears from the menu, sitemap and lists but its old URL keeps serving the last HTML until that platform fix.
+  Don't remove or rename demo pages after their first publish.
+- **Retries:** GET/PUT/DELETE retry 429/502/503/504 and network errors (4 retries, backoff). A POST (create) is
+  retried only on 429 and 503, which the API answers without writing, never after a 502/504 or a dropped
+  connection, since it may have been applied. S3 uploads retry 5xx and network errors (same key).
 - **Output:** the commit it ran from, one `+` / `~` / `-` / `*` line per change, then per site the blocks and
   variant props used on each page and the allowed blocks not used. Record the commit on the site's task.
-- **Exit:** 0; 1 if any API call or upload failed (the other sites still run; a re-run picks up where it
-  stopped); 2 for invalid content or missing credentials.
+- **Exit:** 0; 1 if any API call or upload failed, or a site hit an unexpected error (the other sites still run;
+  a re-run picks up where it stopped); 2 for invalid content, missing validators or missing credentials.
 - **After it runs:** published HTML is cached for up to 5 minutes; invalidate `E1P9K5ZO6DTDWR` only if needed.
   Verify with `scripts/csp_scan_sites.py --tenant e9demo`.
 - **Release checklist:** after publishing a new version of a template, re-run this for that template's site

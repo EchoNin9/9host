@@ -30,7 +30,7 @@ with `_` at any level (for notes, e.g. `"_note": "..."`), which the script strip
   "pages":    [ ... ],   // pages, each a list of blocks
   "posts":    [ ... ],   // blog posts (blog module)
   "events":   [ ... ],   // events (events module)
-  "home_page": "_home",  // optional: the page served at /
+  "home_page": "_home",  // optional, avoid: see "pages"
   "page_order": [ ... ]  // optional: page paths in menu order; default = the order of "pages"
 }
 ```
@@ -72,7 +72,7 @@ and limits: `docs/SCHEMA.md` "Header and footer config" and "`nav`".
   `{"kind": "gallery"}`, `{"kind": "post", "path": "<post slug>"}`, `{"kind": "external", "url": "https://…", "new_tab": true}`.
   A group is `{"label": "More", "children": [ … ]}` (one dropdown level).
 
-`path`, `url` and `new_tab` may be omitted in any `link`; the script fills the defaults (`""`, `false`).
+`path`, `url` and `new_tab` may be omitted in any `link`; the API fills the defaults (`""`, `false`).
 
 ### `media`
 
@@ -86,8 +86,8 @@ and limits: `docs/SCHEMA.md` "Header and footer config" and "`nav`".
 |---|---|---|
 | `ref` | yes | Symbolic name, unique in the file, `[a-z0-9-]`. Used as `"@<ref>"` wherever a media id goes. |
 | `file` | yes | File name in `demo-sites/assets/<slug>/`. Lower-case `[a-z0-9-]` + `.webp`, unique in the file, at most 10 MB. |
-| `caption` | yes | Becomes the alt text and the gallery caption. Every uploaded image is listed on `/gallery/` (and in the menu) when the gallery module is on, so write a real caption. |
-| `sort_order` | no | Gallery order (number). |
+| `caption` | yes | At most 500 characters. Becomes the alt text and the gallery caption. Every uploaded image is listed on `/gallery/` (and in the menu) when the gallery module is on, so write a real caption. |
+| `sort_order` | no | Gallery order (a whole number). |
 
 **Media references.** Anywhere the API expects a media id (`{"media_id": …}` in block props, `section.bg_image`,
 `seo.image`), write `{"media_id": "@<ref>"}`. After uploading, the script replaces each `@<ref>` with the
@@ -110,8 +110,8 @@ replace an image.
 
 | Key | Required | Notes |
 |---|---|---|
-| `path` | yes | `_home` (the home page) or a slug `[a-z0-9][a-z0-9_-]*`. Not `blog`, `posts`, `events`, `gallery` or a reserved path. |
-| `title` | yes | Page title (menu label for the automatic menu). |
+| `path` | yes | `_home` (the home page) or a slug: lower-case letters, digits and hyphens, starting and ending with a letter or digit (**no `_`**), at most 100 characters. Not `blog`, `posts`, `events`, `gallery` or a reserved path (`api/reserved_slugs.py`: `settings`, `admin`, `login`, `assets`, …). |
+| `title` | yes | Page title (menu label for the automatic menu), at most 200 characters. |
 | `seo` | yes | `{title (≤ 70), description (≤ 200), image?: {media_id}, noindex?}`. Every brand page sets a title and description. |
 | `blocks` | yes | The page's blocks, in order: `{type, props}`. |
 | `root` | no | Doc root props `{title?, meta_description?}`; normally leave it out and use `seo`. |
@@ -131,7 +131,7 @@ replace an image.
 { "slug": "new-single-out-now", "title": "New single out now", "body": "<p>HTML, sanitised on save.</p>" }
 ```
 
-Matched by `slug` (unique). Written as published. Platform limits: no excerpt, no featured image, and the date
+Matched by `slug` (unique; same rule as a page path, so no `_`). `title` at most 200 characters. Written as published. Platform limits: no excerpt, no featured image, and the date
 shown is the publish date, so don't write date-dependent copy.
 
 ### `events`
@@ -140,15 +140,31 @@ shown is the publish date, so don't write date-dependent copy.
 { "title": "Friday late show", "event_date": "Every Friday, 9pm", "venue": "The Lantern Room", "location": "Harbour Street" }
 ```
 
-Matched by `title` (unique). `event_date` is free text (at most 40 characters) and never expires: use
+Matched by `title` (unique). `title`, `venue` and `location` at most 200 characters. `event_date` is free text (at most 40 characters) and never expires: use
 evergreen wording ("Every Friday", "Spring tour"), not a calendar date.
 
 ### Convergence
 
-On `--apply` the script makes the live site match the file: it creates what is missing, updates what differs,
+On `--apply` the script makes the site match the file: it creates what is missing, updates what differs,
 and **deletes** pages, posts, events and media that are not in the file. Leaving `posts`, `events` or
 `media` out of the file (or `[]`) deletes all of that kind. `nav`, `header` and `footer` that are left out
-are removed from the site (it falls back to the template's). Then it publishes the site.
+are removed from the site (it falls back to the template's). Then it publishes the site, and only after a
+successful publish deletes the media the file no longer has (so a failed run never leaves live pages pointing
+at deleted images), then publishes again so the gallery drops them. Every run republishes, even when nothing
+changed.
+
+**Known limit (JIN-468):** publish never removes old files from the live site. A page or post you delete
+leaves the menu, the sitemap and the lists, but its old URL (`/<path>/`, `/posts/<slug>/`) keeps serving
+the last published HTML until the platform fix lands. So **don't rename or remove a page or post after its
+first publish**; if one must go, tell Capper.
+
+**`home_page`:** avoid it. Once another page is home, `_home` gets a permanent public path (e.g. `/home/`)
+that stays even after `home_page` is cleared. Put the home content on `_home` instead.
+
+**Before anything is sent** the script checks the file locally (the rules above, the field limits, and the
+API's own block, chrome, menu, style and SEO validators), so `--offline` catches what the API would reject.
+On a site that doesn't exist yet the `allowed_blocks` check runs right after the site is created; if it
+fails, the run stops with an empty draft site, and the next run continues from there.
 
 ## Copy rules (plan rev 2)
 

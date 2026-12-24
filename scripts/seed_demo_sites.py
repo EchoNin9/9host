@@ -59,14 +59,20 @@ MEDIA_KEYS = {"ref", "file", "caption", "sort_order"}
 STYLE_PRESET_KEYS = {"palette", "pairing"}
 REF_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 FILE_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,150}\.webp$")
-PATH_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,99}$")
-SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+# Page paths and post slugs: the server's SLUG_PATTERN (api/middleware.py), so no "_" and no trailing "-".
+PATH_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$")
+SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+# Free-text caps the content API enforces (api/content_handler.py TEXT_CAPS; a test keeps them equal).
+TEXT_CAPS = {"title": 200, "caption": 500, "venue": 200, "location": 200, "event_date": 40}
 MODULE_PATHS = {"blog", "posts", "events", "gallery"}
 SHOWCASE_PATH = "blocks"
 # Block props that pick a look rather than carry content: printed in the coverage report.
 VARIANT_PROPS = ("layout", "variant", "tone", "display", "height", "align", "side", "valign", "size", "style",
                  "columns", "per_row", "aspect", "greyscale", "provider", "source", "count")
 RETRY_STATUSES = {429, 502, 503, 504}
+# A POST that got a 502/504 or a dropped connection may have been applied (posts and events have no
+# uniqueness check), so creates are retried only when the API says it did nothing: 429 and 503 busy.
+RETRY_STATUSES_POST = {429, 503}
 PUBLISHED = "PUBLISHED"
 
 
@@ -131,6 +137,18 @@ def _unique(items: list, key: str, where: str) -> None:
         if v in seen:
             raise ContentError(f"{where}[{i}].{key}: {v!r} is listed twice")
         seen.add(v)
+
+
+def _check_text(obj: dict, fields: tuple, where: str) -> None:
+    """Free-text fields: strings within the API's caps (``TEXT_CAPS``)."""
+    for f in fields:
+        v = obj.get(f)
+        if v is None:
+            continue
+        if not isinstance(v, str):
+            raise ContentError(f"{where}.{f}: must be a string")
+        if len(v) > TEXT_CAPS[f]:
+            raise ContentError(f"{where}.{f}: longer than {TEXT_CAPS[f]} characters")
 
 
 def _check_keys(obj, allowed: set, where: str, required: tuple = ()) -> None:
@@ -219,6 +237,9 @@ def check_content(content: dict, slug: str, assets_dir: Path, presets: tuple[dic
             raise ContentError(f"media[{i}].file: {f.relative_to(assets_dir.parent) if f.is_relative_to(assets_dir.parent) else f} not found")
         if f.stat().st_size > MAX_MEDIA_BYTES:
             raise ContentError(f"media[{i}].file: larger than 10 MB")
+        if m.get("sort_order") is not None and (isinstance(m["sort_order"], bool) or not isinstance(m["sort_order"], int)):
+            raise ContentError(f"media[{i}].sort_order: must be a whole number")
+        _check_text(m, ("caption",), f"media[{i}]")
     _unique(media, "ref", "media")
     _unique(media, "file", "media")
 
@@ -232,6 +253,7 @@ def check_content(content: dict, slug: str, assets_dir: Path, presets: tuple[dic
             raise ContentError(f"pages[{i}].path: {path!r} is not a valid page path")
         if not isinstance(p["blocks"], list):
             raise ContentError(f"pages[{i}].blocks: must be a list")
+        _check_text(p, ("title",), f"pages[{i}]")
         seo = p.get("seo")
         if not isinstance(seo, dict) or not seo.get("title") or not seo.get("description"):
             raise ContentError(f"pages[{i}].seo: title and description are required")
@@ -239,8 +261,10 @@ def check_content(content: dict, slug: str, assets_dir: Path, presets: tuple[dic
             raise ContentError(f"pages[{i}].seo.noindex: the /{SHOWCASE_PATH}/ showcase page must be noindex")
     _unique(pages, "path", "pages")
     paths = [p["path"] for p in pages]
-    if content.get("page_order") is not None and sorted(content["page_order"]) != sorted(paths):
-        raise ContentError("page_order: must list every page path exactly once")
+    order = content.get("page_order")
+    if order is not None and (not isinstance(order, list) or not all(isinstance(x, str) for x in order)
+                              or sorted(order) != sorted(paths)):
+        raise ContentError("page_order: must be a list of every page path, each exactly once")
     if content.get("home_page") not in (None, *paths):
         raise ContentError(f"home_page: {content['home_page']!r} is not a page in this file")
 
@@ -250,8 +274,9 @@ def check_content(content: dict, slug: str, assets_dir: Path, presets: tuple[dic
             raise ContentError(f"{kind}: must be a list")
         for i, it in enumerate(items):
             _check_keys(it, keys, f"{kind}[{i}]", (key, "title"))
-            if kind == "posts" and not PATH_RE.match(it["slug"]):
-                raise ContentError(f"posts[{i}].slug: invalid slug")
+            if kind == "posts" and (not isinstance(it["slug"], str) or not PATH_RE.match(it["slug"])):
+                raise ContentError(f"posts[{i}].slug: use lower-case letters, digits and single hyphens")
+            _check_text(it, ("title", "event_date", "venue", "location"), f"{kind}[{i}]")
         _unique(items, key, kind)
 
     footer = content.get("footer") or {}
@@ -273,30 +298,35 @@ def check_content(content: dict, slug: str, assets_dir: Path, presets: tuple[dic
 
 def server_validators():
     """The API's own validators (api/), imported for a preflight check before anything is sent.
-    Local code only, no data access. Returns None when api/ can't be imported."""
+    Local code only, no data access. Run from the repo venv; without them nothing is sent (exit 2),
+    so a content error can't surface half-way through an --apply."""
     api_dir = str(REPO / "api")
     if api_dir not in sys.path:
         sys.path.insert(0, api_dir)
     try:
         from blocks import validate_doc
+        from page_manager import validate_seo
+        from reserved_slugs import RESERVED_PAGE_PATHS
         from site_chrome import validate_site_footer, validate_site_header
         from site_nav import validate_nav
         from site_style import validate_style
-    except Exception as e:  # noqa: BLE001 - optional preflight
-        print(f"warning: server validators unavailable ({e}); the API will validate on --apply")
-        return None
+    except Exception as e:  # noqa: BLE001
+        raise ContentError(f"can't import the API validators from api/ ({e}); run with the repo venv") from None
     return {"doc": validate_doc, "header": validate_site_header, "footer": validate_site_footer,
-            "nav": validate_nav, "style": validate_style}
+            "nav": validate_nav, "style": validate_style, "seo": validate_seo, "reserved": RESERVED_PAGE_PATHS}
 
 
 def preflight(content: dict, validators) -> None:
-    """Run the server's validators on every doc and setting, with placeholder media ids."""
-    if not validators:
-        return
+    """Run the server's validators on every doc, setting and page SEO, with placeholder media ids."""
     fake = {m["ref"]: f"preflight-{m['ref']}" for m in content.get("media") or []}
+    for p in content["pages"]:
+        if p["path"] in validators["reserved"]:
+            raise ContentError(f"pages[{p['path']}].path: reserved page path")
     checks = [(key, validators[key], content[key]) for key in ("header", "footer", "nav", "style")
               if content.get(key) is not None]
     checks += [(f"pages[{p['path']}]", validators["doc"], page_doc(p)) for p in content["pages"]]
+    checks += [(f"pages[{p['path']}]", lambda v: validators["seo"](v, set(fake.values())), p["seo"])
+               for p in content["pages"]]
     for where, validate, value in checks:
         try:
             validate(resolve_refs(value, fake))
@@ -345,6 +375,8 @@ class Api:
         headers = {"Authorization": f"Bearer {self.token}", "X-Tenant-Slug": TENANT}
         if data is not None:
             headers["Content-Type"] = "application/json"
+        create = method == "POST"
+        retry_on = RETRY_STATUSES_POST if create else RETRY_STATUSES
         for attempt in range(5):
             req = urllib.request.Request(self.base + path, data=data, headers=headers, method=method)
             try:
@@ -353,9 +385,9 @@ class Api:
                     status = resp.status
             except urllib.error.HTTPError as e:
                 raw, status = e.read(), e.code
-            except urllib.error.URLError as e:
-                if attempt == 4:
-                    raise ApiError(method, path, 0, {"error": str(e.reason)}) from None
+            except (urllib.error.URLError, OSError) as e:  # timeouts and dropped connections
+                if create or attempt == 4:  # a POST may have been applied: never resend it blind
+                    raise ApiError(method, path, 0, {"error": str(getattr(e, "reason", e))}) from None
                 self.sleep(2 ** attempt)
                 continue
             try:
@@ -364,7 +396,7 @@ class Api:
                 parsed = {"raw": raw[:200].decode(errors="replace")}
             if status in ok:
                 return parsed
-            if status in RETRY_STATUSES and attempt < 4:
+            if status in retry_on and attempt < 4:
                 self.sleep(2 ** attempt)
                 continue
             raise ApiError(method, path, status, parsed)
@@ -380,14 +412,24 @@ class Api:
         parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{file.name}"\r\n'
                      f"Content-Type: {ctype}\r\n\r\n".encode() + file.read_bytes() + b"\r\n")
         parts.append(f"--{boundary}--\r\n".encode())
-        req = urllib.request.Request(presigned["url"], data=b"".join(parts), method="POST",
-                                     headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
-        try:
-            with self.opener(req, timeout=120) as resp:
-                if resp.status not in (200, 201, 204):
-                    raise ApiError("POST", "s3 upload", resp.status, {})
-        except urllib.error.HTTPError as e:
-            raise ApiError("POST", "s3 upload", e.code, {"raw": e.read()[:300].decode(errors="replace")}) from None
+        body = b"".join(parts)
+        for attempt in range(3):  # same key every time, so a retry can't duplicate anything
+            req = urllib.request.Request(presigned["url"], data=body, method="POST",
+                                         headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+            try:
+                with self.opener(req, timeout=120) as resp:
+                    if resp.status in (200, 201, 204):
+                        return
+                    status, detail = resp.status, {}
+            except urllib.error.HTTPError as e:
+                status, detail = e.code, {"raw": e.read()[:300].decode(errors="replace")}
+                if status < 500:
+                    raise ApiError("POST", "s3 upload", status, detail) from None
+            except (urllib.error.URLError, OSError) as e:
+                status, detail = 0, {"error": str(getattr(e, "reason", e))}
+            if attempt < 2:
+                self.sleep(2 ** attempt)
+        raise ApiError("POST", "s3 upload", status, detail)
 
 
 # --- the seeder ------------------------------------------------------------------------------------
@@ -400,6 +442,7 @@ class Seeder:
         self.slug = content["site"]["slug"]
         self.assets = assets_dir / self.slug
         self.changes = 0
+        self.after_publish: list = []  # media deletes, run only once the publish succeeded
 
     def act(self, symbol: str, what: str, fn=None):
         """Record one change; perform it only on --apply."""
@@ -453,6 +496,13 @@ class Seeder:
         result = self.act("*", "publish", lambda: api.call("POST", self.sp(site_id, "/publish")))
         if result:
             self.out(f"  published: {json.dumps(result.get('publish', result))[:300]}")
+        # Media goes last: the S3 object disappears at once, and until this publish the live pages
+        # still pointed at it. A failure above leaves the old media in place for the old pages.
+        for what, fn in self.after_publish:
+            self.act("-", f"{what} (after publish)", fn)
+        if self.after_publish:  # media has no draft state: the gallery lists every row, so drop the deleted ones
+            self.act("*", "publish again (the gallery lists every media item)",
+                     lambda: api.call("POST", self.sp(site_id, "/publish")))
         return {"site": site_id, "allowed_blocks": allowed, "template_version": detail.get("template_version")}
 
     def _plan_new(self):
@@ -481,8 +531,8 @@ class Seeder:
             if rows:
                 row = rows[0]
                 for dup in rows[1:]:
-                    self.act("-", f"media {m['file']} (duplicate {dup['id']})",
-                             lambda d=dup: api.call("DELETE", self.sp(site_id, f"/media/{d['id']}")))
+                    self.after_publish.append((f"media {m['file']} (duplicate {dup['id']})",
+                                               lambda d=dup: api.call("DELETE", self.sp(site_id, f"/media/{d['id']}"))))
                 if (row.get("caption") or "") != m["caption"] or row.get("status") != PUBLISHED or \
                         _num(row.get("sort_order")) != _num(m.get("sort_order")):
                     self.act("~", f"media {m['file']}",
@@ -502,8 +552,8 @@ class Seeder:
         for f, rows in sorted(by_file.items()):
             if f not in wanted:
                 for r in rows:
-                    self.act("-", f"media {r.get('s3_key')}",
-                             lambda r=r: api.call("DELETE", self.sp(site_id, f"/media/{r['id']}")))
+                    self.after_publish.append((f"media {r.get('s3_key')}",
+                                               lambda r=r: api.call("DELETE", self.sp(site_id, f"/media/{r['id']}"))))
         if not self.apply:  # dry run: refs of media not uploaded yet stay symbolic
             ids = {**{m["ref"]: f"@{m['ref']}" for m in self.c.get("media") or []}, **ids}
         return ids, keys
@@ -556,7 +606,10 @@ def _file_of(s3_key: str) -> str:
 
 
 def _num(v):
-    return None if v in (None, "") else float(v)
+    try:
+        return None if v in (None, "") else float(v)
+    except (TypeError, ValueError):
+        return v
 
 
 # --- CLI -------------------------------------------------------------------------------------------
@@ -650,6 +703,10 @@ def main(argv=None, env=os.environ, api_factory=None) -> int:
             info = seeder.run()
         except (ApiError, ContentError) as e:
             print(f"  FAILED: {e}", file=sys.stderr)
+            failed.append(slug)
+            continue
+        except Exception as e:  # noqa: BLE001 - one site's surprise must not stop the others
+            print(f"  FAILED: unexpected {type(e).__name__}: {e}", file=sys.stderr)
             failed.append(slug)
             continue
         print(f"  {seeder.changes} change(s) {'applied' if args.apply else 'planned'}"
