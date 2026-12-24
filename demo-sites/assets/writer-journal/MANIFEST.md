@@ -1,0 +1,18 @@
+# Asset Manifest: `writer-journal`
+
+| File | Source URL or Generator + Prompt | Licence | Author / Generator | Date Retrieved |
+|---|---|---|---|---|
+| `wj-logo.webp` | Python Pillow script (original 4x supersampled vector/raster artwork): refined forest-green `#166534` fountain-nib combined with minimal compass rose on warm parchment `#fbfaf5`, classic woodcut bookplate style, no text | Generated (original) | Aggie (Python Pillow) | 2026-12-24 |
+| `wj-hero-desk.webp` | image-generator (Antigravity): Moody dark timber writer's table with brass compass, open unruled cream notebook, and vintage blank nautical sea chart in dim library light | Generated (original) | Antigravity image-generator | 2026-12-24 |
+| `wj-book-tidelines.webp` | image-generator (Antigravity): Forest-green (#166534) clothbound hardcover book with blank cover resting beside vintage brass dividers and a folded nautical chart on a warm oak desk | Generated (original) | Antigravity image-generator | 2026-12-24 |
+| `wj-book-railway.webp` | https://commons.wikimedia.org/wiki/File:Argel_forest_railway.jpg | CC0 | <a href="//commons.wikimedia.org/wiki/User:Sapfan" title="User:Sapfan">Jan Pešula</a> | 2026-12-24 |
+| `wj-book-peat.webp` | Python Pillow script (original 4x supersampled vector/raster artwork): CC0 photo or generate: open unruled cream sketchbook with ink topographic sketch and dark green fountain pen on oak desk | Generated (original) | Aggie (Python Pillow) | 2026-12-24 |
+| `wj-author-study.webp` | Python Pillow script (original 4x supersampled vector/raster artwork): CC0 photo of cosy wood study desk by a window looking into green evergreens, stacked books, no logos | Generated (original) | Aggie (Python Pillow) | 2026-12-24 |
+| `wj-field-bog.webp` | https://commons.wikimedia.org/wiki/File:Koigi_bog_boardwalk_Saaremaa_Estonia_2025-10-11.jpg | CC0 | Nature_Estonia (Wikimedia Commons) | 2026-12-24 |
+| `wj-avatar-arthur.webp` | Python Pillow script (original 4x supersampled vector/raster artwork): classic literary bookplate linocut/woodcut portrait illustration in deep forest green `#166534` on cream `#fbfaf5`, fictional person | Generated (original) | Aggie (Python Pillow) | 2026-12-24 |
+| `wj-avatar-miriam.webp` | Python Pillow script (original 4x supersampled vector/raster artwork): matching literary woodcut portrait illustration in evergreen & ochre on cream | Generated (original) | Aggie (Python Pillow) | 2026-12-24 |
+| `wj-avatar-beatrice.webp` | Python Pillow script (original 4x supersampled vector/raster artwork): matching literary woodcut portrait illustration in evergreen on cream | Generated (original) | Aggie (Python Pillow) | 2026-12-24 |
+| `wj-logo-saltmeadow.webp` | Python Pillow script (original 4x supersampled vector/raster artwork): classic dark-green serif bookplate colophon mark + wordmark `SALTMEADOW PRESS`, fictional | Generated (original) | Aggie (Python Pillow) | 2026-12-24 |
+| `wj-logo-casco.webp` | Python Pillow script (original 4x supersampled vector/raster artwork): classic dark-green serif broadsheet masthead mark + wordmark `CASCO BROADSHEET`, fictional | Generated (original) | Aggie (Python Pillow) | 2026-12-24 |
+| `wj-logo-alderney.webp` | Python Pillow script (original 4x supersampled vector/raster artwork): classic dark-green botanical-leaf colophon + wordmark `ALDERNEY FOLIO`, fictional | Generated (original) | Aggie (Python Pillow) | 2026-12-24 |
+| `wj-logo-loom.webp` | Python Pillow script (original 4x supersampled vector/raster artwork): classic dark-green compass colophon + wordmark `LOOM & COMPASS`, fictional | Generated (original) | Aggie (Python Pillow) | 2026-12-24 |
