@@ -244,6 +244,18 @@ test('lambda-edge.tf: role trusts edgelambda and reads only published 404.html',
   assert.equal((pol.match(/aws_s3_bucket\./g) || []).length, 1, 'no other bucket');
 });
 
+// AGENTS.md "Privacy and terms": landing/privacy.html says hosted-site visits aren't logged and
+// application logs are kept ~90 days. Without logs:* on the role, Lambda@Edge writes no
+// per-invocation records, so this function adds no logging. Granting it needs a privacy update first.
+test('lambda-edge.tf: role has no CloudWatch Logs permissions (no hosted-site visit logging)', () => {
+  const src = tf('infra/lambda-edge.tf');
+  const pol = block(src, 'resource "aws_iam_role_policy" "site_404_edge"');
+  assert.doesNotMatch(pol, /logs:/);
+  assert.equal((pol.match(/Sid\s*=/g) || []).length, 1, 'one statement: ReadPublished404');
+  assert.doesNotMatch(src, /aws_iam_role_policy_attachment/, 'no managed policy (e.g. AWSLambdaBasicExecutionRole)');
+  assert.doesNotMatch(src, /logs:/);
+});
+
 test('iam.tf: deploy role can publish and replicate 9host-* functions', () => {
   const src = tf('infra/iam.tf');
   const deploy = block(src, 'data "aws_iam_policy_document" "deploy"');

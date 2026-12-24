@@ -49,6 +49,13 @@ resource "aws_iam_role_policy" "site_404_edge" {
   name = "9host-site-404-edge"
   role = aws_iam_role.site_404_edge.id
 
+  # Deliberately NO CloudWatch Logs permissions. Without logs:CreateLogGroup / CreateLogStream /
+  # PutLogEvents, Lambda cannot write this function's per-invocation records
+  # (/aws/lambda/us-east-1.9host-site-404 in each edge region), so hosted-site visits are not
+  # logged anywhere new. landing/privacy.html says hosted-site visits aren't logged and application
+  # logs are kept about 90 days; AGENTS.md "Privacy and terms" requires an owner-approved privacy
+  # update before any logging change. Adding logs here later needs that update first, plus
+  # managed log groups with a retention that matches the notice.
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -58,13 +65,6 @@ resource "aws_iam_role_policy" "site_404_edge" {
         Effect   = "Allow"
         Action   = "s3:GetObject"
         Resource = "${aws_s3_bucket.sites.arn}/*/published/current/404.html"
-      },
-      {
-        # Lambda@Edge writes to /aws/lambda/us-east-1.<name> in the region that ran it.
-        Sid      = "Logs"
-        Effect   = "Allow"
-        Action   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
-        Resource = "arn:aws:logs:*:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/us-east-1.9host-site-404*"
       }
     ]
   })
