@@ -1,0 +1,1642 @@
+{
+  "schema": 1,
+  "_note": "JIN-458. Brief: JIN-458 document brief-musician-band. Music page video (D6): Spring (Blender Studio, 2019, YouTube WhWc3b3KhnY, CC BY 4.0), picked by Adam in interaction 83f04385.",
+  "site": {
+    "slug": "musician-band",
+    "name": "The Lantern Weather",
+    "template": "musician-band"
+  },
+  "style": {
+    "palette": "midnight",
+    "pairing": "poster"
+  },
+  "header": {
+    "layout": "centered",
+    "sticky": true,
+    "show_logo": false,
+    "show_title": true
+  },
+  "footer": {
+    "layout": "social",
+    "text": "Demo site built on 9host by Echo9. The Lantern Weather, their songs, venues and dates are fictional.",
+    "links": [
+      {
+        "label": "Demo site built on 9host by Echo9",
+        "link": {
+          "kind": "external",
+          "url": "https://echo9.net/"
+        }
+      },
+      {
+        "label": "Press kit",
+        "link": {
+          "kind": "page",
+          "path": "press"
+        }
+      },
+      {
+        "label": "All blocks",
+        "link": {
+          "kind": "page",
+          "path": "blocks"
+        }
+      }
+    ],
+    "social": [
+      {
+        "network": "instagram",
+        "url": "https://example.com/lanternweather/instagram"
+      },
+      {
+        "network": "bandcamp",
+        "url": "https://example.com/lanternweather/bandcamp"
+      },
+      {
+        "network": "youtube",
+        "url": "https://example.com/lanternweather/youtube"
+      },
+      {
+        "network": "spotify",
+        "url": "https://example.com/lanternweather/spotify"
+      },
+      {
+        "network": "email",
+        "url": "mailto:hello@example.com"
+      }
+    ],
+    "show_copyright": true
+  },
+  "nav": {
+    "auto_add": false,
+    "items": [
+      {
+        "link": {
+          "kind": "home"
+        },
+        "label": "Home"
+      },
+      {
+        "link": {
+          "kind": "page",
+          "path": "music"
+        },
+        "label": "Music"
+      },
+      {
+        "link": {
+          "kind": "page",
+          "path": "tour"
+        },
+        "label": "Tour"
+      },
+      {
+        "link": {
+          "kind": "blog"
+        },
+        "label": "News"
+      },
+      {
+        "label": "Band",
+        "children": [
+          {
+            "link": {
+              "kind": "page",
+              "path": "about"
+            },
+            "label": "About the band"
+          },
+          {
+            "link": {
+              "kind": "gallery"
+            },
+            "label": "Gallery"
+          },
+          {
+            "link": {
+              "kind": "page",
+              "path": "press"
+            },
+            "label": "Press kit"
+          }
+        ]
+      }
+    ]
+  },
+  "media": [
+    {
+      "ref": "hero-stage",
+      "file": "hero-stage.webp",
+      "caption": "The Lantern Weather on stage, lit by a row of hanging lanterns",
+      "sort_order": 1
+    },
+    {
+      "ref": "live-crowd",
+      "file": "live-crowd.webp",
+      "caption": "The crowd at the Glasshouse Ballroom, hands up in blue light",
+      "sort_order": 2
+    },
+    {
+      "ref": "live-ferry",
+      "file": "live-ferry.webp",
+      "caption": "Playing the 11:40 ferry crossing, harbour lights behind",
+      "sort_order": 3
+    },
+    {
+      "ref": "band-backlit",
+      "file": "band-backlit.webp",
+      "caption": "The band under a streetlight, backlit",
+      "sort_order": 4
+    },
+    {
+      "ref": "studio-laundromat",
+      "file": "studio-laundromat.webp",
+      "caption": "Recording Small Hours Atlas in the 24-hour laundromat",
+      "sort_order": 5
+    },
+    {
+      "ref": "rehearsal-lamps",
+      "file": "rehearsal-lamps.webp",
+      "caption": "Rehearsal room with every lamp we own switched on",
+      "sort_order": 6
+    },
+    {
+      "ref": "van-night",
+      "file": "van-night.webp",
+      "caption": "The tour van parked under a single lamppost",
+      "sort_order": 7
+    },
+    {
+      "ref": "press-photo",
+      "file": "press-photo.webp",
+      "caption": "The Lantern Weather under a single streetlight (official photo)",
+      "sort_order": 8
+    },
+    {
+      "ref": "album-atlas",
+      "file": "album-atlas.webp",
+      "caption": "Small Hours Atlas cover: a paper map lit by a single lantern",
+      "sort_order": 9
+    },
+    {
+      "ref": "album-nightshift",
+      "file": "album-nightshift.webp",
+      "caption": "Nightshift Choir cover: neon choir silhouettes behind rain glass",
+      "sort_order": 10
+    },
+    {
+      "ref": "album-harbour",
+      "file": "album-harbour.webp",
+      "caption": "Harbour Lights Out cover: a harbour at dusk as the lights go out",
+      "sort_order": 11
+    },
+    {
+      "ref": "member-mara",
+      "file": "member-mara.webp",
+      "caption": "Mara Quell, vocals and guitar",
+      "sort_order": 12
+    },
+    {
+      "ref": "member-dov",
+      "file": "member-dov.webp",
+      "caption": "Dov Ashby, bass",
+      "sort_order": 13
+    },
+    {
+      "ref": "member-juno",
+      "file": "member-juno.webp",
+      "caption": "Juno Pell, drums",
+      "sort_order": 14
+    },
+    {
+      "ref": "member-sefa",
+      "file": "member-sefa.webp",
+      "caption": "Sefa Lindqvist, synths and trumpet",
+      "sort_order": 15
+    },
+    {
+      "ref": "logo-lanternfall",
+      "file": "logo-lanternfall.webp",
+      "caption": "Lanternfall Weekender (fictional) festival badge",
+      "sort_order": 16
+    },
+    {
+      "ref": "logo-pier",
+      "file": "logo-pier.webp",
+      "caption": "Pier Nine Sessions (fictional) festival badge",
+      "sort_order": 17
+    },
+    {
+      "ref": "logo-moth",
+      "file": "logo-moth.webp",
+      "caption": "Moth & Meter Weekender (fictional) festival badge",
+      "sort_order": 18
+    }
+  ],
+  "pages": [
+    {
+      "path": "_home",
+      "title": "Home",
+      "seo": {
+        "title": "The Lantern Weather — night-pop from Port Ellery",
+        "description": "New album Small Hours Atlas out now. Tour dates, records and news from the band that only plays after dark.",
+        "image": {
+          "media_id": "@hero-stage"
+        }
+      },
+      "blocks": [
+        {
+          "type": "Banner",
+          "props": {
+            "text": "New album Small Hours Atlas is out now.",
+            "tone": "accent",
+            "button": {
+              "label": "Listen",
+              "link": {
+                "kind": "page",
+                "path": "music"
+              }
+            }
+          }
+        },
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Songs for the walk home",
+            "subheading": "The Lantern Weather are four friends from Port Ellery who write night-pop for ferries, streetlights and the last bus.",
+            "image": {
+              "media_id": "@hero-stage"
+            },
+            "layout": "stacked",
+            "height": "full",
+            "align": "center",
+            "cta": {
+              "label": "Hear the new record",
+              "link": {
+                "kind": "page",
+                "path": "music"
+              }
+            },
+            "cta2": {
+              "label": "Tour dates",
+              "link": {
+                "kind": "page",
+                "path": "tour"
+              }
+            }
+          }
+        },
+        {
+          "type": "Stats",
+          "props": {
+            "heading": "So far",
+            "items": [
+              {
+                "value": "3",
+                "label": "Records"
+              },
+              {
+                "value": "112",
+                "label": "Shows played"
+              },
+              {
+                "value": "41",
+                "label": "Towns"
+              },
+              {
+                "value": "1",
+                "label": "Laundromat studio"
+              }
+            ],
+            "section": {
+              "bg": "tint",
+              "padding": "lg"
+            }
+          }
+        },
+        {
+          "type": "CardGrid",
+          "props": {
+            "heading": "Discography",
+            "columns": 3,
+            "cards": [
+              {
+                "image": {
+                  "media_id": "@album-atlas"
+                },
+                "alt": "Small Hours Atlas cover: a paper map lit by a single lantern",
+                "title": "Small Hours Atlas",
+                "text": "LP · ten songs about the hours nobody plans for.",
+                "link": {
+                  "kind": "page",
+                  "path": "music"
+                },
+                "link_label": "Listen"
+              },
+              {
+                "image": {
+                  "media_id": "@album-nightshift"
+                },
+                "alt": "Nightshift Choir cover: neon choir silhouettes behind rain glass",
+                "title": "Nightshift Choir",
+                "text": "LP · the one with the trumpet and the night bus.",
+                "link": {
+                  "kind": "page",
+                  "path": "music"
+                },
+                "link_label": "Listen"
+              },
+              {
+                "image": {
+                  "media_id": "@album-harbour"
+                },
+                "alt": "Harbour Lights Out cover: a harbour at dusk as the lights go out one by one",
+                "title": "Harbour Lights Out",
+                "text": "EP · five songs recorded in one long night.",
+                "link": {
+                  "kind": "page",
+                  "path": "music"
+                },
+                "link_label": "Listen"
+              }
+            ]
+          }
+        },
+        {
+          "type": "EventList",
+          "props": {
+            "heading": "Next on the road",
+            "display": "cards",
+            "per_row": 3,
+            "count": 3
+          }
+        },
+        {
+          "type": "Testimonials",
+          "props": {
+            "heading": "Overheard",
+            "layout": "grid",
+            "items": [
+              {
+                "quote": "Like hearing a city exhale at 2 a.m.",
+                "name": "Moth & Meter zine",
+                "role": "Album of the season"
+              },
+              {
+                "quote": "The trumpet on 'Last Bus Hymn' should be illegal.",
+                "name": "Harbourtown Night Paper"
+              },
+              {
+                "quote": "They make the walk home feel like the main event.",
+                "name": "Signal Fires Radio",
+                "role": "Late show host"
+              }
+            ]
+          }
+        },
+        {
+          "type": "PostList",
+          "props": {
+            "heading": "News",
+            "display": "list",
+            "count": 3,
+            "show_date": true
+          }
+        },
+        {
+          "type": "CallToAction",
+          "props": {
+            "heading": "Get the Night Post",
+            "text": "One letter a season: new songs, tour dates and the odd photo of a ferry. Write to us and we'll add you.",
+            "button": {
+              "label": "Write to us",
+              "link": {
+                "kind": "external",
+                "url": "mailto:nightpost@example.com"
+              }
+            },
+            "layout": "centered",
+            "tone": "default",
+            "variant": "primary",
+            "section": {
+              "bg": "image",
+              "bg_image": {
+                "media_id": "@live-crowd"
+              },
+              "overlay": "dark",
+              "padding": "xl",
+              "width": "full"
+            }
+          }
+        },
+        {
+          "type": "SocialLinks",
+          "props": {
+            "links": [
+              {
+                "network": "instagram",
+                "url": "https://example.com/lanternweather/instagram"
+              },
+              {
+                "network": "bandcamp",
+                "url": "https://example.com/lanternweather/bandcamp"
+              },
+              {
+                "network": "youtube",
+                "url": "https://example.com/lanternweather/youtube"
+              },
+              {
+                "network": "spotify",
+                "url": "https://example.com/lanternweather/spotify"
+              },
+              {
+                "network": "email",
+                "url": "mailto:hello@example.com"
+              }
+            ],
+            "style": "icons",
+            "section": {
+              "align": "center"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "path": "music",
+      "title": "Music",
+      "seo": {
+        "title": "Music — The Lantern Weather",
+        "description": "Three records of night-pop: Small Hours Atlas, Nightshift Choir and Harbour Lights Out. Listen, read the notes, find the vinyl.",
+        "image": {
+          "media_id": "@album-atlas"
+        }
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Small Hours Atlas",
+            "subheading": "Our third record. Ten songs, recorded between midnight and six over one long winter.",
+            "image": {
+              "media_id": "@album-atlas"
+            },
+            "layout": "split-right",
+            "height": "medium",
+            "align": "left",
+            "cta": {
+              "label": "Listen everywhere",
+              "link": {
+                "kind": "external",
+                "url": "https://example.com/lanternweather/listen"
+              }
+            }
+          }
+        },
+        {
+          "type": "ImageText",
+          "props": {
+            "image": {
+              "media_id": "@album-atlas"
+            },
+            "alt": "Small Hours Atlas cover",
+            "heading": "Small Hours Atlas (LP)",
+            "html": "<p>A map of everywhere that's open after midnight: the ferry terminal, the 24-hour laundromat, the bakery that starts at four.</p><ol><li>Lamplighter</li><li>Last Bus Hymn</li><li>Spin Cycle</li><li>Small Hours Atlas</li><li>Ferry Lights</li></ol><p><em>And five more on the record.</em></p>",
+            "button": {
+              "label": "Buy the vinyl",
+              "link": {
+                "kind": "external",
+                "url": "https://example.com/lanternweather/shop"
+              }
+            },
+            "side": "left",
+            "valign": "center"
+          }
+        },
+        {
+          "type": "Divider",
+          "props": {}
+        },
+        {
+          "type": "ImageText",
+          "props": {
+            "image": {
+              "media_id": "@album-nightshift"
+            },
+            "alt": "Nightshift Choir cover",
+            "heading": "Nightshift Choir (LP)",
+            "html": "<p>Our first full record. We wrote it on the night bus and recorded it in a church hall with the heating off. You can hear our breath on track six.</p>",
+            "button": {
+              "label": "Listen",
+              "link": {
+                "kind": "external",
+                "url": "https://example.com/lanternweather/nightshift"
+              }
+            },
+            "side": "right",
+            "valign": "top"
+          }
+        },
+        {
+          "type": "Divider",
+          "props": {}
+        },
+        {
+          "type": "ImageText",
+          "props": {
+            "image": {
+              "media_id": "@album-harbour"
+            },
+            "alt": "Harbour Lights Out cover",
+            "heading": "Harbour Lights Out (EP)",
+            "html": "<p>Five songs, one microphone, one night at the end of the pier. Still the record people ask us about at the merch table.</p>",
+            "side": "left",
+            "valign": "bottom"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "html": "<h2>Watch: our favourite film to play to</h2>"
+          }
+        },
+        {
+          "type": "Embed",
+          "props": {
+            "provider": "youtube",
+            "embed_id": "WhWc3b3KhnY",
+            "title": "Spring — Blender Studio, CC BY 4.0"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "html": "<p><em>Spring — Blender Studio, CC BY 4.0</em></p>"
+          }
+        },
+        {
+          "type": "LinkList",
+          "props": {
+            "heading": "Listen everywhere",
+            "items": [
+              {
+                "label": "Bandcamp",
+                "link": {
+                  "kind": "external",
+                  "url": "https://example.com/lanternweather/bandcamp"
+                }
+              },
+              {
+                "label": "Spotify",
+                "link": {
+                  "kind": "external",
+                  "url": "https://example.com/lanternweather/spotify"
+                }
+              },
+              {
+                "label": "Apple Music",
+                "link": {
+                  "kind": "external",
+                  "url": "https://example.com/lanternweather/apple-music"
+                }
+              },
+              {
+                "label": "YouTube",
+                "link": {
+                  "kind": "external",
+                  "url": "https://example.com/lanternweather/youtube"
+                }
+              },
+              {
+                "label": "Vinyl & cassettes",
+                "link": {
+                  "kind": "external",
+                  "url": "https://example.com/lanternweather/shop"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "path": "tour",
+      "title": "Tour",
+      "seo": {
+        "title": "Tour dates — The Lantern Weather",
+        "description": "Where The Lantern Weather play next: evening shows, ferry gigs and the midsummer late set, with tickets and venue details.",
+        "image": {
+          "media_id": "@live-ferry"
+        }
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "On the road (after dark)",
+            "subheading": "Doors at dusk. We play until the last ferry.",
+            "image": {
+              "media_id": "@live-ferry"
+            },
+            "layout": "stacked",
+            "height": "medium",
+            "align": "center"
+          }
+        },
+        {
+          "type": "EventList",
+          "props": {
+            "heading": "Upcoming shows",
+            "display": "list",
+            "count": 20,
+            "show_date": true,
+            "show_venue": true
+          }
+        },
+        {
+          "type": "PricingTable",
+          "props": {
+            "heading": "Tickets",
+            "section": {
+              "bg": "tint",
+              "padding": "lg"
+            },
+            "plans": [
+              {
+                "name": "Standing",
+                "price": "$18",
+                "period": "per show",
+                "features": [
+                  "Entry from doors",
+                  "All ages until 10 p.m."
+                ],
+                "button": {
+                  "label": "Find a show",
+                  "link": {
+                    "kind": "events"
+                  }
+                }
+              },
+              {
+                "name": "Early lantern",
+                "price": "$30",
+                "period": "per show",
+                "highlighted": true,
+                "features": [
+                  "Entry an hour early",
+                  "Signed tour poster",
+                  "Soundcheck song"
+                ],
+                "button": {
+                  "label": "Find a show",
+                  "link": {
+                    "kind": "events"
+                  }
+                }
+              },
+              {
+                "name": "Whole season",
+                "price": "$140",
+                "period": "per year",
+                "features": [
+                  "Every hometown show",
+                  "Night Post letters by mail",
+                  "Your name in the liner notes"
+                ],
+                "button": {
+                  "label": "Ask us",
+                  "link": {
+                    "kind": "external",
+                    "url": "mailto:tickets@example.com"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "FAQ",
+          "props": {
+            "heading": "Before the show",
+            "items": [
+              {
+                "question": "What time do you go on?",
+                "answer": "<p>Usually an hour after doors. We like the sky to be properly dark first.</p>"
+              },
+              {
+                "question": "Are shows all ages?",
+                "answer": "<p>Most are, until 10 p.m. Each venue's listing says which.</p>"
+              },
+              {
+                "question": "Can I bring a camera?",
+                "answer": "<p>Yes, just no flash. Send us your best one and it might end up in the gallery.</p>"
+              },
+              {
+                "question": "What if it rains on an outdoor show?",
+                "answer": "<p>We play anyway. It's in the name.</p>"
+              }
+            ]
+          }
+        },
+        {
+          "type": "Embed",
+          "props": {
+            "provider": "google_maps",
+            "embed_id": "Golden Gate Park Bandshell, San Francisco",
+            "title": "Map: the season-closer bandshell"
+          }
+        }
+      ]
+    },
+    {
+      "path": "about",
+      "title": "About the band",
+      "seo": {
+        "title": "About the band — The Lantern Weather",
+        "description": "Meet Mara, Dov, Juno and Sefa: four friends from Port Ellery who write night-pop about the hours after midnight.",
+        "image": {
+          "media_id": "@band-backlit"
+        }
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Four friends, one streetlight",
+            "subheading": "We met working night shifts on the same street. The band started as something to do after.",
+            "image": {
+              "media_id": "@band-backlit"
+            },
+            "layout": "split-left",
+            "height": "auto",
+            "align": "left"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "section": {
+              "width": "narrow"
+            },
+            "html": "<p>The Lantern Weather formed in Port Ellery, a harbour town where the last ferry leaves at 11:40 and the bakery opens at four. Mara was on the late shift at the laundromat, Dov drove the night bus, Juno fixed the harbour lights, and Sefa played trumpet in a brass band that only rehearsed after closing time.</p><p>Our songs are about the in-between hours: walking home, waiting for the first train, and the friendly strangers you only see at night. We record late and play late, and we still rehearse in the laundromat.</p><blockquote>\"If the song works at 3 a.m. with the dryers going, it works anywhere.\" — Mara</blockquote>"
+          }
+        },
+        {
+          "type": "Team",
+          "props": {
+            "heading": "The band",
+            "members": [
+              {
+                "photo": {
+                  "media_id": "@member-mara"
+                },
+                "name": "Mara Quell",
+                "role": "Vocals, guitar",
+                "bio": "Writes most of the words on receipts. Owns eleven torches.",
+                "links": [
+                  {
+                    "network": "instagram",
+                    "url": "https://example.com/lanternweather/mara"
+                  }
+                ]
+              },
+              {
+                "photo": {
+                  "media_id": "@member-dov"
+                },
+                "name": "Dov Ashby",
+                "role": "Bass",
+                "bio": "Drove the 2 a.m. night bus for six years. Knows every pothole by ear."
+              },
+              {
+                "photo": {
+                  "media_id": "@member-juno"
+                },
+                "name": "Juno Pell",
+                "role": "Drums",
+                "bio": "Maintains the harbour lights by day. Hits things by night."
+              },
+              {
+                "photo": {
+                  "media_id": "@member-sefa"
+                },
+                "name": "Sefa Lindqvist",
+                "role": "Synths, trumpet",
+                "bio": "The reason there's a trumpet on every record. Sorry."
+              }
+            ]
+          }
+        },
+        {
+          "type": "Spacer",
+          "props": {
+            "size": "sm"
+          }
+        },
+        {
+          "type": "Columns",
+          "props": {
+            "count": 2,
+            "col_0": [
+              {
+                "type": "RichText",
+                "props": {
+                  "html": "<h3>What we listen to</h3><ul><li>Shipping forecasts</li><li>Old soul 45s</li><li>Rain on a tin roof</li><li>Anything with a trumpet</li></ul>"
+                }
+              }
+            ],
+            "col_1": [
+              {
+                "type": "RichText",
+                "props": {
+                  "html": "<h3>What we play</h3><ul><li>A borrowed hollow-body guitar</li><li>A bass older than Dov</li><li>A three-piece kit and a bin lid</li><li>Two synths and a dented trumpet</li></ul>"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "Gallery",
+          "props": {
+            "source": "selected",
+            "layout": "masonry",
+            "columns": 3,
+            "captions": true,
+            "aspect": "auto",
+            "items": [
+              {
+                "media_id": "@live-crowd"
+              },
+              {
+                "media_id": "@live-ferry"
+              },
+              {
+                "media_id": "@studio-laundromat"
+              },
+              {
+                "media_id": "@van-night"
+              },
+              {
+                "media_id": "@band-backlit"
+              },
+              {
+                "media_id": "@rehearsal-lamps"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "path": "press",
+      "title": "Press kit",
+      "seo": {
+        "title": "Press kit — The Lantern Weather",
+        "description": "Short bio, fact sheet, official photos and booking contacts for The Lantern Weather.",
+        "image": {
+          "media_id": "@press-photo"
+        }
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Press kit",
+            "subheading": "Everything you need to write about us, book us or put us on a poster.",
+            "layout": "stacked",
+            "height": "auto",
+            "align": "left"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "section": {
+              "width": "narrow"
+            },
+            "html": "<h2>Short bio</h2><p>The Lantern Weather are a four-piece night-pop band from Port Ellery. Their third record, <em>Small Hours Atlas</em>, was recorded between midnight and six in a 24-hour laundromat. They have played 112 shows in 41 towns, most of them after dark.</p><p>Please use the band name in full; \"Lantern Weather\" without the article is fine in headlines.</p>"
+          }
+        },
+        {
+          "type": "ButtonGroup",
+          "props": {
+            "align": "left",
+            "buttons": [
+              {
+                "label": "Press photos",
+                "link": {
+                  "kind": "gallery"
+                },
+                "style": "primary"
+              },
+              {
+                "label": "Tech rider",
+                "link": {
+                  "kind": "external",
+                  "url": "https://example.com/lanternweather/rider.pdf"
+                },
+                "style": "secondary"
+              },
+              {
+                "label": "Booking",
+                "link": {
+                  "kind": "external",
+                  "url": "mailto:booking@example.com"
+                },
+                "style": "outline"
+              }
+            ]
+          }
+        },
+        {
+          "type": "Features",
+          "props": {
+            "heading": "Fact sheet",
+            "intro": "The short version, for listings and posters.",
+            "columns": 3,
+            "items": [
+              {
+                "icon": "location",
+                "title": "From",
+                "text": "Port Ellery, a harbour town"
+              },
+              {
+                "icon": "music",
+                "title": "Sounds like",
+                "text": "Night-pop with a trumpet"
+              },
+              {
+                "icon": "users",
+                "title": "Line-up",
+                "text": "Four members, two of them on synths at some point"
+              },
+              {
+                "icon": "calendar",
+                "title": "Formed",
+                "text": "Seven winters ago"
+              },
+              {
+                "icon": "award",
+                "title": "Latest",
+                "text": "Small Hours Atlas (LP)"
+              },
+              {
+                "icon": "mail",
+                "title": "Contact",
+                "text": "booking@example.com",
+                "link": {
+                  "kind": "external",
+                  "url": "mailto:booking@example.com"
+                },
+                "link_label": "Email"
+              }
+            ]
+          }
+        },
+        {
+          "type": "Image",
+          "props": {
+            "image": {
+              "media_id": "@press-photo"
+            },
+            "alt": "The Lantern Weather under a single streetlight, backlit",
+            "caption": "Official photo. Credit: The Lantern Weather (fictional). Cleared for press use about the band.",
+            "size": "medium"
+          }
+        },
+        {
+          "type": "LogoRow",
+          "props": {
+            "heading": "Played at",
+            "greyscale": true,
+            "logos": [
+              {
+                "image": {
+                  "media_id": "@logo-lanternfall"
+                },
+                "alt": "Lanternfall Weekender"
+              },
+              {
+                "image": {
+                  "media_id": "@logo-pier"
+                },
+                "alt": "Pier Nine Sessions"
+              },
+              {
+                "image": {
+                  "media_id": "@logo-moth"
+                },
+                "alt": "Moth & Meter Weekender"
+              }
+            ]
+          }
+        },
+        {
+          "type": "CallToAction",
+          "props": {
+            "heading": "Booking & interviews",
+            "text": "We answer within two days, usually at night.",
+            "button": {
+              "label": "booking@example.com",
+              "link": {
+                "kind": "external",
+                "url": "mailto:booking@example.com"
+              }
+            },
+            "layout": "boxed",
+            "tone": "brand",
+            "variant": "secondary"
+          }
+        }
+      ]
+    },
+    {
+      "path": "blocks",
+      "title": "Block showcase",
+      "seo": {
+        "title": "Block showcase — The Lantern Weather",
+        "description": "Every content block available in the Musician / Band template.",
+        "noindex": true
+      },
+      "blocks": [
+        {
+          "type": "RichText",
+          "props": {
+            "html": "<p>Every block in the Musician / Band template, with the variants the band's pages don't use. This page is hidden from search engines.</p>"
+          }
+        },
+        {
+          "type": "Banner",
+          "props": {
+            "text": "This page is a showcase of every block. It is hidden from search engines.",
+            "tone": "info"
+          }
+        },
+        {
+          "type": "Banner",
+          "props": {
+            "text": "Brand tone banner.",
+            "tone": "brand",
+            "button": {
+              "label": "Back home",
+              "link": {
+                "kind": "home"
+              }
+            }
+          }
+        },
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Hero, tall, split-left",
+            "subheading": "Right-aligned text beside the image.",
+            "image": {
+              "media_id": "@van-night"
+            },
+            "layout": "split-left",
+            "height": "tall",
+            "align": "right",
+            "cta": {
+              "label": "Primary",
+              "link": {
+                "kind": "home"
+              }
+            },
+            "cta2": {
+              "label": "Second",
+              "link": {
+                "kind": "page",
+                "path": "music"
+              }
+            }
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "html": "<h2>Image</h2>"
+          }
+        },
+        {
+          "type": "Image",
+          "props": {
+            "image": {
+              "media_id": "@studio-laundromat"
+            },
+            "alt": "Dryers glowing in a 24-hour laundromat at night",
+            "caption": "Image block, full width.",
+            "size": "full"
+          }
+        },
+        {
+          "type": "Image",
+          "props": {
+            "image": {
+              "media_id": "@rehearsal-lamps"
+            },
+            "alt": "Mismatched lamps in a rehearsal room",
+            "caption": "Image block, small.",
+            "size": "small"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "html": "<h2>Gallery: every image, square grid</h2>"
+          }
+        },
+        {
+          "type": "Gallery",
+          "props": {
+            "source": "all",
+            "layout": "grid",
+            "columns": 4,
+            "aspect": "square",
+            "captions": false
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "html": "<h2>Columns</h2>"
+          }
+        },
+        {
+          "type": "Columns",
+          "props": {
+            "count": 3,
+            "col_0": [
+              {
+                "type": "RichText",
+                "props": {
+                  "html": "<h3>Column one</h3><p>Three columns on wide screens, stacked on phones.</p>"
+                }
+              }
+            ],
+            "col_1": [
+              {
+                "type": "RichText",
+                "props": {
+                  "html": "<h3>Column two</h3><p>Each column holds its own blocks.</p>"
+                }
+              }
+            ],
+            "col_2": [
+              {
+                "type": "RichText",
+                "props": {
+                  "html": "<h3>Column three</h3><p>Up to three columns per row.</p>"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "CallToAction",
+          "props": {
+            "heading": "Split call to action",
+            "text": "With plain tone.",
+            "button": {
+              "label": "Tour dates",
+              "link": {
+                "kind": "page",
+                "path": "tour"
+              }
+            },
+            "layout": "split",
+            "tone": "plain",
+            "variant": "primary"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "html": "<h2>Divider and spacers</h2>"
+          }
+        },
+        {
+          "type": "Divider",
+          "props": {}
+        },
+        {
+          "type": "Spacer",
+          "props": {
+            "size": "md"
+          }
+        },
+        {
+          "type": "Spacer",
+          "props": {
+            "size": "lg"
+          }
+        },
+        {
+          "type": "PostList",
+          "props": {
+            "heading": "Post list, cards",
+            "display": "cards",
+            "per_row": 2,
+            "count": 4,
+            "show_date": true
+          }
+        },
+        {
+          "type": "EventList",
+          "props": {
+            "heading": "Event list, cards",
+            "display": "cards",
+            "per_row": 2,
+            "count": 4
+          }
+        },
+        {
+          "type": "LinkList",
+          "props": {
+            "heading": "Link list",
+            "items": [
+              {
+                "label": "Home",
+                "link": {
+                  "kind": "home"
+                }
+              },
+              {
+                "label": "News",
+                "link": {
+                  "kind": "blog"
+                }
+              },
+              {
+                "label": "Events",
+                "link": {
+                  "kind": "events"
+                }
+              },
+              {
+                "label": "Gallery",
+                "link": {
+                  "kind": "gallery"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "html": "<h2>Embed</h2>"
+          }
+        },
+        {
+          "type": "Embed",
+          "props": {
+            "provider": "google_maps",
+            "embed_id": "Pier 39, San Francisco",
+            "title": "Embed: map"
+          }
+        },
+        {
+          "type": "Features",
+          "props": {
+            "heading": "Features, four columns",
+            "columns": 4,
+            "items": [
+              {
+                "icon": "zap",
+                "title": "Loud",
+                "text": "When the song needs it."
+              },
+              {
+                "icon": "heart",
+                "title": "Kind",
+                "text": "To the sound engineer, always."
+              },
+              {
+                "icon": "star",
+                "title": "Late",
+                "text": "Doors at dusk, every time."
+              },
+              {
+                "icon": "sparkles",
+                "title": "Bright",
+                "text": "Lanterns on every stage."
+              }
+            ]
+          }
+        },
+        {
+          "type": "Testimonials",
+          "props": {
+            "heading": "Testimonials, single",
+            "layout": "single",
+            "items": [
+              {
+                "quote": "One quote, given the whole stage.",
+                "name": "Signal Fires Radio"
+              }
+            ]
+          }
+        },
+        {
+          "type": "PricingTable",
+          "props": {
+            "heading": "Pricing table, one plan",
+            "plans": [
+              {
+                "name": "Single",
+                "price": "$5",
+                "period": "per download",
+                "features": [
+                  "One song",
+                  "Liner notes"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "FAQ",
+          "props": {
+            "heading": "FAQ",
+            "items": [
+              {
+                "question": "Is this a real band?",
+                "answer": "<p>No. The Lantern Weather is a fictional band made to demo a 9host template.</p>"
+              }
+            ]
+          }
+        },
+        {
+          "type": "Stats",
+          "props": {
+            "heading": "Stats",
+            "items": [
+              {
+                "value": "2",
+                "label": "Stats"
+              },
+              {
+                "value": "24",
+                "label": "Blocks"
+              }
+            ]
+          }
+        },
+        {
+          "type": "ImageText",
+          "props": {
+            "image": {
+              "media_id": "@live-crowd"
+            },
+            "alt": "A crowd in blue light",
+            "heading": "Image and text, right",
+            "html": "<p>The image sits on the right and the text is centred against it.</p>",
+            "button": {
+              "label": "See the gallery",
+              "link": {
+                "kind": "gallery"
+              }
+            },
+            "side": "right",
+            "valign": "center"
+          }
+        },
+        {
+          "type": "Team",
+          "props": {
+            "heading": "Team, one member",
+            "members": [
+              {
+                "photo": {
+                  "media_id": "@member-sefa"
+                },
+                "name": "Sefa Lindqvist",
+                "role": "Synths, trumpet",
+                "bio": "Answers the booking email, eventually.",
+                "links": [
+                  {
+                    "network": "bandcamp",
+                    "url": "https://example.com/lanternweather/sefa"
+                  },
+                  {
+                    "network": "email",
+                    "url": "mailto:sefa@example.com"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "LogoRow",
+          "props": {
+            "heading": "Logo row, colour, linked",
+            "greyscale": false,
+            "logos": [
+              {
+                "image": {
+                  "media_id": "@logo-lanternfall"
+                },
+                "alt": "Lanternfall Weekender",
+                "link": {
+                  "kind": "home"
+                }
+              },
+              {
+                "image": {
+                  "media_id": "@logo-pier"
+                },
+                "alt": "Pier Nine Sessions",
+                "link": {
+                  "kind": "home"
+                }
+              },
+              {
+                "image": {
+                  "media_id": "@logo-moth"
+                },
+                "alt": "Moth & Meter Weekender",
+                "link": {
+                  "kind": "home"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "html": "<h2>Social links, icons and labels</h2>"
+          }
+        },
+        {
+          "type": "SocialLinks",
+          "props": {
+            "links": [
+              {
+                "network": "instagram",
+                "url": "https://example.com/lanternweather/instagram"
+              },
+              {
+                "network": "bandcamp",
+                "url": "https://example.com/lanternweather/bandcamp"
+              },
+              {
+                "network": "youtube",
+                "url": "https://example.com/lanternweather/youtube"
+              },
+              {
+                "network": "spotify",
+                "url": "https://example.com/lanternweather/spotify"
+              },
+              {
+                "network": "email",
+                "url": "mailto:hello@example.com"
+              }
+            ],
+            "style": "icons_labels"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "html": "<h2>Button group, centred</h2>"
+          }
+        },
+        {
+          "type": "ButtonGroup",
+          "props": {
+            "align": "center",
+            "buttons": [
+              {
+                "label": "Primary",
+                "link": {
+                  "kind": "home"
+                },
+                "style": "primary"
+              },
+              {
+                "label": "Secondary",
+                "link": {
+                  "kind": "page",
+                  "path": "music"
+                },
+                "style": "secondary"
+              },
+              {
+                "label": "Outline",
+                "link": {
+                  "kind": "page",
+                  "path": "tour"
+                },
+                "style": "outline"
+              }
+            ]
+          }
+        },
+        {
+          "type": "CardGrid",
+          "props": {
+            "heading": "Card grid, two columns, no images",
+            "columns": 2,
+            "cards": [
+              {
+                "title": "Small Hours Atlas",
+                "text": "The new record.",
+                "link": {
+                  "kind": "page",
+                  "path": "music"
+                },
+                "link_label": "Listen"
+              },
+              {
+                "title": "Tour",
+                "text": "Six shows, all after dark.",
+                "link": {
+                  "kind": "page",
+                  "path": "tour"
+                },
+                "link_label": "Dates"
+              }
+            ]
+          }
+        },
+        {
+          "type": "CallToAction",
+          "props": {
+            "heading": "Accent call to action",
+            "text": "Centred, accent tone.",
+            "button": {
+              "label": "Back home",
+              "link": {
+                "kind": "home"
+              }
+            },
+            "layout": "centered",
+            "tone": "accent",
+            "variant": "primary"
+          }
+        }
+      ]
+    }
+  ],
+  "posts": [
+    {
+      "slug": "small-hours-atlas-is-out",
+      "title": "Small Hours Atlas is out",
+      "body": "<p>Our third record is out today. Ten songs, recorded between midnight and six over one long winter in the Port Ellery laundromat. Thank you to everyone who sat on the folding chairs and kept quiet during takes.</p><p>Vinyl ships in plain sleeves with a hand-stamped lantern. Listen on the <a href=\"/music/\">Music page</a>.</p>"
+    },
+    {
+      "slug": "strings-in-a-laundromat",
+      "title": "We recorded the strings in a laundromat",
+      "body": "<p>The room has a tiled floor, a high ceiling and twenty dryers, and it sounds better than any studio we can afford. We recorded the string parts at 3 a.m. with the machines off. You can still hear one dryer on 'Spin Cycle'. We kept it.</p>"
+    },
+    {
+      "slug": "tour-diary-the-ferry-show",
+      "title": "Tour diary: the ferry show",
+      "body": "<p>We played the 11:40 crossing with the gear strapped to the car deck. Forty passengers, one confused captain, and a sing-along to 'Ferry Lights' as the harbour came into view. Best show of the year.</p>"
+    },
+    {
+      "slug": "songs-for-the-walk-home",
+      "title": "Five songs for the walk home",
+      "body": "<p>Not ours, but they're the ones we put on after shows:</p><ol><li>Something slow with a long fade</li><li>A shipping forecast, honestly</li><li>Any soul 45 with a horn section</li><li>Rain, on its own</li><li>Silence, once you're nearly home</li></ol>"
+    }
+  ],
+  "events": [
+    {
+      "title": "Spring tour opener",
+      "event_date": "First Friday in April",
+      "venue": "The Glasshouse Ballroom",
+      "location": "Port Ellery"
+    },
+    {
+      "title": "The ferry show",
+      "event_date": "Every full moon, 11:40 crossing",
+      "venue": "Port Ellery–Wren Island ferry",
+      "location": "Port Ellery harbour"
+    },
+    {
+      "title": "Lamplighter late set",
+      "event_date": "Midsummer Eve, after dusk",
+      "venue": "Pier Nine Bandshell",
+      "location": "North Calder"
+    },
+    {
+      "title": "Laundromat sessions",
+      "event_date": "Last Sunday of every month",
+      "venue": "The All-Night Wash",
+      "location": "Port Ellery"
+    },
+    {
+      "title": "Harvest moon weekend",
+      "event_date": "Harvest moon weekend",
+      "venue": "Lanternfall Weekender field",
+      "location": "Wren Valley"
+    },
+    {
+      "title": "Season closer",
+      "event_date": "New Year's Eve",
+      "venue": "The Lamplighter Club",
+      "location": "Port Ellery"
+    }
+  ]
+}
