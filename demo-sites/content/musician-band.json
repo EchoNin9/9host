@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "_note": "JIN-458. Brief: JIN-458 document brief-musician-band. The Music page video (D6) is left out until Adam picks Spring (WhWc3b3KhnY) or Sintel (eRsGyueVLvQ).",
+  "_note": "JIN-458. Brief: JIN-458 document brief-musician-band. Music page video (D6): Spring (Blender Studio, 2019, YouTube WhWc3b3KhnY, CC BY 4.0), picked by Adam in interaction 83f04385.",
   "site": {
     "slug": "musician-band",
     "name": "The Lantern Weather",
@@ -551,6 +551,26 @@
             "html": "<p>Five songs, one microphone, one night at the end of the pier. Still the record people ask us about at the merch table.</p>",
             "side": "left",
             "valign": "bottom"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "html": "<h2>Watch: our favourite film to play to</h2>"
+          }
+        },
+        {
+          "type": "Embed",
+          "props": {
+            "provider": "youtube",
+            "embed_id": "WhWc3b3KhnY",
+            "title": "Spring — Blender Studio, CC BY 4.0"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "html": "<p><em>Spring — Blender Studio, CC BY 4.0</em></p>"
           }
         },
         {
