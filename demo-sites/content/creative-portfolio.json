@@ -1,0 +1,393 @@
+{
+  "schema": 1,
+  "_note": "JIN-459 brief-creative-portfolio. Ida Fenwright, her clients and books are fictional. Automatic menu (no custom menu allocated); the nav only hides /blocks/. Work page video (D6): Sprite Fright (Blender Studio, YouTube _cMxraX_5RE, CC BY 4.0), cleared in interaction 7121ee63.",
+  "site": {
+    "slug": "creative-portfolio",
+    "name": "Ida Fenwright",
+    "template": "creative-portfolio"
+  },
+  "style": {
+    "palette": "plum",
+    "pairing": "handmade",
+    "radius": "md",
+    "spacing": "normal",
+    "button": "pill"
+  },
+  "header": { "layout": "minimal", "sticky": false, "show_logo": false, "show_title": true },
+  "footer": {
+    "layout": "simple",
+    "text": "Demo site built on 9host by Echo9. Ida Fenwright, her books and her clients are fictional.",
+    "links": [
+      { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } },
+      { "label": "Commissions", "link": { "kind": "page", "path": "commissions" } },
+      { "label": "All blocks", "link": { "kind": "page", "path": "blocks" } }
+    ],
+    "show_copyright": true
+  },
+  "nav": {
+    "auto_add": true,
+    "items": [ { "link": { "kind": "page", "path": "blocks" }, "hidden": true } ]
+  },
+  "media": [
+    { "ref": "hero-map", "file": "hero-map.webp", "caption": "Illustrated map of Pellow Bay: the harbour, the kite field and the lighthouse, in ink and watercolour", "sort_order": 1,
+      "_size": "2400x1600", "_source": "Generate: hand-drawn illustrated map of a small fictional seaside town, ink lines and soft watercolour, harbour, lighthouse, kites, plum and pink accents, no real place names" },
+    { "ref": "book-cover", "file": "book-cover.webp", "caption": "Cover of the picture book Otto Finds the Tide: a small otter on a rock pool at sunset", "sort_order": 2,
+      "_size": "1200x1500", "_source": "Generate: picture-book cover illustration, small otter on a rock pool at sunset, gouache texture, title area left blank" },
+    { "ref": "book-spread", "file": "book-spread.webp", "caption": "A spread from Otto Finds the Tide: Otto follows a line of crabs along the sand", "sort_order": 3,
+      "_size": "2400x1200", "_source": "Generate: double-page picture-book spread, otter following crabs along a beach, gouache and coloured pencil" },
+    { "ref": "packaging-tea", "file": "packaging-tea.webp", "caption": "Three tea tins for Fernlight Tea Co., each wrapped in a different illustrated hedgerow", "sort_order": 4,
+      "_size": "1600x1200", "_source": "Generate: product photo of three tea tins with illustrated hedgerow wraps (fictional brand, no real logos), plain studio backdrop" },
+    { "ref": "packaging-jam", "file": "packaging-jam.webp", "caption": "Hand-lettered jam labels: damson, rhubarb and gooseberry", "sort_order": 5,
+      "_size": "1200x1200", "_source": "Generate: three jam jars with hand-lettered illustrated labels (no real brands), kitchen windowsill" },
+    { "ref": "poster-kites", "file": "poster-kites.webp", "caption": "Poster for the Pellow Bay Kite Festival, with forty kites over a green headland", "sort_order": 6,
+      "_size": "1200x1700", "_source": "Generate: screen-print style festival poster, many colourful kites over a green headland, plum and coral palette, no text" },
+    { "ref": "mural-library", "file": "mural-library.webp", "caption": "The reading-corner mural at Pellow Bay Library: a whale carrying a town on its back", "sort_order": 7,
+      "_size": "2000x1333", "_source": "Generate: children's library reading corner with a painted wall mural of a whale carrying a tiny town, bean bags in front" },
+    { "ref": "sketchbook-gulls", "file": "sketchbook-gulls.webp", "caption": "Sketchbook page: gulls arguing over a chip, in pencil and one wash of grey", "sort_order": 8,
+      "_size": "1600x1200", "_source": "CC0 search 'sketchbook pencil seagull drawing' or generate: open sketchbook, pencil studies of seagulls" },
+    { "ref": "sketchbook-boats", "file": "sketchbook-boats.webp", "caption": "Sketchbook page: harbour boats drawn on the morning tide", "sort_order": 9,
+      "_size": "1600x1200", "_source": "Generate: open sketchbook, ink and wash drawings of small fishing boats" },
+    { "ref": "process-pencil", "file": "process-pencil.webp", "caption": "Process, step one: the pencil rough for the kite poster", "sort_order": 10,
+      "_size": "1200x900", "_source": "Generate: loose pencil rough of kites over a headland on cartridge paper" },
+    { "ref": "process-colour", "file": "process-colour.webp", "caption": "Process, step two: the same poster with flat colour laid in", "sort_order": 11,
+      "_size": "1200x900", "_source": "Generate: same composition as process-pencil with flat colour blocks, partially finished" },
+    { "ref": "studio-desk", "file": "studio-desk.webp", "caption": "The studio desk above the hardware shop: paints, brushes and a window onto the harbour", "sort_order": 12,
+      "_size": "2000x1333", "_source": "CC0 search 'illustrator desk watercolour paints window'" },
+    { "ref": "portrait-ida", "file": "portrait-ida.webp", "caption": "Ida Fenwright at her desk with a sketchbook", "sort_order": 13,
+      "_size": "800x800", "_source": "Generate (no real person): portrait of an illustrator in a striped shirt holding a sketchbook, paint on her fingers, shoulders up" },
+    { "ref": "dog-moss", "file": "dog-moss.webp", "caption": "Moss, a scruffy grey lurcher, asleep under the drawing desk", "sort_order": 14,
+      "_size": "800x800", "_source": "CC0 search 'grey lurcher dog sleeping'" },
+    { "ref": "logo-bramblegate", "file": "logo-bramblegate.webp", "caption": "Bramblegate Books logo", "sort_order": 90,
+      "_size": "600x300, transparent", "_source": "Generate: one-colour publisher logo, a gate woven from brambles, wordmark 'Bramblegate Books'" },
+    { "ref": "logo-fernlight", "file": "logo-fernlight.webp", "caption": "Fernlight Tea Co. logo", "sort_order": 91,
+      "_size": "600x300, transparent", "_source": "Generate: one-colour tea brand logo, fern frond in a circle, wordmark 'Fernlight Tea Co.'" },
+    { "ref": "logo-kites", "file": "logo-kites.webp", "caption": "Pellow Bay Kite Festival logo", "sort_order": 92,
+      "_size": "600x300, transparent", "_source": "Generate: one-colour festival logo, diamond kite with a ribbon tail, wordmark 'Pellow Bay Kite Festival'" },
+    { "ref": "logo-library", "file": "logo-library.webp", "caption": "Pellow Bay Library logo", "sort_order": 93,
+      "_size": "600x300, transparent", "_source": "Generate: one-colour library logo, open book with a wave, wordmark 'Pellow Bay Library'" }
+  ],
+  "page_order": ["_home", "work", "commissions", "about", "blocks"],
+  "pages": [
+    {
+      "path": "_home",
+      "title": "Home",
+      "seo": {
+        "title": "Ida Fenwright: maps, picture books and packaging",
+        "description": "Portfolio of Ida Fenwright, a fictional illustrator in the seaside town of Pellow Bay who draws maps, picture books, posters and packaging.",
+        "image": { "media_id": "@hero-map" }
+      },
+      "blocks": [
+        { "type": "Hero", "props": {
+          "heading": "Maps, picture books and tins of tea",
+          "subheading": "I'm Ida, an illustrator in Pellow Bay. I draw by hand, colour on the computer, and say yes to anything with a coastline.",
+          "image": { "media_id": "@hero-map" },
+          "layout": "split-right",
+          "height": "tall",
+          "align": "left",
+          "cta": { "label": "See the work", "link": { "kind": "page", "path": "work" } },
+          "cta2": { "label": "Commission me", "link": { "kind": "page", "path": "commissions" } }
+        } },
+        { "type": "Gallery", "props": {
+          "source": "selected",
+          "layout": "masonry",
+          "columns": 3,
+          "aspect": "auto",
+          "captions": true,
+          "items": [
+            { "media_id": "@book-cover" },
+            { "media_id": "@poster-kites" },
+            { "media_id": "@packaging-tea" },
+            { "media_id": "@mural-library" },
+            { "media_id": "@packaging-jam" },
+            { "media_id": "@sketchbook-gulls" }
+          ]
+        } },
+        { "type": "CardGrid", "props": {
+          "heading": "Case studies",
+          "columns": 3,
+          "section": { "bg": "tint", "padding": "lg" },
+          "cards": [
+            { "image": { "media_id": "@book-spread" }, "alt": "Spread from Otto Finds the Tide", "title": "Otto Finds the Tide", "text": "A 32-page picture book for Bramblegate Books.", "link": { "kind": "page", "path": "work" }, "link_label": "Read the story" },
+            { "image": { "media_id": "@packaging-tea" }, "alt": "Illustrated tea tins", "title": "Fernlight Tea Co.", "text": "Twelve hedgerows for twelve teas.", "link": { "kind": "page", "path": "work" }, "link_label": "See the tins" },
+            { "image": { "media_id": "@mural-library" }, "alt": "Library mural of a whale", "title": "Pellow Bay Library", "text": "A whale, a town and nine metres of wall.", "link": { "kind": "page", "path": "work" }, "link_label": "See the mural" }
+          ]
+        } },
+        { "type": "Testimonials", "props": {
+          "layout": "single",
+          "items": [
+            { "quote": "Ida's map is the only thing visitors photograph more than the lighthouse.", "name": "Pellow Bay Kite Festival", "role": "Organising committee" }
+          ]
+        } },
+        { "type": "CallToAction", "props": {
+          "heading": "Commissions are open",
+          "text": "Maps, book covers, labels and posters. Tell me what it's for and when you need it.",
+          "button": { "label": "How commissions work", "link": { "kind": "page", "path": "commissions" } },
+          "layout": "boxed",
+          "tone": "accent",
+          "variant": "primary"
+        } }
+      ]
+    },
+    {
+      "path": "work",
+      "title": "Work",
+      "seo": {
+        "title": "Work and case studies | Ida Fenwright",
+        "description": "A picture book, a range of tea tins and a library mural: three illustration projects by Ida Fenwright, with sketches and process.",
+        "image": { "media_id": "@book-spread" }
+      },
+      "blocks": [
+        { "type": "Hero", "props": {
+          "heading": "Work",
+          "subheading": "Three projects, start to finish, with the messy bits left in.",
+          "layout": "stacked",
+          "height": "medium",
+          "align": "center",
+          "section": { "bg": "brand" }
+        } },
+        { "type": "ImageText", "props": {
+          "image": { "media_id": "@book-spread" },
+          "alt": "Otto the otter following a line of crabs",
+          "heading": "Otto Finds the Tide",
+          "html": "<p><strong>For:</strong> Bramblegate Books. <strong>Took:</strong> eight months.</p><p>An otter who's scared of the sea follows a line of crabs until he forgets to be scared. I painted all sixteen spreads in gouache, then added the crabs digitally so the editor could move them around. She moved them around a lot.</p>",
+          "button": { "label": "Ask about picture books", "link": { "kind": "page", "path": "commissions" } },
+          "side": "right",
+          "valign": "center"
+        } },
+        { "type": "Divider", "props": {} },
+        { "type": "ImageText", "props": {
+          "image": { "media_id": "@packaging-tea" },
+          "alt": "Three illustrated tea tins",
+          "heading": "Fernlight Tea Co.",
+          "html": "<p><strong>For:</strong> Fernlight Tea Co. <strong>Took:</strong> three months.</p><p>Twelve teas, twelve hedgerows, each one drawn from a real walk near the blending room. The brief was \"make people pick it up\". The tins now sell faster than the tea inside them, which is a strange compliment.</p>",
+          "side": "left",
+          "valign": "top"
+        } },
+        { "type": "Spacer", "props": { "size": "md" } },
+        { "type": "ImageText", "props": {
+          "image": { "media_id": "@mural-library" },
+          "alt": "Whale mural in a library reading corner",
+          "heading": "Pellow Bay Library mural",
+          "html": "<p><strong>For:</strong> Pellow Bay Library. <strong>Took:</strong> two weeks on a ladder.</p><p>A whale carrying the whole town on its back, so children can find their own street. I painted it during opening hours and took suggestions. The lighthouse has a cat in it because a six-year-old insisted.</p>",
+          "side": "right",
+          "valign": "bottom"
+        } },
+        { "type": "Columns", "props": {
+          "count": 2,
+          "col_0": [ { "type": "Image", "props": { "image": { "media_id": "@process-pencil" }, "alt": "Pencil rough of a kite poster", "caption": "Step one: the pencil rough.", "size": "full" } } ],
+          "col_1": [ { "type": "Image", "props": { "image": { "media_id": "@process-colour" }, "alt": "The kite poster with flat colour added", "caption": "Step two: flat colour, before the texture goes on.", "size": "full" } } ]
+        } },
+        { "type": "RichText", "props": { "html": "<h2>Watch: a short film that keeps me drawing</h2>" } },
+        { "type": "Embed", "props": { "provider": "youtube", "embed_id": "_cMxraX_5RE", "title": "Sprite Fright — (CC) Blender Foundation | studio.blender.org, CC BY 4.0" } },
+        { "type": "RichText", "props": { "html": "<p><em>Sprite Fright — (CC) Blender Foundation | studio.blender.org, CC BY 4.0</em></p>" } },
+        { "type": "LogoRow", "props": {
+          "heading": "Drawn for",
+          "greyscale": false,
+          "logos": [
+            { "image": { "media_id": "@logo-bramblegate" }, "alt": "Bramblegate Books" },
+            { "image": { "media_id": "@logo-fernlight" }, "alt": "Fernlight Tea Co." },
+            { "image": { "media_id": "@logo-kites" }, "alt": "Pellow Bay Kite Festival" },
+            { "image": { "media_id": "@logo-library" }, "alt": "Pellow Bay Library" }
+          ]
+        } }
+      ]
+    },
+    {
+      "path": "commissions",
+      "title": "Commissions",
+      "seo": {
+        "title": "Commissions and rates | Ida Fenwright",
+        "description": "What Ida Fenwright can draw for you, typical rates, how long it takes and how a commission works, from first sketch to final files.",
+        "image": { "media_id": "@studio-desk" }
+      },
+      "blocks": [
+        { "type": "Hero", "props": {
+          "heading": "Commissions",
+          "subheading": "I take on four or five projects at a time, so each one gets proper attention and nothing gets rushed.",
+          "image": { "media_id": "@studio-desk" },
+          "layout": "split-left",
+          "height": "auto",
+          "align": "left"
+        } },
+        { "type": "Features", "props": {
+          "heading": "What I can draw for you",
+          "columns": 4,
+          "items": [
+            { "icon": "location", "title": "Maps", "text": "Towns, trails, festivals, weddings. Real places drawn with affection." },
+            { "icon": "book", "title": "Picture books", "text": "Covers, spreads and the endpapers nobody forgets." },
+            { "icon": "package", "title": "Packaging", "text": "Labels, tins and boxes that people keep after the contents are gone." },
+            { "icon": "sparkles", "title": "Posters", "text": "Festivals, shops, shows. Screen-print friendly on request." }
+          ]
+        } },
+        { "type": "PricingTable", "props": {
+          "heading": "Typical rates",
+          "section": { "bg": "tint", "padding": "lg" },
+          "plans": [
+            { "name": "Spot illustration", "price": "From $350", "period": "per drawing", "features": ["One subject, one colourway", "Two rounds of changes", "Print and web files"], "button": { "label": "Ask", "link": { "kind": "external", "url": "mailto:ida@example.com" } } },
+            { "name": "Illustrated map", "price": "From $2,400", "period": "per map", "highlighted": true, "features": ["Pencil rough to final colour", "Up to forty landmarks", "Three rounds of changes", "Signed print for you"], "button": { "label": "Commission a map", "link": { "kind": "external", "url": "mailto:ida@example.com" } } },
+            { "name": "Picture book", "price": "On request", "period": "per project", "features": ["Cover and spreads", "Works with your editor", "Usually six to nine months"], "button": { "label": "Talk to me", "link": { "kind": "external", "url": "mailto:ida@example.com" } } }
+          ]
+        } },
+        { "type": "Stats", "props": {
+          "heading": "So far",
+          "items": [
+            { "value": "14", "label": "Picture books" },
+            { "value": "60+", "label": "Maps drawn" },
+            { "value": "3 weeks", "label": "Typical map, rough to final" },
+            { "value": "1", "label": "Dog supervising" }
+          ]
+        } },
+        { "type": "FAQ", "props": {
+          "heading": "How a commission works",
+          "items": [
+            { "question": "What do you need from me to start?", "answer": "<p>What it's for, where it will be printed, how big, and when you need it. Photos and scribbles are very welcome.</p>" },
+            { "question": "Who owns the artwork?", "answer": "<p>I keep the copyright and you get a licence for the use we agree, such as a book, a product range or a festival. If you need more, we can talk about extending it.</p>" },
+            { "question": "How many changes can I ask for?", "answer": "<p>Two or three rounds, depending on the project, at the pencil stage, where changes are cheap. After colour goes on, changes take longer.</p>" },
+            { "question": "Do you work digitally?", "answer": "<p>Both. Lines and textures are by hand, and colour and final files are digital, so you get print-ready files at any size.</p>" }
+          ]
+        } },
+        { "type": "ButtonGroup", "props": {
+          "align": "center",
+          "buttons": [
+            { "label": "Email me", "link": { "kind": "external", "url": "mailto:ida@example.com" }, "style": "primary" },
+            { "label": "See the work", "link": { "kind": "page", "path": "work" }, "style": "secondary" },
+            { "label": "Shop prints", "link": { "kind": "external", "url": "https://example.com/idafenwright/prints", "new_tab": true }, "style": "outline" }
+          ]
+        } }
+      ]
+    },
+    {
+      "path": "about",
+      "title": "About",
+      "seo": {
+        "title": "About Ida | Ida Fenwright",
+        "description": "About Ida Fenwright, a fictional illustrator drawing from a flat above a hardware shop in Pellow Bay, plus fairs, workshops and sketchbook notes.",
+        "image": { "media_id": "@portrait-ida" }
+      },
+      "blocks": [
+        { "type": "Hero", "props": {
+          "heading": "Hello, I'm Ida",
+          "subheading": "I draw from a flat above a hardware shop, with a view of the harbour and a dog under the desk.",
+          "image": { "media_id": "@portrait-ida" },
+          "layout": "split-left",
+          "height": "auto",
+          "align": "left"
+        } },
+        { "type": "RichText", "props": {
+          "section": { "width": "narrow" },
+          "html": "<p>I grew up drawing maps of places that didn't exist, then spent ten years drawing places that did, for guidebooks, councils and one very particular yacht club.</p><p>Now I split my time between picture books, packaging and maps. Everything starts in a sketchbook, usually in the harbour café, and usually with a gull trying to steal something.</p><p>I teach a drawing workshop at the library each season, and you'll find my prints at the harbour fair most summers.</p>"
+        } },
+        { "type": "Team", "props": {
+          "heading": "The studio",
+          "members": [
+            { "photo": { "media_id": "@portrait-ida" }, "name": "Ida Fenwright", "role": "Illustrator", "bio": "Draws everything. Answers email on Tuesdays and Thursdays.", "links": [ { "network": "instagram", "url": "https://example.com/idafenwright/instagram" }, { "network": "bluesky", "url": "https://example.com/idafenwright/bluesky" } ] },
+            { "photo": { "media_id": "@dog-moss" }, "name": "Moss", "role": "Studio manager", "bio": "Supervises from under the desk. Has eaten two erasers and one brief." }
+          ]
+        } },
+        { "type": "EventList", "props": { "heading": "Where to find me", "display": "list", "count": 3 } },
+        { "type": "PostList", "props": { "heading": "From the sketchbook", "display": "cards", "per_row": 2, "count": 2, "show_date": true } },
+        { "type": "Embed", "props": { "provider": "google_maps", "embed_id": "Tate St Ives, Cornwall", "title": "Map: Pellow Bay studio (demo location)" } },
+        { "type": "SocialLinks", "props": {
+          "style": "icons_labels",
+          "section": { "align": "center" },
+          "links": [
+            { "network": "instagram", "url": "https://example.com/idafenwright/instagram" },
+            { "network": "bluesky", "url": "https://example.com/idafenwright/bluesky" },
+            { "network": "email", "url": "mailto:ida@example.com" }
+          ]
+        } }
+      ]
+    },
+    {
+      "path": "blocks",
+      "title": "Block showcase",
+      "seo": {
+        "title": "Block showcase | Ida Fenwright",
+        "description": "Every content block available in the Creative Portfolio template, with extra variants.",
+        "noindex": true
+      },
+      "blocks": [
+        { "type": "RichText", "props": { "html": "<h2>Every block in the Creative Portfolio template</h2><p>The brand pages use 22 of the 24 blocks. Banner and LinkList appear here, with variants the brand pages don't show.</p>" } },
+        { "type": "Banner", "props": { "text": "Banner, accent tone: the next print fair is on the harbour wall.", "tone": "accent", "button": { "label": "Dates", "link": { "kind": "events" } } } },
+        { "type": "Banner", "props": { "text": "Banner, info tone.", "tone": "info" } },
+        { "type": "Hero", "props": {
+          "heading": "Hero: stacked, full height",
+          "subheading": "The poster as a full-bleed hero.",
+          "image": { "media_id": "@poster-kites" },
+          "layout": "stacked",
+          "height": "full",
+          "align": "center",
+          "cta": { "label": "Work", "link": { "kind": "page", "path": "work" } }
+        } },
+        { "type": "Image", "props": { "image": { "media_id": "@sketchbook-boats" }, "alt": "Sketchbook page of harbour boats", "caption": "Image, medium, with a caption.", "size": "medium" } },
+        { "type": "Image", "props": { "image": { "media_id": "@sketchbook-gulls" }, "alt": "Sketchbook page of gulls", "size": "small" } },
+        { "type": "Gallery", "props": { "source": "all", "layout": "grid", "columns": 4, "aspect": "square", "captions": false } },
+        { "type": "Columns", "props": {
+          "count": 3,
+          "col_0": [ { "type": "RichText", "props": { "html": "<h3>Rough</h3><p>Pencil, fast and loose.</p>" } } ],
+          "col_1": [ { "type": "RichText", "props": { "html": "<h3>Line</h3><p>Ink, slow and careful.</p>" } } ],
+          "col_2": [ { "type": "RichText", "props": { "html": "<h3>Colour</h3><p>Gouache, then digital.</p>" } } ]
+        } },
+        { "type": "CallToAction", "props": {
+          "heading": "Split, plain tone",
+          "text": "Call to action with the secondary button.",
+          "button": { "label": "Email me", "link": { "kind": "external", "url": "mailto:ida@example.com" } },
+          "layout": "split",
+          "tone": "plain",
+          "variant": "secondary"
+        } },
+        { "type": "CallToAction", "props": {
+          "heading": "Centered on the map",
+          "text": "The section background is an image with a dark overlay.",
+          "button": { "label": "Commissions", "link": { "kind": "page", "path": "commissions" } },
+          "layout": "centered",
+          "tone": "default",
+          "section": { "bg": "image", "bg_image": { "media_id": "@hero-map" }, "overlay": "dark", "padding": "xl", "width": "full" }
+        } },
+        { "type": "Divider", "props": {} },
+        { "type": "Spacer", "props": { "size": "lg" } },
+        { "type": "PostList", "props": { "heading": "Post list as a list", "display": "list", "count": 3, "show_date": true } },
+        { "type": "EventList", "props": { "heading": "Event list as cards", "display": "cards", "per_row": 3, "count": 3 } },
+        { "type": "LinkList", "props": {
+          "heading": "Link list",
+          "items": [
+            { "label": "Work", "link": { "kind": "page", "path": "work" } },
+            { "label": "Sketchbook", "link": { "kind": "blog" } },
+            { "label": "Fairs and workshops", "link": { "kind": "events" } },
+            { "label": "Everything in the gallery", "link": { "kind": "gallery" } },
+            { "label": "Print shop", "link": { "kind": "external", "url": "https://example.com/idafenwright/prints" } }
+          ]
+        } },
+        { "type": "Testimonials", "props": {
+          "heading": "Testimonials, grid",
+          "layout": "grid",
+          "items": [
+            { "quote": "Every child who reads Otto asks for a rock pool.", "name": "Bramblegate Books", "role": "Children's editor" },
+            { "quote": "We had to reprint the tins before the tea.", "name": "Fernlight Tea Co." }
+          ]
+        } },
+        { "type": "Features", "props": {
+          "heading": "Features, three columns",
+          "columns": 3,
+          "items": [
+            { "icon": "camera", "title": "Photographed", "text": "Every original is scanned and photographed." },
+            { "icon": "heart", "title": "Signed", "text": "Prints are signed and numbered." },
+            { "icon": "truck", "title": "Posted", "text": "Rolled in a tube, never folded." }
+          ]
+        } },
+        { "type": "ButtonGroup", "props": { "align": "left", "buttons": [ { "label": "Primary", "link": { "kind": "home" }, "style": "primary" }, { "label": "Outline", "link": { "kind": "page", "path": "about" }, "style": "outline" } ] } },
+        { "type": "SocialLinks", "props": { "style": "icons", "links": [ { "network": "instagram", "url": "https://example.com/idafenwright/instagram" }, { "network": "bluesky", "url": "https://example.com/idafenwright/bluesky" } ] } }
+      ]
+    }
+  ],
+  "posts": [
+    { "slug": "drawing-gulls", "title": "On drawing gulls", "body": "<p>Gulls are the best drawing teachers in Pellow Bay. They never hold still, so you learn to draw the shape of a movement instead of the bird.</p><p>My rule: one minute per gull, no rubbing out. Most of the page is nonsense. Every so often there's one line that's exactly right, and that line ends up in a book.</p>" },
+    { "slug": "why-i-still-use-a-pencil", "title": "Why I still start with a pencil", "body": "<p>Everything I make ends up digital, so people ask why I don't start that way.</p><p>A pencil is slower, and slow is the point. On paper I can't undo, so I think before I draw. The roughs are uglier and the finished work is better.</p>" },
+    { "slug": "the-cat-in-the-lighthouse", "title": "The cat in the lighthouse", "body": "<p>While I painted the library mural, a six-year-old visited every day and told me what was missing. On day nine it was a cat in the lighthouse.</p><p>I said I'd think about it. I thought about it for about four seconds. The cat is now the most-pointed-at thing on the wall.</p>" }
+  ],
+  "events": [
+    { "title": "Harbour print fair", "event_date": "Summer Saturdays", "venue": "The harbour wall", "location": "Pellow Bay" },
+    { "title": "Draw a map of your street", "event_date": "One Saturday each season", "venue": "Pellow Bay Library", "location": "Pellow Bay" },
+    { "title": "Open studio", "event_date": "First Sunday of December", "venue": "The flat above the hardware shop", "location": "Pellow Bay" }
+  ]
+}
