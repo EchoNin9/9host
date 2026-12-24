@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "_note": "JIN-459 brief-creative-portfolio. Ida Fenwright, her clients and books are fictional. Automatic menu (no custom menu allocated); the nav only hides /blocks/. Video (D6) is not in this file until Adam picks one.",
+  "_note": "JIN-459 brief-creative-portfolio. Ida Fenwright, her clients and books are fictional. Automatic menu (no custom menu allocated); the nav only hides /blocks/. Work page video (D6): Sprite Fright (Blender Studio, YouTube _cMxraX_5RE, CC BY 4.0), cleared in interaction 7121ee63.",
   "site": {
     "slug": "creative-portfolio",
     "name": "Ida Fenwright",
@@ -177,6 +177,9 @@
           "col_0": [ { "type": "Image", "props": { "image": { "media_id": "@process-pencil" }, "alt": "Pencil rough of a kite poster", "caption": "Step one: the pencil rough.", "size": "full" } } ],
           "col_1": [ { "type": "Image", "props": { "image": { "media_id": "@process-colour" }, "alt": "The kite poster with flat colour added", "caption": "Step two: flat colour, before the texture goes on.", "size": "full" } } ]
         } },
+        { "type": "RichText", "props": { "html": "<h2>Watch: a short film that keeps me drawing</h2>" } },
+        { "type": "Embed", "props": { "provider": "youtube", "embed_id": "_cMxraX_5RE", "title": "Sprite Fright — (CC) Blender Foundation | studio.blender.org, CC BY 4.0" } },
+        { "type": "RichText", "props": { "html": "<p><em>Sprite Fright — (CC) Blender Foundation | studio.blender.org, CC BY 4.0</em></p>" } },
         { "type": "LogoRow", "props": {
           "heading": "Drawn for",
           "greyscale": false,

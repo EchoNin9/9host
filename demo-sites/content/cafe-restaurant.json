@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "_note": "JIN-459 brief-cafe-restaurant. Sunfold Canteen is fictional. Automatic menu (no custom menu allocated); the nav only hides /blocks/. Video (D6) is not in this file until Adam picks one.",
+  "_note": "JIN-459 brief-cafe-restaurant. Sunfold Canteen is fictional. Automatic menu (no custom menu allocated); the nav only hides /blocks/. Menu page video (D6): Coffee Run (Blender Studio, YouTube PVGeM40dABA, CC BY 4.0), cleared in interaction 7121ee63.",
   "site": {
     "slug": "cafe-restaurant",
     "name": "Sunfold Canteen",
@@ -188,6 +188,9 @@
           "side": "left",
           "valign": "top"
         } },
+        { "type": "RichText", "props": { "html": "<h2>Watch: what we put on in the kitchen before opening</h2>" } },
+        { "type": "Embed", "props": { "provider": "youtube", "embed_id": "PVGeM40dABA", "title": "Coffee Run — (CC) Blender Foundation | studio.blender.org, CC BY 4.0" } },
+        { "type": "RichText", "props": { "html": "<p><em>Coffee Run — (CC) Blender Foundation | studio.blender.org, CC BY 4.0</em></p>" } },
         { "type": "PricingTable", "props": {
           "heading": "Set menus",
           "section": { "bg": "tint", "padding": "lg" },
