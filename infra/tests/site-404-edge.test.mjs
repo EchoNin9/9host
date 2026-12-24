@@ -1,0 +1,264 @@
+// JIN-483: tenant-site 404 page. Unit tests for the 9host-site-404 Lambda@Edge origin-response
+// handler (infra/lambda-edge/site-404.mjs, with an injected S3 reader) and pins on its OpenTofu
+// wiring (infra/lambda-edge.tf, infra/cloudfront.tf, infra/iam.tf). Run: node --test infra/tests/*.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { makeHandler, notFoundKey, MAX_BODY_BYTES, CACHE_CONTROL } from '../lambda-edge/site-404.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..', '..');
+
+const PAGE = '<!doctype html><title>Page not found</title><a href="/">Return to home</a>';
+const BASE = '/acme/s1/published/current';
+
+// pages: key -> body. A missing key rejects like S3 GetObject (AccessDenied / NoSuchKey).
+function reader(pages = { 'acme/s1/published/current/404.html': PAGE }) {
+  const calls = [];
+  const read = async (key) => {
+    calls.push(key);
+    if (!(key in pages)) throw Object.assign(new Error('AccessDenied'), { name: 'AccessDenied' });
+    return pages[key];
+  };
+  return { read, calls };
+}
+
+// An S3 error as CloudFront hands it to origin-response (403 AccessDenied XML, as on the live sites).
+function event(uri, status = '403', extraHeaders = {}) {
+  return {
+    Records: [{
+      cf: {
+        config: { eventType: 'origin-response' },
+        request: { uri, method: 'GET', headers: {} },
+        response: {
+          status,
+          statusDescription: status === '403' ? 'Forbidden' : 'Not Found',
+          headers: {
+            'content-type': [{ key: 'Content-Type', value: 'application/xml' }],
+            'content-length': [{ key: 'Content-Length', value: '243' }],
+            'x-amz-request-id': [{ key: 'x-amz-request-id', value: 'REQ' }],
+            'x-amz-id-2': [{ key: 'x-amz-id-2', value: 'ID2' }],
+            server: [{ key: 'Server', value: 'AmazonS3' }],
+            via: [{ key: 'Via', value: '1.1 abc.cloudfront.net (CloudFront)' }],
+            ...extraHeaders,
+          },
+        },
+      },
+    }],
+  };
+}
+
+const hv = (res, name) => (res.headers[name] || [{}])[0].value;
+
+function assertPage(res) {
+  assert.equal(res.status, '404');
+  assert.equal(res.statusDescription, 'Not Found');
+  assert.equal(res.body, PAGE);
+  assert.equal(hv(res, 'content-type'), 'text/html; charset=utf-8');
+  assert.equal(hv(res, 'cache-control'), CACHE_CONTROL);
+}
+
+function assertPlain(res) {
+  assert.equal(res.status, '404');
+  assert.equal(res.body, 'Not Found');
+  assert.equal(hv(res, 'content-type'), 'text/plain; charset=utf-8');
+  assert.equal(hv(res, 'cache-control'), CACHE_CONTROL);
+}
+
+// ---------------------------------------------------------------- handler
+
+test('site-404: S3 403 for a missing page -> 404 with the site 404.html', async () => {
+  const r = reader();
+  const res = await makeHandler(r.read)(event(`${BASE}/definitely-missing/index.html`));
+  assertPage(res);
+  assert.deepEqual(r.calls, ['acme/s1/published/current/404.html']);
+});
+
+test('site-404: S3 404 is handled the same way', async () => {
+  assertPage(await makeHandler(reader().read)(event(`${BASE}/nope/index.html`, '404')));
+});
+
+test('site-404: a missing asset (/x.css) also gets the 404 page with status 404', async () => {
+  assertPage(await makeHandler(reader().read)(event(`${BASE}/missing.css`)));
+});
+
+test('site-404: the page key is always the same site as the request', async () => {
+  const pages = {
+    'acme/s1/published/current/404.html': 'acme page',
+    'other/s9/published/current/404.html': 'other page',
+  };
+  const h = makeHandler(reader(pages).read);
+  assert.equal((await h(event('/other/s9/published/current/a/index.html'))).body, 'other page');
+  assert.equal((await h(event(`${BASE}/a/index.html`))).body, 'acme page');
+});
+
+test('site-404: S3 error headers are dropped, read-only and other headers kept', async () => {
+  const res = await makeHandler(reader().read)(event(`${BASE}/x/index.html`));
+  for (const h of ['content-length', 'x-amz-request-id', 'x-amz-id-2']) assert.ok(!(h in res.headers), h);
+  assert.equal(hv(res, 'via'), '1.1 abc.cloudfront.net (CloudFront)');
+  assert.equal(hv(res, 'server'), 'AmazonS3');
+  assert.equal(res.headers['content-type'][0].key, 'Content-Type');
+});
+
+test('site-404: non-error responses pass through untouched and S3 is not read', async () => {
+  for (const status of ['200', '206', '301', '304', '400', '412', '500', '503']) {
+    const r = reader();
+    const ev = event(`${BASE}/index.html`, status);
+    const before = JSON.stringify(ev.Records[0].cf.response);
+    const res = await makeHandler(r.read)(ev);
+    assert.equal(JSON.stringify(res), before, status);
+    assert.deepEqual(r.calls, [], status);
+  }
+});
+
+test('site-404: site without a 404.html -> plain 404', async () => {
+  const r = reader({});
+  assertPlain(await makeHandler(r.read)(event(`${BASE}/x/index.html`)));
+  assert.equal(r.calls.length, 1);
+});
+
+test('site-404: reader failure or empty page -> plain 404', async () => {
+  assertPlain(await makeHandler(async () => { throw new Error('timeout'); })(event(`${BASE}/x/index.html`)));
+  assertPlain(await makeHandler(async () => '')(event(`${BASE}/x/index.html`)));
+  assertPlain(await makeHandler(async () => undefined)(event(`${BASE}/x/index.html`)));
+});
+
+test('site-404: a missing 404.html itself does not recurse', async () => {
+  const r = reader();
+  assertPlain(await makeHandler(r.read)(event(`${BASE}/404.html`)));
+  assert.deepEqual(r.calls, []);
+});
+
+test('site-404: oversized page -> plain 404 (Lambda@Edge 1 MB generated-response cap)', async () => {
+  const big = 'x'.repeat(MAX_BODY_BYTES + 1);
+  assertPlain(await makeHandler(async () => big)(event(`${BASE}/x/index.html`)));
+  // Multi-byte characters count as bytes, not code units.
+  const wide = 'é'.repeat(MAX_BODY_BYTES / 2 + 1);
+  assertPlain(await makeHandler(async () => wide)(event(`${BASE}/x/index.html`)));
+});
+
+test('site-404: URIs outside /{tenant}/{site}/published/current/ never read S3', async () => {
+  const bad = [
+    '/acme/s1/draft/x/index.html',
+    '/acme/s1/published/v3/x/index.html',
+    '/acme/s1/published/current',
+    '/Acme/s1/published/current/x',
+    '/acme/s.1/published/current/x',
+    '/acme/s1/../../other/s9/published/current/x',
+    '/media/acme/x.png',
+    '/acme/x.png',
+    '/',
+    '',
+  ];
+  for (const uri of bad) {
+    const r = reader();
+    assertPlain(await makeHandler(r.read)(event(uri)));
+    assert.deepEqual(r.calls, [], uri);
+  }
+});
+
+test('site-404: missing request object -> plain 404', async () => {
+  const ev = event(`${BASE}/x`);
+  delete ev.Records[0].cf.request;
+  assertPlain(await makeHandler(reader().read)(ev));
+});
+
+test('notFoundKey: tenant / site_id patterns match cf-site-content.js', () => {
+  assert.equal(notFoundKey('/a-b_1/S_i-te9/published/current/x'), 'a-b_1/S_i-te9/published/current/404.html');
+  assert.equal(notFoundKey('/a/b/published/current/404.html'), '');
+  assert.equal(notFoundKey('/a/b/published/current/x/404.html'), 'a/b/published/current/404.html');
+  assert.equal(notFoundKey(undefined), '');
+  const cf = readFileSync(join(root, 'infra/cf-site-content.js'), 'utf8');
+  assert.match(cf, /var TENANT_RE = \/\^\[a-z0-9_-\]\+\$\/;/);
+  assert.match(cf, /var SITE_RE = \/\^\[a-zA-Z0-9_-\]\+\$\/;/);
+});
+
+// ---------------------------------------------------------------- OpenTofu wiring
+
+// Comments are stripped so only configuration counts.
+const tf = (rel) => readFileSync(join(root, rel), 'utf8').replace(/^\s*#.*$/gm, '').replace(/\s#\s.*$/gm, '');
+
+// Body of `<head> {` up to its matching close brace.
+function block(src, head) {
+  const i = src.indexOf(head);
+  assert.ok(i >= 0, `missing ${head}`);
+  let depth = 0;
+  for (let j = src.indexOf('{', i); j < src.length; j++) {
+    if (src[j] === '{') depth++;
+    else if (src[j] === '}' && --depth === 0) return src.slice(i, j + 1);
+  }
+  throw new Error(`unbalanced ${head}`);
+}
+
+function behaviour(dist, pattern) {
+  const re = /ordered_cache_behavior\s*\{/g;
+  let m;
+  while ((m = re.exec(dist))) {
+    const b = block(dist.slice(m.index), 'ordered_cache_behavior');
+    if (new RegExp(`path_pattern\\s*=\\s*"${pattern.replace('*', '\\*')}"`).test(b)) return b;
+  }
+  throw new Error(`no ordered_cache_behavior for ${pattern}`);
+}
+
+const ASSOC = /dynamic "lambda_function_association"\s*\{\s*for_each\s*=\s*var\.site_404_page \? \[aws_lambda_function\.site_404\.qualified_arn\] : \[\]\s*content\s*\{\s*event_type\s*=\s*"origin-response"\s*lambda_arn\s*=\s*lambda_function_association\.value\s*include_body\s*=\s*false\s*\}\s*\}/;
+
+test('cloudfront: origin-response 404 page on the sites default and /site/* behaviours only', () => {
+  const src = tf('infra/cloudfront.tf');
+  const sites = block(src, 'resource "aws_cloudfront_distribution" "sites"');
+  assert.match(block(sites, 'default_cache_behavior'), ASSOC);
+  assert.match(behaviour(sites, '/site/*'), ASSOC);
+  // /media/* keeps real S3 errors; /preview* is draft-token only.
+  assert.doesNotMatch(behaviour(sites, '/media/*'), /lambda_function_association/);
+  assert.doesNotMatch(behaviour(sites, '/preview*'), /lambda_function_association/);
+  assert.equal((sites.match(/lambda_function_association/g) || []).length, 4, 'two dynamic blocks');
+  // No distribution-level error page anywhere: it would bypass cf-site-content.js and cover /media/*.
+  assert.doesNotMatch(src, /custom_error_response/);
+  // Nothing else in the repo uses the function.
+  assert.equal((src.match(/aws_lambda_function\.site_404/g) || []).length, 2);
+});
+
+test('lambda-edge.tf: us-east-1, published version, node runtime, no environment', () => {
+  const src = tf('infra/lambda-edge.tf');
+  const fn = block(src, 'resource "aws_lambda_function" "site_404"');
+  assert.match(fn, /provider\s*=\s*aws\.us_east_1/);
+  assert.match(fn, /publish\s*=\s*true/);
+  assert.match(fn, /runtime\s*=\s*"nodejs\d+\.x"/);
+  assert.match(fn, /handler\s*=\s*"index\.handler"/);
+  assert.match(fn, /function_name\s*=\s*"9host-site-404"/);
+  assert.doesNotMatch(fn, /environment\s*\{/, 'Lambda@Edge rejects environment variables');
+  const zip = block(src, 'data "archive_file" "site_404"');
+  assert.match(zip, /file\("\$\{path\.module\}\/lambda-edge\/site-404\.mjs"\)\s*filename\s*=\s*"index\.mjs"/);
+  assert.match(zip, /jsonencode\(\{ bucket = aws_s3_bucket\.sites\.bucket, region = var\.aws_region \}\)\s*filename\s*=\s*"config\.json"/);
+});
+
+test('lambda-edge.tf: role trusts edgelambda and reads only published 404.html', () => {
+  const src = tf('infra/lambda-edge.tf');
+  const role = block(src, 'resource "aws_iam_role" "site_404_edge"');
+  assert.match(role, /Service = \["lambda\.amazonaws\.com", "edgelambda\.amazonaws\.com"\]/);
+  const pol = block(src, 'resource "aws_iam_role_policy" "site_404_edge"');
+  const s3 = pol.match(/s3:[A-Za-z*]+/g);
+  assert.deepEqual(s3, ['s3:GetObject']);
+  assert.match(pol, /Resource = "\$\{aws_s3_bucket\.sites\.arn\}\/\*\/published\/current\/404\.html"/);
+  assert.equal((pol.match(/aws_s3_bucket\./g) || []).length, 1, 'no other bucket');
+});
+
+test('iam.tf: deploy role can publish and replicate 9host-* functions', () => {
+  const src = tf('infra/iam.tf');
+  const deploy = block(src, 'data "aws_iam_policy_document" "deploy"');
+  const i = deploy.indexOf('sid    = "Lambda"');
+  assert.ok(i >= 0);
+  const stmt = deploy.slice(deploy.lastIndexOf('statement', i), deploy.indexOf('}', deploy.indexOf('resources', i)) + 1);
+  for (const a of ['lambda:PublishVersion', 'lambda:EnableReplication*', 'lambda:DisableReplication*',
+    'lambda:CreateFunction', 'lambda:GetFunction*', 'lambda:UpdateFunction*']) {
+    assert.ok(stmt.includes(`"${a}"`), a);
+  }
+  assert.match(stmt, /resources = \["arn:aws:lambda:\*:\*:function:9host-\*"\]/);
+});
+
+test('variables.tf: site_404_page defaults on (false is the rollback)', () => {
+  const v = block(tf('infra/variables.tf'), 'variable "site_404_page"');
+  assert.match(v, /type\s*=\s*bool/);
+  assert.match(v, /default\s*=\s*true/);
+});

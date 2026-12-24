@@ -271,24 +271,27 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   # Lambda: deploy + read for OpenTofu state refresh (GetFunction, GetPolicy, etc.)
+  # JIN-483: the wildcards replace the explicit lists (GetFunction + GetFunctionCodeSigningConfig +
+  # GetFunctionConfiguration, UpdateFunctionCode/Configuration, Add/RemovePermission, Tag/Untag/
+  # ListTags) to make room under the 6144-char limit for the Lambda@Edge actions: PublishVersion
+  # (publish = true) and Enable/DisableReplication* (associate / disassociate 9host-site-404 with
+  # CloudFront; AWS requires the trailing *). Still scoped to 9host-* functions. No
+  # iam:CreateServiceLinkedRole: the Lambda replicator and CloudFront logger roles already exist.
   statement {
     sid    = "Lambda"
     effect = "Allow"
     actions = [
       "lambda:CreateFunction",
       "lambda:DeleteFunction",
-      "lambda:GetFunction",
-      "lambda:GetFunctionCodeSigningConfig",
-      "lambda:GetFunctionConfiguration",
+      "lambda:GetFunction*",
       "lambda:GetPolicy",
       "lambda:ListVersionsByFunction",
-      "lambda:UpdateFunctionCode",
-      "lambda:UpdateFunctionConfiguration",
-      "lambda:AddPermission",
-      "lambda:RemovePermission",
-      "lambda:TagResource",
-      "lambda:UntagResource",
-      "lambda:ListTags"
+      "lambda:UpdateFunction*",
+      "lambda:*Permission",
+      "lambda:*Tag*",
+      "lambda:PublishVersion",
+      "lambda:EnableReplication*",
+      "lambda:DisableReplication*"
     ]
     resources = ["arn:aws:lambda:*:*:function:9host-*"]
   }

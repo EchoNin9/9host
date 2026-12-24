@@ -36,3 +36,9 @@ variable "landing_site" {
   })
   default = null
 }
+
+variable "site_404_page" {
+  description = "JIN-483: attach the 9host-site-404 Lambda@Edge (origin-response) to the sites distribution, so a missing path returns 404 with the site's published 404.html. false is the rollback: it removes the associations and keeps the function."
+  type        = bool
+  default     = true
+}
