@@ -159,8 +159,9 @@ describe("placeholder guard (JIN-167)", () => {
 })
 
 describe("landing/*.html lint (JIN-167)", () => {
-  it("finds the five landing pages", () => {
-    for (const f of ["index.html", "features.html", "404.html", "privacy.html", "terms.html"]) {
+  it("finds the landing pages, including the wave A intent pages and the wave B hub pages", () => {
+    // A contains-list, not a count: a deleted page fails here (JIN-419 S5).
+    for (const f of ["index.html", "features.html", "404.html", "privacy.html", "terms.html", "website-builder.html", "custom-domain.html", "musician-website.html", "ai.html", "leadership.html"]) {
       expect(PAGES).toContain(f)
     }
   })
@@ -275,8 +276,8 @@ describe("share card (JIN-225, JIN-372 M3)", () => {
     expect(pngSize(Buffer.from("RIFF0000WEBPVP8 0000000000"))).toBeNull()
   })
 
-  describe.each(["index.html", "features.html"])("%s", (page) => {
-    const html = read(page)
+  describe.each(["index.html", "features.html", "ai.html", "leadership.html"])("%s", (page) => {
+    const html = fs.existsSync(path.join(LANDING, page)) ? read(page) : ""
     const og = meta(html, "og:image")
 
     it("og:image is a ≤ 208 KB 1200×630 PNG under landing/", () => {
@@ -927,5 +928,190 @@ describe("LCP markup on the intent pages (JIN-402 M6 #6)", () => {
       expect(pre[0].attrs.get("imagesrcset")).toBe(hi[0].attrs.get("srcset"))
       expect(pre[0].attrs.get("imagesizes")).toBe(hi[0].attrs.get("sizes"))
     }
+  })
+})
+
+// --- JIN-403 (batch 5 wave B): Echo9 hub pages /ai.html and /leadership.html ---------------------
+// Plan rev 2 on JIN-403, adopting Aurelius's gap review JIN-419 (B1–B2, S1–S10, N1–N3).
+// Owner decisions (JIN-403 comment 92fceba1): flat .html pages; ai.html linked from the footer;
+// leadership.html in the sitemap but linked from nowhere, topic-only, no offer of any kind.
+
+const HUB = ["ai.html", "leadership.html"]
+/** Neutral Echo9 share card for the hub pages: the 9host card would mislabel them (JIN-419 S10). */
+const HUB_OG = "https://echo9.net/og-echo9.png"
+const textOf = (html: string) => visibleText(mainOf(html))
+/** Brand tokens that carry a digit but are names, not figures. */
+const BRAND_DIGITS = /echo9\.ai|echo9\.net|echo9|9host/gi
+/** Off-site names echo9.ai mentions (vendors, a client, competitors): none belong on echo9.net (JIN-419 S4). */
+const THIRD_PARTY =
+  /eleven ?labs|11 ?labs|\bclaude\b|\bgpt\b|openai|gemini|\bhum\b|rask|deepdub|heygen|\bveed\b|descript|maestra|kapwing|camb\.?ai|dubformer|papercup|panjaya|dubverse|\bvozo\b|zoo digital|stellar suite|ooona|captionhub/i
+/** Anything that would turn the leadership page into an offer, a claim or a quotation (owner decision; JIN-419 S4). */
+const LEADERSHIP_BANNED =
+  /programme|program|certif|accredit|credential|facilitat|testimonial|price|pricing|\$|\bbook|contact|enrol|regist|sign up|seminar|retreat|workshop|course|coach|consult|client|hogan|\bdisc\b|mbti|myers|briggs|birkman|research shows|\bstud(?:y|ies)\b|percent|%|\b(?:we|our|us|ours)\b|[“”"]/i
+
+describe("wave B hub pages: in the sitemap, indexable (JIN-403)", () => {
+  it.each(HUB)("%s exists, has no robots noindex and is listed in the sitemap", (page) => {
+    expect(PAGES).toContain(page)
+    expect(readOr(page)).not.toMatch(/<meta name="robots"/i)
+    expect(readOr("sitemap.xml")).toContain(`<loc>https://echo9.net/${page}</loc>`)
+  })
+})
+
+describe("hub page head: Echo9 convention and share card (JIN-419 N2, S10)", () => {
+  describe.each(HUB)("%s", (page) => {
+    const html = readOr(page)
+    it("title ends with ' · Echo9', og:site_name is Echo9, og tags mirror the page", () => {
+      expect(titleOf(html)).toMatch(/^[^·]+ · Echo9$/)
+      expect(meta(html, "og:site_name")).toBe("Echo9")
+      expect(meta(html, "og:type")).toBe("website")
+      expect(decode(meta(html, "og:title") ?? "")).toBe(titleOf(html))
+      expect(decode(meta(html, "og:description") ?? "")).toBe(decode(meta(html, "description") ?? ""))
+      expect(meta(html, "og:url")).toBe(canonicalOf(html))
+      expect(meta(html, "og:image")).toBe(HUB_OG)
+      expect(meta(html, "twitter:card")).toBe("summary_large_image")
+    })
+    it("carries no JSON-LD (JIN-419 B1: JSON_LD_PAGES stays index.html only)", () => {
+      expect(html).not.toContain("application/ld+json")
+    })
+  })
+  it("the Echo9 card's alt describes only the brand mark and name", () => {
+    for (const page of HUB) {
+      expect(meta(readOr(page), "og:image:alt")).toBe("Echo9: the e9 mark and the name Echo9 in white on a dark background with a mint glow.")
+    }
+  })
+})
+
+describe("hub pages state no figures and no unsupplied claims (JIN-419 S4, S2)", () => {
+  describe.each(HUB)("%s", (page) => {
+    const html = readOr(page)
+    const head = [titleOf(html), meta(html, "description"), meta(html, "og:description")].map((s) => decode(s ?? "")).join(" ")
+    it("has no digit in <main>, title or descriptions once brand names are removed", () => {
+      expect(`${textOf(html)} ${head}`.replace(BRAND_DIGITS, "").match(/\d+/g)).toBeNull()
+    })
+    it("never says free, trial, uptime, SLA, unlimited or guarantee", () => {
+      const src = html_decode(stripComments(html))
+      expect(src.match(new RegExp(FREE_WORDS.source, "gi"))).toBeNull()
+      expect(src.match(new RegExp(FORBIDDEN_CLAIMS.source, "gi"))).toBeNull()
+      expect(src.match(/\btrials?\b/gi)).toBeNull()
+    })
+    it("names no third-party vendor, client or competitor", () => {
+      expect(`${textOf(html)} ${head}`.match(new RegExp(THIRD_PARTY.source, "gi"))).toBeNull()
+    })
+    it("never names the legal entity, a location or 'same team' (owner fact not yet supplied, JIN-419 S3)", () => {
+      expect(`${textOf(html)} ${head}`).not.toMatch(/Echo9 Solutions|British Columbia|Canada|Vancouver|same team/i)
+    })
+  })
+  it("the third-party guard catches the names echo9.ai uses", () => {
+    for (const s of ["ElevenLabs", "11Labs", "Claude", "GPT-4", "Gemini", "HUM TV", "CAMB.AI", "ZOO Digital", "vs. VEED"]) expect(s).toMatch(THIRD_PARTY)
+    for (const s of ["human review", "humble", "rasp", "veeder"]) expect(s).not.toMatch(THIRD_PARTY)
+  })
+})
+
+describe("ai.html: a brand-led bridge to echo9.ai (JIN-391, JIN-419 S1)", () => {
+  const html = readOr("ai.html")
+  const anchors = tags(mainOf(html)).filter((t) => t.name === "a")
+  const external = anchors.filter((t) => !isSameOrigin(t.attrs.get("href") ?? ""))
+
+  it("title and h1 lead with the brand and leave echo9.ai's commercial head terms to echo9.ai", () => {
+    const t = titleOf(html)
+    expect(t).toMatch(/^Echo9 AI\b/)
+    expect(t).not.toMatch(/AI subtitling|AI dubbing|localization platform|platform for/i)
+    const h1 = visibleText(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? "")
+    expect(h1).toMatch(/Echo9 AI/)
+  })
+
+  it("has 300–500 words in <main>", () => {
+    const n = words(mainOf(html)).length
+    expect(n).toBeGreaterThanOrEqual(300)
+    expect(n).toBeLessThanOrEqual(500)
+  })
+
+  it("links out only to https://echo9.ai, in a new tab with noopener and an sr-only notice", () => {
+    expect(external.length).toBeGreaterThan(0)
+    for (const a of external) {
+      const u = new URL(a.attrs.get("href")!)
+      expect(u.protocol).toBe("https:")
+      expect(u.hostname).toBe("echo9.ai")
+      expect(u.pathname.endsWith("/"), "trailing-slash form: the bare form 308s").toBe(true)
+      expect(a.attrs.get("target")).toBe("_blank")
+      expect((a.attrs.get("rel") ?? "").split(/\s+/)).toContain("noopener")
+    }
+    const opens = [...mainOf(html).matchAll(/<a [^>]*target="_blank"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => m[1])
+    for (const inner of opens) expect(inner).toContain('<span class="sr-only"> (opens in a new tab)</span>')
+  })
+
+  it("links the echo9.ai home, the consultation page and the dubbing, subbing and managed-services pages", () => {
+    const paths = new Set(external.map((a) => new URL(a.attrs.get("href")!).pathname))
+    expect([...paths].sort()).toEqual(["/", "/consultation/", "/dubbing/", "/managed-services/", "/subbing/"])
+  })
+
+  it("links back to 9host on echo9.net from <main>", () => {
+    expect(anchors.some((a) => a.attrs.get("href") === "/")).toBe(true)
+  })
+})
+
+describe("leadership.html: topic only, no offer (JIN-394, JIN-419 B2, S4, S6)", () => {
+  const html = readOr("leadership.html")
+  const main = mainOf(html)
+
+  it("<main> has no link, form, button or input: nothing to act on", () => {
+    expect(main).not.toMatch(/<(a|form|button|input|select|textarea|iframe)\b/i)
+  })
+
+  it("<main> has no blockquote and no offer, credential, price, contact, first-person or named-framework wording", () => {
+    expect(main).not.toMatch(/<blockquote/i)
+    expect(textOf(html).match(new RegExp(LEADERSHIP_BANNED.source, "gi"))).toBeNull()
+  })
+
+  it("the head says no more than <main> does", () => {
+    const head = [titleOf(html), meta(html, "description")].map((s) => decode(s ?? "")).join(" ")
+    expect(head.match(new RegExp(LEADERSHIP_BANNED.source, "gi"))).toBeNull()
+  })
+
+  it("is a real explainer of 500–700 words, with a title and h1 aimed at an informational query", () => {
+    const n = words(main).length
+    expect(n).toBeGreaterThanOrEqual(500)
+    expect(n).toBeLessThanOrEqual(700)
+    expect(titleOf(html)).toMatch(/leadership development/i)
+    expect(visibleText(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? "")).toMatch(/leadership development/i)
+  })
+
+  it("the banned-word guard catches what it should, and allows plain topic prose", () => {
+    for (const s of ["our programme", "We run retreats", "certified facilitators", "Book a call", "$499", "Contact us", "DiSC profile", "MBTI", "Research shows", "“A quote”", "coaching sessions", "past clients"]) {
+      expect(s).toMatch(LEADERSHIP_BANNED)
+    }
+    for (const s of ["Leaders set direction.", "Feedback works best when it is specific.", "A team discusses trade-offs.", "focus", "status"]) {
+      expect(s).not.toMatch(LEADERSHIP_BANNED)
+    }
+  })
+})
+
+describe("leadership.html stays an orphan: sitemap only (owner decision, JIN-419 S5)", () => {
+  it.each(PAGES.filter((p) => p !== "leadership.html"))("%s never mentions leadership", (page) => {
+    expect(readOr(page).toLowerCase()).not.toContain("leadership")
+  })
+  it("the sitemap is the one place that lists it", () => {
+    expect(readOr("sitemap.xml")).toContain("<loc>https://echo9.net/leadership.html</loc>")
+    expect(readOr("robots.txt").toLowerCase()).not.toContain("leadership")
+  })
+})
+
+describe("footer links the AI page from the Echo9 column (JIN-391, JIN-419 N1)", () => {
+  it.each(PAGES.filter((p) => /id="f-echo9"/.test(readOr(p))))("%s", (page) => {
+    const col = readOr(page).match(/<h2 id="f-echo9">Echo9<\/h2>([\s\S]*?)<\/nav>/)
+    expect(col).not.toBeNull()
+    expect(col![1]).toMatch(/<a href="\/ai\.html"( aria-current="page")?>Echo9 AI<\/a>/)
+  })
+  it("ai.html marks its own footer link as the current page", () => {
+    expect(readOr("ai.html")).toContain('<a href="/ai.html" aria-current="page">Echo9 AI</a>')
+  })
+})
+
+describe("every new-tab link has noopener (JIN-419 N3)", () => {
+  it.each(PAGES)("%s", (page) => {
+    const bad = tags(readOr(page)).filter(
+      (t) => t.name === "a" && t.attrs.get("target") === "_blank" && !(t.attrs.get("rel") ?? "").split(/\s+/).includes("noopener")
+    )
+    expect(bad.map((t) => t.raw.slice(0, 80))).toEqual([])
   })
 })
