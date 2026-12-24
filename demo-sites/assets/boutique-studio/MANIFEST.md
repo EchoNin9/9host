@@ -5,9 +5,9 @@ One row per file in this folder. Every image is CC0, Public Domain, or original 
 | File | Source URL or Generator + Prompt | Licence | Author / Generator | Date Retrieved |
 |---|---|---|---|---|
 | `logo.webp` | Original vector artwork drawn with Pillow (4x supersampled, transparent RGBA) for a fictional brand. Brief: Generate: wordmark 'Lath & Lumen' in a high-contrast display serif, deep rosewood (#9f1239) on transparent, generous letter spacing | Generated (original) | Aggie (Pillow vector drawing) | 2026-12-24 |
-| `hero-lobby.webp` | https://pxhere.com/en/photo/1059701 (cropped/resized to target; TV-maker wordmark removed from the bezel) | CC0 | PxHere contributor (anonymous, CC0) | 2026-12-24 |
+| `hero-lobby.webp` | https://pxhere.com/en/photo/1059701 (full-size original; right-hand 3:2 crop that leaves out the figures outside the left windows; TV-maker wordmark painted out; resized to 2400x1600) | CC0 | PxHere contributor (anonymous, CC0) | 2026-12-25 |
 | `work-hotel.webp` | https://pxhere.com/en/photo/1565127 (cropped/resized to target, WebP) | CC0 | imperiumresidence (PxHere) | 2026-12-24 |
-| `work-wine.webp` | https://commons.wikimedia.org/wiki/File:Le_Brazier_Wine_Bar_-_salle.jpg (cropped/resized to target, WebP) | CC0 | Benoît Prieur (Wikimedia Commons) | 2026-12-24 |
+| `work-wine.webp` | https://pxhere.com/en/photo/422 (full-size original, right-hand 4:3 crop, resized to 1600x1200; empty bar counter, no people) | CC0 | PxHere contributor (anonymous, CC0) | 2026-12-25 |
 | `work-tailor.webp` | https://pxhere.com/en/photo/921489 (cropped/resized to target, WebP) | CC0 | PxHere contributor (anonymous, CC0) | 2026-12-24 |
 | `work-bakery.webp` | https://pxhere.com/en/photo/595291 (cropped/resized to target, WebP) | CC0 | PxHere contributor (anonymous, CC0) | 2026-12-24 |
 | `material-board.webp` | Generator: Gemini image-generator. Prompt: "Overhead flat-lay editorial photograph of an interior architect's material sample board on a pale oak table: speckled pink-and-cream terrazzo tile, oxblood full-grain leather swatch, limewash plaster sample block, woven oatmeal linen fabric, and brushed brass hardware samples, soft natural north daylight, crisp textures. No text, no logos, no watermarks." (cropped/resized to target, WebP) | Generated (original) | Aggie (Gemini image-generator) | 2026-12-24 |
