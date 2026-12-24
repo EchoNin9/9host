@@ -5,6 +5,8 @@ Makes each live site match its content file, through the public HTTP API only (t
 makes): create the site, pin it to its template's published version (template-update), write style,
 header, footer and menu, upload media, write pages, posts and events, delete whatever the file no longer
 has, then publish. The content JSON is the source of truth: edits made in the editor are overwritten.
+Every step compares with what the API returns first, so a re-run with unchanged content changes nothing
+and doesn't publish (JIN-482).
 Format: demo-sites/README.md. Runbook: docs/BATCH_JOBS.md "Demo sites seed".
 
     .venv/bin/python scripts/seed_demo_sites.py                         # dry run, every site
@@ -74,6 +76,7 @@ RETRY_STATUSES = {429, 502, 503, 504}
 # uniqueness check), so creates are retried only when the API says it did nothing: 429 and 503 busy.
 RETRY_STATUSES_POST = {429, 503}
 PUBLISHED = "PUBLISHED"
+SITE_DOMAIN = "echo9.net"  # the API's DOMAINS: own-host links on <slug>.echo9.net become internal links
 
 
 class ContentError(ValueError):
@@ -304,7 +307,7 @@ def server_validators():
     if api_dir not in sys.path:
         sys.path.insert(0, api_dir)
     try:
-        from blocks import validate_doc
+        from blocks import normalize_own_links, validate_doc
         from page_manager import validate_seo
         from reserved_slugs import RESERVED_PAGE_PATHS
         from site_chrome import validate_site_footer, validate_site_header
@@ -313,7 +316,8 @@ def server_validators():
     except Exception as e:  # noqa: BLE001
         raise ContentError(f"can't import the API validators from api/ ({e}); run with the repo venv") from None
     return {"doc": validate_doc, "header": validate_site_header, "footer": validate_site_footer,
-            "nav": validate_nav, "style": validate_style, "seo": validate_seo, "reserved": RESERVED_PAGE_PATHS}
+            "nav": validate_nav, "style": validate_style, "seo": validate_seo, "reserved": RESERVED_PAGE_PATHS,
+            "own_links": normalize_own_links}
 
 
 def preflight(content: dict, validators) -> None:
@@ -434,15 +438,51 @@ class Api:
 
 # --- the seeder ------------------------------------------------------------------------------------
 
-class Seeder:
-    """Converge one site. In a dry run it only reads, and prints what --apply would do."""
+def canon(value) -> str:
+    """Canonical JSON: key order and spacing never count as a difference."""
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
-    def __init__(self, api: Api | None, content: dict, assets_dir: Path, apply: bool, out=print):
+
+def same(wanted, remote, norm=lambda v: v) -> bool:
+    """``wanted`` equals ``remote`` once both went through the server's save-time normalisation ``norm``
+    (stored values are already normalised, and normalising again leaves them as they are). A value
+    ``norm`` rejects is compared as is, so a surprise can only cause a write, never hide one."""
+    def n(v):
+        try:
+            return norm(v)
+        except (TypeError, ValueError):
+            return v
+    return canon(n(wanted)) == canon(n(remote))
+
+
+def _branding(value) -> dict:
+    """Site PUT ``branding``: None values dropped, nothing left = no branding (sites_handler)."""
+    return {k: v for k, v in (value or {}).items() if v is not None} if isinstance(value, dict) else {}
+
+
+class Seeder:
+    """Converge one site. In a dry run it only reads, and prints what --apply would do.
+
+    Every write is diffed against the site as the API returns it, so a re-run with unchanged content
+    makes no change and doesn't publish (JIN-482)."""
+
+    def __init__(self, api: Api | None, content: dict, assets_dir: Path, apply: bool, out=print,
+                 validators: dict | None = None):
         self.api, self.c, self.apply, self.out = api, content, apply, out
+        self.v = validators or server_validators()
         self.slug = content["site"]["slug"]
         self.assets = assets_dir / self.slug
         self.changes = 0
         self.after_publish: list = []  # media deletes, run only once the publish succeeded
+        self.last_edit = ""  # newest updated_at of the remote pages, posts, events and media
+        self.paths = {p["path"] for p in content["pages"]}
+
+    def _seen(self, rows: list) -> None:
+        self.last_edit = max([self.last_edit, *(str(r.get("updated_at") or "") for r in rows)])
+
+    def _own(self, value):
+        """Links to the site's own host become internal links on save (normalize_own_links)."""
+        return self.v["own_links"](value, {f"{self.slug}.{SITE_DOMAIN}"}, self.paths)
 
     def act(self, symbol: str, what: str, fn=None):
         """Record one change; perform it only on --apply."""
@@ -471,8 +511,13 @@ class Seeder:
         if detail.get("template_id") != c["site"]["template"]:
             raise ContentError(f"site {self.slug} uses template {detail.get('template_id')!r}, the file says "
                                f"{c['site']['template']!r}; fix one of them (the script never switches templates)")
-        detail = self.act("~", "template-update (pin the template's published version)",
-                          lambda: api.call("POST", self.sp(site_id, "/template-update"))["site"]) or detail
+        before = detail  # the site as it was before this run wrote anything
+        # template_update_available: the template's published version is newer than the site's pin
+        # (sites_handler._site_to_response), which is exactly when template-update would change it.
+        if detail.get("template_update_available"):
+            detail = self.act("~", f"template-update (pinned v{detail.get('template_version')}; pin the "
+                                   "template's published version)",
+                              lambda: api.call("POST", self.sp(site_id, "/template-update"))["site"]) or detail
         allowed = detail.get("allowed_blocks")
         if allowed is not None:
             bad = sorted({b.get("type") for p in c["pages"] for b in iter_blocks(p["blocks"])} - set(allowed))
@@ -484,16 +529,24 @@ class Seeder:
                     "header": c.get("header"), "footer": resolve_refs(c.get("footer"), ids),
                     "nav": c.get("nav"),
                     "branding": {"logo_s3_key": keys[c["site"]["logo"]]} if c["site"].get("logo") else {}}
-        self.act("~", "site settings (name, style, header, footer, nav, logo)",
-                 lambda: api.call("PUT", self.sp(site_id), settings))
+        if diff := self._settings_diff(settings, detail):
+            self.act("~", f"site settings ({', '.join(diff)})", lambda: api.call("PUT", self.sp(site_id), settings))
         self._pages(site_id, ids)
         self._items(site_id, "posts", "slug", ("title", "body"))
         self._items(site_id, "events", "title", ("title", "event_date", "venue", "location"))
         order = {"page_order": c.get("page_order") or [p["path"] for p in c["pages"]],
                  "home_page": c.get("home_page")}
-        self.act("~", f"page order {order['page_order']}, home page {order['home_page'] or '_home'}",
-                 lambda: api.call("PUT", self.sp(site_id), order))
-        result = self.act("*", "publish", lambda: api.call("POST", self.sp(site_id, "/publish")))
+        # home_page: "_home" is the default, stored as no pointer (page_manager.validate_home_page)
+        if order["page_order"] != detail.get("page_order") or \
+                (order["home_page"] or "_home") != (detail.get("home_page") or "_home"):
+            self.act("~", f"page order {order['page_order']}, home page {order['home_page'] or '_home'}",
+                     lambda: api.call("PUT", self.sp(site_id), order))
+        stale = self._unpublished(before)
+        if not (self.changes or self.after_publish or stale):
+            self.out("  = up to date: nothing to write or publish")
+            return {"site": site_id, "allowed_blocks": allowed, "template_version": detail.get("template_version")}
+        why = "" if (self.changes or self.after_publish) else f" ({stale})"
+        result = self.act("*", f"publish{why}", lambda: api.call("POST", self.sp(site_id, "/publish")))
         if result:
             self.out(f"  published: {json.dumps(result.get('publish', result))[:300]}")
         # Media goes last: the S3 object disappears at once, and until this publish the live pages
@@ -504,6 +557,36 @@ class Seeder:
             self.act("*", "publish again (the gallery lists every media item)",
                      lambda: api.call("POST", self.sp(site_id, "/publish")))
         return {"site": site_id, "allowed_blocks": allowed, "template_version": detail.get("template_version")}
+
+    def _unpublished(self, detail: dict) -> str:
+        """Why the live site may not match its draft even though this run changes nothing, or "".
+        A publish stamps the site's published_at and updated_at with the same time; any later write to
+        the site, a page, post, event or media row has a newer updated_at."""
+        if detail.get("published_version") is None:
+            return "never published"
+        if detail.get("rolled_back_to") is not None:
+            return f"live site rolled back to v{detail['rolled_back_to']}"
+        published = str(detail.get("published_at") or "")
+        if max(str(detail.get("updated_at") or ""), self.last_edit) > published:
+            return "unpublished edits"
+        return ""
+
+    def _settings_diff(self, wanted: dict, detail: dict) -> list[str]:
+        """The site PUT fields whose saved value differs from ``wanted``, normalised as the site PUT does."""
+        v = self.v
+
+        def chrome(key):
+            def norm(x):
+                if x is None:  # null removes the field; the detail then leaves it out
+                    return None
+                out = v[key](x)
+                return self._own(out) if key in ("footer", "nav") else out
+            return norm
+        norms = {"name": lambda x: str(x or "").strip(), "editor": lambda x: x or "richtext",
+                 "style": lambda x: None if x is None else v["style"](x),
+                 "header": chrome("header"), "footer": chrome("footer"), "nav": chrome("nav"),
+                 "branding": _branding}
+        return [k for k in wanted if not same(wanted[k], detail.get(k), norms[k])]
 
     def _plan_new(self):
         c = self.c
@@ -521,6 +604,7 @@ class Seeder:
         """Upload missing files, update captions, delete media not in the file. Returns ref -> id, ref -> s3_key."""
         api, ids, keys = self.api, {}, {}
         remote = api.call("GET", self.sp(site_id, "/media")).get("media", [])
+        self._seen(remote)
         by_file: dict[str, list] = {}
         for r in remote:
             by_file.setdefault(_file_of(r.get("s3_key") or ""), []).append(r)
@@ -560,13 +644,17 @@ class Seeder:
 
     def _pages(self, site_id: str, ids: dict) -> None:
         api = self.api
-        remote = {p["path"]: p for p in api.call("GET", self.sp(site_id, "/pages")).get("pages", [])}
+        rows = api.call("GET", self.sp(site_id, "/pages")).get("pages", [])
+        self._seen(rows)
+        remote = {p["path"]: p for p in rows}
         for p in self.c["pages"]:
-            body = {"title": p["title"], "doc": resolve_refs(page_doc(p), ids) if self.apply else page_doc(p),
-                    "seo": resolve_refs(p.get("seo"), ids) if self.apply else p.get("seo"), "status": PUBLISHED}
+            # In a dry run, media not uploaded yet keeps its "@ref" id, so its pages show as changed.
+            body = {"title": p["title"], "doc": resolve_refs(page_doc(p), ids),
+                    "seo": resolve_refs(p.get("seo"), ids), "status": PUBLISHED}
             if p["path"] in remote:
-                self.act("~", f"page {p['path']}",
-                         lambda p=p, b=body: api.call("PUT", self.sp(site_id, f"/pages/{p['path']}"), b))
+                if diff := self._page_diff(site_id, body, remote[p["path"]], set(ids.values())):
+                    self.act("~", f"page {p['path']} ({', '.join(diff)})",
+                             lambda p=p, b=body: api.call("PUT", self.sp(site_id, f"/pages/{p['path']}"), b))
             else:
                 self.act("+", f"page {p['path']}",
                          lambda b=body, p=p: api.call("POST", self.sp(site_id, "/pages"), {"path": p["path"], **b}))
@@ -574,11 +662,28 @@ class Seeder:
         for path in sorted(set(remote) - wanted):
             self.act("-", f"page {path}", lambda path=path: api.call("DELETE", self.sp(site_id, f"/pages/{path}")))
 
+    def _page_diff(self, site_id: str, body: dict, row: dict, media_ids: set) -> list[str]:
+        """The page PUT fields whose saved value differs from ``body``. The page list has no ``doc``, so
+        it is read per page, and only when the listed fields already match."""
+        v = self.v
+        diff = [k for k, norm in (("title", lambda x: x or ""), ("status", lambda x: x or "DRAFT"),
+                                  ("seo", lambda x: v["seo"](x, media_ids)))
+                if not same(body[k], row.get(k), norm)]
+        if diff:
+            return diff
+        saved = self.api.call("GET", self.sp(site_id, f"/pages/{row['path']}")).get("page", {})
+        # validate_doc fills defaults and sanitises rich text; own-host links become internal links
+        if not same(body["doc"], saved.get("doc"), lambda d: self._own(v["doc"](d))):
+            return ["doc"]
+        return []
+
     def _items(self, site_id: str, kind: str, key: str, fields: tuple) -> None:
         """Posts (by slug) and events (by title): create, update when a field differs, delete the rest."""
         api = self.api
         remote: dict[str, list] = {}
-        for r in api.call("GET", self.sp(site_id, f"/{kind}")).get(kind, []):
+        rows_now = api.call("GET", self.sp(site_id, f"/{kind}")).get(kind, [])
+        self._seen(rows_now)
+        for r in rows_now:
             remote.setdefault(r.get(key), []).append(r)
         for it in self.c.get(kind) or []:
             body = {f: it.get(f, "") for f in fields} | {"status": PUBLISHED}
@@ -698,7 +803,7 @@ def main(argv=None, env=os.environ, api_factory=None) -> int:
     for c in contents:
         slug = c["site"]["slug"]
         print(f"\n{slug} -> https://{slug}.echo9.net ({c['site']['template']})")
-        seeder = Seeder(api, c, args.content_dir / "assets", args.apply)
+        seeder = Seeder(api, c, args.content_dir / "assets", args.apply, validators=validators)
         try:
             info = seeder.run()
         except (ApiError, ContentError) as e:

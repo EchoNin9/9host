@@ -41,7 +41,13 @@ ALL_BLOCKS = {b: True for b in ("Banner", "ButtonGroup", "CallToAction", "CardGr
 # --- fake API --------------------------------------------------------------------------------------
 
 class FakeApi:
-    """The subset of /api/tenant/... the seeder uses, in memory. Records every call."""
+    """The subset of /api/tenant/... the seeder uses, in memory. Records every call.
+
+    Like the API: writes stamp ``updated_at``, a publish stamps ``published_at`` and ``updated_at`` with
+    the same time, the page list leaves ``doc`` out, a site PUT ``null`` removes a field, and the detail
+    says ``template_update_available`` while the site is pinned below the template's published v2."""
+
+    TEMPLATE_PUBLISHED = 2
 
     def __init__(self, allowed=None, template="musician-band", fail=None):
         self.calls, self.uploads = [], []
@@ -50,10 +56,18 @@ class FakeApi:
         self.template = template
         self.fail = fail or {}  # (method, path suffix) -> status
         self.n = 0
+        self.t = 0
 
     def _id(self):
         self.n += 1
         return f"id{self.n:04d}"
+
+    def now(self):
+        self.t += 1
+        return f"2026-12-24T{self.t // 3600:02d}:{self.t // 60 % 60:02d}:{self.t % 60:02d}+00:00"
+
+    def publishes(self):
+        return [p for m, p in self.writes() if m == "POST" and p.endswith("/publish")]
 
     def call(self, method, path, body=None, ok=(200, 201, 204)):
         self.calls.append((method, path, copy.deepcopy(body)))
@@ -67,21 +81,31 @@ class FakeApi:
                 return {"sites": [{"id": k, "slug": v["slug"]} for k, v in self.sites.items()]}
             sid = self._id()
             self.sites[sid] = {"id": sid, "slug": body["slug"], "name": body["name"], "template_id": body["template_id"],
-                               "template_version": 1}
+                               "template_version": 1, "editor": "blocks", "updated_at": self.now(),
+                               "published_version": None}
             self.content[sid] = {"pages": {}, "posts": {}, "events": {}, "media": {}}
             return {"site": self._detail(sid)}
         sid, rest = parts[0], parts[1:]
         if not rest:
             if method == "GET":
                 return {"site": self._detail(sid)}
-            self.sites[sid].update(body)
+            site = self.sites[sid]
+            for k, v in body.items():
+                if v is None or v == {} or (k == "home_page" and v == "_home"):
+                    site.pop(k, None)
+                else:
+                    site[k] = copy.deepcopy(v)
+            site["updated_at"] = self.now()
             return {"site": self._detail(sid)}
         kind = rest[0]
         if kind == "template-update":
-            self.sites[sid]["template_version"] = 2
+            self.sites[sid].update(template_version=self.TEMPLATE_PUBLISHED, updated_at=self.now())
             return {"site": self._detail(sid)}
         if kind == "publish":
-            return {"publish": {"version": 7}}
+            site, now = self.sites[sid], self.now()
+            site.update(published_version=(site.get("published_version") or 0) + 1, published_at=now,
+                        updated_at=now, rolled_back_to=None, status="published")
+            return {"publish": {"version": site["published_version"]}}
         if kind == "upload-url":
             key = f"e9demo/{sid}/{secrets.token_hex(4)}-{body['filename']}"
             return {"url": "https://s3.example/9host-media", "fields": {"key": key, "policy": "p"}, "key": key}
@@ -92,26 +116,29 @@ class FakeApi:
             key_of = None
         if len(rest) == 1:
             if method == "GET":
-                return {kind: [dict(v) for v in store.values()]}
-            item = dict(body)
+                return {kind: [{k: x for k, x in v.items() if k != "doc"} for v in store.values()]}
+            item = copy.deepcopy(body)
             if kind == "media":
                 assert any(u["key"] == body["s3_key"] for u in self.uploads), "media row before upload"
             item_id = key_of(item) if key_of else self._id()
             item.setdefault("id", item_id)
-            item["created_at"] = f"2026-12-24T00:00:{self.n:02d}"
+            item["created_at"] = item["updated_at"] = self.now()
             store[item_id] = item
             return {kind[:-1] if kind != "media" else "media": item}
         item_id = rest[1]
+        if method == "GET":
+            return {kind[:-1]: copy.deepcopy(store[item_id])}
         if method == "DELETE":
             del store[item_id]
             return {}
-        store[item_id].update(body)
+        store[item_id].update(copy.deepcopy(body), updated_at=self.now())
         return {kind[:-1]: store[item_id]}
 
     def _detail(self, sid):
         s = dict(self.sites[sid])
         s["allowed_blocks"] = self.allowed
         s["template_id"] = s.get("template_id") or self.template
+        s["template_update_available"] = (s.get("template_version") or 1) < self.TEMPLATE_PUBLISHED
         return s
 
     def upload(self, presigned, file):
@@ -249,7 +276,7 @@ def test_apply_builds_the_site_and_resolves_media_refs(tree, capsys):
     assert all(p["status"] == "PUBLISHED" for p in content["pages"].values())
     assert site["branding"] == {"logo_s3_key": media_by_file["logo.webp"]["s3_key"]}
     assert site["style"]["primary"] == "#8ab4ff" and site["style"]["body_font"] == "work-sans"
-    assert site["page_order"] == ["_home", "discography", "blocks"] and site["home_page"] is None
+    assert site["page_order"] == ["_home", "discography", "blocks"] and site.get("home_page") is None
     assert [p["slug"] for p in content["posts"].values()] == ["low-orbit-is-out"]
     assert [e["title"] for e in content["events"].values()] == ["Friday late show"]
     assert fake.writes()[-1] == ("POST", f"/api/tenant/sites/{sid}/publish")
@@ -272,6 +299,162 @@ def test_rerun_is_convergent_and_uploads_nothing_twice(tree):
     assert not any(m == "POST" and p.endswith(("/media", "/posts", "/events", "/pages", "/upload-url")) for m, p in writes)
     assert not any(m == "DELETE" for m, _ in writes)
     assert len(fake.sites) == 1 and fake.sites[sid]["slug"] == "musician-band"
+
+
+# --- JIN-482: a re-run with unchanged content changes nothing ------------------------------------------
+
+def _seeded(tree):
+    fake = FakeApi()
+    assert run(tree, fake, "--apply") == 0
+    fake.calls.clear()
+    return fake, next(iter(fake.sites))
+
+
+@pytest.mark.parametrize("mode", [(), ("--apply",)])
+def test_unchanged_content_makes_no_change_and_does_not_publish(tree, capsys, mode):
+    fake, sid = _seeded(tree)
+    capsys.readouterr()
+    assert run(tree, fake, *mode) == 0
+    assert fake.writes() == [] and fake.publishes() == []
+    out = capsys.readouterr().out
+    assert "  0 change(s)" in out and "up to date" in out
+    assert "template-update" not in out and "site settings" not in out and "page order" not in out
+
+
+def test_one_changed_page_is_one_put_and_a_publish(tree, capsys):
+    fake, sid = _seeded(tree)
+    c = copy.deepcopy(EXAMPLE)
+    c["pages"][1]["blocks"][0]["props"]["heading"] = "A new heading"
+    write(tree, c)
+    capsys.readouterr()
+    assert run(tree, fake) == 0  # the dry run plans exactly what the apply then does
+    plan = capsys.readouterr().out
+    assert "~ page discography (doc)" in plan and "* publish" in plan and "  2 change(s) planned" in plan
+    assert run(tree, fake, "--apply") == 0
+    assert fake.writes() == [("PUT", f"/api/tenant/sites/{sid}/pages/discography"),
+                             ("POST", f"/api/tenant/sites/{sid}/publish")]
+    assert "  2 change(s) applied" in capsys.readouterr().out
+    doc = fake.content[sid]["pages"]["discography"]["doc"]
+    assert doc["content"][0]["props"]["heading"] == "A new heading"
+
+
+@pytest.mark.parametrize("mutate, field", [
+    (lambda c: c["pages"][1].update(title="Records"), "title"),
+    (lambda c: c["pages"][1]["seo"].update(title="Records by the band"), "seo"),
+])
+def test_page_title_and_seo_changes_are_detected(tree, mutate, field, capsys):
+    fake, sid = _seeded(tree)
+    c = copy.deepcopy(EXAMPLE)
+    mutate(c)
+    write(tree, c)
+    capsys.readouterr()
+    assert run(tree, fake, "--apply") == 0
+    assert f"~ page discography ({field})" in capsys.readouterr().out
+    assert fake.writes() == [("PUT", f"/api/tenant/sites/{sid}/pages/discography"),
+                             ("POST", f"/api/tenant/sites/{sid}/publish")]
+
+
+def test_changed_settings_are_one_put_and_a_publish(tree, capsys):
+    fake, sid = _seeded(tree)
+    c = copy.deepcopy(EXAMPLE)
+    c["site"]["name"] = "Low Orbit (renamed)"
+    c["style"]["accent"] = "#ffffff"
+    write(tree, c)
+    capsys.readouterr()
+    assert run(tree, fake, "--apply") == 0
+    assert fake.writes() == [("PUT", f"/api/tenant/sites/{sid}"), ("POST", f"/api/tenant/sites/{sid}/publish")]
+    assert "~ site settings (name, style)" in capsys.readouterr().out
+    assert fake.sites[sid]["name"] == "Low Orbit (renamed)" and fake.sites[sid]["style"]["accent"] == "#ffffff"
+
+
+def test_changed_page_order_is_one_put_and_a_publish(tree, capsys):
+    fake, sid = _seeded(tree)
+    c = copy.deepcopy(EXAMPLE)
+    c["page_order"] = ["discography", "_home", "blocks"]
+    c["home_page"] = "discography"
+    write(tree, c)
+    assert run(tree, fake, "--apply") == 0
+    assert fake.writes() == [("PUT", f"/api/tenant/sites/{sid}"), ("POST", f"/api/tenant/sites/{sid}/publish")]
+    assert fake.sites[sid]["page_order"] == ["discography", "_home", "blocks"]
+    assert fake.sites[sid]["home_page"] == "discography"
+
+
+def test_home_page_none_and_home_are_the_same(tree):
+    fake, sid = _seeded(tree)
+    c = copy.deepcopy(EXAMPLE)
+    c["home_page"] = "_home"
+    write(tree, c)
+    assert run(tree, fake, "--apply") == 0
+    assert fake.writes() == []
+
+
+def test_template_update_runs_only_when_a_newer_version_is_published(tree, capsys):
+    fake, sid = _seeded(tree)
+    assert fake.sites[sid]["template_version"] == 2
+    fake.TEMPLATE_PUBLISHED = 3
+    capsys.readouterr()
+    assert run(tree, fake, "--apply") == 0
+    assert fake.writes() == [("POST", f"/api/tenant/sites/{sid}/template-update"),
+                             ("POST", f"/api/tenant/sites/{sid}/publish")]
+    assert "~ template-update (pinned v2" in capsys.readouterr().out
+    fake.calls.clear()
+    assert run(tree, fake, "--apply") == 0
+    assert fake.writes() == []
+
+
+@pytest.mark.parametrize("state, reason", [
+    (lambda site, pages: site.update(published_version=None, published_at=None), "never published"),
+    (lambda site, pages: site.update(rolled_back_to=1), "live site rolled back to v1"),
+    (lambda site, pages: pages["discography"].update(updated_at="2027-01-01T00:00:00+00:00"), "unpublished edits"),
+    (lambda site, pages: site.update(updated_at="2027-01-01T00:00:00+00:00"), "unpublished edits"),
+])
+def test_matching_content_is_still_published_when_the_live_site_is_behind(tree, capsys, state, reason):
+    """E.g. a previous run wrote everything, then its publish failed: nothing differs, but live is stale."""
+    fake, sid = _seeded(tree)
+    state(fake.sites[sid], fake.content[sid]["pages"])
+    capsys.readouterr()
+    assert run(tree, fake, "--apply") == 0
+    assert fake.writes() == [("POST", f"/api/tenant/sites/{sid}/publish")]
+    out = capsys.readouterr().out
+    assert f"* publish ({reason}" in out and "  1 change(s) applied" in out
+
+
+def test_a_failed_publish_is_retried_by_the_next_run(tree):
+    fake = FakeApi()
+    assert run(tree, fake, "--apply") == 0
+    sid = next(iter(fake.sites))
+    c = copy.deepcopy(EXAMPLE)
+    c["pages"][1]["title"] = "Records"
+    write(tree, c)
+    fake.fail = {("POST", "/publish"): 500}
+    assert run(tree, fake, "--apply") == 1
+    fake.fail = {}
+    fake.calls.clear()
+    assert run(tree, fake, "--apply") == 0  # the page now matches, but it was never published
+    assert fake.writes() == [("POST", f"/api/tenant/sites/{sid}/publish")]
+
+
+def test_editor_edits_are_overwritten(tree):
+    fake, sid = _seeded(tree)
+    page = fake.content[sid]["pages"]["discography"]
+    page["doc"]["content"][0]["props"]["heading"] = "edited in the editor"
+    fake.sites[sid]["footer"] = {"text": "edited"}
+    assert run(tree, fake, "--apply") == 0
+    assert ("PUT", f"/api/tenant/sites/{sid}/pages/discography") in fake.writes()
+    assert ("PUT", f"/api/tenant/sites/{sid}") in fake.writes()
+    assert page["doc"]["content"][0]["props"]["heading"] == EXAMPLE["pages"][1]["blocks"][0]["props"]["heading"]
+
+
+def test_same_compares_after_normalising_both_sides():
+    assert seed.same({"b": 1, "a": [1, 2]}, {"a": [1, 2], "b": 1})
+    assert not seed.same({"a": [1, 2]}, {"a": [2, 1]})
+    assert seed.same(" Name ", "Name", lambda x: x.strip())
+
+    def reject(x):
+        raise ValueError("bad")
+    assert seed.same({"a": 1}, {"a": 1}, reject) and not seed.same({"a": 1}, {"a": 2}, reject)
+    assert seed._branding({}) == {} and seed._branding(None) == {}
+    assert seed._branding({"logo_s3_key": "k", "font_family": None}) == {"logo_s3_key": "k"}
 
 
 def test_removed_content_is_deleted_and_changed_content_updated(tree):
