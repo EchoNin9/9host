@@ -1,0 +1,582 @@
+{
+  "schema": 1,
+  "_note": "JIN-440 / JIN-447 / JIN-460 demo site: writer-journal (Eleanor Bramshaw). Brief on JIN-460: brief-writer-journal.",
+  "site": {
+    "slug": "writer-journal",
+    "name": "Eleanor Bramshaw",
+    "template": "writer-journal",
+    "logo": "wj-logo"
+  },
+  "style": {
+    "palette": "evergreen",
+    "pairing": "literary",
+    "radius": "none",
+    "spacing": "relaxed",
+    "button": "soft"
+  },
+  "header": {
+    "layout": "split",
+    "sticky": false,
+    "show_logo": true,
+    "show_title": true
+  },
+  "footer": {
+    "layout": "simple",
+    "text": "Demo site built on 9host by Echo9",
+    "links": [
+      { "label": "Essays", "link": { "kind": "blog" } },
+      { "label": "Books", "link": { "kind": "page", "path": "books" } },
+      { "label": "Readings", "link": { "kind": "events" } },
+      { "label": "Blocks", "link": { "kind": "page", "path": "blocks" } },
+      { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/", "new_tab": true } }
+    ],
+    "show_copyright": true
+  },
+  "media": [
+    { "ref": "wj-logo", "file": "wj-logo.webp", "caption": "Eleanor Bramshaw fountain-nib and compass emblem", "sort_order": 1 },
+    { "ref": "wj-hero-desk", "file": "wj-hero-desk.webp", "caption": "Dark timber writer's table with brass compass, open notebook, and vintage sea chart", "sort_order": 2 },
+    { "ref": "wj-book-tidelines", "file": "wj-book-tidelines.webp", "caption": "Forest-green clothbound book resting beside brass dividers and a folded nautical chart", "sort_order": 3 },
+    { "ref": "wj-book-railway", "file": "wj-book-railway.webp", "caption": "Misty northern spruce forest with snow-dusted old timber railway grade", "sort_order": 4 },
+    { "ref": "wj-book-peat", "file": "wj-book-peat.webp", "caption": "Open cream linen notebook with hand-drawn ink contour lines and fountain pen", "sort_order": 5 },
+    { "ref": "wj-author-study", "file": "wj-author-study.webp", "caption": "Quiet writer's study desk facing pine trees with stacked atlases and ceramic mug", "sort_order": 6 },
+    { "ref": "wj-field-bog", "file": "wj-field-bog.webp", "caption": "Weathered cedar boardwalk crossing a misty spruce-ringed coastal peatland", "sort_order": 7 },
+    { "ref": "wj-avatar-arthur", "file": "wj-avatar-arthur.webp", "caption": "Woodcut-style portrait illustration of Arthur Pendelton", "sort_order": 8 },
+    { "ref": "wj-avatar-miriam", "file": "wj-avatar-miriam.webp", "caption": "Woodcut-style portrait illustration of Miriam Halvorsdottir", "sort_order": 9 },
+    { "ref": "wj-avatar-beatrice", "file": "wj-avatar-beatrice.webp", "caption": "Woodcut-style portrait illustration of Beatrice Kwan", "sort_order": 10 },
+    { "ref": "wj-logo-saltmeadow", "file": "wj-logo-saltmeadow.webp", "caption": "Saltmeadow Press fictional colophon emblem", "sort_order": 11 },
+    { "ref": "wj-logo-casco", "file": "wj-logo-casco.webp", "caption": "Casco Broadsheet fictional literary quarterly emblem", "sort_order": 12 },
+    { "ref": "wj-logo-alderney", "file": "wj-logo-alderney.webp", "caption": "Alderney Folio fictional imprint emblem", "sort_order": 13 },
+    { "ref": "wj-logo-loom", "file": "wj-logo-loom.webp", "caption": "Loom & Compass fictional chapbook press emblem", "sort_order": 14 }
+  ],
+  "pages": [
+    {
+      "path": "_home",
+      "title": "Home",
+      "seo": {
+        "title": "Eleanor Bramshaw — Essays, Books & Cartographic Dispatches",
+        "description": "Field notes, books, and readings by Eleanor Bramshaw in Portland, Maine—exploring northern railways, coastal peatlands, and handmade maps.",
+        "image": { "media_id": "@wj-hero-desk" }
+      },
+      "blocks": [
+        {
+          "type": "Banner",
+          "props": {
+            "text": "New paperback edition of Tide-Lines of the North Atlantic arrives in independent bookshops this season.",
+            "button": { "label": "See the book", "link": { "kind": "page", "path": "books" } },
+            "tone": "info"
+          }
+        },
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Dispatches from slow trains, salt marshes, and old survey charts.",
+            "subheading": "I am Eleanor Bramshaw, a non-fiction writer based in Portland, Maine. Twice a month I publish long-form essays on how landscapes remember the roads, ferries, and timber wharves we leave behind.",
+            "align": "center",
+            "layout": "stacked",
+            "height": "tall",
+            "cta": { "label": "Read recent essays", "link": { "kind": "blog" } },
+            "cta2": { "label": "Browse published books", "link": { "kind": "page", "path": "books" } },
+            "section": { "bg": "image", "bg_image": { "media_id": "@wj-hero-desk" }, "overlay": "dark", "width": "full", "padding": "xl" }
+          }
+        },
+        {
+          "type": "PostList",
+          "props": {
+            "heading": "Recent journal entries",
+            "count": 4,
+            "display": "cards",
+            "per_row": 2,
+            "show_date": true,
+            "show_image": false,
+            "show_excerpt": true,
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "ImageText",
+          "props": {
+            "image": { "media_id": "@wj-book-tidelines" },
+            "alt": "Clothbound dark-green hardcover book resting beside brass dividers and a folded nautical chart",
+            "heading": "Featured book: Tide-Lines of the North Atlantic",
+            "html": "<p>Five winters spent walking working lobster piers, tide-mill ruins, and weather-station headlands between Cape Ann and the Bay of Fundy. Drawn from harbourmaster ledgers, family logbooks, and forty hand-annotated coastal walks.</p><blockquote><p>\"A rare book of place that listens as closely to stone piers and tide tables as to the people who mend them.\"</p></blockquote>",
+            "button": { "label": "Read book notes", "link": { "kind": "page", "path": "books" } },
+            "side": "left",
+            "valign": "center",
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "EventList",
+          "props": {
+            "heading": "Readings & bookshop conversations",
+            "count": 4,
+            "display": "list",
+            "show_date": true,
+            "show_venue": true,
+            "section": { "width": "narrow", "padding": "lg" }
+          }
+        },
+        {
+          "type": "CallToAction",
+          "props": {
+            "heading": "Receive the seasonal letter by email",
+            "text": "Four quiet dispatches a year—new essays, small-press chapbook printings, and upcoming independent bookshop readings. Write to join the reader list; no algorithmic feeds or tracking pixels.",
+            "button": { "label": "Join via email", "link": { "kind": "external", "url": "mailto:letters@bramshaw.example.com?subject=Seasonal%20Letter" } },
+            "variant": "primary",
+            "layout": "centered",
+            "tone": "brand",
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "books",
+      "title": "Books",
+      "seo": {
+        "title": "Books & Chapbooks — Eleanor Bramshaw",
+        "description": "Published non-fiction books, small-press monographs, reader editions, and critical notices by Eleanor Bramshaw."
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Books & small-press editions",
+            "subheading": "Long-form non-fiction printed on uncoated stock, accompanied by field maps and archival appendices.",
+            "align": "left",
+            "layout": "stacked",
+            "height": "auto"
+          }
+        },
+        {
+          "type": "CardGrid",
+          "props": {
+            "heading": "Published titles",
+            "columns": 3,
+            "cards": [
+              {
+                "image": { "media_id": "@wj-book-tidelines" },
+                "alt": "Dark-green cloth hardcover beside brass map dividers",
+                "title": "Tide-Lines of the North Atlantic",
+                "text": "Saltmeadow Press (288 pp.). Essays on working harbours, vanished ferry landings, and nineteenth-century sounding charts along the Maine and Maritime littoral.",
+                "link": { "kind": "post", "path": "reading-nineteenth-century-sounding-charts" },
+                "link_label": "Read excerpt"
+              },
+              {
+                "image": { "media_id": "@wj-book-railway" },
+                "alt": "Snow-dusted wooden railway sleepers winding through dark pines",
+                "title": "The Narrow Gauge Winter",
+                "text": "Alderney Folio (224 pp.). A winter journey tracing abandoned two-foot-gauge timber lines through upland spruce forests and depot towns.",
+                "link": { "kind": "post", "path": "notes-from-the-abandoned-branch-line" },
+                "link_label": "Read field note"
+              },
+              {
+                "image": { "media_id": "@wj-book-peat" },
+                "alt": "Open linen notebook with ink contour sketches on a dark oak table",
+                "title": "Peat, Ink & Sounding Lead",
+                "text": "Loom & Compass Chapbooks (96 pp.). Twelve short essays on bog stratigraphy, iron-gall ink recipes, and hand-lettered county atlases.",
+                "link": { "kind": "page", "path": "contact" },
+                "link_label": "Request stockist list"
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "PricingTable",
+          "props": {
+            "heading": "Direct reader editions & patron copies",
+            "plans": [
+              {
+                "name": "Trade Paperback",
+                "price": "$22",
+                "period": "postpaid (domestic)",
+                "features": [
+                  "Sewn uncoated paperback edition",
+                  "Fold-out coastal index map",
+                  "Signed bookplate on request"
+                ],
+                "button": { "label": "Order by email", "link": { "kind": "external", "url": "mailto:books@bramshaw.example.com?subject=Trade%20Paperback" } },
+                "highlighted": false
+              },
+              {
+                "name": "Clothbound Collector Edition",
+                "price": "$48",
+                "period": "numbered run of 300",
+                "features": [
+                  "Forest-green buckram binding with ribbon marker",
+                  "Tipped-in letterpress estuary map",
+                  "Includes companion 32-page field-notes pamphlet",
+                  "Signed and numbered by the author"
+                ],
+                "button": { "label": "Reserve numbered copy", "link": { "kind": "external", "url": "mailto:books@bramshaw.example.com?subject=Clothbound%20Edition" } },
+                "highlighted": true
+              },
+              {
+                "name": "Library & Bookshop Bundle",
+                "price": "$110",
+                "period": "box of 6 copies",
+                "features": [
+                  "Six mixed trade paperbacks",
+                  "Complimentary reading-group discussion sheet",
+                  "Direct invoice for independent bookshops"
+                ],
+                "button": { "label": "Enquire for shops", "link": { "kind": "page", "path": "contact" } },
+                "highlighted": false
+              }
+            ],
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "Testimonials",
+          "props": {
+            "heading": "Reader & critic notices",
+            "layout": "grid",
+            "items": [
+              {
+                "quote": "Bramshaw writes with the patience of a hydrographer taking soundings in fog. Every sentence carries the exact weight of granite, brine, and spruce.",
+                "name": "Arthur Pendelton",
+                "role": "Literary Editor, Casco Broadsheet",
+                "avatar": { "media_id": "@wj-avatar-arthur" }
+              },
+              {
+                "quote": "The Narrow Gauge Winter belongs on the same shelf as classic nineteenth-century travel journals—quiet, funny in unexpected corners, and meticulously researched.",
+                "name": "Miriam Halvorsdottir",
+                "role": "Bookseller, North Wharf Bookshop",
+                "avatar": { "media_id": "@wj-avatar-miriam" }
+              },
+              {
+                "quote": "Our reading group spent two hours tracing the old harbour names on her fold-out map before we even reached chapter three.",
+                "name": "Beatrice Kwan",
+                "role": "Maritime Archivist & Reader",
+                "avatar": { "media_id": "@wj-avatar-beatrice" }
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "html": "<h2>Colophon &amp; print notes</h2><p>All small-press chapbooks are set in old-style serif faces on archival 100 gsm cream paper and stitched rather than perfect-bound so they open flat beside a field map. Independent bookshops may order directly at standard trade terms.</p>",
+            "section": { "width": "narrow", "padding": "md", "heading_font": "abril-fatface", "body_font": "lora" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "about",
+      "title": "About",
+      "seo": {
+        "title": "About — Eleanor Bramshaw",
+        "description": "Biography, recurring themes, field photography, and frequently asked questions about Eleanor Bramshaw's writing."
+      },
+      "blocks": [
+        {
+          "type": "ImageText",
+          "props": {
+            "image": { "media_id": "@wj-author-study" },
+            "alt": "Quiet writer's desk overlooking pine trees with fountain pen, compass, and stacked hardcover atlases",
+            "heading": "A note on the work",
+            "html": "<p>Before turning full-time to essays and books, I spent nine years cataloguing county survey maps and municipal ferry ledgers for regional archives in New England. That work left me with an enduring habit: whenever I visit a coastal town, I look for the oldest remaining wharf stone before I look for a café.</p><p>I live in Portland, Maine, write first drafts in fountain ink, and keep a slowly growing archive of topographic maps and glass-plate coastal photographs.</p>",
+            "button": { "label": "Explore the field gallery", "link": { "kind": "gallery" } },
+            "side": "right",
+            "valign": "center",
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "Stats",
+          "props": {
+            "heading": "Archive & writing ledger",
+            "items": [
+              { "value": "3", "label": "Published books & chapbooks" },
+              { "value": "64", "label": "Long-form essays in the archive" },
+              { "value": "1,800 km", "label": "Coastal & rail corridors walked on foot" },
+              { "value": "4x / yr", "label": "Seasonal print & email dispatches" }
+            ],
+            "section": { "width": "wide", "padding": "md" }
+          }
+        },
+        {
+          "type": "Features",
+          "props": {
+            "heading": "Recurring themes in the journal",
+            "intro": "Every essay starts with a physical artefact—a brass tide marker, a timetable, or a folded linen survey sheet.",
+            "columns": 3,
+            "items": [
+              { "icon": "book", "title": "Hydrographic history", "text": "How nineteenth-century soundings, lightships, and wooden buoys mapped shifting sandbars." },
+              { "icon": "leaf", "title": "Peatlands & bogs", "text": "Raised coastal bogs as living archives of pollen, timber, and quiet watershed storage." },
+              { "icon": "location", "title": "Vanished branch lines", "text": "Walking the embankments, stone culverts, and flag-stop platforms of retired rural railways." },
+              { "icon": "camera", "title": "Field photography", "text": "Medium-format architectural and tidal studies recorded in winter overcast light." },
+              { "icon": "calendar", "title": "Seasonal almanacs", "text": "Tracking herring runs, fog-bell repairs, and woodstove weather across twelve months." },
+              { "icon": "chat", "title": "Bookshop salons", "text": "Unamplified evening readings and map-table conversations with local historians." }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "LogoRow",
+          "props": {
+            "heading": "Imprints & journals where essays have appeared",
+            "greyscale": true,
+            "logos": [
+              { "image": { "media_id": "@wj-logo-saltmeadow" }, "alt": "Saltmeadow Press" },
+              { "image": { "media_id": "@wj-logo-casco" }, "alt": "Casco Broadsheet" },
+              { "image": { "media_id": "@wj-logo-alderney" }, "alt": "Alderney Folio" },
+              { "image": { "media_id": "@wj-logo-loom" }, "alt": "Loom & Compass" }
+            ],
+            "section": { "width": "wide", "padding": "md" }
+          }
+        },
+        {
+          "type": "Gallery",
+          "props": {
+            "source": "selected",
+            "items": [
+              { "media_id": "@wj-hero-desk" },
+              { "media_id": "@wj-book-tidelines" },
+              { "media_id": "@wj-book-railway" },
+              { "media_id": "@wj-field-bog" }
+            ],
+            "columns": 2,
+            "layout": "grid",
+            "captions": true,
+            "aspect": "landscape",
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        { "type": "Divider", "props": {} },
+        {
+          "type": "FAQ",
+          "props": {
+            "heading": "Reader & press questions",
+            "items": [
+              { "question": "Can my reading group or bookshop invite you for an evening talk?", "answer": "<p>Yes—I travel by rail whenever practical for readings across New England and eastern maritime cities, and gladly join distant book clubs over audio.</p>" },
+              { "question": "Do you accept commissions for essays or exhibition catalogues?", "answer": "<p>I take two or three commissioned essays each year for museums, architectural monographs, and print quarterlies. Write via the Contact page with word count and deadline.</p>" },
+              { "question": "Are back issues of the seasonal letter archived?", "answer": "<p>Most long-form essays from the seasonal letter are posted to the public Blog archive six weeks after subscribers receive them.</p>" }
+            ],
+            "section": { "width": "narrow", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "contact",
+      "title": "Contact",
+      "seo": {
+        "title": "Correspondence — Eleanor Bramshaw",
+        "description": "Contact Eleanor Bramshaw for bookshop readings, rights enquiries, press copies, or reader letters."
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Correspondence",
+            "subheading": "Reader letters, bookshop reading invitations, and archival tips are always welcome. I read email once a week from Portland, Maine.",
+            "align": "center",
+            "layout": "stacked",
+            "height": "auto"
+          }
+        },
+        {
+          "type": "ButtonGroup",
+          "props": {
+            "align": "center",
+            "buttons": [
+              { "label": "Write to Eleanor", "link": { "kind": "external", "url": "mailto:letters@bramshaw.example.com" }, "style": "primary" },
+              { "label": "Press & reading enquiries", "link": { "kind": "external", "url": "mailto:readings@bramshaw.example.com" }, "style": "outline" }
+            ],
+            "section": { "padding": "sm" }
+          }
+        },
+        {
+          "type": "Columns",
+          "props": {
+            "count": 2,
+            "col_0": [
+              {
+                "type": "LinkList",
+                "props": {
+                  "heading": "Desks & catalogues",
+                  "items": [
+                    { "label": "Reader letters: letters@bramshaw.example.com", "link": { "kind": "external", "url": "mailto:letters@bramshaw.example.com" } },
+                    { "label": "Bookshop readings: readings@bramshaw.example.com", "link": { "kind": "external", "url": "mailto:readings@bramshaw.example.com" } },
+                    { "label": "Subsidiary rights: rights@bramshaw.example.com", "link": { "kind": "external", "url": "mailto:rights@bramshaw.example.com" } },
+                    { "label": "Complete essay bibliography", "link": { "kind": "external", "url": "https://example.com/eleanor-bramshaw/bibliography", "new_tab": true } }
+                  ]
+                }
+              },
+              { "type": "Spacer", "props": { "size": "md" } },
+              {
+                "type": "SocialLinks",
+                "props": {
+                  "style": "icons_labels",
+                  "links": [
+                    { "network": "bluesky", "url": "https://example.com/eleanor-bramshaw/bluesky" },
+                    { "network": "mastodon", "url": "https://example.com/eleanor-bramshaw/mastodon" },
+                    { "network": "instagram", "url": "https://example.com/eleanor-bramshaw/instagram" },
+                    { "network": "email", "url": "mailto:letters@bramshaw.example.com" }
+                  ]
+                }
+              }
+            ],
+            "col_1": [
+              {
+                "type": "Embed",
+                "props": {
+                  "provider": "google_maps",
+                  "embed_id": "Portland Observatory, Portland, Maine",
+                  "title": "Map of Portland Observatory area in Portland, Maine"
+                }
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "blocks",
+      "title": "Blocks",
+      "seo": {
+        "title": "Block Showcase — Eleanor Bramshaw",
+        "description": "Unlisted reference demonstrating every block enabled in the Writer / Journal template.",
+        "noindex": true
+      },
+      "blocks": [
+        {
+          "type": "Banner",
+          "props": {
+            "text": "Unlisted template showcase — verifies all 24 blocks enabled in the Writer / Journal template.",
+            "button": { "label": "Return home", "link": { "kind": "home" } },
+            "tone": "accent"
+          }
+        },
+        {
+          "type": "Image",
+          "props": {
+            "image": { "media_id": "@wj-field-bog" },
+            "alt": "Boardwalk crossing a misty spruce-ringed coastal peatland at dawn",
+            "caption": "Morning fog lifting off an upland sphagnum bog surveyed for Peat, Ink & Sounding Lead.",
+            "size": "medium",
+            "section": { "width": "narrow", "padding": "md" }
+          }
+        },
+        {
+          "type": "Team",
+          "props": {
+            "heading": "Small-press collaborators",
+            "members": [
+              {
+                "photo": { "media_id": "@wj-avatar-arthur" },
+                "name": "Arthur Pendelton",
+                "role": "Consulting Editor",
+                "bio": "Edits long-form essays and oversees archival fact-checking for Saltmeadow Press.",
+                "links": [
+                  { "network": "email", "url": "mailto:arthur@bramshaw.example.com" }
+                ]
+              },
+              {
+                "photo": { "media_id": "@wj-avatar-miriam" },
+                "name": "Miriam Halvorsdottir",
+                "role": "Map Engraver & Typesetter",
+                "bio": "Draws the fold-out woodcut estuary maps and sets letterpress colophons.",
+                "links": [
+                  { "network": "mastodon", "url": "https://example.com/miriam-h/mastodon" }
+                ]
+              },
+              {
+                "photo": { "media_id": "@wj-avatar-beatrice" },
+                "name": "Beatrice Kwan",
+                "role": "Archival Researcher",
+                "bio": "Locates 19th-century harbour ledgers, railway timetables, and coastal survey folios.",
+                "links": [
+                  { "network": "bluesky", "url": "https://example.com/beatrice-k/bluesky" }
+                ]
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "Testimonials",
+          "props": {
+            "heading": "Pull-quote single layout",
+            "layout": "single",
+            "items": [
+              {
+                "quote": "Every chapter feels like unrolling a linen chart on a kitchen table while rain taps at the window.",
+                "name": "Owen Fairweather",
+                "role": "Reviewer, Northern Folio"
+              }
+            ],
+            "section": { "width": "narrow", "padding": "md" }
+          }
+        },
+        {
+          "type": "CallToAction",
+          "props": {
+            "heading": "Plain boxed literary CTA",
+            "text": "Demonstrates soft button styling with sharp zero-radius print framing.",
+            "button": { "label": "Browse books", "link": { "kind": "page", "path": "books" } },
+            "variant": "secondary",
+            "layout": "boxed",
+            "tone": "plain",
+            "section": { "width": "narrow", "padding": "md" }
+          }
+        },
+        { "type": "Spacer", "props": { "size": "lg" } }
+      ]
+    }
+  ],
+  "posts": [
+    {
+      "slug": "reading-nineteenth-century-sounding-charts",
+      "title": "Reading Nineteenth-Century Sounding Charts in Winter Light",
+      "body": "<p>Spread a copperplate harbour chart from 1874 across a pine table and the first thing you notice is not the coastline—it is the patience of the numbers. Every fathom figure represents a man leaning over the bow of a rowing dory in chop, hauling back tallow-armed lead to record whether the bottom ran sand, broken shell, or blue mud.</p><p>Modern electronic charts tell you cleanly where not to run aground, yet they rarely preserve the vernacular names fishermen gave to half-tide ledges. Those names survive only in marginal notes and faded harbourmaster ink.</p>"
+    },
+    {
+      "slug": "notes-from-the-abandoned-branch-line",
+      "title": "Walking Twelve Miles of Abandoned Narrow-Gauge Embankment",
+      "body": "<p>Ninety years after the rails were lifted for scrap, the grade still refuses to vanish. Alders crowd the ditch, yet the crushed granite ballast remains firm underfoot and every granite box culvert still drains spring snowmelt with quiet precision.</p><p>Follow the embankment long enough and you find the ghost of a milk platform where no road reaches today—proof of how thoroughly a two-foot railway once stitched upland farms to the coast.</p>"
+    },
+    {
+      "slug": "the-grammar-of-stone-wharves",
+      "title": "The Grammar of Dry-Laid Granite Wharves",
+      "body": "<p>Poured concrete fights winter ice until it cracks; dry-laid granite cribwork flexes slightly with every freeze-thaw cycle and settles back into plumb by May. Along older coves you can still read the mason's wedge marks along the capstones, cut to lock one block against its neighbour without a trowel of mortar.</p>"
+    },
+    {
+      "slug": "why-i-still-draft-on-unruled-paper",
+      "title": "Why I Still Draft Essays on Unruled Cream Paper",
+      "body": "<p>A blinking cursor invites premature editing—polishing paragraph two before you know what paragraph nine wants to discover. Fountain ink on unruled paper forces forward motion. Margins widen naturally for cross-references, tiny shoreline diagrams, and alternative titles that survive long enough to be judged honestly the next morning.</p>"
+    }
+  ],
+  "events": [
+    {
+      "title": "Evening Reading: Tide-Lines of the North Atlantic",
+      "event_date": "First Thursday of each month, 19:00 ET",
+      "venue": "Longfellow Quay Bookshop",
+      "location": "Portland, Maine"
+    },
+    {
+      "title": "Archive & Mapmaking Salon",
+      "event_date": "Spring gathering (annual)",
+      "venue": "Casco Maritime Reading Room",
+      "location": "Portland, Maine"
+    },
+    {
+      "title": "Railroad History & Field Writing Talk",
+      "event_date": "Autumn lecture (annual)",
+      "venue": "Kennebec Mechanics Hall",
+      "location": "Bath, Maine"
+    },
+    {
+      "title": "Seasonal Reader Audio Hour",
+      "event_date": "Solstice & Equinox Sundays, 16:00 ET",
+      "venue": "Online reading circle",
+      "location": "Remote"
+    }
+  ]
+}

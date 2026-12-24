@@ -1,0 +1,727 @@
+{
+  "schema": 1,
+  "_note": "JIN-440 / JIN-450 / JIN-460 demo site: saas-product (Rudderdock). Brief on JIN-460: brief-saas-product.",
+  "site": {
+    "slug": "saas-product",
+    "name": "Rudderdock",
+    "template": "saas-product",
+    "logo": "sp-logo"
+  },
+  "style": {
+    "palette": "harbour",
+    "pairing": "clean",
+    "radius": "md",
+    "spacing": "compact"
+  },
+  "header": {
+    "layout": "split",
+    "sticky": true,
+    "show_logo": true,
+    "show_title": true
+  },
+  "footer": {
+    "layout": "columns",
+    "text": "Demo site built on 9host by Echo9",
+    "columns": [
+      {
+        "heading": "Product",
+        "links": [
+          { "label": "Features", "link": { "kind": "page", "path": "features" } },
+          { "label": "Pricing", "link": { "kind": "page", "path": "pricing" } },
+          { "label": "Customers", "link": { "kind": "page", "path": "customers" } },
+          { "label": "Changelog", "link": { "kind": "blog" } }
+        ]
+      },
+      {
+        "heading": "Resources",
+        "links": [
+          { "label": "Webinars", "link": { "kind": "events" } },
+          { "label": "API Docs", "link": { "kind": "external", "url": "https://example.com/rudderdock/docs", "new_tab": true } },
+          { "label": "Contact", "link": { "kind": "page", "path": "contact" } }
+        ]
+      },
+      {
+        "heading": "Reference",
+        "links": [
+          { "label": "Block Showcase", "link": { "kind": "page", "path": "blocks" } },
+          { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/", "new_tab": true } }
+        ]
+      }
+    ],
+    "show_copyright": true
+  },
+  "nav": {
+    "auto_add": false,
+    "items": [
+      { "label": "Features", "link": { "kind": "page", "path": "features" } },
+      { "label": "Pricing", "link": { "kind": "page", "path": "pricing" } },
+      { "label": "Customers", "link": { "kind": "page", "path": "customers" } },
+      { "label": "Changelog", "link": { "kind": "blog" } },
+      { "label": "Webinars", "link": { "kind": "events" } },
+      { "label": "API Docs", "link": { "kind": "external", "url": "https://example.com/rudderdock/docs", "new_tab": true } },
+      { "label": "Contact", "link": { "kind": "page", "path": "contact" } }
+    ]
+  },
+  "media": [
+    { "ref": "sp-logo", "file": "sp-logo.webp", "caption": "Rudderdock geometric helm mark", "sort_order": 1 },
+    { "ref": "sp-hero-dashboard", "file": "sp-hero-dashboard.webp", "caption": "Rudderdock release-readiness dashboard mockup with checklist gates and status badges", "sort_order": 2 },
+    { "ref": "sp-feat-checklists", "file": "sp-feat-checklists.webp", "caption": "Four-stage automated release checklist UI with pass indicators", "sort_order": 3 },
+    { "ref": "sp-feat-timeline", "file": "sp-feat-timeline.webp", "caption": "Chronological incident timeline interface with colour-coded milestones", "sort_order": 4 },
+    { "ref": "sp-card-windows", "file": "sp-card-windows.webp", "caption": "Weekly deployment window calendar visual showing approved release blocks", "sort_order": 5 },
+    { "ref": "sp-card-audit", "file": "sp-card-audit.webp", "caption": "Signed compliance audit packet visual with verification seal", "sort_order": 6 },
+    { "ref": "sp-card-webhooks", "file": "sp-card-webhooks.webp", "caption": "Pipeline webhook flow diagram connecting CI checks to release approval", "sort_order": 7 },
+    { "ref": "sp-hero-rotterdam", "file": "sp-hero-rotterdam.webp", "caption": "Modern harbour skyline and glass bridges at twilight", "sort_order": 8 },
+    { "ref": "sp-avatar-willem", "file": "sp-avatar-willem.webp", "caption": "Geometric illustrated portrait of Willem van der Berg", "sort_order": 9 },
+    { "ref": "sp-avatar-samira", "file": "sp-avatar-samira.webp", "caption": "Geometric illustrated portrait of Dr. Samira Al-Mansoor", "sort_order": 10 },
+    { "ref": "sp-avatar-klara", "file": "sp-avatar-klara.webp", "caption": "Geometric illustrated portrait of Klara Novak", "sort_order": 11 },
+    { "ref": "sp-team-pieter", "file": "sp-team-pieter.webp", "caption": "Geometric illustrated portrait of Pieter Vermeulen", "sort_order": 12 },
+    { "ref": "sp-team-nadia", "file": "sp-team-nadia.webp", "caption": "Geometric illustrated portrait of Nadia Benali", "sort_order": 13 },
+    { "ref": "sp-team-jonas", "file": "sp-team-jonas.webp", "caption": "Geometric illustrated portrait of Jonas Lind", "sort_order": 14 },
+    { "ref": "sp-logo-kestrel", "file": "sp-logo-kestrel.webp", "caption": "Kestrel Rail Freight fictional customer emblem", "sort_order": 15 },
+    { "ref": "sp-logo-noor", "file": "sp-logo-noor.webp", "caption": "Noor Health Systems fictional customer emblem", "sort_order": 16 },
+    { "ref": "sp-logo-dune", "file": "sp-logo-dune.webp", "caption": "Dune Energy Grid fictional customer emblem", "sort_order": 17 },
+    { "ref": "sp-logo-brampton", "file": "sp-logo-brampton.webp", "caption": "Brampton FinOps fictional customer emblem", "sort_order": 18 },
+    { "ref": "sp-logo-linden", "file": "sp-logo-linden.webp", "caption": "Linden Port Logistics fictional customer emblem", "sort_order": 19 }
+  ],
+  "pages": [
+    {
+      "path": "_home",
+      "title": "Home",
+      "seo": {
+        "title": "Rudderdock — Release Readiness & Incident Timelines",
+        "description": "Ship calm releases with signed deployment checklists, automated rollback gates, and audit-ready incident timelines. Built for modern product teams.",
+        "image": { "media_id": "@sp-hero-dashboard" }
+      },
+      "blocks": [
+        {
+          "type": "Banner",
+          "props": {
+            "text": "Rudderdock 3.2 is live — automated change-window locks and signed PDF audit exports.",
+            "button": { "label": "Read changelog", "link": { "kind": "post", "path": "release-3-2-signed-audit-exports" } },
+            "tone": "brand"
+          }
+        },
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Every release verified before it reaches production.",
+            "subheading": "Rudderdock turns scattered deployment checklists, runbook approvals, and incident chat logs into one calm timeline your engineering and compliance teams both trust.",
+            "image": { "media_id": "@sp-hero-dashboard" },
+            "align": "left",
+            "layout": "split-right",
+            "height": "tall",
+            "cta": { "label": "Join the early-access waitlist", "link": { "kind": "page", "path": "contact" } },
+            "cta2": { "label": "Compare plans", "link": { "kind": "page", "path": "pricing" } }
+          }
+        },
+        {
+          "type": "LogoRow",
+          "props": {
+            "heading": "Built with release teams across Europe",
+            "greyscale": true,
+            "logos": [
+              { "image": { "media_id": "@sp-logo-kestrel" }, "alt": "Kestrel Rail Freight" },
+              { "image": { "media_id": "@sp-logo-noor" }, "alt": "Noor Health Systems" },
+              { "image": { "media_id": "@sp-logo-dune" }, "alt": "Dune Energy Grid" },
+              { "image": { "media_id": "@sp-logo-brampton" }, "alt": "Brampton FinOps" },
+              { "image": { "media_id": "@sp-logo-linden" }, "alt": "Linden Port Logistics" }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "md" }
+          }
+        },
+        {
+          "type": "Stats",
+          "props": {
+            "heading": "Measured across 2,400 tracked releases",
+            "items": [
+              { "value": "62%", "label": "Faster pre-release sign-off cycles" },
+              { "value": "99.94%", "label": "On-schedule release windows hit" },
+              { "value": "4 min", "label": "Median time to assemble post-incident timeline" },
+              { "value": "Zero", "label": "Spreadsheets required for quarterly SOC audits" }
+            ],
+            "section": { "width": "wide", "padding": "md" }
+          }
+        },
+        {
+          "type": "Features",
+          "props": {
+            "heading": "Everything a release captain needs in one view",
+            "intro": "Replace fragile wiki pages and ad-hoc chat threads with structured, timestamped release gates.",
+            "columns": 3,
+            "items": [
+              { "icon": "check", "title": "Live release checklists", "text": "Template pre-flight checks, database migration sign-offs, and smoke tests that update in real time.", "link": { "kind": "page", "path": "features" }, "link_label": "Explore checklists" },
+              { "icon": "shield", "title": "Signed approval gates", "text": "Require explicit reviewer sign-off from security, QA, or release leads before a promotion step unlocks.", "link": { "kind": "page", "path": "features" }, "link_label": "See approval rules" },
+              { "icon": "clock", "title": "Incident timelines", "text": "Capture alerts, mitigations, and customer updates in chronological order—ready for blameless review." },
+              { "icon": "lock", "title": "Immutable audit trail", "text": "Export tamper-evident PDF and JSON evidence packets for ISO 27001 and financial-services auditors." },
+              { "icon": "zap", "title": "Webhook & CI triggers", "text": "Connect GitHub Actions, GitLab CI, or Buildkite so pipeline checks tick off automatically." },
+              { "icon": "users", "title": "Calm stakeholder briefs", "text": "Share a clean read-only status summary with support and leadership without exposing raw logs." }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "PricingTable",
+          "props": {
+            "heading": "Simple team pricing",
+            "plans": [
+              {
+                "name": "Starter",
+                "price": "€49",
+                "period": "/ month (up to 10 seats)",
+                "features": [
+                  "Unlimited release checklists",
+                  "30-day incident timeline history",
+                  "GitHub & GitLab CI webhooks",
+                  "Email support"
+                ],
+                "button": { "label": "Request Starter trial", "link": { "kind": "page", "path": "contact" } },
+                "highlighted": false
+              },
+              {
+                "name": "Growth",
+                "price": "€179",
+                "period": "/ month (up to 40 seats)",
+                "features": [
+                  "Everything in Starter",
+                  "Multi-stage approval gates",
+                  "1-year audit history & PDF exports",
+                  "SSO (SAML / OIDC) & role permissions",
+                  "Priority onboarding session"
+                ],
+                "button": { "label": "Join Growth waitlist", "link": { "kind": "page", "path": "contact" } },
+                "highlighted": true
+              },
+              {
+                "name": "Enterprise",
+                "price": "€540",
+                "period": "/ month (custom seats)",
+                "features": [
+                  "Everything in Growth",
+                  "7-year immutable evidence archive",
+                  "Dedicated change-window policies",
+                  "Custom data-residency options",
+                  "Named solutions engineer"
+                ],
+                "button": { "label": "Talk to sales", "link": { "kind": "page", "path": "contact" } },
+                "highlighted": false
+              }
+            ],
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "PostList",
+          "props": {
+            "heading": "Latest from the changelog",
+            "count": 3,
+            "display": "cards",
+            "per_row": 3,
+            "show_date": true,
+            "show_image": false,
+            "show_excerpt": true,
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "FAQ",
+          "props": {
+            "heading": "Common questions",
+            "items": [
+              { "question": "Does Rudderdock replace our CI/CD pipeline?", "answer": "<p>No. Rudderdock sits alongside your existing CI runner and coordinates the human approvals, pre-flight checks, and compliance evidence that YAML pipelines do not track well.</p>" },
+              { "question": "Can external auditors view evidence without a paid seat?", "answer": "<p>Yes. Growth and Enterprise plans include read-only evidence-bundle links and signed PDF/JSON exports for external assessors.</p>" },
+              { "question": "How long does initial onboarding take?", "answer": "<p>Most engineering teams import their first release template and wire a CI webhook in under twenty minutes.</p>" },
+              { "question": "Can we export all of our data if we leave?", "answer": "<p>Yes—every checklist, timeline event, and approval record can be exported in standard JSON at any time with zero lock-in.</p>" }
+            ],
+            "section": { "width": "narrow", "padding": "lg" }
+          }
+        },
+        {
+          "type": "CallToAction",
+          "props": {
+            "heading": "Ready to retire the Friday release spreadsheet?",
+            "text": "Join our next onboarding cohort. We set up your first two release templates with your team in a single 30-minute working session.",
+            "button": { "label": "Request early access", "link": { "kind": "page", "path": "contact" } },
+            "variant": "primary",
+            "layout": "split",
+            "tone": "brand",
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "features",
+      "title": "Features",
+      "seo": {
+        "title": "Product Features — Rudderdock",
+        "description": "Deep dive into Rudderdock release checklists, signed deployment approvals, incident timelines, and CI webhook integrations."
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Purpose-built for predictable releases",
+            "subheading": "Every screen in Rudderdock is designed to lower cognitive load during deployments and incidents—no nested menus, no clutter.",
+            "align": "left",
+            "layout": "stacked",
+            "height": "auto"
+          }
+        },
+        {
+          "type": "ImageText",
+          "props": {
+            "image": { "media_id": "@sp-feat-checklists" },
+            "alt": "Clean product interface showing a four-stage release readiness checklist with green pass badges",
+            "heading": "Checklists that verify themselves",
+            "html": "<p>Manual checklists go stale because nobody remembers to copy the latest database migration step. Rudderdock stores versioned release blueprints right next to your repository and ticks off automated CI checks via signed webhooks.</p><ul><li>Mandatory rollback-plan confirmation before production unlock.</li><li>Role-scoped sign-off badges for QA, Security, and Release Captain.</li><li>Automatic drift warnings when a new commit lands after sign-off.</li></ul>",
+            "button": { "label": "See pricing tiers", "link": { "kind": "page", "path": "pricing" } },
+            "side": "left",
+            "valign": "center",
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "ImageText",
+          "props": {
+            "image": { "media_id": "@sp-feat-timeline" },
+            "alt": "Chronological incident timeline view displaying timestamps, owners, and mitigation checkpoints",
+            "heading": "Post-incident reviews in minutes, not days",
+            "html": "<p>When an alert fires, Rudderdock opens a structured timeline linked directly to the latest deployment. Engineers pin graphs, record mitigation actions, and publish a clean post-mortem summary without scraping chat transcripts after midnight.</p>",
+            "button": { "label": "Read customer stories", "link": { "kind": "page", "path": "customers" } },
+            "side": "right",
+            "valign": "center",
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "CardGrid",
+          "props": {
+            "heading": "Workflows teams automate first",
+            "columns": 3,
+            "cards": [
+              {
+                "image": { "media_id": "@sp-card-windows" },
+                "alt": "Calendar grid highlighting approved Tuesday and Thursday release windows",
+                "title": "Change-Window Guards",
+                "text": "Prevent accidental Friday-evening pushes by defining team maintenance windows with documented break-glass overrides.",
+                "link": { "kind": "post", "path": "release-3-2-signed-audit-exports" },
+                "link_label": "Read 3.2 notes"
+              },
+              {
+                "image": { "media_id": "@sp-card-audit" },
+                "alt": "Structured compliance packet preview with SHA-256 verification stamp",
+                "title": "One-Click Audit Packets",
+                "text": "Bundle PR links, test runs, approver identities, and deployment timestamps into a signed PDF for quarterly reviews.",
+                "link": { "kind": "page", "path": "pricing" },
+                "link_label": "Included in Growth"
+              },
+              {
+                "image": { "media_id": "@sp-card-webhooks" },
+                "alt": "Minimal architecture diagram linking CI pipeline events to release gates",
+                "title": "Zero-Friction CI Hooks",
+                "text": "Drop a five-line curl or CLI call into any CI workflow—no proprietary agent daemon to maintain.",
+                "link": { "kind": "external", "url": "https://example.com/rudderdock/docs", "new_tab": true },
+                "link_label": "Browse API docs"
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "html": "<h2>API &amp; reliability commitments</h2><p>Every webhook endpoint is idempotent by <code>X-Rudderdock-Event-Id</code>, retries safely with exponential backoff, and emits strict JSON schemas documented openly at our docs portal. All customer audit archives use standard open formats so your compliance history stays readable without proprietary viewers.</p>",
+            "section": { "width": "narrow", "padding": "md", "heading_font": "jetbrains-mono" }
+          }
+        },
+        {
+          "type": "EventList",
+          "props": {
+            "heading": "Live product demos & engineering office hours",
+            "count": 3,
+            "display": "cards",
+            "per_row": 3,
+            "show_date": true,
+            "show_venue": true,
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "pricing",
+      "title": "Pricing",
+      "seo": {
+        "title": "Pricing — Rudderdock",
+        "description": "Transparent monthly plans for Rudderdock Starter, Growth, and Enterprise release-readiness workspaces."
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Predictable pricing as your team scales",
+            "subheading": "Every plan includes unlimited release checklists, full JSON data export, and transparent seat tiers with no surprise usage overages.",
+            "align": "center",
+            "layout": "stacked",
+            "height": "auto"
+          }
+        },
+        {
+          "type": "PricingTable",
+          "props": {
+            "heading": "Choose your workspace tier",
+            "plans": [
+              {
+                "name": "Starter",
+                "price": "€49",
+                "period": "/ month (up to 10 seats)",
+                "features": [
+                  "Unlimited release checklists",
+                  "30-day incident timeline history",
+                  "GitHub & GitLab CI webhooks",
+                  "Email support"
+                ],
+                "button": { "label": "Request Starter trial", "link": { "kind": "page", "path": "contact" } },
+                "highlighted": false
+              },
+              {
+                "name": "Growth",
+                "price": "€179",
+                "period": "/ month (up to 40 seats)",
+                "features": [
+                  "Everything in Starter",
+                  "Multi-stage approval gates",
+                  "1-year audit history & PDF exports",
+                  "SSO (SAML / OIDC) & role permissions",
+                  "Priority onboarding session"
+                ],
+                "button": { "label": "Join Growth waitlist", "link": { "kind": "page", "path": "contact" } },
+                "highlighted": true
+              },
+              {
+                "name": "Enterprise",
+                "price": "€540",
+                "period": "/ month (custom seats)",
+                "features": [
+                  "Everything in Growth",
+                  "7-year immutable evidence archive",
+                  "Dedicated change-window policies",
+                  "Custom data-residency options",
+                  "Named solutions engineer"
+                ],
+                "button": { "label": "Talk to sales", "link": { "kind": "page", "path": "contact" } },
+                "highlighted": false
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "FAQ",
+          "props": {
+            "heading": "Billing & security FAQ",
+            "items": [
+              { "question": "Can we switch tiers mid-quarter?", "answer": "<p>Yes. Upgrades apply immediately on a pro-rated invoice, and downgrades take effect cleanly at your next renewal date.</p>" },
+              { "question": "Do read-only stakeholders count as paid seats?", "answer": "<p>No. Only engineers and managers who sign off gates or edit timelines need a seat. Read-only status viewers are unlimited on every paid plan.</p>" },
+              { "question": "Do you offer annual invoicing by bank transfer?", "answer": "<p>Yes—Growth and Enterprise teams can choose annual SEPA or wire invoicing with a 15% annual discount.</p>" }
+            ],
+            "section": { "width": "narrow", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "customers",
+      "title": "Customers",
+      "seo": {
+        "title": "Customers & Team — Rudderdock",
+        "description": "How European engineering and compliance teams use Rudderdock, plus the product team building it in Rotterdam."
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Trusted by teams that cannot afford sloppy releases",
+            "subheading": "From rail-freight scheduling to regulated health portals, Rudderdock keeps release discipline calm and verifiable.",
+            "align": "center",
+            "layout": "stacked",
+            "height": "medium",
+            "section": { "bg": "image", "bg_image": { "media_id": "@sp-hero-rotterdam" }, "overlay": "dark", "width": "full", "padding": "xl" }
+          }
+        },
+        {
+          "type": "Testimonials",
+          "props": {
+            "heading": "What engineering leaders say",
+            "layout": "grid",
+            "items": [
+              {
+                "quote": "Before Rudderdock, preparing our quarterly ISO change-management sample ate two full days of engineering time. Now our compliance lead downloads a signed packet in thirty seconds.",
+                "name": "Willem van der Berg",
+                "role": "Head of Platform, Kestrel Rail Freight",
+                "avatar": { "media_id": "@sp-avatar-willem" }
+              },
+              {
+                "quote": "Our deployment frequency doubled without adding a single change-advisory-board meeting. Automated pre-flight gates replaced bureaucracy with actual verification.",
+                "name": "Dr. Samira Al-Mansoor",
+                "role": "CTO, Noor Health Systems",
+                "avatar": { "media_id": "@sp-avatar-samira" }
+              },
+              {
+                "quote": "Having the incident timeline wired directly to the exact release checklist cut our mean time to understand root cause in half.",
+                "name": "Klara Novak",
+                "role": "Director of SRE, Dune Energy Grid",
+                "avatar": { "media_id": "@sp-avatar-klara" }
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "Team",
+          "props": {
+            "heading": "The team behind Rudderdock",
+            "members": [
+              {
+                "photo": { "media_id": "@sp-team-pieter" },
+                "name": "Pieter Vermeulen",
+                "role": "Co-Founder & CEO",
+                "bio": "Former release engineering lead for European logistics platforms. Obsessed with calm operations.",
+                "links": [
+                  { "network": "linkedin", "url": "https://example.com/rudderdock/pieter" },
+                  { "network": "github", "url": "https://example.com/rudderdock/pieter-gh" }
+                ]
+              },
+              {
+                "photo": { "media_id": "@sp-team-nadia" },
+                "name": "Nadia Benali",
+                "role": "Co-Founder & CTO",
+                "bio": "Distributed-systems architect focused on deterministic audit pipelines, webhooks, and zero-downtime migrations.",
+                "links": [
+                  { "network": "github", "url": "https://example.com/rudderdock/nadia" },
+                  { "network": "bluesky", "url": "https://example.com/rudderdock/nadia-bsky" }
+                ]
+              },
+              {
+                "photo": { "media_id": "@sp-team-jonas" },
+                "name": "Jonas Lind",
+                "role": "Head of Product Design",
+                "bio": "Designs dense, accessible operational UIs that stay legible on a laptop during a 2 a.m. incident.",
+                "links": [
+                  { "network": "linkedin", "url": "https://example.com/rudderdock/jonas" }
+                ]
+              }
+            ],
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        },
+        { "type": "Divider", "props": {} },
+        {
+          "type": "CallToAction",
+          "props": {
+            "heading": "See how Rudderdock fits your release workflow",
+            "text": "Book a 20-minute live walkthrough with Pieter or Nadia—real product demo, zero slide decks.",
+            "button": { "label": "Schedule a walkthrough", "link": { "kind": "page", "path": "contact" } },
+            "variant": "primary",
+            "layout": "centered",
+            "tone": "brand",
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "contact",
+      "title": "Contact",
+      "seo": {
+        "title": "Contact & Waitlist — Rudderdock",
+        "description": "Join the Rudderdock early-access waitlist, request an enterprise walkthrough, or reach our Rotterdam office."
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Talk to the Rudderdock team",
+            "subheading": "Questions on pricing, security questionnaires, or onboarding cohorts? Write directly to our Rotterdam desk—an engineer replies within one business day.",
+            "align": "center",
+            "layout": "stacked",
+            "height": "auto"
+          }
+        },
+        {
+          "type": "ButtonGroup",
+          "props": {
+            "align": "center",
+            "buttons": [
+              { "label": "Join waitlist (waitlist@rudderdock.example.com)", "link": { "kind": "external", "url": "mailto:waitlist@rudderdock.example.com?subject=Early%20Access" }, "style": "primary" },
+              { "label": "Enterprise sales", "link": { "kind": "external", "url": "mailto:sales@rudderdock.example.com" }, "style": "secondary" },
+              { "label": "Read API docs", "link": { "kind": "external", "url": "https://example.com/rudderdock/docs", "new_tab": true }, "style": "outline" }
+            ],
+            "section": { "padding": "sm" }
+          }
+        },
+        {
+          "type": "Columns",
+          "props": {
+            "count": 2,
+            "col_0": [
+              {
+                "type": "LinkList",
+                "props": {
+                  "heading": "Direct channels",
+                  "items": [
+                    { "label": "Waitlist & onboarding: waitlist@rudderdock.example.com", "link": { "kind": "external", "url": "mailto:waitlist@rudderdock.example.com" } },
+                    { "label": "Security & trust pack: security@rudderdock.example.com", "link": { "kind": "external", "url": "mailto:security@rudderdock.example.com" } },
+                    { "label": "API documentation & schema", "link": { "kind": "external", "url": "https://example.com/rudderdock/docs", "new_tab": true } },
+                    { "label": "System status & uptime ledger", "link": { "kind": "external", "url": "https://example.com/rudderdock/status", "new_tab": true } }
+                  ]
+                }
+              },
+              { "type": "Spacer", "props": { "size": "md" } },
+              {
+                "type": "SocialLinks",
+                "props": {
+                  "style": "icons",
+                  "links": [
+                    { "network": "github", "url": "https://example.com/rudderdock/github" },
+                    { "network": "linkedin", "url": "https://example.com/rudderdock/linkedin" },
+                    { "network": "bluesky", "url": "https://example.com/rudderdock/bluesky" },
+                    { "network": "youtube", "url": "https://example.com/rudderdock/youtube" },
+                    { "network": "email", "url": "mailto:waitlist@rudderdock.example.com" }
+                  ]
+                }
+              }
+            ],
+            "col_1": [
+              {
+                "type": "Embed",
+                "props": {
+                  "provider": "google_maps",
+                  "embed_id": "Rotterdam Centraal, Rotterdam, Netherlands",
+                  "title": "Map of central Rotterdam, Netherlands"
+                }
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "blocks",
+      "title": "Blocks",
+      "seo": {
+        "title": "Block Showcase — Rudderdock",
+        "description": "Unlisted showcase demonstrating every block type enabled in the SaaS & Product Launch template.",
+        "noindex": true
+      },
+      "blocks": [
+        {
+          "type": "Banner",
+          "props": {
+            "text": "Unlisted template showcase — verifies all 24 blocks enabled in the SaaS & Product Launch template.",
+            "button": { "label": "Back to home", "link": { "kind": "home" } },
+            "tone": "accent"
+          }
+        },
+        {
+          "type": "Image",
+          "props": {
+            "image": { "media_id": "@sp-hero-dashboard" },
+            "alt": "Full-width preview of the Rudderdock release-readiness dashboard",
+            "caption": "Unified release gate board showing automated CI checks alongside reviewer sign-offs.",
+            "size": "full",
+            "section": { "width": "wide", "padding": "md" }
+          }
+        },
+        {
+          "type": "Gallery",
+          "props": {
+            "source": "selected",
+            "items": [
+              { "media_id": "@sp-hero-dashboard" },
+              { "media_id": "@sp-feat-checklists" },
+              { "media_id": "@sp-feat-timeline" },
+              { "media_id": "@sp-card-audit" }
+            ],
+            "columns": 2,
+            "layout": "grid",
+            "captions": true,
+            "aspect": "landscape",
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "Testimonials",
+          "props": {
+            "heading": "Single spotlight quote",
+            "layout": "single",
+            "items": [
+              {
+                "quote": "The cleanest deployment discipline tool we have ever rolled out—every team adopted it voluntarily within a sprint.",
+                "name": "Hendrik Visser",
+                "role": "VP Engineering, Linden Port Logistics"
+              }
+            ],
+            "section": { "width": "narrow", "padding": "md" }
+          }
+        },
+        {
+          "type": "CallToAction",
+          "props": {
+            "heading": "Boxed amber accent CTA",
+            "text": "Demonstrates the boxed accent variant on the harbour palette.",
+            "button": { "label": "Explore features", "link": { "kind": "page", "path": "features" } },
+            "variant": "secondary",
+            "layout": "boxed",
+            "tone": "accent",
+            "section": { "width": "narrow", "padding": "md" }
+          }
+        },
+        { "type": "Spacer", "props": { "size": "lg" } }
+      ]
+    }
+  ],
+  "posts": [
+    {
+      "slug": "release-3-2-signed-audit-exports",
+      "title": "Changelog 3.2: Change-Window Guards & Signed Audit Exports",
+      "body": "<p>Rudderdock 3.2 introduces two of the most requested capabilities from regulated engineering teams:</p><ul><li><strong>Change-window guards:</strong> define approved deployment windows per service and require a recorded break-glass reason for urgent out-of-hours patches.</li><li><strong>Signed PDF &amp; JSON audit packets:</strong> export a single SHA-256-verifiable bundle linking PR metadata, CI check hashes, and human sign-offs for any date range.</li></ul><p>Both capabilities are available immediately on Growth and Enterprise workspaces.</p>"
+    },
+    {
+      "slug": "release-3-1-incident-timeline-pins",
+      "title": "Changelog 3.1: One-Click Release Correlation on Incident Timelines",
+      "body": "<p>When an incident timeline opens, Rudderdock now surfaces the three most recent deployments affecting the impacted service right at the top of the drawer—complete with rollback checklist links and the release captain's handle.</p>"
+    },
+    {
+      "slug": "release-3-0-multi-stage-gates",
+      "title": "Changelog 3.0: Multi-Stage Approval Gates & OIDC SSO",
+      "body": "<p>Version 3.0 adds sequential approval stages so staging smoke tests must clear before production sign-off opens, alongside OIDC single sign-on and granular role permissions for security reviewers.</p>"
+    },
+    {
+      "slug": "why-we-built-static-audit-bundles",
+      "title": "Engineering Note: Why Our Audit Exports Are Plain JSON and PDF",
+      "body": "<p>Compliance archives must remain readable seven years from now—even if your internal toolchain has changed twice. Every Rudderdock export ships as self-contained JSON with a published schema alongside a clean printable PDF summary.</p>"
+    }
+  ],
+  "events": [
+    {
+      "title": "Live Product Walkthrough & Q&A",
+      "event_date": "Every Wednesday, 15:00 CET",
+      "venue": "Online product room",
+      "location": "Remote"
+    },
+    {
+      "title": "Release Engineering Office Hours",
+      "event_date": "First Thursday of each month, 16:00 CET",
+      "venue": "Online engineering roundtable",
+      "location": "Remote"
+    },
+    {
+      "title": "Rotterdam Platform Engineering Meetup",
+      "event_date": "Quarterly, third Tuesday, 18:30 CET",
+      "venue": "Delftseplein Community Auditorium",
+      "location": "Rotterdam, Netherlands"
+    }
+  ]
+}

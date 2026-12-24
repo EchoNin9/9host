@@ -1,0 +1,591 @@
+{
+  "schema": 1,
+  "_note": "JIN-440 / JIN-444 / JIN-460 demo site: personal-resume (Naomi Breckenridge). Brief on JIN-460: brief-personal-resume.",
+  "site": {
+    "slug": "personal-resume",
+    "name": "Naomi Breckenridge, CEng",
+    "template": "personal-resume",
+    "logo": "pr-logo"
+  },
+  "style": {
+    "palette": "coastal",
+    "pairing": "friendly",
+    "radius": "lg",
+    "spacing": "relaxed",
+    "button": "pill"
+  },
+  "header": {
+    "layout": "minimal",
+    "sticky": false,
+    "show_logo": true,
+    "show_title": true
+  },
+  "footer": {
+    "layout": "simple",
+    "text": "Demo site built on 9host by Echo9",
+    "links": [
+      { "label": "Experience", "link": { "kind": "page", "path": "experience" } },
+      { "label": "Projects", "link": { "kind": "page", "path": "projects" } },
+      { "label": "Contact", "link": { "kind": "page", "path": "contact" } },
+      { "label": "Blocks", "link": { "kind": "page", "path": "blocks" } },
+      { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/", "new_tab": true } }
+    ],
+    "show_copyright": true
+  },
+  "media": [
+    { "ref": "pr-logo", "file": "pr-logo.webp", "caption": "Naomi Breckenridge coastal wave monogram", "sort_order": 1 },
+    { "ref": "pr-portrait-main", "file": "pr-portrait-main.webp", "caption": "Editorial illustrated portrait of Naomi Breckenridge in coastal field jacket", "sort_order": 2 },
+    { "ref": "pr-estuary-hero", "file": "pr-estuary-hero.webp", "caption": "Calm coastal estuary and stone seawall at morning low tide", "sort_order": 3 },
+    { "ref": "pr-proj-raingarden", "file": "pr-proj-raingarden.webp", "caption": "Granite-edged urban rain garden planted with sedges along a city street", "sort_order": 4 },
+    { "ref": "pr-proj-marsh", "file": "pr-proj-marsh.webp", "caption": "Intertidal saltmarsh creek winding toward open harbour water", "sort_order": 5 },
+    { "ref": "pr-proj-culvert", "file": "pr-proj-culvert.webp", "caption": "Historic stone-arch bridge spanning a calm urban river channel", "sort_order": 6 },
+    { "ref": "pr-avatar-declan", "file": "pr-avatar-declan.webp", "caption": "Illustrated portrait of Declan O'Mahony", "sort_order": 7 },
+    { "ref": "pr-avatar-astrid", "file": "pr-avatar-astrid.webp", "caption": "Illustrated portrait of Dr. Astrid Lindner", "sort_order": 8 },
+    { "ref": "pr-avatar-gareth", "file": "pr-avatar-gareth.webp", "caption": "Illustrated portrait of Gareth Pellow", "sort_order": 9 },
+    { "ref": "pr-logo-munster", "file": "pr-logo-munster.webp", "caption": "Munster Catchment Works fictional engineering crest", "sort_order": 10 },
+    { "ref": "pr-logo-harbourline", "file": "pr-logo-harbourline.webp", "caption": "Harbourline Civil Ltd. fictional contractor crest", "sort_order": 11 },
+    { "ref": "pr-logo-celtictidal", "file": "pr-logo-celtictidal.webp", "caption": "Celtic Tidal Lab fictional research institute crest", "sort_order": 12 },
+    { "ref": "pr-logo-riverlee", "file": "pr-logo-riverlee.webp", "caption": "Riverlee Municipal Authority fictional council crest", "sort_order": 13 }
+  ],
+  "pages": [
+    {
+      "path": "_home",
+      "title": "Home",
+      "seo": {
+        "title": "Naomi Breckenridge, CEng — Coastal Resilience & Urban Water Engineer",
+        "description": "Curriculum vitae and project portfolio of Naomi Breckenridge, chartered civil engineer specialising in urban stormwater and tidal flood modelling in Cork.",
+        "image": { "media_id": "@pr-estuary-hero" }
+      },
+      "blocks": [
+        {
+          "type": "Banner",
+          "props": {
+            "text": "Available for municipal peer reviews, climate-adaptation advisory boards, and autumn guest lectures.",
+            "button": { "label": "Contact Naomi", "link": { "kind": "page", "path": "contact" } },
+            "tone": "brand"
+          }
+        },
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Designing streets and shorelines that absorb the storm.",
+            "subheading": "I am Naomi Breckenridge, a chartered coastal and urban water engineer based in Cork. For twelve years I have led hydraulic modelling, nature-based stormwater retrofits, and tidal-barrier inspections for local authorities across Ireland and northern Europe.",
+            "image": { "media_id": "@pr-portrait-main" },
+            "align": "left",
+            "layout": "split-right",
+            "height": "medium",
+            "cta": { "label": "View career timeline", "link": { "kind": "page", "path": "experience" } },
+            "cta2": { "label": "Selected projects", "link": { "kind": "page", "path": "projects" } }
+          }
+        },
+        {
+          "type": "Stats",
+          "props": {
+            "heading": "Career snapshot",
+            "items": [
+              { "value": "12+ yrs", "label": "Chartered civil & hydraulic engineering" },
+              { "value": "19", "label": "Municipal flood-resilience schemes delivered" },
+              { "value": "340 ha", "label": "Urban catchment retrofitted with rain gardens" },
+              { "value": "8", "label": "Peer-reviewed conference papers" }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "md" }
+          }
+        },
+        {
+          "type": "Features",
+          "props": {
+            "heading": "Core technical capabilities",
+            "intro": "Bridging 2D hydrodynamic modelling with practical, maintainable streetscape construction.",
+            "columns": 3,
+            "items": [
+              { "icon": "globe", "title": "Tidal & estuarine modelling", "text": "Coupled river-and-tide 2D flood simulations calibrated against ten-year gauge records and storm-surge scenarios." },
+              { "icon": "leaf", "title": "Sustainable urban drainage", "text": "Permeable paving, bioswales, and detention parks engineered to sit seamlessly inside historic city centres." },
+              { "icon": "chart", "title": "Asset risk scoring", "text": "Condition grading and lifecycle cost forecasts for seawalls, culverts, and pumping stations." },
+              { "icon": "users", "title": "Public consultation", "text": "Plain-language flood-risk maps and community walkthroughs that earn resident support before ground is broken." },
+              { "icon": "shield", "title": "Design-stage safety reviews", "text": "Independent hydraulic verification for bridge replacements, quay rebuilds, and coastal rail embankments." },
+              { "icon": "award", "title": "Mentoring & accreditation", "text": "Supervising graduate engineers through chartered portfolio sign-off and field-inspection training." }
+            ],
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "Testimonials",
+          "props": {
+            "heading": "Endorsements & references",
+            "layout": "grid",
+            "items": [
+              {
+                "quote": "Naomi translated a daunting 200-page hydraulic study into three phased quay upgrades our council could fund and maintain. Every storm since completion has stayed inside design margins.",
+                "name": "Declan O'Mahony",
+                "role": "Senior Municipal Planner, Riverlee Municipal Authority",
+                "avatar": { "media_id": "@pr-avatar-declan" }
+              },
+              {
+                "quote": "Rarely do you meet an engineer equally comfortable debugging a finite-volume mesh and explaining rain-garden maintenance to a local residents' committee.",
+                "name": "Dr. Astrid Lindner",
+                "role": "Chair of Coastal Dynamics, Celtic Tidal Lab",
+                "avatar": { "media_id": "@pr-avatar-astrid" }
+              },
+              {
+                "quote": "Her independent review caught an undersized culvert transition weeks before tender award—saving the programme months of rework.",
+                "name": "Gareth Pellow",
+                "role": "Operations Director, Harbourline Civil Ltd.",
+                "avatar": { "media_id": "@pr-avatar-gareth" }
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "CallToAction",
+          "props": {
+            "heading": "Looking for a full CV summary or reference pack?",
+            "text": "Write with a brief note on your project, panel, or role and I will share a tailored project sheet and academic reference contacts.",
+            "button": { "label": "Send an enquiry", "link": { "kind": "page", "path": "contact" } },
+            "variant": "primary",
+            "layout": "centered",
+            "tone": "brand",
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "experience",
+      "title": "Experience",
+      "seo": {
+        "title": "Experience & Credentials — Naomi Breckenridge",
+        "description": "Twelve-year engineering career timeline, chartered qualifications, software proficiencies, and published papers."
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Experience & credentials",
+            "subheading": "Twelve years across municipal design, coastal instrumentation, and independent peer review.",
+            "align": "center",
+            "layout": "stacked",
+            "height": "medium",
+            "section": { "bg": "image", "bg_image": { "media_id": "@pr-estuary-hero" }, "overlay": "dark", "width": "full", "padding": "xl" }
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "html": "<h2>Career timeline</h2><h3>Principal Coastal Resilience Engineer — Munster Catchment Works (2022–Present)</h3><p>Lead a six-person water-resilience group delivering catchment flood studies and streetscape drainage retrofits across southern coastal towns. Oversee model QA, council briefings, and post-construction gauge validation.</p><h3>Senior Hydraulic Engineer — Harbourline Civil Ltd. (2018–2022)</h3><p>Directed 2D estuarine flood modelling and quay-wall strengthening packages for four port-adjacent neighbourhoods. Introduced automated rainfall-runoff sensitivity checks that cut model review cycles by 35%.</p><h3>Project Water Engineer — Riverlee Municipal Authority (2015–2018)</h3><p>Managed capital maintenance for 48 km of urban surface-water culverts, drafted emergency flood-gate operating procedures, and coordinated telemetry sensor rollouts.</p><h3>Research Associate — Celtic Tidal Lab (2014–2015)</h3><p>Calibrated wave-overtopping flume experiments and co-authored open datasets comparing vegetated saltmarsh buffers against rock armour.</p>",
+            "section": { "width": "narrow", "padding": "lg", "heading_font": "merriweather" }
+          }
+        },
+        { "type": "Divider", "props": {} },
+        {
+          "type": "Columns",
+          "props": {
+            "count": 2,
+            "col_0": [
+              {
+                "type": "RichText",
+                "props": {
+                  "html": "<h2>Education &amp; accreditation</h2><ul><li><strong>Chartered Engineer (CEng)</strong> — Institution of Civil &amp; Water Engineers (2019)</li><li><strong>MSc Coastal &amp; Estuarine Engineering</strong> — University College Cork (2014, First Class Honours)</li><li><strong>BEng Civil &amp; Environmental Engineering</strong> — National University of Galway (2012)</li></ul>"
+                }
+              }
+            ],
+            "col_1": [
+              {
+                "type": "RichText",
+                "props": {
+                  "html": "<h2>Technical toolkit</h2><ul><li><strong>Hydraulic modelling:</strong> HEC-RAS 2D, SWMM, TELEMAC-2D, QGIS catchment pipelines</li><li><strong>Data &amp; automation:</strong> Python (GeoPandas, SciPy), R hydrological series, SQL spatial databases</li><li><strong>Fieldwork:</strong> Acoustic Doppler flow gauging, tide-staff calibration, drone orthomosaic QC</li></ul>"
+                }
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "LogoRow",
+          "props": {
+            "heading": "Organisations & research partners",
+            "greyscale": true,
+            "logos": [
+              { "image": { "media_id": "@pr-logo-munster" }, "alt": "Munster Catchment Works" },
+              { "image": { "media_id": "@pr-logo-harbourline" }, "alt": "Harbourline Civil Ltd." },
+              { "image": { "media_id": "@pr-logo-celtictidal" }, "alt": "Celtic Tidal Lab" },
+              { "image": { "media_id": "@pr-logo-riverlee" }, "alt": "Riverlee Municipal Authority" }
+            ],
+            "section": { "width": "wide", "padding": "md" }
+          }
+        },
+        {
+          "type": "EventList",
+          "props": {
+            "heading": "Speaking & guest lectures",
+            "count": 3,
+            "display": "cards",
+            "per_row": 3,
+            "show_date": true,
+            "show_venue": true,
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "projects",
+      "title": "Projects",
+      "seo": {
+        "title": "Selected Projects & Field Notes — Naomi Breckenridge",
+        "description": "Case studies of urban rain gardens, tidal floodgates, and estuarine restoration led by Naomi Breckenridge."
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Selected civil & coastal projects",
+            "subheading": "Completed schemes where hydraulic models met real streets, stone quays, and winter tides.",
+            "align": "left",
+            "layout": "stacked",
+            "height": "auto"
+          }
+        },
+        {
+          "type": "ImageText",
+          "props": {
+            "image": { "media_id": "@pr-proj-raingarden" },
+            "alt": "Granite-edged urban rain garden planted with sedges along a cobbled street",
+            "heading": "Ballymore Quay Rain-Garden Corridor",
+            "html": "<p>Frequent autumn cloudbursts overwhelmed a 19th-century brick sewer running beneath Ballymore Quay. Rather than excavate a deep concrete tunnel, we disconnected 11 hectares of roof and carriageway runoff into stepped granite rain gardens.</p><p><strong>Outcome:</strong> Peak storm-sewer inflow fell by 46% during verified winter rainfall events, while adding 1.2 km of shaded pedestrian promenade.</p>",
+            "button": { "label": "Read field note", "link": { "kind": "post", "path": "retrofitting-rain-gardens-historic-streets" } },
+            "side": "left",
+            "valign": "center",
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "ImageText",
+          "props": {
+            "image": { "media_id": "@pr-proj-marsh" },
+            "alt": "Coastal saltmarsh estuary channel at low tide under bright Atlantic clouds",
+            "heading": "Blackwater Fringe Saltmarsh Buffer",
+            "html": "<p>Instead of raising a rigid concrete wall along a low-lying commuter rail embankment, our team re-profiled 18 hectares of intertidal flats to restore native saltmarsh vegetation ahead of a low stone revetment.</p><p><strong>Outcome:</strong> Wave-energy measurements confirmed a 38% reduction in overtopping spray during spring-tide gales, at roughly half the capital cost of a vertical sheet-pile wall.</p>",
+            "button": { "label": "Read wave-gauge note", "link": { "kind": "post", "path": "saltmarsh-wave-attenuation-notes" } },
+            "side": "right",
+            "valign": "center",
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "CardGrid",
+          "props": {
+            "heading": "Additional engineering studies",
+            "columns": 3,
+            "cards": [
+              {
+                "image": { "media_id": "@pr-proj-culvert" },
+                "alt": "Stone arch bridge spanning a calm urban river channel",
+                "title": "North Channel Culvert Audit",
+                "text": "Acoustic survey and 2D bottleneck analysis across 14 historic masonry arches, producing a five-year desilting plan.",
+                "link": { "kind": "page", "path": "experience" },
+                "link_label": "View role context"
+              },
+              {
+                "image": { "media_id": "@pr-proj-raingarden" },
+                "alt": "Permeable block paving and planted curb inlet on a residential street",
+                "title": "School-Street Permeable Retrofits",
+                "text": "Standardised curb-cut bioswale details adopted across six primary-school streets to eliminate winter puddle crossings.",
+                "link": { "kind": "page", "path": "contact" },
+                "link_label": "Request detail sheet"
+              },
+              {
+                "image": { "media_id": "@pr-proj-marsh" },
+                "alt": "Estuarine tide gauge pole overlooking tidal mudflats",
+                "title": "Open Tide-Gauge Telemetry",
+                "text": "Low-cost ultrasonic level sensors streaming five-minute harbour readings for municipal operations teams.",
+                "link": { "kind": "blog" },
+                "link_label": "Read technical notes"
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "PostList",
+          "props": {
+            "heading": "Published field notes",
+            "count": 3,
+            "display": "list",
+            "show_date": true,
+            "show_image": false,
+            "show_excerpt": true,
+            "section": { "width": "narrow", "padding": "lg" }
+          }
+        },
+        {
+          "type": "FAQ",
+          "props": {
+            "heading": "Common questions",
+            "items": [
+              { "question": "Do you take on independent peer-review assignments?", "answer": "<p>Yes. Alongside my principal role, I undertake limited independent technical reviews for councils and non-profit watershed trusts where there is no conflict of interest.</p>" },
+              { "question": "Are your modelling scripts open?", "answer": "<p>Post-processing utilities for tide-gauge cleaning and rainfall hyetograph checks are shared publicly with university students and fellow practitioners.</p>" },
+              { "question": "Will you speak at student engineering societies?", "answer": "<p>Gladly—especially on nature-based flood defence and practical careers in public-sector infrastructure.</p>" }
+            ],
+            "section": { "bg": "tint", "width": "narrow", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "contact",
+      "title": "Contact",
+      "seo": {
+        "title": "Contact — Naomi Breckenridge",
+        "description": "Get in touch with Naomi Breckenridge in Cork regarding advisory panels, speaking, or engineering peer reviews."
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Get in touch",
+            "subheading": "Based in Cork, Ireland. Happy to hear from municipal engineers, university faculty, and conference organisers.",
+            "align": "center",
+            "layout": "stacked",
+            "height": "auto"
+          }
+        },
+        {
+          "type": "ButtonGroup",
+          "props": {
+            "align": "center",
+            "buttons": [
+              { "label": "Email naomi@breckenridge.example.com", "link": { "kind": "external", "url": "mailto:naomi@breckenridge.example.com" }, "style": "primary" },
+              { "label": "View experience", "link": { "kind": "page", "path": "experience" }, "style": "outline" }
+            ],
+            "section": { "padding": "sm" }
+          }
+        },
+        {
+          "type": "Columns",
+          "props": {
+            "count": 2,
+            "col_0": [
+              {
+                "type": "LinkList",
+                "props": {
+                  "heading": "Direct links",
+                  "items": [
+                    { "label": "Email: naomi@breckenridge.example.com", "link": { "kind": "external", "url": "mailto:naomi@breckenridge.example.com" } },
+                    { "label": "Speaking & press: speaking@breckenridge.example.com", "link": { "kind": "external", "url": "mailto:speaking@breckenridge.example.com" } },
+                    { "label": "Open hydrological utilities index", "link": { "kind": "external", "url": "https://example.com/naomi-breckenridge/tools", "new_tab": true } },
+                    { "label": "Full publication bibliography", "link": { "kind": "external", "url": "https://example.com/naomi-breckenridge/papers", "new_tab": true } }
+                  ]
+                }
+              },
+              { "type": "Spacer", "props": { "size": "sm" } },
+              {
+                "type": "SocialLinks",
+                "props": {
+                  "style": "icons",
+                  "links": [
+                    { "network": "linkedin", "url": "https://example.com/naomi-breckenridge/linkedin" },
+                    { "network": "github", "url": "https://example.com/naomi-breckenridge/github" },
+                    { "network": "bluesky", "url": "https://example.com/naomi-breckenridge/bluesky" },
+                    { "network": "email", "url": "mailto:naomi@breckenridge.example.com" }
+                  ]
+                }
+              }
+            ],
+            "col_1": [
+              {
+                "type": "Embed",
+                "props": {
+                  "provider": "google_maps",
+                  "embed_id": "Cork City Hall, Cork, Ireland",
+                  "title": "Map of Cork city centre, Ireland"
+                }
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "blocks",
+      "title": "Blocks",
+      "seo": {
+        "title": "Block Showcase — Naomi Breckenridge",
+        "description": "Unlisted reference showcasing all 24 block types in the Personal Resume template.",
+        "noindex": true
+      },
+      "blocks": [
+        {
+          "type": "Banner",
+          "props": {
+            "text": "Unlisted template showcase — demonstrates the remaining Personal Resume blocks and layout variants.",
+            "button": { "label": "Return home", "link": { "kind": "home" } },
+            "tone": "info"
+          }
+        },
+        {
+          "type": "Image",
+          "props": {
+            "image": { "media_id": "@pr-estuary-hero" },
+            "alt": "Morning mist over a quiet coastal estuary and stone seawall",
+            "caption": "Field survey along the outer estuary at spring low water.",
+            "size": "medium",
+            "section": { "width": "narrow", "padding": "md" }
+          }
+        },
+        {
+          "type": "Gallery",
+          "props": {
+            "source": "selected",
+            "items": [
+              { "media_id": "@pr-proj-raingarden" },
+              { "media_id": "@pr-proj-marsh" },
+              { "media_id": "@pr-proj-culvert" },
+              { "media_id": "@pr-estuary-hero" }
+            ],
+            "columns": 4,
+            "layout": "grid",
+            "captions": true,
+            "aspect": "square",
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "Team",
+          "props": {
+            "heading": "Frequent project collaborators",
+            "members": [
+              {
+                "photo": { "media_id": "@pr-portrait-main" },
+                "name": "Naomi Breckenridge",
+                "role": "Lead Coastal Engineer",
+                "bio": "Hydrodynamic modelling, sustainable urban drainage, and municipal flood strategy.",
+                "links": [
+                  { "network": "linkedin", "url": "https://example.com/naomi-breckenridge/linkedin" }
+                ]
+              },
+              {
+                "photo": { "media_id": "@pr-avatar-declan" },
+                "name": "Declan O'Mahony",
+                "role": "Urban Streetscape Planner",
+                "bio": "Public-realm accessibility, heritage granite detailing, and community consultation.",
+                "links": [
+                  { "network": "email", "url": "mailto:declan@breckenridge.example.com" }
+                ]
+              },
+              {
+                "photo": { "media_id": "@pr-avatar-astrid" },
+                "name": "Dr. Astrid Lindner",
+                "role": "Estuarine Modeller",
+                "bio": "Wave-flume validation and intertidal vegetation roughness calibration.",
+                "links": [
+                  { "network": "github", "url": "https://example.com/astrid-lindner/github" }
+                ]
+              }
+            ],
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "PricingTable",
+          "props": {
+            "heading": "Independent review & workshop fee guide",
+            "plans": [
+              {
+                "name": "Model Desk Review",
+                "price": "€1,400",
+                "period": "per study",
+                "features": [
+                  "Independent QA of 2D flood inputs",
+                  "Boundary-condition check",
+                  "Written technical memo"
+                ],
+                "button": { "label": "Enquire", "link": { "kind": "page", "path": "contact" } },
+                "highlighted": false
+              },
+              {
+                "name": "Council Workshop",
+                "price": "€2,200",
+                "period": "full day",
+                "features": [
+                  "Half-day SuDS design clinic",
+                  "Site walkthrough with maintenance staff",
+                  "Annotated reference handout"
+                ],
+                "button": { "label": "Book workshop", "link": { "kind": "page", "path": "contact" } },
+                "highlighted": true
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "Testimonials",
+          "props": {
+            "heading": "Featured peer note",
+            "layout": "single",
+            "items": [
+              {
+                "quote": "Clear calculations, realistic maintenance assumptions, and calm leadership during storm-response briefings.",
+                "name": "Siobhan Gallagher",
+                "role": "Chief Drainage Inspector, East Harbour Board"
+              }
+            ],
+            "section": { "width": "narrow", "padding": "md" }
+          }
+        },
+        {
+          "type": "CallToAction",
+          "props": {
+            "heading": "Plain boxed CTA variant",
+            "text": "Demonstrates the secondary button and plain boxed layout on the coastal palette.",
+            "button": { "label": "Back to projects", "link": { "kind": "page", "path": "projects" } },
+            "variant": "secondary",
+            "layout": "boxed",
+            "tone": "plain",
+            "section": { "width": "narrow", "padding": "md" }
+          }
+        },
+        { "type": "Spacer", "props": { "size": "lg" } }
+      ]
+    }
+  ],
+  "posts": [
+    {
+      "slug": "retrofitting-rain-gardens-historic-streets",
+      "title": "Fitting Rain Gardens into 19th-Century Granite Streets",
+      "body": "<p>Historic coastal towns rarely have wide grass verges waiting for stormwater basins. On Ballymore Quay, utility ducts sat 450 mm below the flagstones and shopfronts left barely two metres of footpath.</p><p>By designing shallow, lined bioretention cells with granite sediment forebays, we captured first-flush runoff without disturbing century-old cellar walls—and gave maintenance crews a single flat shovel trap they can clear in five minutes.</p>"
+    },
+    {
+      "slug": "saltmarsh-wave-attenuation-notes",
+      "title": "Measuring Wave Attenuation Across Restored Saltmarsh Flats",
+      "body": "<p>Laboratory flume studies have long shown that dense marsh grasses damp short-period wind waves, yet councils rightly ask how those benches behave in January when vegetation dies back. Pairing pressure transducers across the Blackwater Fringe showed that even winter stems and mudflat micro-topography shaved over a third off peak wave height.</p>"
+    },
+    {
+      "slug": "writing-flood-reports-residents-actually-read",
+      "title": "Writing Flood-Risk Summaries Residents Actually Read",
+      "body": "<p>Telling a shopkeeper about a 1-in-100-year annual exceedance probability invites confusion—people hear once a century and assume they are safe after one wet winter. Switching public consultation boards to a 26% chance over a 30-year mortgage immediately turns abstract statistics into practical conversation.</p>"
+    }
+  ],
+  "events": [
+    {
+      "title": "Guest Lecture: Nature-Based Urban Drainage",
+      "event_date": "Autumn term (annual)",
+      "venue": "Civil Engineering Lecture Theatre 2",
+      "location": "Cork, Ireland"
+    },
+    {
+      "title": "Atlantic Coastal Resilience Symposium",
+      "event_date": "Spring conference (annual)",
+      "venue": "Harbour Maritime Hall",
+      "location": "Galway, Ireland"
+    },
+    {
+      "title": "Graduate Chartered Portfolio Clinic",
+      "event_date": "Quarterly, first Friday",
+      "venue": "Munster Engineering Reading Room",
+      "location": "Cork, Ireland"
+    }
+  ]
+}
