@@ -1,0 +1,412 @@
+{
+  "schema": 1,
+  "_note": "JIN-459 brief-cafe-restaurant. Sunfold Canteen is fictional. Automatic menu (no custom menu allocated); the nav only hides /blocks/. Video (D6) is not in this file until Adam picks one.",
+  "site": {
+    "slug": "cafe-restaurant",
+    "name": "Sunfold Canteen",
+    "template": "cafe-restaurant",
+    "logo": "logo"
+  },
+  "style": {
+    "palette": "sunflower",
+    "pairing": "warm",
+    "radius": "lg",
+    "spacing": "relaxed",
+    "button": "soft"
+  },
+  "header": { "layout": "classic", "sticky": true, "show_logo": true, "show_title": true },
+  "footer": {
+    "layout": "columns",
+    "text": "Demo site built on 9host by Echo9. Sunfold Canteen, its people and its suppliers are fictional.",
+    "links": [
+      { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } }
+    ],
+    "columns": [
+      { "heading": "Eat", "links": [
+        { "label": "Menu", "link": { "kind": "page", "path": "menu" } },
+        { "label": "Supper club", "link": { "kind": "events" } },
+        { "label": "Journal", "link": { "kind": "blog" } }
+      ] },
+      { "heading": "Visit", "links": [
+        { "label": "Hours and directions", "link": { "kind": "page", "path": "visit" } },
+        { "label": "Book a table", "link": { "kind": "external", "url": "mailto:bookings@example.com" } },
+        { "label": "Photos", "link": { "kind": "gallery" } }
+      ] },
+      { "heading": "Canteen", "links": [
+        { "label": "Our story", "link": { "kind": "page", "path": "story" } },
+        { "label": "All blocks", "link": { "kind": "page", "path": "blocks" } },
+        { "label": "Built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } }
+      ] }
+    ],
+    "social": [
+      { "network": "instagram", "url": "https://example.com/sunfold/instagram" },
+      { "network": "email", "url": "mailto:hello@example.com" }
+    ],
+    "show_copyright": true
+  },
+  "nav": {
+    "auto_add": true,
+    "items": [ { "link": { "kind": "page", "path": "blocks" }, "hidden": true } ]
+  },
+  "media": [
+    { "ref": "logo", "file": "logo.webp", "caption": "Sunfold Canteen logo: a sunflower head drawn as a folded paper fan", "sort_order": 99,
+      "_size": "600x600, transparent background", "_source": "Generate: flat two-colour logo, sunflower drawn as a folded paper fan, mustard yellow and charcoal, no text" },
+    { "ref": "hero-counter", "file": "hero-counter.webp", "caption": "The Sunfold counter at 8am: loaves stacked on yellow shelves, sun through tall warehouse windows", "sort_order": 1,
+      "_size": "2400x1600", "_source": "CC0 search 'bakery counter morning light warehouse' (Unsplash/Pexels CC0 only) or generate: bright café counter in an old brick warehouse, yellow shelves of bread, morning sun" },
+    { "ref": "dish-bun", "file": "dish-bun.webp", "caption": "A tray of cardamom morning buns, still steaming", "sort_order": 2,
+      "_size": "1200x900", "_source": "CC0 search 'cardamom buns tray'" },
+    { "ref": "dish-shakshuka", "file": "dish-shakshuka.webp", "caption": "Green shakshuka in a cast-iron pan with yoghurt and dill", "sort_order": 3,
+      "_size": "1200x900", "_source": "CC0 search 'green shakshuka skillet'" },
+    { "ref": "dish-toast", "file": "dish-toast.webp", "caption": "Thick toast with whipped ricotta, roast plums and honey", "sort_order": 4,
+      "_size": "1200x900", "_source": "CC0 search 'ricotta toast plums honey'" },
+    { "ref": "dish-salad", "file": "dish-salad.webp", "caption": "Charred corn and runner bean salad scattered with marigold petals", "sort_order": 5,
+      "_size": "1200x900", "_source": "CC0 search 'corn bean salad edible flowers'" },
+    { "ref": "interior-tables", "file": "interior-tables.webp", "caption": "Long shared tables under the old seed-sorting chutes", "sort_order": 6,
+      "_size": "2000x1333", "_source": "CC0 search 'long communal tables cafe industrial interior'" },
+    { "ref": "supper-club", "file": "supper-club.webp", "caption": "Friday supper club: candles and sharing plates down one long table", "sort_order": 7,
+      "_size": "2000x1333", "_source": "CC0 search 'long dinner table candles sharing plates'" },
+    { "ref": "bakers-dawn", "file": "bakers-dawn.webp", "caption": "Shaping the day's loaves at six in the morning", "sort_order": 8,
+      "_size": "1600x1200", "_source": "CC0 search 'baker shaping dough hands flour' (hands only, no identifiable faces)" },
+    { "ref": "garden-yard", "file": "garden-yard.webp", "caption": "The back yard in August, sunflowers taller than the chairs", "sort_order": 9,
+      "_size": "2400x1350", "_source": "CC0 search 'cafe garden sunflowers chairs summer'" },
+    { "ref": "team-noor", "file": "team-noor.webp", "caption": "Noor Halloway, head cook, in the kitchen doorway", "sort_order": 10,
+      "_size": "800x800", "_source": "Generate (no real person): portrait of a cook in an apron leaning in a kitchen doorway, warm light, shoulders up" },
+    { "ref": "team-teo", "file": "team-teo.webp", "caption": "Teo Marchetti-Lund, head baker, dusted in flour", "sort_order": 11,
+      "_size": "800x800", "_source": "Generate (no real person): portrait of a baker with flour on their forearms, bakery background, shoulders up" },
+    { "ref": "team-bea", "file": "team-bea.webp", "caption": "Bea Odili, front of house, behind the coffee machine", "sort_order": 12,
+      "_size": "800x800", "_source": "Generate (no real person): portrait of a smiling barista behind an espresso machine, shoulders up" },
+    { "ref": "logo-mill", "file": "logo-mill.webp", "caption": "Ferngrove Mill logo, a millstone inside a circle", "sort_order": 90,
+      "_size": "600x300, transparent", "_source": "Generate: simple one-colour supplier logo, millstone in a circle, wordmark 'Ferngrove Mill'" },
+    { "ref": "logo-dairy", "file": "logo-dairy.webp", "caption": "Hollins Lane Dairy logo, a milk churn", "sort_order": 91,
+      "_size": "600x300, transparent", "_source": "Generate: simple one-colour supplier logo, milk churn, wordmark 'Hollins Lane Dairy'" },
+    { "ref": "logo-orchard", "file": "logo-orchard.webp", "caption": "Copperleaf Orchard logo, an apple with a single leaf", "sort_order": 92,
+      "_size": "600x300, transparent", "_source": "Generate: simple one-colour supplier logo, apple with one leaf, wordmark 'Copperleaf Orchard'" },
+    { "ref": "logo-roaster", "file": "logo-roaster.webp", "caption": "Thimble Roasters logo, a coffee bean inside a thimble", "sort_order": 93,
+      "_size": "600x300, transparent", "_source": "Generate: simple one-colour supplier logo, coffee bean in a thimble, wordmark 'Thimble Roasters'" }
+  ],
+  "page_order": ["_home", "menu", "visit", "story", "blocks"],
+  "pages": [
+    {
+      "path": "_home",
+      "title": "Home",
+      "seo": {
+        "title": "Sunfold Canteen: all-day food in an old seed warehouse",
+        "description": "Breakfast till three, bread all day and a Friday supper club. Sunfold Canteen is a fictional all-day kitchen and bakery on Tannery Row.",
+        "image": { "media_id": "@hero-counter" }
+      },
+      "blocks": [
+        { "type": "Banner", "props": {
+          "text": "Friday supper club is back: one long table, five courses, whatever the garden gave us.",
+          "tone": "brand",
+          "button": { "label": "See dates", "link": { "kind": "events" } }
+        } },
+        { "type": "Hero", "props": {
+          "heading": "Breakfast till three. Bread all day.",
+          "subheading": "Sunfold Canteen is an all-day kitchen and bakery in an old seed warehouse on Tannery Row. Come hungry, leave with a loaf.",
+          "image": { "media_id": "@hero-counter" },
+          "layout": "split-right",
+          "height": "tall",
+          "align": "left",
+          "cta": { "label": "See the menu", "link": { "kind": "page", "path": "menu" } },
+          "cta2": { "label": "Book a table", "link": { "kind": "page", "path": "visit" } }
+        } },
+        { "type": "Features", "props": {
+          "heading": "Why people come back",
+          "columns": 3,
+          "items": [
+            { "icon": "clock", "title": "Open early", "text": "Doors at 7:30. The first loaves come out at six, so early birds get the warm ones." },
+            { "icon": "leaf", "title": "Grown close", "text": "Most of what we cook comes from farms within a morning's drive. The menu follows them." },
+            { "icon": "users", "title": "Long tables", "text": "Shared tables under the old seed chutes. Bring a book, or make a friend." }
+          ]
+        } },
+        { "type": "CardGrid", "props": {
+          "heading": "On the counter today",
+          "columns": 4,
+          "section": { "bg": "tint", "padding": "lg" },
+          "cards": [
+            { "image": { "media_id": "@dish-bun" }, "alt": "Cardamom morning buns on a tray", "title": "Cardamom morning bun", "text": "Laminated, knotted, rolled in sugar. Gone by ten.", "link": { "kind": "page", "path": "menu" } },
+            { "image": { "media_id": "@dish-shakshuka" }, "alt": "Green shakshuka in a cast-iron pan", "title": "Green shakshuka", "text": "Chard, peas and two eggs, with yoghurt and dill.", "link": { "kind": "page", "path": "menu" } },
+            { "image": { "media_id": "@dish-toast" }, "alt": "Toast with ricotta and roast plums", "title": "Ricotta and plum toast", "text": "Our sourdough, whipped ricotta, roast plums, honey.", "link": { "kind": "page", "path": "menu" } },
+            { "image": { "media_id": "@dish-salad" }, "alt": "Corn and bean salad with marigold petals", "title": "Corn and bean salad", "text": "Charred corn, runner beans, marigolds from the yard.", "link": { "kind": "page", "path": "menu" } }
+          ]
+        } },
+        { "type": "Testimonials", "props": {
+          "layout": "single",
+          "items": [
+            { "quote": "I came in for a coffee and stayed for lunch. Then I bought a loaf for the walk home.", "name": "A regular at table six", "role": "Tuesday mornings, every week" }
+          ]
+        } },
+        { "type": "EventList", "props": { "heading": "Coming up at the long table", "display": "list", "count": 3 } },
+        { "type": "CallToAction", "props": {
+          "heading": "Feeding more than twelve?",
+          "text": "We cook for birthdays, wakes, small weddings and office lunches. Tell us the date and the headcount and we'll suggest a menu.",
+          "button": { "label": "Ask about catering", "link": { "kind": "external", "url": "mailto:catering@example.com" } },
+          "layout": "split",
+          "tone": "accent",
+          "variant": "primary"
+        } }
+      ]
+    },
+    {
+      "path": "menu",
+      "title": "Menu",
+      "seo": {
+        "title": "Menu | Sunfold Canteen",
+        "description": "Breakfast, lunch and the bakery counter at Sunfold Canteen. The menu changes with the season and the weather.",
+        "image": { "media_id": "@dish-shakshuka" }
+      },
+      "blocks": [
+        { "type": "Hero", "props": {
+          "heading": "The menu",
+          "subheading": "It changes with the weather. Everything below is on today, and most of it will be on again tomorrow.",
+          "image": { "media_id": "@dish-toast" },
+          "layout": "stacked",
+          "height": "medium",
+          "align": "center"
+        } },
+        { "type": "Columns", "props": {
+          "count": 3,
+          "col_0": [ { "type": "RichText", "props": { "html": "<h2>Breakfast</h2><p><em>7:30 to 11:30</em></p><ul><li>Cardamom morning bun · 4.5</li><li>Ricotta and plum toast · 11</li><li>Green shakshuka · 14</li><li>Oats, stewed apple, brown butter · 9</li><li>The full Sunfold (ask what's in it) · 16</li></ul>" } } ],
+          "col_1": [ { "type": "RichText", "props": { "html": "<h2>Lunch</h2><p><em>11:30 to 3</em></p><ul><li>Soup of the day with a heel of bread · 10</li><li>Corn and runner bean salad · 13</li><li>Slow lamb flatbread, pickled onion · 17</li><li>Mushroom and barley pie · 15</li><li>Something on toast · 12</li></ul>" } } ],
+          "col_2": [ { "type": "RichText", "props": { "html": "<h2>Bakery and drinks</h2><p><em>All day</em></p><ul><li>Country loaf · 8</li><li>Seeded rye · 7</li><li>Coffee from Thimble Roasters · from 3.5</li><li>Loose-leaf tea · 3.5</li><li>Ginger and lemon soda · 4</li></ul>" } } ]
+        } },
+        { "type": "ImageText", "props": {
+          "image": { "media_id": "@dish-shakshuka" },
+          "alt": "Green shakshuka with yoghurt and dill",
+          "heading": "Green shakshuka",
+          "html": "<p>Our most-ordered dish, and the one we'd be in trouble for taking off. Chard and peas cooked down with green chilli and cumin, two eggs baked in, then cold yoghurt and a lot of dill.</p><p>It comes with a thick slice of the country loaf for the pan.</p>",
+          "button": { "label": "Allergens and swaps", "link": { "kind": "page", "path": "visit" } },
+          "side": "right",
+          "valign": "center"
+        } },
+        { "type": "Divider", "props": {} },
+        { "type": "ImageText", "props": {
+          "image": { "media_id": "@bakers-dawn" },
+          "alt": "Hands shaping dough on a floured bench",
+          "heading": "Bread, baked at six",
+          "html": "<p>Teo starts the ovens before the street lights go off. Every loaf is long-fermented for a day and a half, and we bake until we run out of oven, not until we run out of orders.</p><ul><li><strong>Country loaf:</strong> white and a little wholemeal</li><li><strong>Seeded rye:</strong> dense, sour, keeps for a week</li><li><strong>Saturday special:</strong> ask at the counter</li></ul>",
+          "side": "left",
+          "valign": "top"
+        } },
+        { "type": "PricingTable", "props": {
+          "heading": "Set menus",
+          "section": { "bg": "tint", "padding": "lg" },
+          "plans": [
+            { "name": "Weekday lunch", "price": "18", "period": "two courses", "features": ["Soup or salad", "Any lunch plate", "Coffee or tea"], "button": { "label": "Walk in", "link": { "kind": "page", "path": "visit" } } },
+            { "name": "Friday supper club", "price": "45", "period": "per guest", "highlighted": true, "features": ["Five sharing courses", "One long table", "Bread and butter to take home"], "button": { "label": "See dates", "link": { "kind": "events" } } },
+            { "name": "Whole-canteen hire", "price": "From 900", "period": "per evening", "features": ["Up to 60 guests", "Menu planned with you", "Our staff, your playlist"], "button": { "label": "Ask us", "link": { "kind": "external", "url": "mailto:catering@example.com" } } }
+          ]
+        } },
+        { "type": "FAQ", "props": {
+          "heading": "Before you order",
+          "items": [
+            { "question": "Can you cook around allergies?", "answer": "<p>Yes. Tell whoever takes your order. Our kitchen handles nuts, gluten and dairy, so we can't promise zero traces, but we'll tell you exactly what's in each dish.</p>" },
+            { "question": "Is there always something vegan?", "answer": "<p>Always at least two dishes at breakfast and three at lunch. The rye and the country loaf are vegan too.</p>" },
+            { "question": "Can I take food away?", "answer": "<p>Anything from the bakery counter, and most lunch plates in a box you bring back next time.</p>" },
+            { "question": "Are dogs allowed?", "answer": "<p>In the back yard, yes, and they get a biscuit. Inside, only assistance dogs.</p>" }
+          ]
+        } }
+      ]
+    },
+    {
+      "path": "visit",
+      "title": "Visit",
+      "seo": {
+        "title": "Hours, reservations and directions | Sunfold Canteen",
+        "description": "Opening hours, how to book for groups and the supper club, and how to find Sunfold Canteen on Tannery Row.",
+        "image": { "media_id": "@interior-tables" }
+      },
+      "blocks": [
+        { "type": "Hero", "props": {
+          "heading": "Come and find us",
+          "subheading": "14 Tannery Row, Wickham Ford. Five minutes from the footbridge and two minutes from the smell of bread.",
+          "image": { "media_id": "@interior-tables" },
+          "layout": "split-left",
+          "height": "auto",
+          "align": "left"
+        } },
+        { "type": "Stats", "props": {
+          "heading": "Opening hours",
+          "section": { "bg": "tint", "padding": "md" },
+          "items": [
+            { "value": "7:30", "label": "Doors open, Monday to Saturday" },
+            { "value": "3pm", "label": "Kitchen closes (bakery until five)" },
+            { "value": "9:00", "label": "Sunday doors, brunch until two" },
+            { "value": "Fri 7pm", "label": "Supper club, one sitting" }
+          ]
+        } },
+        { "type": "RichText", "props": {
+          "section": { "width": "narrow" },
+          "html": "<h2>Reservations</h2><p>Breakfast and lunch are walk-in only. There's nearly always a seat at the long tables, and if there isn't, we'll make you a coffee while you wait.</p><p>For groups of six or more, or for the Friday supper club, email <a href=\"mailto:bookings@example.com\">bookings@example.com</a> with the date, the time and how many of you there are. We reply within a day.</p><h3>Getting here</h3><ul><li>On foot: cross the footbridge and follow Tannery Row past the old mill.</li><li>By bike: racks for twelve bikes in the yard.</li><li>Step-free: level entrance and an accessible toilet on the ground floor.</li></ul>"
+        } },
+        { "type": "ButtonGroup", "props": {
+          "align": "center",
+          "buttons": [
+            { "label": "Email to book", "link": { "kind": "external", "url": "mailto:bookings@example.com" }, "style": "primary" },
+            { "label": "Supper club dates", "link": { "kind": "events" }, "style": "secondary" },
+            { "label": "See the menu", "link": { "kind": "page", "path": "menu" }, "style": "outline" }
+          ]
+        } },
+        { "type": "Spacer", "props": { "size": "md" } },
+        { "type": "Embed", "props": { "provider": "google_maps", "embed_id": "Reading Terminal Market, Philadelphia", "title": "Map: Sunfold Canteen (demo location)" } }
+      ]
+    },
+    {
+      "path": "story",
+      "title": "Our story",
+      "seo": {
+        "title": "Our story | Sunfold Canteen",
+        "description": "How a shut-down seed warehouse on Tannery Row became an all-day canteen and bakery, and the people who cook there.",
+        "image": { "media_id": "@garden-yard" }
+      },
+      "blocks": [
+        { "type": "Hero", "props": {
+          "heading": "A seed warehouse, still growing things",
+          "subheading": "For eighty years this building sorted sunflower seed for the whole valley. Now it bakes bread.",
+          "image": { "media_id": "@garden-yard" },
+          "layout": "stacked",
+          "height": "medium",
+          "align": "center"
+        } },
+        { "type": "RichText", "props": {
+          "section": { "width": "narrow" },
+          "html": "<p>The Sunfold seed warehouse closed when the valley's last big grower retired. It sat empty for six years, until Noor and Teo walked past with a borrowed key and a very rough plan.</p><p>We kept everything we could: the sorting chutes over the long tables, the yellow painted beams, the loading door that's now our front window. The yard out back, where the seed sacks used to wait for the lorry, is a garden again.</p><p>We're a canteen in the old sense. A place to eat well every day, with food that doesn't need a special occasion.</p>"
+        } },
+        { "type": "Team", "props": {
+          "heading": "Who's cooking",
+          "members": [
+            { "photo": { "media_id": "@team-noor" }, "name": "Noor Halloway", "role": "Head cook", "bio": "Cooked in other people's kitchens for fifteen years before deciding to have her own. Still writes the menu by hand every morning." },
+            { "photo": { "media_id": "@team-teo" }, "name": "Teo Marchetti-Lund", "role": "Head baker", "bio": "Up at four, home by one. Has named every sourdough starter after a weather front." },
+            { "photo": { "media_id": "@team-bea" }, "name": "Bea Odili", "role": "Front of house", "bio": "Knows every regular's order and most of their dogs' names." }
+          ]
+        } },
+        { "type": "Gallery", "props": {
+          "source": "selected",
+          "layout": "grid",
+          "columns": 3,
+          "aspect": "square",
+          "captions": true,
+          "items": [
+            { "media_id": "@interior-tables" },
+            { "media_id": "@supper-club" },
+            { "media_id": "@bakers-dawn" },
+            { "media_id": "@garden-yard" },
+            { "media_id": "@dish-salad" },
+            { "media_id": "@dish-bun" }
+          ]
+        } },
+        { "type": "LogoRow", "props": {
+          "heading": "Who we buy from",
+          "greyscale": false,
+          "logos": [
+            { "image": { "media_id": "@logo-mill" }, "alt": "Ferngrove Mill" },
+            { "image": { "media_id": "@logo-dairy" }, "alt": "Hollins Lane Dairy" },
+            { "image": { "media_id": "@logo-orchard" }, "alt": "Copperleaf Orchard" },
+            { "image": { "media_id": "@logo-roaster" }, "alt": "Thimble Roasters" }
+          ]
+        } },
+        { "type": "PostList", "props": { "heading": "From the journal", "display": "list", "count": 3, "show_date": true } },
+        { "type": "SocialLinks", "props": {
+          "style": "icons_labels",
+          "section": { "align": "center" },
+          "links": [
+            { "network": "instagram", "url": "https://example.com/sunfold/instagram" },
+            { "network": "email", "url": "mailto:hello@example.com" }
+          ]
+        } }
+      ]
+    },
+    {
+      "path": "blocks",
+      "title": "Block showcase",
+      "seo": {
+        "title": "Block showcase | Sunfold Canteen",
+        "description": "Every content block available in the Café & Restaurant template, with extra variants.",
+        "noindex": true
+      },
+      "blocks": [
+        { "type": "RichText", "props": { "html": "<h2>Every block in the Café &amp; Restaurant template</h2><p>The brand pages use 22 of the 24 blocks. Image and LinkList appear here, with variants the brand pages don't show.</p>" } },
+        { "type": "Banner", "props": { "text": "Banner, info tone: the kitchen closes at three, but the bakery counter stays open until five.", "tone": "info" } },
+        { "type": "Banner", "props": { "text": "Banner, accent tone with a button.", "tone": "accent", "button": { "label": "Menu", "link": { "kind": "page", "path": "menu" } } } },
+        { "type": "Hero", "props": {
+          "heading": "Hero: split-left, full height",
+          "subheading": "Image on the left, text aligned right.",
+          "image": { "media_id": "@supper-club" },
+          "layout": "split-left",
+          "height": "full",
+          "align": "right",
+          "cta": { "label": "Supper club", "link": { "kind": "events" } }
+        } },
+        { "type": "Image", "props": { "image": { "media_id": "@supper-club" }, "alt": "A long candlelit supper club table", "caption": "Image, medium size, with a caption.", "size": "medium" } },
+        { "type": "Image", "props": { "image": { "media_id": "@garden-yard" }, "alt": "The café yard with tall sunflowers", "size": "full" } },
+        { "type": "Gallery", "props": { "source": "all", "layout": "masonry", "columns": 4, "aspect": "auto", "captions": false } },
+        { "type": "Columns", "props": {
+          "count": 2,
+          "col_0": [ { "type": "Image", "props": { "image": { "media_id": "@dish-bun" }, "alt": "Cardamom buns", "size": "small" } } ],
+          "col_1": [ { "type": "RichText", "props": { "html": "<h3>Columns, two up</h3><p>A small image next to rich text.</p>" } } ]
+        } },
+        { "type": "CallToAction", "props": {
+          "heading": "Gift a loaf a week",
+          "text": "Call to action, boxed layout, brand tone, secondary button.",
+          "button": { "label": "Ask about bread gifts", "link": { "kind": "external", "url": "mailto:hello@example.com" } },
+          "layout": "boxed",
+          "tone": "brand",
+          "variant": "secondary"
+        } },
+        { "type": "CallToAction", "props": {
+          "heading": "Centered, plain tone",
+          "text": "The same block with the plain tone and an image background section.",
+          "button": { "label": "Visit", "link": { "kind": "page", "path": "visit" } },
+          "layout": "centered",
+          "tone": "plain",
+          "section": { "bg": "image", "bg_image": { "media_id": "@interior-tables" }, "overlay": "dark", "padding": "xl", "width": "full" }
+        } },
+        { "type": "Divider", "props": {} },
+        { "type": "Spacer", "props": { "size": "lg" } },
+        { "type": "PostList", "props": { "heading": "Post list as cards", "display": "cards", "per_row": 3, "count": 3, "show_date": true } },
+        { "type": "EventList", "props": { "heading": "Event list as cards", "display": "cards", "per_row": 2, "count": 4 } },
+        { "type": "LinkList", "props": {
+          "heading": "Link list",
+          "items": [
+            { "label": "Menu", "link": { "kind": "page", "path": "menu" } },
+            { "label": "Journal", "link": { "kind": "blog" } },
+            { "label": "Supper club", "link": { "kind": "events" } },
+            { "label": "Photos", "link": { "kind": "gallery" } },
+            { "label": "Instagram", "link": { "kind": "external", "url": "https://example.com/sunfold/instagram" } }
+          ]
+        } },
+        { "type": "Features", "props": {
+          "heading": "Features, four columns",
+          "columns": 4,
+          "items": [
+            { "icon": "coffee", "title": "Coffee", "text": "Pulled all day." },
+            { "icon": "gift", "title": "Gift cards", "text": "Ask at the counter." },
+            { "icon": "truck", "title": "Catering", "text": "Delivered in Wickham Ford.", "link": { "kind": "external", "url": "mailto:catering@example.com" }, "link_label": "Ask" },
+            { "icon": "heart", "title": "Leftovers", "text": "Unsold bread goes to the food bank." }
+          ]
+        } },
+        { "type": "Testimonials", "props": {
+          "heading": "Testimonials, grid",
+          "layout": "grid",
+          "items": [
+            { "quote": "The morning bun is worth the early alarm.", "name": "Wickham Ford Weekly", "role": "Food column" },
+            { "quote": "Best seat in town is the end of the long table.", "name": "A Saturday regular" }
+          ]
+        } },
+        { "type": "SocialLinks", "props": { "style": "icons", "links": [ { "network": "instagram", "url": "https://example.com/sunfold/instagram" }, { "network": "email", "url": "mailto:hello@example.com" } ] } },
+        { "type": "ButtonGroup", "props": { "align": "left", "buttons": [ { "label": "Primary", "link": { "kind": "home" }, "style": "primary" }, { "label": "Outline", "link": { "kind": "page", "path": "menu" }, "style": "outline" } ] } }
+      ]
+    }
+  ],
+  "posts": [
+    { "slug": "plum-season", "title": "It's plum season (again)", "body": "<p>Every August a neighbour leaves three crates of plums on the loading step, and every August we pretend to be surprised.</p><p>This year they're going on toast with whipped ricotta, into a frangipane tart, and into enough jam to see us to spring. If you have a tree that's out-fruiting you, bring the surplus in. We'll swap you a loaf for a bag.</p>" },
+    { "slug": "why-we-bake-at-six", "title": "Why we bake at six (and not earlier)", "body": "<p>People ask why the first loaves come out at six and not four. The honest answer is that Teo tried four for a month and was no fun to be around.</p><p>The better answer: our dough ferments slowly over a day and a half, so a few hours either way don't change the bread. They change the baker. A rested baker makes better bread.</p>" },
+    { "slug": "the-long-table", "title": "Notes from the long table", "body": "<p>Friday supper club started as staff dinner with the doors left open. Now it's forty strangers, five courses and one very long table.</p><p>The rule is simple: you sit where there's a seat. Most weeks someone leaves with a new friend, and at least once a month someone leaves with a recipe they talked Noor into sharing.</p>" }
+  ],
+  "events": [
+    { "title": "Friday supper club", "event_date": "Every Friday, 7pm", "venue": "The long table", "location": "Sunfold Canteen, Tannery Row" },
+    { "title": "Saturday bread class", "event_date": "First Saturday of the month, 9am", "venue": "The bakery", "location": "Sunfold Canteen, Tannery Row" },
+    { "title": "Plum jam morning", "event_date": "Late summer Sundays, 10am", "venue": "The back yard", "location": "Sunfold Canteen, Tannery Row" },
+    { "title": "Sunday quiz and cake", "event_date": "Last Sunday of the month, 3pm", "venue": "The long table", "location": "Sunfold Canteen, Tannery Row" }
+  ]
+}
