@@ -1031,7 +1031,7 @@
     },
     {
       "path": "blocks",
-      "title": "Blocks",
+      "title": "Block showcase",
       "seo": {
         "title": "Block showcase — The Lantern Weather",
         "description": "Every content block available in the Musician / Band template.",
@@ -1041,7 +1041,7 @@
         {
           "type": "RichText",
           "props": {
-            "html": "<h1>Block showcase</h1><p>Every block in the Musician / Band template, with the variants the band's pages don't use. This page is hidden from search engines.</p>"
+            "html": "<p>Every block in the Musician / Band template, with the variants the band's pages don't use. This page is hidden from search engines.</p>"
           }
         },
         {
