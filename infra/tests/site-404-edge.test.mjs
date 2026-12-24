@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeHandler, notFoundKey, MAX_BODY_BYTES, CACHE_CONTROL } from '../lambda-edge/site-404.mjs';
+import { makeHandler, notFoundKey, MAX_BODY_BYTES, CACHE_CONTROL, READ_TIMEOUT_MS } from '../lambda-edge/site-404.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -123,6 +123,39 @@ test('site-404: reader failure or empty page -> plain 404', async () => {
   assertPlain(await makeHandler(async () => { throw new Error('timeout'); })(event(`${BASE}/x/index.html`)));
   assertPlain(await makeHandler(async () => '')(event(`${BASE}/x/index.html`)));
   assertPlain(await makeHandler(async () => undefined)(event(`${BASE}/x/index.html`)));
+});
+
+// Capper review (JIN-486): a slow S3 read must become the plain 404, not run into the 5 s Lambda
+// timeout (CloudFront would answer 503 LambdaExecutionError).
+test('site-404: reader rejecting with AbortError (S3 request aborted) -> plain 404', async () => {
+  const abort = async () => { throw Object.assign(new Error('This operation was aborted'), { name: 'AbortError' }); };
+  assertPlain(await makeHandler(abort)(event(`${BASE}/x/index.html`)));
+});
+
+test('site-404: a read that never finishes -> plain 404 at the deadline, and the signal aborts', async () => {
+  let seenSignal = null;
+  const hang = (key, signal) => { seenSignal = signal; return new Promise(() => {}); };
+  const started = Date.now();
+  assertPlain(await makeHandler(hang, { timeoutMs: 30 })(event(`${BASE}/x/index.html`)));
+  const took = Date.now() - started;
+  assert.ok(took >= 25 && took < 1000, `took ${took} ms`);
+  assert.ok(seenSignal instanceof AbortSignal, 'reader receives an AbortSignal');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(seenSignal.aborted, true, 'signal fires so the S3 request is cancelled');
+});
+
+test('site-404: a slow read that finishes inside the deadline still serves the page', async () => {
+  const slow = (key) => new Promise((r) => setTimeout(() => r(PAGE), 10));
+  assertPage(await makeHandler(slow, { timeoutMs: 500 })(event(`${BASE}/x/index.html`)));
+});
+
+test('site-404: read cap stays well inside the Lambda timeout', () => {
+  assert.equal(READ_TIMEOUT_MS, 2000);
+  const fn = block(tf('infra/lambda-edge.tf'), 'resource "aws_lambda_function" "site_404"');
+  const timeout = Number(/timeout\s*=\s*(\d+)/.exec(fn)[1]);
+  assert.ok(READ_TIMEOUT_MS <= (timeout * 1000) / 2, `read cap ${READ_TIMEOUT_MS} ms vs function timeout ${timeout} s`);
+  const src = readFileSync(join(root, 'infra/lambda-edge/site-404.mjs'), 'utf8');
+  assert.match(src, /s3\.send\(new GetObjectCommand\([^)]*\), \{ abortSignal: signal \}\)/);
 });
 
 test('site-404: a missing 404.html itself does not recurse', async () => {

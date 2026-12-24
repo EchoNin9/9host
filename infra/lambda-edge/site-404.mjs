@@ -25,6 +25,8 @@ const SITE_URI_RE = /^\/([a-z0-9_-]+)\/([a-zA-Z0-9_-]+)\/published\/current\//;
 export const MAX_BODY_BYTES = 1000000;
 // Matches the default behaviour's default_ttl: published/current/ is overwritten in place.
 export const CACHE_CONTROL = 'max-age=60';
+// Cap on reading the 404 page; aws_lambda_function.site_404 has timeout = 5 (infra/lambda-edge.tf).
+export const READ_TIMEOUT_MS = 2000;
 
 const PLAIN_BODY = 'Not Found';
 
@@ -59,8 +61,20 @@ function rewrite(response, status, contentType, body) {
   return response;
 }
 
-// readPage(key) -> Promise<string>; rejects (or resolves '') when the object is missing.
-export function makeHandler(readPage) {
+// Resolves like `promise`, or rejects with a TimeoutError after `ms`. The timer is always cleared,
+// so a fast read never keeps the event loop alive.
+function withDeadline(promise, ms) {
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error('read timed out'), { name: 'TimeoutError' })), ms);
+  });
+  return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
+}
+
+// readPage(key, signal) -> Promise<string>; rejects (or resolves '') when the object is missing.
+// The whole read (SDK load, GetObject, body) is capped at timeoutMs, well inside the function's
+// 5 s timeout: a slow read becomes the plain 404 instead of a CloudFront 503 LambdaExecutionError.
+export function makeHandler(readPage, { timeoutMs = READ_TIMEOUT_MS } = {}) {
   return async function handler(event) {
     const cf = event.Records[0].cf;
     const response = cf.response;
@@ -70,8 +84,9 @@ export function makeHandler(readPage) {
     const key = notFoundKey(cf.request && cf.request.uri);
     let page = '';
     if (key) {
+      const signal = AbortSignal.timeout(timeoutMs);
       try {
-        page = String((await readPage(key)) || '');
+        page = String((await withDeadline(readPage(key, signal), timeoutMs)) || '');
       } catch (e) {
         page = '';
       }
@@ -86,11 +101,13 @@ export function makeHandler(readPage) {
 let s3 = null;
 let config = null;
 
-async function readFromS3(key) {
+// The abort signal cancels the S3 request itself when the deadline passes, so the socket is not
+// left running after the handler has already answered with the plain 404.
+async function readFromS3(key, signal) {
   if (!config) config = JSON.parse(readFileSync(new URL('./config.json', import.meta.url), 'utf8'));
   const { S3Client, GetObjectCommand } = await import('@aws-sdk/client-s3');
   if (!s3) s3 = new S3Client({ region: config.region });
-  const out = await s3.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }));
+  const out = await s3.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }), { abortSignal: signal });
   return out.Body.transformToString('utf-8');
 }
 
