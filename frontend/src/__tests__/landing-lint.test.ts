@@ -422,6 +422,8 @@ type Node = Record<string, unknown>
 const JSON_LD_PAGES = ["index.html"]
 const GRAPH_TYPES = ["Organization", "WebSite", "SoftwareApplication", "FAQPage"]
 const NESTED_TYPES = ["Question", "Answer"]
+/** The only off-site URLs structured data may carry: owner-supplied profiles (JIN-382, JIN-402). */
+const SAME_AS = ["https://github.com/EchoNin9", "https://github.com/adamjinks"]
 /** Commercial claims nobody has supplied: never in structured data, at any depth (JIN-382). */
 const FORBIDDEN_KEYS = ["offers", "aggregateRating", "review", "price", "priceCurrency", "award"]
 
@@ -466,7 +468,7 @@ describe("JSON-LD on landing pages (JIN-382)", () => {
       expect(found).toEqual([])
     })
 
-    it("every url is the page canonical; every echo9.net URL resolves; other URLs are only the GitHub sameAs", () => {
+    it("every url is the page canonical; every echo9.net URL resolves; other URLs are only the owner-supplied sameAs", () => {
       walkJson(block, (k, v) => {
         if (k === "url") expect(v).toBe(canonical)
       })
@@ -474,7 +476,7 @@ describe("JSON-LD on landing pages (JIN-382)", () => {
       for (const u of urls.filter((u) => u.startsWith("https://echo9.net/"))) {
         expect(resolves(targetFile(new URL(u).pathname, page)!), u).toBe(true)
       }
-      expect(urls.filter((u) => !u.startsWith("https://echo9.net/") && u !== "https://schema.org" && u !== "https://github.com/EchoNin9")).toEqual([])
+      expect(urls.filter((u) => !u.startsWith("https://echo9.net/") && u !== "https://schema.org" && !SAME_AS.includes(u))).toEqual([])
     })
   })
 })
@@ -492,14 +494,15 @@ describe("home page JSON-LD content (JIN-382)", () => {
     expect(graph.map((n) => n["@type"]).sort()).toEqual([...GRAPH_TYPES].sort())
   })
 
-  it("Organization: visible names, sameAs only the GitHub org, no logo until the owner supplies one", () => {
+  it("Organization: visible names, sameAs only the owner-supplied GitHub profiles, no logo until the owner supplies one", () => {
     expect(one("Organization")).toEqual({
       "@type": "Organization",
       "@id": "https://echo9.net/#organization",
       name: "Echo9",
       legalName: "Echo9 Solutions",
       url: "https://echo9.net/",
-      sameAs: ["https://github.com/EchoNin9"],
+      // JIN-402: the owner added the adamjinks GitHub profile (JIN-396 card e46b0154, "profiles").
+      sameAs: ["https://github.com/EchoNin9", "https://github.com/adamjinks"],
     })
     expect(html).toMatch(/<h2 id="f-echo9">Echo9<\/h2>/)
     expect(read("privacy.html")).toContain("Echo9 Solutions")
@@ -652,5 +655,271 @@ describe("performance markup (JIN-387)", () => {
     const pre = (page: string) => tags(read(page)).filter((t) => t.name === "link" && t.attrs.get("as") === "image")
     expect(pre("index.html")).toHaveLength(1)
     expect(pre("features.html")).toHaveLength(2)
+  })
+})
+
+// --- JIN-402 (batch 5 wave A): on-page keywords, intent pages, nav and copy guards ---------------
+// Plan rev 2 on JIN-402, adopting Aurelius's gap review JIN-420 (M1–M7).
+
+/** read() that yields "" for a page not written yet, so collection works and the test reports it. */
+const readOr = (f: string) => (fs.existsSync(path.join(LANDING, f)) ? read(f) : "")
+/** Pages without a robots noindex: the ones the sitemap lists. */
+const INDEXABLE = PAGES.filter((p) => !/<meta name="robots" content="[^"]*noindex/i.test(readOr(p)))
+/** Marketing pages: og tags mirror title and description. Legal pages keep their own og copy. */
+const MARKETING = ["index.html", "features.html", "website-builder.html", "custom-domain.html", "musician-website.html"]
+/** The JIN-384 intent pages of wave A. */
+const INTENT = ["website-builder.html", "custom-domain.html", "musician-website.html"]
+
+const decode = (s: string) => visibleText(s)
+/** Entities decoded and whitespace collapsed, tags and attributes kept: for phrase scans across the whole source. */
+const html_decode = (s: string) =>
+  s
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/[\s\u00a0]+/g, " ")
+const titleOf = (html: string) => decode(html.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? "")
+const canonicalOf = (html: string) => html.match(/<link rel="canonical" href="([^"]+)">/)?.[1] ?? null
+const mainOf = (html: string) => html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1] ?? ""
+/** <main> without the shared "Keep reading" link list: navigation, repeated on purpose, so not page copy. */
+const copyOf = (html: string) => mainOf(html).replace(/<ul class="related">[\s\S]*?<\/ul>/g, "")
+const stripComments = (s: string) => s.replace(/<!--[\s\S]*?-->/g, "")
+const words = (s: string) => visibleText(s).split(/\s+/).filter((w) => /[a-z0-9]/i.test(w))
+
+describe("wave A pages exist (JIN-384)", () => {
+  it.each(INTENT)("%s exists and is in the sitemap", (page) => {
+    expect(PAGES).toContain(page)
+    expect(readOr("sitemap.xml")).toContain(`<loc>https://echo9.net/${page}</loc>`)
+  })
+})
+
+describe("indexable page basics (JIN-402 §5.1)", () => {
+  describe.each(INDEXABLE)("%s", (page) => {
+    const html = readOr(page)
+    it("has lang, a decoded title of at most 60 characters and a 70–155 character description", () => {
+      expect(html).toMatch(/<html lang="en">/)
+      expect([...html.matchAll(/<title>/g)]).toHaveLength(1)
+      const t = titleOf(html)
+      expect(t.length, t).toBeGreaterThan(0)
+      expect(t.length, t).toBeLessThanOrEqual(60)
+      const d = decode(meta(html, "description") ?? "")
+      expect(d.length, d).toBeGreaterThanOrEqual(70)
+      expect(d.length, d).toBeLessThanOrEqual(155)
+    })
+    it("has a self canonical and exactly one h1", () => {
+      expect(canonicalOf(html)).toBe(page === "index.html" ? "https://echo9.net/" : `https://echo9.net/${page}`)
+      expect([...stripComments(html).matchAll(/<h1[\s>]/g)]).toHaveLength(1)
+    })
+  })
+
+  it("titles and descriptions are unique across indexable pages", () => {
+    const titles = INDEXABLE.map((p) => titleOf(readOr(p)))
+    const descs = INDEXABLE.map((p) => decode(meta(readOr(p), "description") ?? ""))
+    expect(new Set(titles).size).toBe(titles.length)
+    expect(new Set(descs).size).toBe(descs.length)
+  })
+
+  describe.each(MARKETING)("%s og/twitter tags mirror the page", (page) => {
+    const html = readOr(page)
+    it("og:title, og:description and og:url equal title, description and canonical", () => {
+      expect(decode(meta(html, "og:title") ?? "")).toBe(titleOf(html))
+      expect(decode(meta(html, "og:description") ?? "")).toBe(decode(meta(html, "description") ?? ""))
+      expect(meta(html, "og:url")).toBe(canonicalOf(html))
+      expect(meta(html, "og:image")).toBe("https://echo9.net/og-image-v2.png")
+      expect(meta(html, "twitter:image")).toBe(meta(html, "og:image"))
+      expect(meta(html, "twitter:image:alt")).toBe(meta(html, "og:image:alt"))
+      expect(meta(html, "twitter:card")).toBe("summary_large_image")
+    })
+  })
+})
+
+describe("page → term map: one primary term per title (JIN-402 M1)", () => {
+  const TERMS: [string, RegExp][] = [
+    ["index.html", /website builder with hosting/i],
+    ["features.html", /website builder features/i],
+    ["website-builder.html", /drag-and-drop website builder/i],
+    ["custom-domain.html", /custom domain/i],
+    ["musician-website.html", /musician|band/i],
+  ]
+  it.each(TERMS)("%s owns its term, and no other page's title uses it", (page, term) => {
+    const owners = INDEXABLE.filter((p) => term.test(titleOf(readOr(p))))
+    expect(owners).toEqual([page])
+  })
+})
+
+describe("internal links to the intent pages (JIN-402 M6 #1, Q1)", () => {
+  it.each(INTENT)("%s is linked from inside <main> on index and features", (page) => {
+    for (const from of ["index.html", "features.html"]) {
+      expect(mainOf(readOr(from)), `${from} → ${page}`).toMatch(new RegExp(`href="/${page.replace(".", "\\.")}"`))
+    }
+  })
+  it.each(INTENT)("%s links to the other intent pages and features from <main>", (page) => {
+    const main = mainOf(readOr(page))
+    for (const other of [...INTENT.filter((p) => p !== page), "features.html"]) {
+      expect(main, other).toMatch(new RegExp(`href="/${other.replace(".", "\\.")}"`))
+    }
+    expect(main).toContain('href="https://app.echo9.net/signup"')
+  })
+  it.each(PAGES.filter((p) => p !== "404.html"))("%s footer Learn column lists the intent pages", (page) => {
+    const col = readOr(page).match(/<h2 id="f-learn">Learn<\/h2>([\s\S]*?)<\/nav>/)
+    expect(col).not.toBeNull()
+    for (const p of INTENT) expect(col![1]).toMatch(new RegExp(`href="/${p.replace(".", "\\.")}"`))
+  })
+})
+
+/** Header nav and footer grid, with aria-current and in-page vs root anchors normalised. */
+const chrome = (html: string) => {
+  const n = (s: string) => s.replace(/ aria-current="page"/g, "").replace(/href="\/?#/g, 'href="/#')
+  const header = html.match(/<header class="site-header">[\s\S]*?<\/header>/)?.[0] ?? ""
+  const footer = html.match(/<footer class="site-footer">[\s\S]*?<\/footer>/)?.[0] ?? ""
+  return { header: n(header), footer: n(footer) }
+}
+
+describe("header and footer are the same on every page (JIN-402 M6 #9)", () => {
+  const pages = PAGES.filter((p) => p !== "404.html")
+  const ref = chrome(readOr("index.html"))
+  it.each(pages)("%s", (page) => {
+    const c = chrome(readOr(page))
+    expect(c.header).toBe(ref.header)
+    expect(c.footer).toBe(ref.footer)
+    expect(ref.header.length).toBeGreaterThan(100)
+  })
+})
+
+/** Owner card 7aab7d68 (dont_claim): no price-like wording on the marketing pages, anywhere in the source. */
+const FREE_WORDS =
+  /\bfree\b|no[ -](?:extra |additional )?(?:cost|charge|fee)s?\b|without (?:a )?(?:charge|cost|fee)|costs? nothing|\$0\b|\bgratis\b|\bcomplimentary\b/i
+/** Claims nobody supplied (research ground truth; gap review M6 #5). */
+const FORBIDDEN_CLAIMS = /\buptime\b|\bSLA\b|99\.9|\bguarantee|\bunlimited\b|canadian (hosting|servers|data)|proxy\.echonin9\.com/i
+
+describe("copy guards (JIN-402 M6 #2–#5)", () => {
+  it("the guard patterns catch what they should", () => {
+    for (const s of ["Free plan", "at no cost", "no-charge", "$0/month", "gratis", "complimentary domain", "no additional cost", "without charge", "it costs nothing", "no fees"]) {
+      expect(s).toMatch(FREE_WORDS)
+    }
+    for (const s of ["freedom", "carefree", "no costume", "nothing costs more"]) expect(s).not.toMatch(FREE_WORDS)
+    // "free-form" does match \bfree\b, deliberately: the guard errs strict.
+    expect("free-form").toMatch(FREE_WORDS)
+    for (const s of ["99.9% uptime", "an SLA", "unlimited sites", "Canadian servers", "CNAME to proxy.echonin9.com", "guaranteed"]) {
+      expect(s).toMatch(FORBIDDEN_CLAIMS)
+    }
+  })
+  it.each(MARKETING)("%s never says free (or a synonym), in its source or its decoded text", (page) => {
+    const src = stripComments(readOr(page))
+    // Decoded too, so entity-separated phrasings ("no&nbsp;cost") can't slip through the raw scan.
+    const decoded = html_decode(src)
+    expect(src.match(new RegExp(FREE_WORDS.source, "gi"))).toBeNull()
+    expect(decoded.match(new RegExp(FREE_WORDS.source, "gi"))).toBeNull()
+  })
+  it("the decoded scan catches entity-separated phrasings", () => {
+    expect(html_decode("no&nbsp;cost")).toMatch(FREE_WORDS)
+    expect(html_decode("at no&#160;charge")).toMatch(FREE_WORDS)
+  })
+  it.each(MARKETING)("%s makes no uptime, SLA, unlimited, residency or proxy-target claims", (page) => {
+    expect(stripComments(readOr(page)).match(new RegExp(FORBIDDEN_CLAIMS.source, "gi"))).toBeNull()
+    expect(html_decode(stripComments(readOr(page))).match(new RegExp(FORBIDDEN_CLAIMS.source, "gi"))).toBeNull()
+  })
+  it.each(INTENT)("%s has at least 300 words in <main>", (page) => {
+    expect(words(copyOf(readOr(page))).length).toBeGreaterThanOrEqual(300)
+  })
+  it("no sentence of 8+ words is shared between the intent pages, home and features", () => {
+    const sentences = (page: string) =>
+      new Set(
+        visibleText(copyOf(readOr(page)).replace(/<\/(p|li|h[1-6]|summary|figcaption)>/g, ". "))
+          .split(/(?<=[.!?])\s+/)
+          .map((s) => s.trim().toLowerCase())
+          .filter((s) => s.split(/\s+/).length >= 8)
+      )
+    const all = [...INTENT, "index.html", "features.html"]
+    const dupes: string[] = []
+    for (let i = 0; i < all.length; i++) {
+      for (let j = i + 1; j < all.length; j++) {
+        const b = sentences(all[j])
+        for (const s of sentences(all[i])) if (b.has(s)) dupes.push(`${all[i]} & ${all[j]}: ${s}`)
+      }
+    }
+    expect(dupes).toEqual([])
+  })
+})
+
+describe("shared \"Keep reading\" list stays navigation (JIN-421 m12)", () => {
+  it.each(INTENT)("%s: each related item is one link of at most 20 words", (page) => {
+    const lists = [...readOr(page).matchAll(/<ul class="related">([\s\S]*?)<\/ul>/g)].map((m) => m[1])
+    expect(lists).toHaveLength(1)
+    const items = [...lists[0].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1])
+    expect(items.length).toBeGreaterThanOrEqual(2)
+    for (const it of items) {
+      expect(it.trim(), it).toMatch(/^<a href="\/[a-z-]+\.html">[\s\S]*<\/a>$/)
+      expect([...it.matchAll(/<a\b/g)]).toHaveLength(1)
+      expect(words(it).length, it).toBeLessThanOrEqual(20)
+    }
+  })
+})
+
+describe("product counts agree across pages (JIN-402 M6 #10)", () => {
+  const COUNTS: [RegExp, string][] = [
+    [/(\d+) blocks\b/g, "24"],
+    [/(\d+) (?:ready-made )?section(?: pattern)?s\b/g, "37"],
+    [/(\d+) (?:colour )?palettes\b/g, "12"],
+    [/(\d+) font pairings\b/g, "10"],
+    [/(\d+) fonts\b/g, "27"],
+    [/(\d+) (?:full-page|page) layouts\b/g, "9"],
+  ]
+  it.each(MARKETING)("%s", (page) => {
+    const src = stripComments(readOr(page))
+    const headText = [meta(src, "description"), meta(src, "og:description"), ...jsonLdOrEmpty(src).map((b) => JSON.stringify(b))]
+      .filter(Boolean)
+      .join(" ")
+    const text = `${visibleText(src.replace(/<head>[\s\S]*?<\/head>/, ""))} ${decode(headText)}`
+    for (const [re, n] of COUNTS) for (const m of text.matchAll(re)) expect(m[1], m[0]).toBe(n)
+  })
+})
+
+/** <img> alt problems: every img needs alt; empty alt only on the home marquee's aria-hidden copies. */
+export function altProblems(html: string): string[] {
+  const out: string[] = []
+  const src = stripComments(html)
+  const hiddenCards = [...src.matchAll(/<li class="showcase-card" aria-hidden="true">([\s\S]*?)<\/li>/g)].map((m) => m[1])
+  for (const t of tags(src).filter((t) => t.name === "img")) {
+    if (!t.attrs.has("alt")) out.push(`no alt: ${t.raw.slice(0, 60)}`)
+    else if (!t.attrs.get("alt")!.trim() && !hiddenCards.some((c) => c.includes(t.raw))) out.push(`empty alt: ${t.raw.slice(0, 60)}`)
+  }
+  return out
+}
+
+describe("alt text (JIN-381, JIN-402 M6 #7)", () => {
+  it("altProblems rejects missing and stray empty alts, allows the hidden marquee copies", () => {
+    expect(altProblems('<img src="/a.webp" alt="A cat">')).toEqual([])
+    expect(altProblems('<img src="/a.webp">')).toHaveLength(1)
+    expect(altProblems('<img src="/a.webp" alt="">')).toHaveLength(1)
+    expect(altProblems('<li class="showcase-card"><img src="/a.webp" alt=""></li>')).toHaveLength(1)
+    expect(altProblems('<li class="showcase-card" aria-hidden="true"><img src="/a.webp" alt=""></li>')).toEqual([])
+  })
+  it.each(PAGES)("%s", (page) => {
+    expect(altProblems(readOr(page))).toEqual([])
+  })
+})
+
+describe("LCP markup on the intent pages (JIN-402 M6 #6)", () => {
+  const LCP: [string, string | null][] = [
+    ["website-builder.html", "/img/template-personal-tech-1600.webp"],
+    ["custom-domain.html", null],
+    ["musician-website.html", "/img/template-musician-1120.webp"],
+  ]
+  it.each(LCP)("%s: high-priority image %s", (page, src) => {
+    const all = tags(readOr(page))
+    const hi = all.filter((t) => t.name === "img" && t.attrs.get("fetchpriority") === "high")
+    const pre = all.filter((t) => t.name === "link" && t.attrs.get("as") === "image")
+    if (src === null) {
+      expect(hi).toEqual([])
+      expect(pre).toEqual([])
+    } else {
+      expect(hi.map((t) => t.attrs.get("src"))).toEqual([src])
+      expect(hi[0].attrs.has("loading")).toBe(false)
+      expect(pre).toHaveLength(1)
+      expect(pre[0].attrs.get("imagesrcset")).toBe(hi[0].attrs.get("srcset"))
+      expect(pre[0].attrs.get("imagesizes")).toBe(hi[0].attrs.get("sizes"))
+    }
   })
 })

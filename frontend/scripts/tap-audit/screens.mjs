@@ -161,6 +161,9 @@ export const LANDING_SCREENS = [
   { name: "landing-index--menu-open", path: "/", action: landingMenu, overlay: "details.nav-menu[open] .nav-menu-list" },
   { name: "landing-features", path: "/features.html" },
   { name: "landing-features--menu-open", path: "/features.html", action: landingMenu, overlay: "details.nav-menu[open] .nav-menu-list" },
+  { name: "landing-website-builder", path: "/website-builder.html" },
+  { name: "landing-custom-domain", path: "/custom-domain.html" },
+  { name: "landing-musician-website", path: "/musician-website.html" },
   { name: "landing-404", path: "/404.html" },
 ]
 
