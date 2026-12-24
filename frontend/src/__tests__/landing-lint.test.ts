@@ -10,6 +10,7 @@
  * The placeholder check fails while the legal pages still hold the draft text: that is intended,
  * and is a second merge guard on top of the owner's approval.
  */
+import crypto from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -945,15 +946,33 @@ describe("LCP markup on the intent pages (JIN-402 M6 #6)", () => {
 const HUB = ["ai.html", "leadership.html"]
 /** Neutral Echo9 share card for the hub pages: the 9host card would mislabel them (JIN-419 S10). */
 const HUB_OG = "https://echo9.net/og-echo9.png"
-const textOf = (html: string) => visibleText(mainOf(html))
+/** Non-breaking spaces become plain spaces, so "Echo9&nbsp;Solutions" can't dodge a phrase guard (JIN-433 S5). */
+const nb = (s: string) => s.replace(/\u00a0/g, " ")
+const textOf = (html: string) => nb(visibleText(mainOf(html)))
+/** Title, description and og:description of a page, decoded and nbsp-normalised. */
+const headOf = (html: string) => nb([titleOf(html), meta(html, "description"), meta(html, "og:description")].map((s) => decode(s ?? "")).join(" "))
 /** Brand tokens that carry a digit but are names, not figures. */
 const BRAND_DIGITS = /echo9\.ai|echo9\.net|echo9|9host/gi
 /** Off-site names echo9.ai mentions (vendors, a client, competitors): none belong on echo9.net (JIN-419 S4). */
 const THIRD_PARTY =
-  /eleven ?labs|11 ?labs|\bclaude\b|\bgpt\b|openai|gemini|\bhum\b|rask|deepdub|heygen|\bveed\b|descript|maestra|kapwing|camb\.?ai|dubformer|papercup|panjaya|dubverse|\bvozo\b|zoo digital|stellar suite|ooona|captionhub/i
+  /eleven ?labs|11 ?labs|\bclaude\b|\bgpt\b|openai|gemini|\bhum\b|rask|deepdub|heygen|\bveed\b|\bdescript\b|maestra|kapwing|camb\.?ai|dubformer|papercup|panjaya|dubverse|\bvozo\b|zoo digital|stellar suite|ooona|captionhub|anthropic|microsoft|azure|\bgoogle\b/i
 /** Anything that would turn the leadership page into an offer, a claim or a quotation (owner decision; JIN-419 S4). */
 const LEADERSHIP_BANNED =
-  /programme|program|certif|accredit|credential|facilitat|testimonial|price|pricing|\$|\bbook|contact|enrol|regist|sign up|seminar|retreat|workshop|course|coach|consult|client|hogan|\bdisc\b|mbti|myers|briggs|birkman|research shows|\bstud(?:y|ies)\b|percent|%|\b(?:we|our|us|ours)\b|[“”"]/i
+  /programme|program|certif|accredit|credential|facilitat|testimonial|price|pricing|\$|\bbook|contact|enrol|regist|sign up|seminar|retreat|workshop|course|coach|consult|client|hogan|\bdisc\b|mbti|myers|briggs|birkman|research|survey|according to|\bsaid\b|\bstud(?:y|ies)\b|percent|%|\b(?:we|our|us|ours|i|my|me)\b|[“”"‘«]|\bsessions?\b|available|on request|get in touch|reach out|e-?mail|@|https?:|www\.|\.(?:com|net|ca|ai)\b|training|offsite|keynote|assessment|\bfees?\b|\brates?\b|cliftonstrengths|enneagram|belbin|situational leadership/i
+/** Spelled-out figures: the digit guard can't see them (JIN-433 S7). */
+const NUMBER_WORDS =
+  /\b(?:twice|double[sd]?|half|halves|hundreds?|thousands?|millions?|billions?|dozens?|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\b|\btimes (?:faster|cheaper|more|less)\b/i
+/**
+ * SHA-256 of each hub page's visible <main> text: the owner-approved copy (JIN-433 S6). A word list can't
+ * prove a page makes no offer, so any copy change must update this hash in the same PR, where review sees it.
+ */
+const APPROVED_COPY: Record<string, string> = {
+  // Copy submitted to the owner copy gate (JIN-403, after Aurelius JIN-433). If the owner edits it, re-pin here.
+  "ai.html": "ab20c5e063cb0127ec5a52a5aea31357671ae9a6a6002a59de7af0c7c73175eb",
+  "leadership.html": "0605c3bcb9e2bdef60846967ba30e76a700f1834b9c5af8eb49f6ac2f08c7b02",
+}
+const copyHash = (html: string) => crypto.createHash("sha256").update(textOf(html)).digest("hex")
+
 
 describe("wave B hub pages: in the sitemap, indexable (JIN-403)", () => {
   it.each(HUB)("%s exists, has no robots noindex and is listed in the sitemap", (page) => {
@@ -990,9 +1009,18 @@ describe("hub page head: Echo9 convention and share card (JIN-419 N2, S10)", () 
 describe("hub pages state no figures and no unsupplied claims (JIN-419 S4, S2)", () => {
   describe.each(HUB)("%s", (page) => {
     const html = readOr(page)
-    const head = [titleOf(html), meta(html, "description"), meta(html, "og:description")].map((s) => decode(s ?? "")).join(" ")
+    const head = headOf(html)
     it("has no digit in <main>, title or descriptions once brand names are removed", () => {
       expect(`${textOf(html)} ${head}`.replace(BRAND_DIGITS, "").match(/\d+/g)).toBeNull()
+    })
+    it("has no spelled-out figure either (JIN-433 S7)", () => {
+      expect(`${textOf(html)} ${head}`.match(new RegExp(NUMBER_WORDS.source, "gi"))).toBeNull()
+    })
+    it("<main> has no image, quotation or disclosure element: text that hides in attributes or folds (JIN-433 S6, S7)", () => {
+      expect(mainOf(html)).not.toMatch(/<(img|svg|picture|q|cite|details|blockquote)\b/i)
+    })
+    it("<main> copy is the owner-approved text (hash pin, JIN-433 S6)", () => {
+      expect(copyHash(html), "copy changed: update APPROVED_COPY only with an owner-approved copy gate").toBe(APPROVED_COPY[page])
     })
     it("never says free, trial, uptime, SLA, unlimited or guarantee", () => {
       const src = html_decode(stripComments(html))
@@ -1009,7 +1037,14 @@ describe("hub pages state no figures and no unsupplied claims (JIN-419 S4, S2)",
   })
   it("the third-party guard catches the names echo9.ai uses", () => {
     for (const s of ["ElevenLabs", "11Labs", "Claude", "GPT-4", "Gemini", "HUM TV", "CAMB.AI", "ZOO Digital", "vs. VEED"]) expect(s).toMatch(THIRD_PARTY)
-    for (const s of ["human review", "humble", "rasp", "veeder"]) expect(s).not.toMatch(THIRD_PARTY)
+    for (const s of ["human review", "humble", "rasp", "veeder", "description", "descriptive"]) expect(s).not.toMatch(THIRD_PARTY)
+  })
+  it("the number-word guard catches spelled-out figures and allows ordinary prose", () => {
+    for (const s of ["ten times faster", "halves the cost", "over a hundred languages", "thousands of hours", "twice as fast"]) expect(s).toMatch(NUMBER_WORDS)
+    for (const s of ["more than one engine", "one after another", "from one source", "the timing"]) expect(s).not.toMatch(NUMBER_WORDS)
+  })
+  it("phrase guards see through non-breaking spaces", () => {
+    expect(nb(visibleText("<p>Echo9&nbsp;Solutions</p>"))).toMatch(/Echo9 Solutions/)
   })
 })
 
@@ -1024,6 +1059,10 @@ describe("ai.html: a brand-led bridge to echo9.ai (JIN-391, JIN-419 S1)", () => 
     expect(t).not.toMatch(/AI subtitling|AI dubbing|localization platform|platform for/i)
     const h1 = visibleText(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? "")
     expect(h1).toMatch(/Echo9 AI/)
+    // JIN-433 N5: the h1 and description are held to the same rule as the title.
+    for (const s of [h1, decode(meta(html, "description") ?? "")]) {
+      expect(s).not.toMatch(/AI subtitling|AI dubbing|localization platform|platform for/i)
+    }
   })
 
   it("has 300–500 words in <main>", () => {
@@ -1069,8 +1108,12 @@ describe("leadership.html: topic only, no offer (JIN-394, JIN-419 B2, S4, S6)", 
     expect(textOf(html).match(new RegExp(LEADERSHIP_BANNED.source, "gi"))).toBeNull()
   })
 
+  it("<main> never mentions Echo9 or 9host: nothing may tie the topic to an Echo9 offer (JIN-433 S4)", () => {
+    expect(textOf(html)).not.toMatch(/echo9|9host/i)
+  })
+
   it("the head says no more than <main> does", () => {
-    const head = [titleOf(html), meta(html, "description")].map((s) => decode(s ?? "")).join(" ")
+    const head = nb([titleOf(html), meta(html, "description")].map((s) => decode(s ?? "")).join(" "))
     expect(head.match(new RegExp(LEADERSHIP_BANNED.source, "gi"))).toBeNull()
   })
 
@@ -1083,7 +1126,11 @@ describe("leadership.html: topic only, no offer (JIN-394, JIN-419 B2, S4, S6)", 
   })
 
   it("the banned-word guard catches what it should, and allows plain topic prose", () => {
-    for (const s of ["our programme", "We run retreats", "certified facilitators", "Book a call", "$499", "Contact us", "DiSC profile", "MBTI", "Research shows", "“A quote”", "coaching sessions", "past clients"]) {
+    for (const s of ["our programme", "We run retreats", "certified facilitators", "Book a call", "$499", "Contact us", "DiSC profile", "MBTI", "Research shows", "“A quote”", "coaching sessions", "past clients",
+      // JIN-433 S6 probes that passed the first list:
+      "Half-day sessions are available for teams of any size, on request.", "get in touch", "reach out by email", "hello@echo9.net", "echo9.net/leadership-sessions",
+      "Training days, offsites, keynotes and leadership assessments", "Fees depend on group size", "rates are quoted per day", "I have led teams", "my approach",
+      "Surveys suggest", "research has shown", "As Peter Drucker said", "according to", "‘This changed how the whole team works.’", "CliftonStrengths", "the Enneagram", "Belbin team roles", "Situational Leadership"]) {
       expect(s).toMatch(LEADERSHIP_BANNED)
     }
     for (const s of ["Leaders set direction.", "Feedback works best when it is specific.", "A team discusses trade-offs.", "focus", "status"]) {

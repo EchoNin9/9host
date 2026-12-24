@@ -673,6 +673,7 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 .legal-intro h1 { font-size: clamp(40px, 6vw, 64px); }
 .legal-updated { margin-top: 18px; font-size: 15px; color: var(--muted); }
 .legal, .article { padding-block: clamp(8px, 2vw, 24px) clamp(64px, 10vw, 120px); }
+.article + .closing { padding-top: 0; } /* the article's bottom padding already separates them (JIN-433 N7) */
 .prose { max-width: 68ch; color: var(--ink-2); }
 .prose > * + * { margin-top: 1em; }
 .prose h2 {
