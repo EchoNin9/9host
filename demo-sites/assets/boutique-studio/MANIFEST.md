@@ -5,7 +5,7 @@ One row per file in this folder. Every image is CC0, Public Domain, or original 
 | File | Source URL or Generator + Prompt | Licence | Author / Generator | Date Retrieved |
 |---|---|---|---|---|
 | `logo.webp` | Original vector artwork drawn with Pillow (4x supersampled, transparent RGBA) for a fictional brand. Brief: Generate: wordmark 'Lath & Lumen' in a high-contrast display serif, deep rosewood (#9f1239) on transparent, generous letter spacing | Generated (original) | Aggie (Pillow vector drawing) | 2026-12-24 |
-| `hero-lobby.webp` | https://pxhere.com/en/photo/1059701 (cropped/resized to target, WebP) | CC0 | PxHere contributor (anonymous, CC0) | 2026-12-24 |
+| `hero-lobby.webp` | https://pxhere.com/en/photo/1059701 (cropped/resized to target; TV-maker wordmark removed from the bezel) | CC0 | PxHere contributor (anonymous, CC0) | 2026-12-24 |
 | `work-hotel.webp` | https://pxhere.com/en/photo/1565127 (cropped/resized to target, WebP) | CC0 | imperiumresidence (PxHere) | 2026-12-24 |
 | `work-wine.webp` | https://commons.wikimedia.org/wiki/File:Le_Brazier_Wine_Bar_-_salle.jpg (cropped/resized to target, WebP) | CC0 | Benoît Prieur (Wikimedia Commons) | 2026-12-24 |
 | `work-tailor.webp` | https://pxhere.com/en/photo/921489 (cropped/resized to target, WebP) | CC0 | PxHere contributor (anonymous, CC0) | 2026-12-24 |
