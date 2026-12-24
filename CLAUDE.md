@@ -100,4 +100,5 @@ agent1 task 1.11, 1.12: CloudNS provider + DNS records for echo9.net
 - **Single DynamoDB table** (`9host-main` behind `TenantStore`): pk/sk with GSIs (`byUser`, `byDomain`, `bySiteSlug`, `byEntity`).
 - **Hybrid Auth (`RequestContext`)**: Cognito User Pool (`USER#{sub}`) for Tenant Admins & Superadmins + DynamoDB `TUSER` / `ROLE` / `GROUP` entities for tenant-managed collaborators.
 - **Static HTML publish (`SiteCompiler` + `SiteStoragePort`)**: Pure `compile_site(snapshot, mode)` with HTML sanitization and root-relative links (`/`), uploaded to S3 `published/v{N}/` + `published/current/` and synced to CloudFront KVS.
+- **Site 404 page (JIN-483)**: a missing path on a site returns 404 with that site's published `404.html` via the `9host-site-404` Lambda@Edge origin-response function (`infra/lambda-edge.tf`, `infra/lambda-edge/site-404.mjs`) on the sites default and `/site/*` behaviours. Never a distribution `custom_error_response`: viewer-request functions don't run for error-page fetches, and it would cover `/media/*`. Rollback: `var.site_404_page = false`.
 - **Feature-Flagged Billing**: Controlled by `VITE_ENABLE_BILLING` (default `false` in MVP).

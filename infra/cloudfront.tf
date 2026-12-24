@@ -465,6 +465,16 @@ resource "aws_cloudfront_distribution" "sites" {
       function_arn = aws_cloudfront_function.site_content.arn
     }
 
+    # JIN-483: S3 403/404 -> 404 with this site's published 404.html (infra/lambda-edge.tf).
+    dynamic "lambda_function_association" {
+      for_each = var.site_404_page ? [aws_lambda_function.site_404.qualified_arn] : []
+      content {
+        event_type   = "origin-response"
+        lambda_arn   = lambda_function_association.value
+        include_body = false
+      }
+    }
+
     min_ttl     = 0
     default_ttl = 60
     max_ttl     = 300
@@ -492,13 +502,26 @@ resource "aws_cloudfront_distribution" "sites" {
       function_arn = aws_cloudfront_function.site_content.arn
     }
 
+    # JIN-483: S3 403/404 -> 404 with this site's published 404.html (infra/lambda-edge.tf).
+    dynamic "lambda_function_association" {
+      for_each = var.site_404_page ? [aws_lambda_function.site_404.qualified_arn] : []
+      content {
+        event_type   = "origin-response"
+        lambda_arn   = lambda_function_association.value
+        include_body = false
+      }
+    }
+
     # published/current/ is overwritten in place on publish — keep TTLs short.
     min_ttl     = 0
     default_ttl = 60
     max_ttl     = 300
   }
 
-  # No custom_error_response: missing pages return real S3 403/404 errors.
+  # No custom_error_response (JIN-483): CloudFront does not run cf-site-content.js when it fetches a
+  # custom error page, so a distribution error page could not be per site, and it would also cover
+  # /media/*, which must keep returning real S3 errors. Missing site pages get their 404.html from
+  # the 9host-site-404 origin-response function on the default and /site/* behaviours instead.
 
   viewer_certificate {
     acm_certificate_arn      = aws_acm_certificate_validation.wildcard.certificate_arn
