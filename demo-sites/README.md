@@ -41,7 +41,7 @@ with `_` at any level (for notes, e.g. `"_note": "..."`), which the script strip
 |---|---|---|
 | `slug` | yes | Must equal the file name and the template slug, e.g. `musician-band`. This is the hostname. |
 | `name` | yes | The fictional brand's name (shown in the header and `<title>`). |
-| `template` | yes | Platform template slug. The script pins the site to the template's latest published version (`template-update`) on every run. |
+| `template` | yes | Platform template slug. The script pins the site to the template's latest published version (`template-update`) whenever a newer one is published. |
 | `logo` | no | A media `ref` (see `media`). Sets the header logo. |
 
 ### `style`

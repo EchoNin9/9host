@@ -69,7 +69,8 @@ tier check and validation all go through the normal handlers. It needs no AWS cr
   and style validators from `api/` (run it with the repo venv: without them it refuses to run). Any failure exits
   **2** with nothing sent.
 - **`--apply`, per site, in order:** create the site if missing (with its template; an existing site on another
-  template is an error, never switched) → `template-update` (pins the template's published version) → check
+  template is an error, never switched) → `template-update` (pins the template's published version; only when the
+  site detail says `template_update_available`) → check
   every block type against the site's `allowed_blocks` (for a new site this happens just after it is created, so
   a failure leaves an empty draft site) → media: upload files whose name isn't there yet (`upload-url` + S3 POST +
   media `POST`) and fix captions, matched by the `s3_key` file-name suffix so re-runs never upload twice → site
@@ -79,7 +80,14 @@ tier check and validation all go through the normal handlers. It needs no AWS cr
   run never leaves live pages pointing at deleted objects → if any media was deleted, publish again (media has no
   draft state, so the gallery page lists every row until the next publish).
 - **Convergent and authoritative:** the JSON wins. Editor changes to a demo site are overwritten on the next run.
-  Every run republishes (a new published version), even with nothing to change.
+- **Writes only differences (JIN-482):** the site settings `PUT`, each page `PUT` and the `page_order` / `home_page`
+  `PUT` happen only when the saved value differs from the file, compared as canonical JSON after the API's own
+  save-time normalisation (`validate_style`, the chrome and nav validators, `validate_doc`, `validate_seo`,
+  own-host links made internal; `null` = absent, `home_page` `_home` = none, empty `branding` = none). Page docs
+  are read with a per-page `GET` (the page list has no `doc`). It publishes only when something changed, or the
+  site was never published, is rolled back, or has an edit newer than its last publish (the site's or any page,
+  post, event or media row's `updated_at` after `published_at`). A re-run with unchanged content prints
+  `= up to date` and `0 change(s)`, in a dry run and with `--apply`.
 - **Known limit (JIN-468):** publish never prunes `published/current/`, so a page or post deleted by the script
   disappears from the menu, sitemap and lists but its old URL keeps serving the last HTML until that platform fix.
   Don't remove or rename demo pages after their first publish.

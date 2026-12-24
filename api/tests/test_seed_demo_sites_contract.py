@@ -121,11 +121,28 @@ def test_apply_dry_run_and_rerun_against_the_real_api(env, capsys):
     capsys.readouterr()
     code, dry = run(env)
     assert code == 0 and dry.writes() == []
+    assert "  0 change(s) planned" in capsys.readouterr().out
+    published = env.store.list_sites("e9demo")[0]["published_version"]
     code, again = run(env, "--apply")
     assert code == 0
-    assert not any(m in ("S3POST", "DELETE") or (m == "POST" and p.endswith(("/media", "/pages", "/posts", "/events")))
-                   for m, p in again.writes())
+    # JIN-482: everything the API stores compares equal to the file, so nothing is written or published
+    assert again.writes() == []
+    assert "  0 change(s) applied" in capsys.readouterr().out
+    assert env.store.list_sites("e9demo")[0]["published_version"] == published
     assert len(media_keys()) == 3 and len(env.store.list_sites("e9demo")) == 1
+
+    c = copy.deepcopy(EXAMPLE)
+    c["pages"][1]["blocks"][0]["props"]["heading"] = "Low Orbit (deluxe)"
+    c["style"]["accent"] = "#ffffff"
+    write(env.tree, c)
+    code, changed = run(env, "--apply")
+    assert code == 0
+    sid = site["id"]
+    assert changed.writes() == [("PUT", f"/api/tenant/sites/{sid}"), ("PUT", f"/api/tenant/sites/{sid}/pages/discography"),
+                                ("POST", f"/api/tenant/sites/{sid}/publish")]
+    assert int(env.store.list_sites("e9demo")[0]["published_version"]) == int(published) + 1
+    code, again = run(env, "--apply")
+    assert code == 0 and again.writes() == []
 
 
 def test_a_failed_run_keeps_the_old_image_for_the_live_pages(env, capsys):
