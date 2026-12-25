@@ -1429,6 +1429,20 @@ describe("template gallery and template pages (JIN-385)", () => {
       const dts = [...main.matchAll(/<dt>([\s\S]*?)<\/dt>/g)].map((m) => decode(m[1]))
       expect(dts).toEqual(expected)
     })
+    it("the demo link under the page list is a light-ground link, not the dark-ground .text-cta (review of #192)", () => {
+      const sec = main.match(/<section class="section tpl-demo-section"[\s\S]*?<\/section>/)![0]
+      expect(sec).not.toMatch(/class="text-cta"/)
+      expect(sec).toMatch(new RegExp(`<p class="tpl-pages-link"><a href="${demoUrl(slug).replace(/\./g, "\\.")}">`))
+    })
+    it("Keep reading items are one link of at most 20 words each", () => {
+      const items = [...main.match(/<ul class="related">([\s\S]*?)<\/ul>/)![1].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1])
+      expect(items.length).toBeGreaterThanOrEqual(2)
+      for (const it of items) {
+        expect(it.trim(), it).toMatch(/^<a href="\/[a-z-]+\.html">[\s\S]*<\/a>$/)
+        expect([...it.matchAll(/<a\b/g)]).toHaveLength(1)
+        expect(words(it).length, it).toBeLessThanOrEqual(20)
+      }
+    })
     it("has at least 300 words in <main>, without the related links", () => {
       expect(words(copyOf(html)).length).toBeGreaterThanOrEqual(300)
     })
@@ -1437,5 +1451,6 @@ describe("template gallery and template pages (JIN-385)", () => {
   it("the band intent page and the music template page link each other", () => {
     expect(mainOf(readOr("music-website-template.html"))).toContain('href="/musician-website.html"')
     expect(readOr("musician-website.html")).toContain('href="/templates.html"')
+    expect(mainOf(readOr("musician-website.html"))).toContain('href="/music-website-template.html"')
   })
 })

@@ -848,4 +848,10 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 .tpl-pages dd { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
 .tpl-pages-note { margin-top: 20px; color: var(--muted); }
 .tpl-pages-link { margin-top: 12px; }
+/* Light-ground link (review of #192): accent colour and a real underline in both schemes, 44px tall. */
+.tpl-pages-link a {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; color: var(--accent);
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px;
+}
+.tpl-pages-link a:hover { text-decoration-thickness: 2px; }
 @media (max-width: 640px) { .tpl-pages { grid-template-columns: 1fr; } }
