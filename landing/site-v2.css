@@ -807,3 +807,45 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 @media (max-width: 640px) { .demos-list { grid-template-columns: 1fr; } }
 .demos-list a:hover .demos-host { text-decoration: underline; text-underline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .gallery-live, .demos-list a { transition: none; } }
+
+/* JIN-385: the template gallery (/templates.html) and one page per template. Cards: screenshot, name (a stretched
+   link to the template page), audience and a separate Live demo link that sits above the stretched hit area. */
+.tpl-gallery { padding-top: clamp(16px, 3vw, 32px); }
+.tpl-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 2.4vw, 32px); }
+.tpl-card {
+  position: relative; display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.tpl-card:hover { border-color: var(--line-strong); box-shadow: var(--shadow); }
+.tpl-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: top; border-bottom: 1px solid var(--line); }
+.tpl-body { display: flex; flex-direction: column; gap: 6px; flex: 1; padding: 20px 22px 18px; }
+.tpl-body h3 { font-size: 20px; letter-spacing: -0.02em; }
+.tpl-body h3 a { color: var(--ink); text-decoration: none; }
+.tpl-body h3 a::after { content: ""; position: absolute; inset: 0; } /* whole card opens the template page */
+.tpl-card:hover h3 a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.tpl-body p { font-size: 15px; color: var(--muted); }
+.tpl-demo {
+  position: relative; z-index: 1; align-self: flex-start; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 44px; margin-top: auto; padding-top: 6px; font-size: 15px; font-weight: 600; color: var(--accent);
+  text-underline-offset: 3px;
+}
+.tpl-demo:hover { text-decoration-thickness: 2px; }
+/* Ten cards leave one alone on the last row of three; the CTA tile fills the other two columns (and a full row of two). */
+.tpl-cta { grid-column: span 2; }
+@media (max-width: 1024px) { .tpl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .tpl-grid { grid-template-columns: 1fr; } .tpl-cta { grid-column: auto; } }
+@media (prefers-reduced-motion: reduce) { .tpl-card { transition: none; } }
+
+.crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 18px; font-size: 14px; font-weight: 500; color: var(--muted); }
+.crumbs li + li::before { content: "/"; margin-right: 10px; color: var(--line-strong); }
+.crumbs a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-underline-offset: 3px; }
+.page-intro .crumbs + h1 { font-size: clamp(38px, 5.6vw, 68px); max-width: 18ch; }
+.feature-copy .tpl-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.tpl-pages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.tpl-pages > div { padding: 20px 22px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-soft); }
+.tpl-pages dt { font-size: 18px; font-weight: 650; letter-spacing: -0.01em; color: var(--ink); }
+.tpl-pages dd { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+.tpl-pages-note { margin-top: 20px; color: var(--muted); }
+.tpl-pages-link { margin-top: 12px; }
+@media (max-width: 640px) { .tpl-pages { grid-template-columns: 1fr; } }
