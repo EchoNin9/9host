@@ -21,7 +21,8 @@ This file has two parts:
 | Script | Default run | Flag that writes | Read-only form | In CI |
 |---|---|---|---|---|
 | `scripts/seed_templates.py` | **writes** (DynamoDB) | (default) | `--dry-run` | yes, default (writes) |
-| `scripts/republish_all_sites.py` | dry run (compiles, lists) | `--apply` (S3, fonts, DynamoDB, KVS) | default, with one caveat below | no |
+| `scripts/republish_all_sites.py` | dry run (compiles, lists, lists `current/` keys it would prune) | `--apply` (S3 incl. **prune of `current/`**, fonts, DynamoDB, KVS) | default, with one caveat below | no |
+| `scripts/prune_published_orphans.py` | read-only report (S3 list/get) | none (no `--apply`) | always | no (pytest only) |
 | `scripts/backfill_gsi4_sites.py` | **writes** (gsi4 backfill) | (default); `--cleanup-child-rows --apply` | `--dry-run`; `--cleanup-child-rows` without `--apply` | yes, default (writes) |
 | `scripts/golden_sites.py` | check, no AWS | `--write` (repo file only) | default; `--from-table` | indirectly (pytest) |
 | `scripts/csp_scan_sites.py` | read-only | none | always | no (pytest only) |
@@ -88,9 +89,9 @@ tier check and validation all go through the normal handlers. It needs no AWS cr
   site was never published, is rolled back, or has an edit newer than its last publish (the site's or any page,
   post, event or media row's `updated_at` after `published_at`). A re-run with unchanged content prints
   `= up to date` and `0 change(s)`, in a dry run and with `--apply`.
-- **Known limit (JIN-468):** publish never prunes `published/current/`, so a page or post deleted by the script
-  disappears from the menu, sitemap and lists but its old URL keeps serving the last HTML until that platform fix.
-  Don't remove or rename demo pages after their first publish.
+- **Deleted or renamed pages and posts (JIN-507):** every publish prunes `published/current/` to the new version's
+  files, so the old URL stops serving after the caches below expire
+  ([Publish prunes `current/`](#publish-and-rollback-prune-publishedcurrent-jin-507)).
 - **Retries:** GET/PUT/DELETE retry 429/502/503/504 and network errors (4 retries, backoff). A POST (create) is
   retried only on 429 and 503, which the API answers without writing, never after a 502/504 or a dropped
   connection, since it may have been applied. S3 uploads retry 5xx and network errors (same key).
@@ -114,16 +115,73 @@ Recompiles every published site that has a `template_id` so template rendering c
 | `--tenant` | all tenants (Scan) | One tenant slug (Query). |
 | `--apply` | off | Actually publish. |
 
-- **Dry run is the default (SEC-29).** Each site is compiled through `publish_handler._compile_inputs` and `_compile_live`, exactly as a publish would, and printed as `DRY [tenant] name — N files, bundle <digest>`. No S3 client is created.
+- **Dry run is the default (SEC-29).** Each site is compiled through `publish_handler._compile_inputs` and `_compile_live`, exactly as a publish would, and printed as `DRY [tenant] name — N files, bundle <digest>, would prune K`, followed by one `- <key>` line per `published/current/` key the new bundle would prune (and `? <key>` for odd keys it would skip). The only S3 calls are `list_objects_v2` on each site's `current/`, so **the dry run needs S3 list access** (`s3:ListBucket` on `9host-sites`). Without it, each site still compiles and prints `prune preview unavailable (<error>)` instead of `would prune K`; it does not count as a failure, and the summary says how many sites have no preview.
+  - **A dry run that shows prunes needs a go-ahead before `--apply`.** The summary line says so. A dry run with an unavailable preview does not show what `--apply` would prune: fix the access and re-run it first.
   - **Caveat:** the dry run reads sites through the normal `DynamoDBTenantStore`, whose `get_site` lazily writes a `SITE_META#` row for a site that only has the legacy `SITE#` row. So on a legacy-only site the dry run can write that one row. (`golden_sites.py --from-table` suppresses this; this script does not.)
 - **`--apply`, per site:** `publish_handler._publish_site`, the same path as the API's publish:
   1. compile live with the pinned template version's tokens and chrome;
   2. copy the catalogue fonts the site uses to `9host-media` `{tenant}/_fonts/v1/`;
-  3. write `s3://9host-sites/{tenant}/{site}/published/v{N}/` + `manifest.json`, copy to `current/`, write `current.json` (and `default.json` for a tenant without one);
+  3. take the site's publish lease (a site already publishing fails with `409`), write `s3://9host-sites/{tenant}/{site}/published/v{N}/` + `manifest.json`, copy to `current/`, write `current.json` (and `default.json` for a tenant without one), then **prune `current/`** to the new version's files;
   4. upsert the CloudFront KVS host mapping, only if `SITE_HOSTS_KVS_ARN` is set (otherwise a logged no-op, the usual local case);
   5. update the site row (`status`, `published_at`, `published_version`, `updated_at`).
 - **No CloudFront invalidation.** Invalidate `E1P9K5ZO6DTDWR` `/*` yourself afterwards.
-- **Output:** one `OK` / `FAIL` / `SKIP` (or `DRY`) line per site, then a summary. **Always exits 0, even when sites fail**: read the summary.
+- **Output:** one `OK` / `FAIL` / `SKIP` (or `DRY`) line per site, then a summary. With `--apply` each `OK` line ends `prune <status> (P pruned, F failed)`. **Always exits 0, even when sites fail**: read the summary.
+
+### Publish and rollback prune `published/current/` (JIN-507)
+
+`POST /api/tenant/sites/{id}/publish`, `POST …/rollback?version=N` and `republish_all_sites.py --apply` all make
+`{tenant}/{site}/published/current/` hold exactly the new version's files (JIN-468: before this, deleted or renamed
+pages and posts kept serving their last HTML).
+
+- **Order:** write `v{N}/` and copy to `current/` → `v{N}/manifest.json` (publish) → `current.json` → only then delete
+  the `current/` keys not in the new version. A failure in any write before the prune returns the error as before
+  and deletes nothing.
+- **Best-effort:** a list or delete failure is logged at ERROR; the publish still succeeds and still updates the site
+  row and the KVS. The API result carries `prune_status` (`ok`, `failed`, `refused`, `superseded`), `pruned` and
+  `prune_failed` (counts only, never keys).
+  - `refused`: the new version has no `index.html`, or the tenant/site ID fails the edge's regexes. Nothing deleted.
+  - `superseded`: `current.json` no longer holds this call's version, or the publish lease was lost. Nothing deleted.
+- **Never touched:** `v*/` (kept forever), `draft/`, `current.json`, the legacy `{tenant}/default/` copy, a sibling site
+  whose ID shares a prefix (`s1` / `s10`), and the tenant storage counter (it covers `9host-media` only).
+- **Publish lease:** `publishing_until` / `publish_token` on the site row (120 s, above the 30 s Lambda timeout;
+  separate from the delete lease, so uploads are never blocked). A second publish or rollback of the same site
+  meanwhile gets `409`; an expired lease is taken over. Like the delete lease it is advisory: a site settings save
+  (`put_site`) rewrites the whole row, which can drop the lease (that publish's prune is then `superseded`) or
+  restore a stale copy (a `409` until it expires).
+- **Restore record:** each prune logs a `site_prune {json}` line in the API's CloudWatch log group (`tenant`, `site`,
+  `version`, `status`, `count`, `keys`, plus `failed_keys` / `skipped_keys`). It is logged at **WARNING** whenever any
+  key was deleted, and at ERROR when a delete failed or the prune was refused, because `9host-api` runs at WARNING
+  and drops INFO lines. Only a no-op prune (nothing deleted, no odd keys) is logged at INFO, so it does not reach
+  CloudWatch. With `republish_all_sites.py --apply` the same line goes to the operator's terminal (stderr), not
+  CloudWatch: keep that output. A line stays under 200 KB (CloudWatch's event limit is 256 KB); a longer record is
+  split, in order, over numbered `part` / `parts` lines that each repeat the other fields.
+- **Restore a pruned file:** preferred, copy it back from an older `v{M}/` of the same site (old versions are kept).
+  Alternative, within 7 days: remove the object's S3 delete marker (`9host-sites` is versioned). That is an admin
+  action: the Lambda role has no `s3:DeleteObjectVersion`. The next publish prunes it again unless the page is back
+  in the site.
+- **Cache effects:** a pruned page can keep serving from the CloudFront edge for up to 300 s (`s-maxage=300`) and from
+  browsers for up to 60 s (`max-age=60`), so about 6 minutes in the worst case. After that the `site-404` function
+  serves the 404, which the edge caches for 60 s. A publish creates no invalidation (CI invalidates on deploy).
+
+### `scripts/prune_published_orphans.py`
+
+Report only: lists the files in `published/current/` that are not in the site's current version, for every site,
+straight from S3 (no DynamoDB). There is no `--apply`; the next publish of a site prunes its orphans.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--bucket` | `9host-sites` | Bucket to read. |
+| `--region` | `$AWS_REGION`, else `us-east-1` | Region. |
+| `--profile` | none | AWS profile (or use `AWS_PROFILE`). |
+| `--tenant` | all tenants | One tenant slug. |
+| `--json` | off | Print the report as JSON. |
+
+- **Per site** (every `{tenant}/{site}/published/current.json`): read `current.json`, then `v{N}/manifest.json`, list
+  `current/` and print each orphan key with its size and last-modified time, then totals.
+- **Skipped and reported**, never treated as all-orphans: no `current.json` version, no manifest, a manifest with no
+  files or no `index.html`, IDs that fail the edge regexes. Odd keys (`..`, not a plain path) are listed, never counted.
+- **Read calls only** (`list_objects_v2`, `get_object`): the client is wrapped so any other S3 call raises.
+- **Output:** `ORPH` / `OK` / `SKIP` per site, orphan lines, then a totals line. Exit 0.
 
 ### `scripts/backfill_gsi4_sites.py`
 

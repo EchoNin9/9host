@@ -119,6 +119,8 @@ branding: map          # (optional) logo_s3_key; legacy primary_color / font_fam
 style: map             # (optional) T-41 site style (ADR-0004 §1.1), strings only — see below
 deleting_until: N      # (optional) JIN-297 site delete lease: epoch seconds, now + 45. Never in API responses
 delete_token: string   # (optional) JIN-297 lease owner (uuid4); the lease is released only by its owner
+publishing_until: N    # (optional) JIN-507 site publish lease: epoch seconds, now + 120. Never in API responses
+publish_token: string  # (optional) JIN-507 publish lease owner (uuid4)
 created_at: string
 updated_at: string
 ```
@@ -131,6 +133,13 @@ timeout and below the 60 s UI undo window. While it is held a second site delete
 POST/DELETE return `409`; the upload reservation transaction also checks it atomically. It is advisory:
 `put_site` and other site writers ignore it. The serializer allow-list (`_site_to_response`) and the publish
 output never carry these fields.
+
+**Site publish lease (JIN-507).** Publish and rollback (API and `republish_all_sites.py --apply`) take
+`publishing_until` / `publish_token` the same way (same rows, same condition, released in `finally` on its token),
+for 120 s, above the 30 s Lambda timeout. A second publish or rollback meanwhile returns `409`; an expired lease is
+taken over. The storage layer re-checks the token (strongly consistent read) just before it prunes
+`published/current/` and skips the prune if it was lost. Separate from the delete lease on purpose: uploads and
+media writes check only `deleting_until`. Advisory in the same way (`put_site` ignores it).
 
 **Site rows.** Site metadata lives on `SITE_META#{id}` and is mirrored to the legacy `SITE#{id}` row (Bug #3,
 expand-contract). `update_site` sets changed fields on both rows atomically. **SEC-14:** only a site row may

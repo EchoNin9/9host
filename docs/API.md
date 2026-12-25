@@ -25,8 +25,8 @@ Every `/api/admin/tenants/{slug}/{sites|domains|users|tusers|roles}/…` route r
 | POST | /api/tenant/sites/{id}/chrome-preview | Yes | Render unsaved header/footer/nav (T-43, T-48) |
 | POST | /api/tenant/sites/{id}/template-update | Yes | Pin the site to its template's published version (takes effect on next publish) |
 | POST | /api/tenant/sites/{id}/upload-url | Yes | Presigned media upload (URL lives 600 s). Body: `content_length` (> 0), `filename`. Quota: SEC-09; reservation rows: JIN-297. |
-| POST | /api/tenant/sites/{id}/publish | Yes | Publish live |
-| POST | /api/tenant/sites/{id}/rollback | Yes | Roll back to a published version |
+| POST | /api/tenant/sites/{id}/publish | Yes | Publish live; prunes stale `current/` files (`prune_status`, `pruned`, `prune_failed`); 409 while another publish/rollback of the site runs (JIN-507) |
+| POST | /api/tenant/sites/{id}/rollback | Yes | Roll back to a published version; same pruning and 409 as publish |
 | GET | /api/tenant/sites/{id}/draft-token | Yes | Draft preview token (bound to the site's host, SEC-12) |
 | POST | /api/tenant/sites/{id}/draft-publish | Yes | Compile the draft preview |
 | GET, POST | /api/tenant/sites/{id}/{pages\|posts\|events\|media} | Yes | List / create content |

@@ -188,7 +188,8 @@ def test_in_memory_publish_draft_rollback_round_trip():
     v2 = compile_site(make_snapshot(site={"name": "Two", "slug": "one"}))
 
     r1 = storage.publish("acme", "s1", v1, published_at="t1")
-    assert r1 == {"version": 1, "published_at": "t1", "files_count": len(v1.files), "is_default": True}
+    assert r1 == {"version": 1, "published_at": "t1", "files_count": len(v1.files), "is_default": True,
+                  "prune_status": "ok", "pruned": 0, "prune_failed": 0}  # JIN-507
     assert storage.read("acme/default.json") is not None
     r2 = storage.publish("acme", "s1", v2, published_at="t2")
     assert r2["version"] == 2 and r2["is_default"] is False
@@ -203,7 +204,7 @@ def test_in_memory_publish_draft_rollback_round_trip():
     assert ctype.startswith("text/css") and cache == "max-age=60, s-maxage=300"
 
     rb = storage.rollback("acme", "s1", 1, now="t3")
-    assert rb == {"version": 1, "rolled_back_at": "t3"}
+    assert rb == {"version": 1, "rolled_back_at": "t3", "prune_status": "ok", "pruned": 0, "prune_failed": 0}
     assert "One" in storage.read(cur)
     assert json.loads(storage.read("acme/s1/published/current.json"))["version"] == 1
     assert storage.rollback("acme", "s1", 99) is None
