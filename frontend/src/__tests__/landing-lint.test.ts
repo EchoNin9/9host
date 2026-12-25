@@ -950,7 +950,12 @@ const PAGE = "consulting.html"
 /** Neutral Echo9 share card (owner-approved, JIN-434). */
 const HUB_OG = "https://echo9.net/og-echo9.png"
 /** Hosts any landing link may point to (JIN-437 T4, T5). Anything else, however encoded, fails. */
-const ALLOWED_HOSTS = new Set(["app.echo9.net", "echo9.net", "www.echo9.net", "tools.e9.cx"])
+/** The ten live template demo sites (JIN-440, linked by JIN-451): a closed list, not a *.echo9.net wildcard. */
+const DEMO_SLUGS = [
+  "personal-tech", "personal-resume", "musician-band", "professional-services", "business-generic",
+  "cafe-restaurant", "writer-journal", "boutique-studio", "creative-portfolio", "saas-product",
+] as const
+const ALLOWED_HOSTS = new Set(["app.echo9.net", "echo9.net", "www.echo9.net", "tools.e9.cx", ...DEMO_SLUGS.map((s) => `${s}.echo9.net`)])
 /** Non-breaking spaces become plain spaces, so "no&nbsp;downtime" can't dodge a phrase guard (JIN-433 S5). */
 const nb = (s: string) => s.replace(/ /g, " ")
 /**
@@ -1252,5 +1257,80 @@ describe("every new-tab link has noopener (JIN-419 N3)", () => {
       (t) => t.name === "a" && t.attrs.get("target") === "_blank" && !(t.attrs.get("rel") ?? "").split(/\s+/).includes("noopener")
     )
     expect(bad.map((t) => t.raw.slice(0, 80))).toEqual([])
+  })
+})
+
+/**
+ * JIN-451: echo9.net links to the ten live template demo sites (JIN-440), each at https://<slug>.echo9.net/.
+ * The links are ours, so no nofollow/ugc/sponsored, and the anchor text names the template (SEO wave, JIN-385).
+ */
+describe("live template demos (JIN-451)", () => {
+  const DEMOS: [slug: string, name: string][] = [
+    ["personal-tech", "Personal & Tech"],
+    ["personal-resume", "Résumé"],
+    ["musician-band", "Musician & Band"],
+    ["professional-services", "Professional Services"],
+    ["business-generic", "Business"],
+    ["cafe-restaurant", "Café & Restaurant"],
+    ["writer-journal", "Writer & Journal"],
+    ["boutique-studio", "Boutique Studio & Agency"],
+    ["creative-portfolio", "Creative Portfolio"],
+    ["saas-product", "SaaS & Product Launch"],
+  ]
+  const demoUrl = (slug: string) => `https://${slug}.echo9.net/`
+  /** Every <a> in an HTML fragment whose href is a demo host, with its visible text. */
+  const demoLinks = (html: string) =>
+    [...stripComments(html).matchAll(/<a\s([^>]*)>([\s\S]*?)<\/a>/g)]
+      .map((m) => ({ attrs: tags(`<a ${m[1]}>`)[0].attrs, text: visibleText(m[2]) }))
+      .filter((a) => {
+        const m = (a.attrs.get("href") ?? "").match(/^https:\/\/([a-z-]+)\.echo9\.net\//)
+        return m !== null && m[1] !== "app" && m[1] !== "www"
+      })
+  const index = readOr("index.html")
+  const links = demoLinks(mainOf(index))
+  const section = mainOf(index).match(/<div class="demos"[\s\S]*?<\/div>\s*<!-- \/demos -->/)?.[0] ?? ""
+
+  it("the test's template list and the host allowlist name the same ten slugs", () => {
+    expect(DEMOS.map(([s]) => s)).toEqual([...DEMO_SLUGS])
+  })
+
+  it("index links only to the ten demo hosts, each with a trailing-slash https URL", () => {
+    const hosts = new Set(links.map((a) => a.attrs.get("href")))
+    expect([...hosts].sort()).toEqual(DEMOS.map(([s]) => demoUrl(s)).sort())
+  })
+
+  it.each(DEMOS)("the Live demos list links %s with anchor text that names the template", (slug, name) => {
+    const a = demoLinks(section).filter((l) => l.attrs.get("href") === demoUrl(slug))
+    expect(a).toHaveLength(1)
+    expect(a[0].text).toContain(name)
+    expect(a[0].text).toContain(`${slug}.echo9.net`)
+  })
+
+  it("every gallery card has a See it live link to its own template's demo", () => {
+    const cards = [...mainOf(index).matchAll(/<li class="gallery-card[^"]*">([\s\S]*?)<\/li>/g)].map((m) => m[1])
+    expect(cards).toHaveLength(5)
+    for (const card of cards) {
+      const name = visibleText(card.match(/<h3>([\s\S]*?)<\/h3>/)![1])
+      const slug = DEMOS.find(([, n]) => n === name)?.[0]
+      expect(slug, name).toBeDefined()
+      const a = demoLinks(card)
+      expect(a.map((l) => l.attrs.get("href")), name).toEqual([demoUrl(slug!)])
+      expect(a[0].text).toMatch(/^See it live/)
+      expect(a[0].text, "the accessible name says which demo").toContain(name)
+    }
+  })
+
+  it.each(["index.html", "musician-website.html"])("%s demo links carry no nofollow, ugc or sponsored", (page) => {
+    for (const a of demoLinks(readOr(page))) expect(a.attrs.get("rel") ?? "").not.toMatch(/nofollow|ugc|sponsored/)
+  })
+
+  it("the band intent page links the Musician & Band demo with descriptive text", () => {
+    const a = demoLinks(mainOf(readOr("musician-website.html")))
+    expect(a.map((l) => l.attrs.get("href"))).toEqual([demoUrl("musician-band")])
+    expect(a[0].text).toMatch(/Musician & Band demo/)
+  })
+
+  it("demo hosts are not in the sitemap (it lists echo9.net pages only)", () => {
+    expect(read("sitemap.xml")).not.toMatch(/https:\/\/[a-z-]+\.echo9\.net/)
   })
 })
