@@ -209,7 +209,7 @@ Validated by `api/site_chrome.py`. The same field set is stored two ways:
 - **Site** `header` / `footer`: a **sparse** override. Only the keys sent are stored; `null` keys are dropped.
 - **Template version** `header` / `footer`: **dense**. Every field is resolved against the defaults below. The deprecated `nav_style` (`default` | `centered` | `minimal`) is accepted on a version write as an alias for `layout` (`classic` | `centered` | `minimal`) when `layout` is absent, and is never stored. A site does not accept `nav_style`.
 
-A site's effective config is built key by key: defaults, then its pinned version, then the site's sparse override. The version's header/footer reach the publish snapshot for `editor=blocks` sites only.
+A site's effective config is built key by key: defaults, then its pinned version, then the site's sparse override. The exception is `footer.social` (below). The version's header/footer reach the publish snapshot for `editor=blocks` sites only.
 
 **`header`**
 
@@ -236,6 +236,7 @@ A site's effective config is built key by key: defaults, then its pinned version
 - `network` is one of `facebook`, `instagram`, `x`, `threads`, `bluesky`, `mastodon`, `linkedin`, `youtube`, `tiktok`, `github`, `spotify`, `soundcloud`, `bandcamp`, `email`.
 - `url` is at most 2048 characters and must start with `https://` (`mailto:` for `email`) and pass the external-link rules, so `javascript:`, `data:` and scheme-less URLs fail (`must be a valid https:// URL`).
 - External links to the site's own host are stored as internal links.
+- **`social` is site-only (JIN-499).** A site's effective `social` is its own list, else `[]`; it never inherits the pinned version's list. A template version's `footer.social` is sample data for the superadmin template preview only (shown as the sample site's own) and never renders on a tenant site. It still counts for the chrome v2 trigger below.
 - Unknown keys fail with `unknown field`. Errors use paths like `footer.columns[1].links[0].label`.
 - **Chrome v2 trigger:** a site renders the v2 header/footer markup only when it has `header`, `footer` or `nav`, or (blocks sites) when its pinned version's raw header/footer has a post-T-43 key (`layout`, `sticky`, `show_title`, `columns`, `social`, `show_copyright`). Otherwise it renders the legacy markup, byte-identical. Stored chrome that no longer validates renders as if absent.
 - `style`, `header`, `footer` and `nav` together are at most 32 KB.

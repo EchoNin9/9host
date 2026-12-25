@@ -6,6 +6,9 @@
  * `site.header` / `site.footer` are sparse: a setting the owner hasn't touched inherits the template
  * default, and "Use template default" removes the override (null when nothing is left). Only the
  * changed object is sent; opening and leaving the page writes nothing.
+ *
+ * Social links are the exception: they never inherit. A site shows only its own `footer.social`
+ * (JIN-499); the template's social links appear only in the superadmin template preview.
  */
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
@@ -675,9 +678,12 @@ export function HeaderFooterPanel({
 
               <div className="space-y-2">
                 <h3 className="text-sm font-medium text-foreground">Social links</h3>
-                <InheritableList present={footer.social !== undefined} name="social links" disabled={disabled} onReset={() => setF("social", undefined)}>
-                  <SocialEditor social={footer.social ?? []} errors={errors} disabled={disabled} onChange={(s) => setF("social", s)} />
-                </InheritableList>
+                {/* JIN-499: never inherited from the template, so no "Use template default" here */}
+                <p className="text-xs text-muted-foreground">Only the social links you add here appear on your site.</p>
+                {eff.footerLayout === "social" && !footer.social?.length && (
+                  <p className="text-xs text-muted-foreground">Your footer uses the Social layout. Add social links to show icons.</p>
+                )}
+                <SocialEditor social={footer.social ?? []} errors={errors} disabled={disabled} onChange={(s) => setF("social", s)} />
               </div>
 
               <div className="space-y-2">

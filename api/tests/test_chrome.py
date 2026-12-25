@@ -463,3 +463,117 @@ def test_per_page_chrome_is_immutable():
     from blocks import RenderContext
     c = build_chrome({}, {}, blocks=True, rctx=RenderContext.build(), pages=[])
     assert replace(c, current_href="/x/").current_href == "/x/" and c.current_href == ""
+
+
+# --- JIN-499 / JIN-506: footer.social is site-only on live sites -------------------------------
+
+PLACEHOLDERS = ("https://instagram.com/example", "https://youtube.com/@example", "mailto:studio@example.com")
+OWN_SOCIAL = [{"network": "github", "url": "https://github.com/acme"}]
+
+
+def _social_version():
+    return validate_version({"footer": {"layout": "social", "text": "Tagline", "show_copyright": False,
+                                        "links": [{"label": "Privacy", "link": {"kind": "page", "path": "privacy"}}],
+                                        "columns": [{"heading": "Co", "links": []}],
+                                        "social": [{"network": "instagram", "url": PLACEHOLDERS[0]}]}})["footer"]
+
+
+@pytest.mark.parametrize("site_footer,social,text", [
+    (None, [], "Tagline"),
+    ({"text": "x"}, [], "x"),
+    ({"social": OWN_SOCIAL}, OWN_SOCIAL, "Tagline"),
+    ({"social": []}, [], "Tagline"),
+])
+def test_effective_footer_social_is_site_only(site_footer, social, text):
+    f = effective_footer(_social_version(), site_footer)
+    assert f["social"] == social and f["text"] == text
+    # every other key still inherits from the version, key by key
+    assert (f["layout"], f["show_copyright"]) == ("social", False)
+    assert [x["label"] for x in f["links"]] == ["Privacy"] and f["columns"] == [{"heading": "Co", "links": []}]
+
+
+def test_social_only_version_keeps_the_v2_trigger():
+    """The version's social never renders, but its presence still switches sites to chrome v2."""
+    assert chrome_v2_version(None, {"social": [{"network": "instagram", "url": PLACEHOLDERS[0]}]})
+    assert chrome_v2_version(None, {"text": "t", "social": []})
+    assert uses_chrome_v2({}, {"chrome_v2_version": True}, blocks=True)
+
+
+def _creative_portfolio_v1():
+    import sys
+    scripts = str(Path(__file__).resolve().parents[2] / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import seed_templates
+    t = next(x for x in seed_templates.V2_TEMPLATES if x["slug"] == "creative-portfolio")
+    return seed_templates._modern_v1_version(t, "2026-01-01T00:00:00+00:00")
+
+
+def _pinned_template(version):
+    from site_chrome import pinned_chrome
+    from templates.tokens_v2 import pinned_tokens
+    return {**pinned_tokens(version), **pinned_chrome(version)}
+
+
+def test_seeded_creative_portfolio_placeholders_never_reach_a_pinned_site():
+    version = _creative_portfolio_v1()
+    assert [s["url"] for s in version["footer"]["social"]] == list(PLACEHOLDERS)  # the seed data is unchanged
+    template = _pinned_template(version)
+    footer = footer_of(page(snap(slug="creative-portfolio", template_extra=template), "index.html"))
+    assert "site-footer--social" in footer and escape_html(version["footer"]["text"]) in footer  # still inherits
+    assert not any(url in footer for url in PLACEHOLDERS) and "site-footer__social" not in footer
+    own = footer_of(page(snap(slug="creative-portfolio", template_extra=template,
+                              site_extra={"footer": {"social": OWN_SOCIAL}}), "index.html"))
+    assert 'href="https://github.com/acme"' in own and not any(url in own for url in PLACEHOLDERS)
+
+
+class _OneVersionStore:
+    def __init__(self, version):
+        self.version = version
+
+    def get_template_version(self, slug, n):
+        return self.version if n == 1 else None
+
+
+def _admin_preview(version) -> str:
+    import json
+    from admin_templates_handler import _preview
+    head = {"slug": "creative-portfolio", "base_renderer": "creative-portfolio", "published_version": 1}
+    out = _preview(_OneVersionStore(version), head, {})
+    assert out["statusCode"] == 200, out
+    return json.loads(out["body"])["html"]
+
+
+def test_template_preview_shows_the_version_social_and_a_pinned_site_does_not():
+    """Split pin: one version, two renders. The superadmin preview keeps the template's example
+    icons (as the sample site's own); a site pinned to the same version shows none."""
+    version = _creative_portfolio_v1()
+    preview_footer = footer_of(_admin_preview(version))
+    assert preview_footer.count("site-footer__social-link") == 3
+    assert all(f'href="{url}"' in preview_footer for url in PLACEHOLDERS)
+    site_footer = footer_of(page(snap(slug="creative-portfolio", template_extra=_pinned_template(version)),
+                                 "index.html"))
+    assert not any(url in site_footer for url in PLACEHOLDERS) and "site-footer__social" not in site_footer
+
+
+def test_template_preview_with_invalid_stored_social_sets_no_site_footer():
+    from admin_templates_handler import _sample_snapshot
+    head = {"slug": "creative-portfolio"}
+    bad = {"layout": "social", "text": "Hi", "social": [{"network": "instagram", "url": "javascript:alert(1)"}]}
+    for version in ({"tokens": {}, "header": {"layout": "minimal"}, "footer": bad},
+                    {"tokens": {}, "header": {"show_logo": True}, "footer": {"text": "", "links": []}}):  # pre-T-43
+        sample = _sample_snapshot(head, version)
+        assert "footer" not in sample.site
+        # same chrome v1/v2 as before JIN-506: decided by the version alone
+        assert uses_chrome_v2(sample.site, sample.template, blocks=True) == chrome_v2_version(
+            version["header"], version["footer"])
+        html = _admin_preview(version)
+        assert "javascript:" not in html
+        assert ("site-footer--" in html) == chrome_v2_version(version["header"], version["footer"])
+
+
+def test_legacy_editor_site_keeps_its_own_social():
+    template = _pinned_template(_creative_portfolio_v1())
+    footer = footer_of(page(snap(editor=None, slug="creative-portfolio", template_extra=template,
+                                 site_extra={"footer": {"layout": "social", "social": OWN_SOCIAL}}), "index.html"))
+    assert 'href="https://github.com/acme"' in footer and not any(url in footer for url in PLACEHOLDERS)

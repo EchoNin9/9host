@@ -924,6 +924,9 @@ V2_TEMPLATES = [
             "layout": "social",
             "text": "Selected works & commissions · Available worldwide.",
             "show_copyright": True,
+            # Preview-only (JIN-499): a version's footer.social shows in the superadmin template
+            # preview and never renders on a tenant site. The template editor carries it into new
+            # versions, which is harmless.
             "social": [
                 {"network": "instagram", "url": "https://instagram.com/example"},
                 {"network": "youtube", "url": "https://youtube.com/@example"},
