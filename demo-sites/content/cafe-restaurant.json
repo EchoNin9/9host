@@ -18,9 +18,7 @@
   "footer": {
     "layout": "columns",
     "text": "Demo site built on 9host by Echo9. Sunfold Canteen, its people and its suppliers are fictional.",
-    "links": [
-      { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } }
-    ],
+    "links": [],
     "columns": [
       { "heading": "Eat", "links": [
         { "label": "Menu", "link": { "kind": "page", "path": "menu" } },
