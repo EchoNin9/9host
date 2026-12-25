@@ -22,6 +22,11 @@
       { "label": "Commissions", "link": { "kind": "page", "path": "commissions" } },
       { "label": "All blocks", "link": { "kind": "page", "path": "blocks" } }
     ],
+    "social": [
+      { "network": "instagram", "url": "https://example.com/idafenwright/instagram" },
+      { "network": "bluesky", "url": "https://example.com/idafenwright/bluesky" },
+      { "network": "email", "url": "mailto:studio@example.com" }
+    ],
     "show_copyright": true
   },
   "nav": {
