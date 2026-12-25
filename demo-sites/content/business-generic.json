@@ -1,0 +1,461 @@
+{
+  "schema": 1,
+  "_note": "JIN-459 brief-business-generic. Kestrel & Plumb is fictional. Custom menu with a dropdown and an external link (allocation). No video proposed for this site.",
+  "site": {
+    "slug": "business-generic",
+    "name": "Kestrel & Plumb",
+    "template": "business-generic",
+    "logo": "logo"
+  },
+  "style": {
+    "palette": "sandstone",
+    "pairing": "steady",
+    "radius": "sm",
+    "spacing": "normal"
+  },
+  "header": { "layout": "classic", "sticky": false, "show_logo": true, "show_title": true },
+  "footer": {
+    "layout": "columns",
+    "text": "Demo site built on 9host by Echo9. Kestrel & Plumb, its people, clients and projects are fictional.",
+    "links": [
+      { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } },
+      { "label": "All blocks", "link": { "kind": "page", "path": "blocks" } }
+    ],
+    "columns": [
+      { "heading": "Services", "links": [
+        { "label": "Sash windows", "link": { "kind": "page", "path": "services" } },
+        { "label": "Kitchens and cabinetry", "link": { "kind": "page", "path": "services" } },
+        { "label": "Staircases", "link": { "kind": "page", "path": "services" } },
+        { "label": "Prices", "link": { "kind": "page", "path": "services" } }
+      ] },
+      { "heading": "Workshop", "links": [
+        { "label": "Recent projects", "link": { "kind": "page", "path": "projects" } },
+        { "label": "Courses", "link": { "kind": "events" } },
+        { "label": "Workshop notes", "link": { "kind": "blog" } },
+        { "label": "Photos", "link": { "kind": "gallery" } }
+      ] },
+      { "heading": "Company", "links": [
+        { "label": "About us", "link": { "kind": "page", "path": "about" } },
+        { "label": "Contact", "link": { "kind": "page", "path": "contact" } },
+        { "label": "Offcut shop", "link": { "kind": "external", "url": "https://example.com/kestrel-plumb/offcuts", "new_tab": true } }
+      ] }
+    ],
+    "social": [
+      { "network": "instagram", "url": "https://example.com/kestrel-plumb/instagram" },
+      { "network": "youtube", "url": "https://example.com/kestrel-plumb/youtube" },
+      { "network": "linkedin", "url": "https://example.com/kestrel-plumb/linkedin" },
+      { "network": "email", "url": "mailto:workshop@example.com" }
+    ],
+    "show_copyright": true
+  },
+  "nav": {
+    "auto_add": false,
+    "items": [
+      { "link": { "kind": "home" }, "label": "Home" },
+      { "link": { "kind": "page", "path": "services" }, "label": "Services" },
+      { "label": "Our work", "children": [
+        { "link": { "kind": "page", "path": "projects" }, "label": "Recent projects" },
+        { "link": { "kind": "gallery" }, "label": "Photos" },
+        { "link": { "kind": "blog" }, "label": "Workshop notes" }
+      ] },
+      { "link": { "kind": "events" }, "label": "Courses" },
+      { "link": { "kind": "page", "path": "about" }, "label": "About" },
+      { "link": { "kind": "page", "path": "contact" }, "label": "Contact" },
+      { "link": { "kind": "external", "url": "https://example.com/kestrel-plumb/offcuts", "new_tab": true }, "label": "Offcut shop" }
+    ]
+  },
+  "media": [
+    { "ref": "logo", "file": "logo.webp", "caption": "Kestrel & Plumb logo: a kestrel perched on a plumb bob", "sort_order": 99,
+      "_size": "600x600, transparent background", "_source": "Generate: one-colour badge logo, small kestrel perched on a hanging plumb bob, burnt-orange on transparent, no text" },
+    { "ref": "hero-workshop", "file": "hero-workshop.webp", "caption": "The workshop: a long bench, hand planes on the wall and oak boards stacked to dry", "sort_order": 1,
+      "_size": "2400x1600", "_source": "CC0 search 'joinery workshop bench hand tools timber' (no visible brand names)" },
+    { "ref": "sash-before", "file": "sash-before.webp", "caption": "A Victorian sash window before restoration: flaking paint and a cracked sill", "sort_order": 2,
+      "_size": "1200x900", "_source": "CC0 search 'old sash window peeling paint'" },
+    { "ref": "sash-after", "file": "sash-after.webp", "caption": "The same sash window after restoration, repainted and sliding freely", "sort_order": 3,
+      "_size": "1200x900", "_source": "CC0 search 'restored sash window painted'" },
+    { "ref": "kitchen-oak", "file": "kitchen-oak.webp", "caption": "A fitted kitchen with white handleless cabinets, solid oak worktops and a slate floor", "sort_order": 4,
+      "_size": "1600x1200", "_source": "CC0 search 'oak kitchen cabinets brass handles'" },
+    { "ref": "stair-ash", "file": "stair-ash.webp", "caption": "A curved ash staircase with a hand-shaped rail", "sort_order": 5,
+      "_size": "1200x1600", "_source": "CC0 search 'curved wooden staircase'" },
+    { "ref": "joint-detail", "file": "joint-detail.webp", "caption": "Close-up of a hand-cut dovetail joint in walnut", "sort_order": 6,
+      "_size": "1200x900", "_source": "CC0 search 'dovetail joint close up'" },
+    { "ref": "course-bench", "file": "course-bench.webp", "caption": "Weekend course: students at their benches making dovetailed boxes", "sort_order": 7,
+      "_size": "1600x1067", "_source": "CC0 search 'woodworking class workshop' (no identifiable faces)" },
+    { "ref": "timber-yard", "file": "timber-yard.webp", "caption": "Weathered reclaimed boards in the timber store, knots and splits and all", "sort_order": 8,
+      "_size": "1600x1067", "_source": "CC0 search 'stacked reclaimed timber boards'" },
+    { "ref": "team-hal", "file": "team-hal.webp", "caption": "Hal Kestrel, founder and joiner, at the bench", "sort_order": 10,
+      "_size": "800x800", "_source": "Generate (no real person): portrait of an older joiner in a canvas apron, workshop behind, shoulders up" },
+    { "ref": "team-ines", "file": "team-ines.webp", "caption": "Ines Plumb, managing director and window specialist", "sort_order": 11,
+      "_size": "800x800", "_source": "Generate (no real person): portrait of a woman in a work shirt holding a sash window pulley, shoulders up" },
+    { "ref": "team-rowan", "file": "team-rowan.webp", "caption": "Rowan Achebe-Moss, lead cabinetmaker and course tutor", "sort_order": 12,
+      "_size": "800x800", "_source": "Generate (no real person): portrait of a cabinetmaker with a pencil behind the ear, shoulders up" },
+    { "ref": "logo-trust", "file": "logo-trust.webp", "caption": "Hartwell Vale Civic Trust logo", "sort_order": 90,
+      "_size": "600x300, transparent", "_source": "Generate: simple one-colour client logo, town gable outline, wordmark 'Hartwell Vale Civic Trust'" },
+    { "ref": "logo-ferrow", "file": "logo-ferrow.webp", "caption": "Ferrow & Daughters Builders logo", "sort_order": 91,
+      "_size": "600x300, transparent", "_source": "Generate: simple one-colour client logo, trowel and brick, wordmark 'Ferrow & Daughters'" },
+    { "ref": "logo-weaversgate", "file": "logo-weaversgate.webp", "caption": "Weaversgate Housing Co-op logo", "sort_order": 92,
+      "_size": "600x300, transparent", "_source": "Generate: simple one-colour client logo, three rooftops woven together, wordmark 'Weaversgate Housing Co-op'" },
+    { "ref": "logo-stonecroft", "file": "logo-stonecroft.webp", "caption": "Stonecroft Architects logo", "sort_order": 93,
+      "_size": "600x300, transparent", "_source": "Generate: simple one-colour client logo, stacked stones, wordmark 'Stonecroft Architects'" }
+  ],
+  "page_order": ["_home", "services", "projects", "about", "contact", "blocks"],
+  "pages": [
+    {
+      "path": "_home",
+      "title": "Home",
+      "seo": {
+        "title": "Kestrel & Plumb: joinery and sash window restoration",
+        "description": "A twelve-person joinery workshop in Hartwell Vale restoring sash windows and building kitchens and staircases to last a hundred years. Fictional demo.",
+        "image": { "media_id": "@hero-workshop" }
+      },
+      "blocks": [
+        { "type": "Banner", "props": {
+          "text": "Spring and autumn course weekends are open for booking.",
+          "tone": "accent",
+          "button": { "label": "See courses", "link": { "kind": "events" } }
+        } },
+        { "type": "Hero", "props": {
+          "heading": "Windows, kitchens and stairs, made to last a hundred years",
+          "subheading": "Kestrel & Plumb is a twelve-person joinery workshop in Hartwell Vale. We restore old timber and build new work the same careful way.",
+          "image": { "media_id": "@hero-workshop" },
+          "layout": "split-left",
+          "height": "tall",
+          "align": "left",
+          "cta": { "label": "Get a quote", "link": { "kind": "page", "path": "contact" } },
+          "cta2": { "label": "See our work", "link": { "kind": "page", "path": "projects" } }
+        } },
+        { "type": "LogoRow", "props": {
+          "heading": "Trusted by",
+          "greyscale": true,
+          "logos": [
+            { "image": { "media_id": "@logo-trust" }, "alt": "Hartwell Vale Civic Trust" },
+            { "image": { "media_id": "@logo-ferrow" }, "alt": "Ferrow & Daughters Builders" },
+            { "image": { "media_id": "@logo-weaversgate" }, "alt": "Weaversgate Housing Co-op" },
+            { "image": { "media_id": "@logo-stonecroft" }, "alt": "Stonecroft Architects" }
+          ]
+        } },
+        { "type": "Features", "props": {
+          "heading": "What we do",
+          "intro": "Everything is made in our own workshop, by the people who'll fit it.",
+          "columns": 3,
+          "items": [
+            { "icon": "wrench", "title": "Sash window restoration", "text": "New cords, new beads, new life. We save the glass and the frames wherever we can.", "link": { "kind": "page", "path": "services" }, "link_label": "Windows" },
+            { "icon": "home", "title": "Kitchens and cabinetry", "text": "Solid timber, dovetailed drawers, no chipboard anywhere.", "link": { "kind": "page", "path": "services" }, "link_label": "Kitchens" },
+            { "icon": "growth", "title": "Staircases", "text": "Straight, winding or curved, drawn full size on the workshop floor.", "link": { "kind": "page", "path": "services" }, "link_label": "Stairs" },
+            { "icon": "shield", "title": "Draught-proofing", "text": "Brush seals and parting beads that stop the rattle and the cold." },
+            { "icon": "leaf", "title": "Reclaimed timber", "text": "Old pine and oak from local demolitions, dried and re-milled." },
+            { "icon": "book", "title": "Courses", "text": "Weekend classes in our workshop, for complete beginners up.", "link": { "kind": "events" }, "link_label": "Courses" }
+          ]
+        } },
+        { "type": "Stats", "props": {
+          "heading": "The workshop in numbers",
+          "section": { "bg": "brand", "padding": "lg" },
+          "items": [
+            { "value": "1,900+", "label": "Sash windows restored" },
+            { "value": "38", "label": "Years in the same yard" },
+            { "value": "12", "label": "Joiners and apprentices" },
+            { "value": "0", "label": "Plastic windows fitted, ever" }
+          ]
+        } },
+        { "type": "Testimonials", "props": {
+          "heading": "What clients say",
+          "layout": "grid",
+          "items": [
+            { "quote": "Fourteen windows in a listed terrace, done in three weeks, and the conservation officer signed them off first time.", "name": "Hartwell Vale Civic Trust", "role": "Mill Cottages project" },
+            { "quote": "They drew our staircase full size on their floor before cutting a single piece. It fitted to the millimetre.", "name": "Stonecroft Architects" },
+            { "quote": "Our windows open for the first time in twenty years. The house is warmer and quieter.", "name": "A homeowner on Cardle Street" }
+          ]
+        } },
+        { "type": "CallToAction", "props": {
+          "heading": "Got an old window that sticks?",
+          "text": "Send us a photo and your street name. We'll tell you whether it can be saved, usually within two working days.",
+          "button": { "label": "Send a photo", "link": { "kind": "external", "url": "mailto:quotes@example.com" } },
+          "layout": "split",
+          "tone": "brand",
+          "variant": "primary"
+        } }
+      ]
+    },
+    {
+      "path": "services",
+      "title": "Services",
+      "seo": {
+        "title": "Services and prices | Kestrel & Plumb",
+        "description": "Sash window restoration, fitted kitchens, staircases and draught-proofing, with typical prices and answers to common questions.",
+        "image": { "media_id": "@sash-after" }
+      },
+      "blocks": [
+        { "type": "Hero", "props": {
+          "heading": "Services",
+          "subheading": "Three things, done properly. Everything is drawn, made and fitted by our own team.",
+          "image": { "media_id": "@joint-detail" },
+          "layout": "stacked",
+          "height": "medium",
+          "align": "center"
+        } },
+        { "type": "ImageText", "props": {
+          "image": { "media_id": "@sash-after" },
+          "alt": "A restored sash window, freshly painted",
+          "heading": "Sash window restoration",
+          "html": "<p>Most old windows aren't worn out, just neglected. We take the sashes back to the workshop, repair the rot with matching timber, re-cord and re-weight them, and fit new draught seals.</p><ul><li>Original glass kept wherever possible</li><li>Linseed paint that breathes and lasts</li><li>Most houses done in a week, one room at a time</li></ul>",
+          "button": { "label": "Get a window quote", "link": { "kind": "external", "url": "mailto:quotes@example.com" } },
+          "side": "left",
+          "valign": "center"
+        } },
+        { "type": "Divider", "props": {} },
+        { "type": "ImageText", "props": {
+          "image": { "media_id": "@kitchen-oak" },
+          "alt": "A white fitted kitchen with oak worktops and a slate floor",
+          "heading": "Kitchens and cabinetry",
+          "html": "<p>Solid oak, ash or painted tulipwood, built in our workshop and fitted by the people who made it. Drawers are dovetailed and run on timber runners that get smoother with age.</p><p>We also make bookcases, wardrobes and the awkward cupboard under your stairs.</p>",
+          "side": "right",
+          "valign": "top"
+        } },
+        { "type": "Divider", "props": {} },
+        { "type": "ImageText", "props": {
+          "image": { "media_id": "@stair-ash" },
+          "alt": "A curved ash staircase",
+          "heading": "Staircases",
+          "html": "<p>Every staircase is drawn full size on the workshop floor before we cut a single tread. We make straight flights, winders and the occasional curve that keeps us up at night.</p>",
+          "side": "left",
+          "valign": "bottom"
+        } },
+        { "type": "PricingTable", "props": {
+          "heading": "Typical prices",
+          "section": { "bg": "tint", "padding": "lg" },
+          "plans": [
+            { "name": "Sash overhaul", "price": "From $650", "period": "per window", "highlighted": true, "features": ["Repair and re-cord", "Draught seals", "Two coats of linseed paint", "Ten-year workmanship guarantee"], "button": { "label": "Get a quote", "link": { "kind": "page", "path": "contact" } } },
+            { "name": "Draught-proofing only", "price": "From $240", "period": "per window", "features": ["Brush seals", "New parting beads", "Done in a day"], "button": { "label": "Get a quote", "link": { "kind": "page", "path": "contact" } } },
+            { "name": "Fitted kitchen", "price": "From $18,000", "period": "designed and fitted", "features": ["Solid timber throughout", "Design visits included", "Fitted by the makers"], "button": { "label": "Book a design visit", "link": { "kind": "page", "path": "contact" } } }
+          ]
+        } },
+        { "type": "FAQ", "props": {
+          "heading": "Common questions",
+          "items": [
+            { "question": "Is restoring cheaper than replacing?", "answer": "<p>Usually, yes, and the restored window lasts longer. A good timber sash can outlive two or three replacement units.</p>" },
+            { "question": "Will my house be open to the weather?", "answer": "<p>No. We board each opening with a temporary panel while its sashes are in the workshop, and we never take more than one room at a time.</p>" },
+            { "question": "Do you work on listed buildings?", "answer": "<p>Often. We'll prepare the drawings and timber schedule for your conservation officer.</p>" },
+            { "question": "How far do you travel?", "answer": "<p>About an hour from Hartwell Vale for windows. For kitchens and staircases, further, if you have good coffee.</p>" },
+            { "question": "How long is the wait?", "answer": "<p>Windows are usually booked six to ten weeks ahead. Kitchens and stairs, three to five months.</p>" }
+          ]
+        } }
+      ]
+    },
+    {
+      "path": "projects",
+      "title": "Recent projects",
+      "seo": {
+        "title": "Recent projects | Kestrel & Plumb",
+        "description": "Restored terraces, oak kitchens and curved staircases from the Kestrel & Plumb workshop, with photos and workshop notes.",
+        "image": { "media_id": "@kitchen-oak" }
+      },
+      "blocks": [
+        { "type": "Hero", "props": {
+          "heading": "Recent projects",
+          "subheading": "A few jobs we're proud of. Every one was drawn, made and fitted by the same team.",
+          "image": { "media_id": "@timber-yard" },
+          "layout": "split-right",
+          "height": "auto",
+          "align": "left"
+        } },
+        { "type": "CardGrid", "props": {
+          "heading": "Selected work",
+          "columns": 3,
+          "cards": [
+            { "image": { "media_id": "@sash-after" }, "alt": "Restored sash windows on a terrace", "title": "Mill Cottages, Hartwell Vale", "text": "Fourteen sash windows in a listed terrace, restored in three weeks.", "link": { "kind": "page", "path": "services" }, "link_label": "Sash restoration" },
+            { "image": { "media_id": "@kitchen-oak" }, "alt": "White fitted kitchen with oak worktops", "title": "Orchard House kitchen", "text": "White handleless cabinets, solid oak worktops and a slate floor.", "link": { "kind": "page", "path": "services" }, "link_label": "Kitchens" },
+            { "image": { "media_id": "@stair-ash" }, "alt": "Curved ash staircase", "title": "The Granary staircase", "text": "A quarter-turn ash stair with a single continuous handrail.", "link": { "kind": "page", "path": "services" }, "link_label": "Staircases" },
+            { "image": { "media_id": "@sash-before" }, "alt": "An old sash window before repair", "title": "Weaversgate flats", "text": "Forty-two windows across a housing co-op, done block by block.", "link": { "kind": "gallery" }, "link_label": "Photos" },
+            { "image": { "media_id": "@joint-detail" }, "alt": "Dovetail joint in walnut", "title": "Library shelving", "text": "Walnut shelves for a village reading room, every joint cut by hand.", "link": { "kind": "gallery" }, "link_label": "Photos" },
+            { "image": { "media_id": "@course-bench" }, "alt": "Students at workbenches", "title": "Course weekends", "text": "Two hundred students and counting, and not one lost finger.", "link": { "kind": "events" }, "link_label": "Courses" }
+          ]
+        } },
+        { "type": "Gallery", "props": {
+          "source": "selected",
+          "layout": "masonry",
+          "columns": 3,
+          "aspect": "auto",
+          "captions": true,
+          "items": [
+            { "media_id": "@sash-before" },
+            { "media_id": "@sash-after" },
+            { "media_id": "@joint-detail" },
+            { "media_id": "@timber-yard" },
+            { "media_id": "@hero-workshop" }
+          ]
+        } },
+        { "type": "PostList", "props": { "heading": "Workshop notes", "display": "list", "count": 3, "show_date": true } }
+      ]
+    },
+    {
+      "path": "about",
+      "title": "About",
+      "seo": {
+        "title": "About the workshop | Kestrel & Plumb",
+        "description": "Thirty-eight years in the same yard: the people, the way we work and the courses we run in the Kestrel & Plumb workshop.",
+        "image": { "media_id": "@course-bench" }
+      },
+      "blocks": [
+        { "type": "Hero", "props": {
+          "heading": "Thirty-eight years in the same yard",
+          "subheading": "Started by one joiner with a borrowed van. Now twelve of us, and the van is still running.",
+          "layout": "stacked",
+          "height": "auto",
+          "align": "left"
+        } },
+        { "type": "RichText", "props": {
+          "section": { "width": "narrow" },
+          "html": "<p>Hal Kestrel opened the workshop in the old coach yard on Plumb Lane with a second-hand saw bench and one customer. The customer's windows are still going. So is the saw bench.</p><p>Ines joined as an apprentice, became a partner, and put her name on the sign. Today we train two new apprentices every year, and most of them stay.</p>"
+        } },
+        { "type": "Team", "props": {
+          "heading": "The people",
+          "members": [
+            { "photo": { "media_id": "@team-hal" }, "name": "Hal Kestrel", "role": "Founder, joiner", "bio": "Still at the bench four days a week. Owns more hand planes than is reasonable.", "links": [ { "network": "linkedin", "url": "https://example.com/kestrel-plumb/hal" } ] },
+            { "photo": { "media_id": "@team-ines" }, "name": "Ines Plumb", "role": "Managing director, windows", "bio": "Has restored more sash windows than anyone in the valley and remembers every one.", "links": [ { "network": "linkedin", "url": "https://example.com/kestrel-plumb/ines" } ] },
+            { "photo": { "media_id": "@team-rowan" }, "name": "Rowan Achebe-Moss", "role": "Lead cabinetmaker, course tutor", "bio": "Teaches the weekend courses. Patient with beginners, less so with blunt chisels.", "links": [ { "network": "instagram", "url": "https://example.com/kestrel-plumb/rowan" } ] }
+          ]
+        } },
+        { "type": "Spacer", "props": { "size": "sm" } },
+        { "type": "Columns", "props": {
+          "count": 2,
+          "section": { "bg": "tint", "padding": "lg" },
+          "col_0": [ { "type": "RichText", "props": { "html": "<h3>How we work</h3><ul><li>A fixed quote before we start</li><li>The same team from survey to fitting</li><li>We sweep up every evening</li><li>Ten-year workmanship guarantee</li></ul>" } } ],
+          "col_1": [ { "type": "RichText", "props": { "html": "<h3>What we won't do</h3><ul><li>Replace a window that can be saved</li><li>Use chipboard or MDF carcasses</li><li>Subcontract the making</li><li>Start a job we can't finish properly</li></ul>" } } ]
+        } },
+        { "type": "EventList", "props": { "heading": "Courses at the workshop", "display": "cards", "per_row": 2, "count": 4 } }
+      ]
+    },
+    {
+      "path": "contact",
+      "title": "Contact",
+      "seo": {
+        "title": "Contact and quotes | Kestrel & Plumb",
+        "description": "Ask for a quote, book a course or visit the Kestrel & Plumb workshop. Send a photo of your window and we'll reply within two working days."
+      },
+      "blocks": [
+        { "type": "Hero", "props": {
+          "heading": "Get in touch",
+          "subheading": "The quickest way to a quote is a photo, the street name and roughly what's wrong.",
+          "layout": "stacked",
+          "height": "auto",
+          "align": "center"
+        } },
+        { "type": "RichText", "props": {
+          "section": { "width": "narrow" },
+          "html": "<h2>The workshop</h2><p>The Coach Yard, Plumb Lane, Hartwell Vale.<br>Monday to Friday, 8am to 5pm. Saturday by appointment.</p><p>Quotes: <a href=\"mailto:quotes@example.com\">quotes@example.com</a><br>Courses: <a href=\"mailto:courses@example.com\">courses@example.com</a><br>Everything else: <a href=\"mailto:workshop@example.com\">workshop@example.com</a></p>"
+        } },
+        { "type": "ButtonGroup", "props": {
+          "align": "center",
+          "buttons": [
+            { "label": "Email for a quote", "link": { "kind": "external", "url": "mailto:quotes@example.com" }, "style": "primary" },
+            { "label": "Book a course", "link": { "kind": "events" }, "style": "secondary" },
+            { "label": "Offcut shop", "link": { "kind": "external", "url": "https://example.com/kestrel-plumb/offcuts", "new_tab": true }, "style": "outline" }
+          ]
+        } },
+        { "type": "Embed", "props": { "provider": "google_maps", "embed_id": "Weald and Downland Living Museum, Singleton", "title": "Map: Kestrel & Plumb workshop (demo location)" } },
+        { "type": "LinkList", "props": {
+          "heading": "Useful before you call",
+          "items": [
+            { "label": "How to care for a sash window", "link": { "kind": "post", "path": "caring-for-sash-windows" } },
+            { "label": "Typical prices", "link": { "kind": "page", "path": "services" } },
+            { "label": "Course dates", "link": { "kind": "events" } },
+            { "label": "Photos of recent work", "link": { "kind": "gallery" } }
+          ]
+        } },
+        { "type": "SocialLinks", "props": {
+          "style": "icons",
+          "section": { "align": "center" },
+          "links": [
+            { "network": "instagram", "url": "https://example.com/kestrel-plumb/instagram" },
+            { "network": "youtube", "url": "https://example.com/kestrel-plumb/youtube" },
+            { "network": "linkedin", "url": "https://example.com/kestrel-plumb/linkedin" },
+            { "network": "email", "url": "mailto:workshop@example.com" }
+          ]
+        } }
+      ]
+    },
+    {
+      "path": "blocks",
+      "title": "Block showcase",
+      "seo": {
+        "title": "Block showcase | Kestrel & Plumb",
+        "description": "Every content block available in the Business template, with extra variants.",
+        "noindex": true
+      },
+      "blocks": [
+        { "type": "RichText", "props": { "html": "<h2>Every block in the Business template</h2><p>The brand pages use 23 of the 24 blocks. Image is here, along with variants the brand pages don't show.</p>" } },
+        { "type": "Banner", "props": { "text": "Banner, info tone: the workshop is closed for two weeks in August.", "tone": "info" } },
+        { "type": "Banner", "props": { "text": "Banner, brand tone.", "tone": "brand" } },
+        { "type": "Image", "props": { "image": { "media_id": "@joint-detail" }, "alt": "Hand-cut dovetail joint in walnut", "caption": "Image, full width, with a caption.", "size": "full" } },
+        { "type": "Image", "props": { "image": { "media_id": "@timber-yard" }, "alt": "Close-up of weathered reclaimed boards with knots and splits", "size": "small" } },
+        { "type": "Hero", "props": {
+          "heading": "Hero: stacked, full height, right aligned",
+          "image": { "media_id": "@timber-yard" },
+          "layout": "stacked",
+          "height": "full",
+          "align": "right",
+          "cta": { "label": "Contact", "link": { "kind": "page", "path": "contact" } }
+        } },
+        { "type": "Gallery", "props": { "source": "all", "layout": "grid", "columns": 4, "aspect": "landscape", "captions": false } },
+        { "type": "Columns", "props": {
+          "count": 3,
+          "col_0": [ { "type": "RichText", "props": { "html": "<h3>Survey</h3><p>We visit, measure and photograph.</p>" } } ],
+          "col_1": [ { "type": "RichText", "props": { "html": "<h3>Make</h3><p>Everything is built in our workshop.</p>" } } ],
+          "col_2": [ { "type": "RichText", "props": { "html": "<h3>Fit</h3><p>The makers fit it and sweep up.</p>" } } ]
+        } },
+        { "type": "CallToAction", "props": {
+          "heading": "Boxed, plain tone",
+          "text": "Call to action with the secondary button.",
+          "button": { "label": "Courses", "link": { "kind": "events" } },
+          "layout": "boxed",
+          "tone": "plain",
+          "variant": "secondary"
+        } },
+        { "type": "CallToAction", "props": {
+          "heading": "Centered on a photo",
+          "text": "The section background is an image with a dark overlay.",
+          "button": { "label": "Get a quote", "link": { "kind": "page", "path": "contact" } },
+          "layout": "centered",
+          "tone": "default",
+          "section": { "bg": "image", "bg_image": { "media_id": "@hero-workshop" }, "overlay": "dark", "padding": "xl", "width": "full" }
+        } },
+        { "type": "Spacer", "props": { "size": "lg" } },
+        { "type": "PostList", "props": { "heading": "Post list as cards", "display": "cards", "per_row": 3, "count": 3, "show_date": true } },
+        { "type": "EventList", "props": { "heading": "Event list as a list", "display": "list", "count": 4 } },
+        { "type": "Testimonials", "props": {
+          "layout": "single",
+          "items": [ { "quote": "The windows will outlast the house.", "name": "Ferrow & Daughters Builders" } ]
+        } },
+        { "type": "Features", "props": {
+          "heading": "Features, two columns",
+          "columns": 2,
+          "items": [
+            { "icon": "clock", "title": "On time", "text": "We say when, and we turn up." },
+            { "icon": "award", "title": "Guaranteed", "text": "Ten years on all workmanship." }
+          ]
+        } },
+        { "type": "SocialLinks", "props": { "style": "icons_labels", "links": [ { "network": "instagram", "url": "https://example.com/kestrel-plumb/instagram" }, { "network": "youtube", "url": "https://example.com/kestrel-plumb/youtube" } ] } },
+        { "type": "ButtonGroup", "props": { "align": "right", "buttons": [ { "label": "Primary", "link": { "kind": "home" }, "style": "primary" }, { "label": "Secondary", "link": { "kind": "page", "path": "services" }, "style": "secondary" } ] } },
+        { "type": "CardGrid", "props": {
+          "heading": "Card grid, two columns",
+          "columns": 2,
+          "cards": [
+            { "title": "Text-only card", "text": "Cards don't need an image.", "link": { "kind": "page", "path": "about" }, "link_label": "About" },
+            { "image": { "media_id": "@course-bench" }, "alt": "Students at workbenches", "title": "Card with an image", "text": "The title links when there's no link label.", "link": { "kind": "events" } }
+          ]
+        } }
+      ]
+    }
+  ],
+  "posts": [
+    { "slug": "caring-for-sash-windows", "title": "How to care for a sash window", "body": "<p>A timber sash needs very little: a wipe of the runners, a look at the paint, and use. Windows that never open are the ones that stick.</p><ol><li>Open every sash fully once a month, top and bottom.</li><li>Rub a candle stub along the runners if it drags.</li><li>Look for cracked paint on the bottom rail each spring. Catch it early and it's a ten-minute job.</li><li>Never paint over the cords.</li></ol><p>If it's past all that, send us a photo.</p>" },
+    { "slug": "why-we-use-linseed-paint", "title": "Why we use linseed paint", "body": "<p>Modern acrylic paint forms a skin. When water gets behind it, and it always does, it has nowhere to go, and the wood rots under a perfect-looking finish.</p><p>Linseed paint soaks in and lets the timber breathe. It takes longer to dry and costs a little more. It also lasts twice as long and never needs stripping.</p>" },
+    { "slug": "two-new-apprentices", "title": "Two new apprentices in the workshop", "body": "<p>This autumn two new apprentices start at the bench. They'll spend their first month sharpening, their first year on windows, and their second learning to cut a staircase string.</p><p>If you see a slightly nervous joiner at your house with Ines this winter, be kind. We all started there.</p>" }
+  ],
+  "events": [
+    { "title": "Weekend: make a dovetailed box", "event_date": "Spring and autumn weekends", "venue": "The Coach Yard workshop", "location": "Plumb Lane, Hartwell Vale" },
+    { "title": "Sash window repair day", "event_date": "One Saturday each season", "venue": "The Coach Yard workshop", "location": "Plumb Lane, Hartwell Vale" },
+    { "title": "Open workshop afternoon", "event_date": "First Friday of the month, 2pm", "venue": "The Coach Yard workshop", "location": "Plumb Lane, Hartwell Vale" },
+    { "title": "Sharpening evening", "event_date": "Monthly, Wednesday 6pm", "venue": "The bench room", "location": "Plumb Lane, Hartwell Vale" }
+  ]
+}

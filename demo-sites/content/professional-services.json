@@ -1,0 +1,633 @@
+{
+  "schema": 1,
+  "_note": "JIN-440 / JIN-446 / JIN-460 demo site: professional-services (Verrall & Okafor). Brief on JIN-460: brief-professional-services.",
+  "site": {
+    "slug": "professional-services",
+    "name": "Verrall & Okafor",
+    "template": "professional-services",
+    "logo": "ps-logo"
+  },
+  "style": {
+    "palette": "terracotta",
+    "pairing": "editorial",
+    "radius": "sm",
+    "spacing": "normal",
+    "button": "outline"
+  },
+  "header": {
+    "layout": "classic",
+    "sticky": true,
+    "show_logo": true,
+    "show_title": true
+  },
+  "footer": {
+    "layout": "social",
+    "text": "Demo site built on 9host by Echo9",
+    "links": [
+      { "label": "Services & Fees", "link": { "kind": "page", "path": "services" } },
+      { "label": "Case Studies", "link": { "kind": "page", "path": "case-studies" } },
+      { "label": "Our Practice", "link": { "kind": "page", "path": "practice" } },
+      { "label": "Blocks", "link": { "kind": "page", "path": "blocks" } },
+      { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/", "new_tab": true } }
+    ],
+    "social": [
+      { "network": "linkedin", "url": "https://example.com/verrall-okafor/linkedin" },
+      { "network": "bluesky", "url": "https://example.com/verrall-okafor/bluesky" },
+      { "network": "email", "url": "mailto:chambers@verrall-okafor.example.com" }
+    ],
+    "show_copyright": true
+  },
+  "nav": {
+    "auto_add": false,
+    "items": [
+      {
+        "label": "Practice",
+        "children": [
+          { "label": "Our Practice", "link": { "kind": "page", "path": "practice" } },
+          { "label": "Services & Fees", "link": { "kind": "page", "path": "services" } },
+          { "label": "Case Studies", "link": { "kind": "page", "path": "case-studies" } }
+        ]
+      },
+      { "label": "Briefings", "link": { "kind": "blog" } },
+      { "label": "Roundtables", "link": { "kind": "events" } },
+      { "label": "Contact", "link": { "kind": "page", "path": "contact" } }
+    ]
+  },
+  "media": [
+    { "ref": "ps-logo", "file": "ps-logo.webp", "caption": "Verrall & Okafor architectural twin-pillar emblem", "sort_order": 1 },
+    { "ref": "ps-hero-boardroom", "file": "ps-hero-boardroom.webp", "caption": "Warm timber and brick architectural boardroom in soft afternoon light", "sort_order": 2 },
+    { "ref": "ps-mediation-table", "file": "ps-mediation-table.webp", "caption": "Timber conference table with notebooks and glass water carafe", "sort_order": 3 },
+    { "ref": "ps-bristol-office", "file": "ps-bristol-office.webp", "caption": "Red-brick Georgian townhouse facade overlooking a leafy square", "sort_order": 4 },
+    { "ref": "ps-case-foundry", "file": "ps-case-foundry.webp", "caption": "Restored red-brick industrial hall with tall steel-framed windows", "sort_order": 5 },
+    { "ref": "ps-case-trust", "file": "ps-case-trust.webp", "caption": "Warm oak heritage library and reading table", "sort_order": 6 },
+    { "ref": "ps-case-port", "file": "ps-case-port.webp", "caption": "Brick harbourside warehouse courtyard in warm sunlight", "sort_order": 7 },
+    { "ref": "ps-partner-martin", "file": "ps-partner-martin.webp", "caption": "Editorial illustrated portrait of Martin Verrall", "sort_order": 8 },
+    { "ref": "ps-partner-chidinma", "file": "ps-partner-chidinma.webp", "caption": "Editorial illustrated portrait of Chidinma Okafor", "sort_order": 9 },
+    { "ref": "ps-partner-alistair", "file": "ps-partner-alistair.webp", "caption": "Editorial illustrated portrait of Alistair Penn", "sort_order": 10 },
+    { "ref": "ps-partner-priya", "file": "ps-partner-priya.webp", "caption": "Editorial illustrated portrait of Priya Subramanian", "sort_order": 11 },
+    { "ref": "ps-avatar-graham", "file": "ps-avatar-graham.webp", "caption": "Editorial illustrated portrait of Graham Aldridge", "sort_order": 12 },
+    { "ref": "ps-avatar-harriet", "file": "ps-avatar-harriet.webp", "caption": "Editorial illustrated portrait of Harriet Fincham", "sort_order": 13 },
+    { "ref": "ps-logo-severn", "file": "ps-logo-severn.webp", "caption": "Severn Precision Foundry fictional client emblem", "sort_order": 14 },
+    { "ref": "ps-logo-avon", "file": "ps-logo-avon.webp", "caption": "Avon Cold-Chain Group fictional client emblem", "sort_order": 15 },
+    { "ref": "ps-logo-cotswold", "file": "ps-logo-cotswold.webp", "caption": "Cotswold Heritage Trust fictional client emblem", "sort_order": 16 },
+    { "ref": "ps-logo-wessex", "file": "ps-logo-wessex.webp", "caption": "Wessex Maritime Logistics fictional client emblem", "sort_order": 17 }
+  ],
+  "pages": [
+    {
+      "path": "_home",
+      "title": "Home",
+      "seo": {
+        "title": "Verrall & Okafor — Commercial Mediation & Governance Advisory",
+        "description": "Independent Bristol advisory partnership guiding mid-market boards through commercial disputes, governance audits, and regulatory transitions.",
+        "image": { "media_id": "@ps-hero-boardroom" }
+      },
+      "blocks": [
+        {
+          "type": "Banner",
+          "props": {
+            "text": "Autumn Governance Briefing: practical board checklists for supplier-continuity audits are now published.",
+            "button": { "label": "Read briefing", "link": { "kind": "post", "path": "supplier-continuity-board-checklist" } },
+            "tone": "info"
+          }
+        },
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Steady counsel when commercial stakes are highest.",
+            "subheading": "Verrall & Okafor advises directors, trustees, and general counsel on commercial mediation, governance restructures, and regulatory readiness—with fixed scopes and partner-led delivery.",
+            "align": "left",
+            "layout": "stacked",
+            "height": "tall",
+            "cta": { "label": "Book an initial call", "link": { "kind": "page", "path": "contact" } },
+            "cta2": { "label": "Explore services & fees", "link": { "kind": "page", "path": "services" } },
+            "section": { "bg": "image", "bg_image": { "media_id": "@ps-hero-boardroom" }, "overlay": "dark", "width": "full", "padding": "xl" }
+          }
+        },
+        {
+          "type": "LogoRow",
+          "props": {
+            "heading": "Trusted by regional boards and charitable trusts",
+            "greyscale": true,
+            "logos": [
+              { "image": { "media_id": "@ps-logo-severn" }, "alt": "Severn Precision Foundry" },
+              { "image": { "media_id": "@ps-logo-avon" }, "alt": "Avon Cold-Chain Group" },
+              { "image": { "media_id": "@ps-logo-cotswold" }, "alt": "Cotswold Heritage Trust" },
+              { "image": { "media_id": "@ps-logo-wessex" }, "alt": "Wessex Maritime Logistics" }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "md" }
+          }
+        },
+        {
+          "type": "Features",
+          "props": {
+            "heading": "Three core advisory practices",
+            "intro": "We stay intentionally focused so every instruction is handled directly by a senior partner rather than handed down to junior associates.",
+            "columns": 3,
+            "items": [
+              { "icon": "briefcase", "title": "Commercial mediation", "text": "Structured one- and two-day settlement conferences for shareholder, joint-venture, and supply-contract disputes.", "link": { "kind": "page", "path": "services" }, "link_label": "View mediation scope" },
+              { "icon": "shield", "title": "Board governance reviews", "text": "Independent board-effectiveness audits, committee charters, and trustee induction frameworks.", "link": { "kind": "page", "path": "services" }, "link_label": "View governance scope" },
+              { "icon": "target", "title": "Regulatory readiness", "text": "Pre-inspection mock audits, incident-reporting playbooks, and plain-English compliance registers.", "link": { "kind": "page", "path": "services" }, "link_label": "View readiness scope" },
+              { "icon": "lock", "title": "Confidentiality first", "text": "Strict conflict screening before any substantive facts are exchanged, backed by ring-fenced case records." },
+              { "icon": "clock", "title": "Predictable timelines", "text": "Every engagement starts with a written timetable, named lead partner, and milestone review dates." },
+              { "icon": "award", "title": "Accredited neutrals", "text": "CEDR-style mediation discipline combined with twenty years of operational boardroom experience." }
+            ],
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "Stats",
+          "props": {
+            "heading": "Practice track record",
+            "items": [
+              { "value": "86%", "label": "Commercial mediations settled on the day or within 14 days" },
+              { "value": "40+", "label": "Board governance audits completed" },
+              { "value": "48 hrs", "label": "Standard conflict-check turnaround" },
+              { "value": "100%", "label": "Partner-led engagements" }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "md" }
+          }
+        },
+        {
+          "type": "Testimonials",
+          "props": {
+            "heading": "Client perspectives",
+            "layout": "grid",
+            "items": [
+              {
+                "quote": "Martin and Chidinma kept a three-year supplier dispute out of court in a single afternoon. Both companies are still trading together two years later.",
+                "name": "Graham Aldridge",
+                "role": "Managing Director, Severn Precision Foundry",
+                "avatar": { "media_id": "@ps-avatar-graham" }
+              },
+              {
+                "quote": "Our trustees received a candid, readable governance report rather than fifty pages of boilerplate. Every single action item was implemented within two quarters.",
+                "name": "Harriet Fincham",
+                "role": "Chair of Trustees, Cotswold Heritage Trust",
+                "avatar": { "media_id": "@ps-avatar-harriet" }
+              }
+            ],
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "CallToAction",
+          "props": {
+            "heading": "Arrange a confidential 30-minute scoping call",
+            "text": "Outline the commercial question or upcoming board review. We complete conflict screening within two business days and send a written fixed-fee proposal.",
+            "button": { "label": "Contact the partners", "link": { "kind": "page", "path": "contact" } },
+            "variant": "primary",
+            "layout": "split",
+            "tone": "brand",
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "services",
+      "title": "Services & Fees",
+      "seo": {
+        "title": "Services & Transparent Fees — Verrall & Okafor",
+        "description": "Fixed-fee commercial mediation, board governance audits, and regulatory-readiness retainers from Verrall & Okafor."
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Services & fee structure",
+            "subheading": "Clear boundaries, written deliverables, and fixed fees agreed before work begins.",
+            "align": "left",
+            "layout": "stacked",
+            "height": "auto"
+          }
+        },
+        {
+          "type": "PricingTable",
+          "props": {
+            "heading": "Standard engagement fees",
+            "plans": [
+              {
+                "name": "One-Day Mediation",
+                "price": "£3,600",
+                "period": "split between parties",
+                "features": [
+                  "Pre-session confidential calls with each side",
+                  "Full-day facilitated settlement conference",
+                  "Draft heads-of-terms review",
+                  "14-day post-session follow-up if needed"
+                ],
+                "button": { "label": "Check mediator dates", "link": { "kind": "page", "path": "contact" } },
+                "highlighted": false
+              },
+              {
+                "name": "Board Governance Audit",
+                "price": "£8,500",
+                "period": "fixed / 4 weeks",
+                "features": [
+                  "Review of 12 months of board papers & charters",
+                  "Individual confidential director interviews",
+                  "Benchmarked risk & decision-rights report",
+                  "In-person board presentation & 90-day roadmap"
+                ],
+                "button": { "label": "Request sample index", "link": { "kind": "page", "path": "contact" } },
+                "highlighted": true
+              },
+              {
+                "name": "Regulatory Readiness",
+                "price": "£5,200",
+                "period": "per quarter",
+                "features": [
+                  "Quarterly compliance-register audit",
+                  "Mock regulator interview & evidence drill",
+                  "Updated escalation & reporting playbooks",
+                  "Direct partner hotline for board chairs"
+                ],
+                "button": { "label": "Discuss scope", "link": { "kind": "page", "path": "contact" } },
+                "highlighted": false
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "ImageText",
+          "props": {
+            "image": { "media_id": "@ps-mediation-table" },
+            "alt": "Quiet timber conference table with notebooks, water carafe, and natural daylight",
+            "heading": "How our commercial mediations run",
+            "html": "<p>Most business disputes stall because both sides talk past each other through formal correspondence. A week before mediation day, we hold separate, private scoping calls to strip away posture and isolate the commercial terms that actually matter.</p><p>On the day itself, sessions alternate between brief joint framing and focused private caucuses—keeping decision-makers in control of the timetable and the settlement terms.</p>",
+            "button": { "label": "Read case outcomes", "link": { "kind": "page", "path": "case-studies" } },
+            "side": "left",
+            "valign": "center",
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "FAQ",
+          "props": {
+            "heading": "Frequently asked questions",
+            "items": [
+              { "question": "Do you act as legal counsel or litigators?", "answer": "<p>No. Verrall &amp; Okafor is an independent mediation and governance advisory practice. Where a dispute or restructure requires formal legal drafting, we work alongside each client's instructed solicitors.</p>" },
+              { "question": "How quickly can a commercial mediation be scheduled?", "answer": "<p>Subject to conflict clearance, we can usually offer dates within ten working days in Bristol, London, or remotely across the UK and Europe.</p>" },
+              { "question": "Can charitable trusts request adjusted governance fees?", "answer": "<p>Yes—registered charities with annual income under £5 million receive a 25% reduction on our standard board-audit fee.</p>" },
+              { "question": "How do you handle sensitive commercial records?", "answer": "<p>All briefing packs are held under written non-disclosure terms and purged thirty days after engagement close unless an agreed retention schedule applies.</p>" }
+            ],
+            "section": { "bg": "tint", "width": "narrow", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "case-studies",
+      "title": "Case Studies",
+      "seo": {
+        "title": "Case Studies & Briefings — Verrall & Okafor",
+        "description": "Anonymised commercial mediation outcomes, governance turnarounds, and partner briefings from Verrall & Okafor."
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Selected mandates & briefings",
+            "subheading": "Representative matters illustrating how structured dialogue and clear governance prevent costly stalemate.",
+            "align": "left",
+            "layout": "stacked",
+            "height": "auto"
+          }
+        },
+        {
+          "type": "CardGrid",
+          "props": {
+            "heading": "Representative case studies",
+            "columns": 3,
+            "cards": [
+              {
+                "image": { "media_id": "@ps-case-foundry" },
+                "alt": "Architectural view of a red-brick industrial hall with tall daylight windows",
+                "title": "Multi-Year Supply Dispute Resolved in One Day",
+                "text": "Facilitated a revised tooling-cost formula and staged delivery schedule between a regional foundry and its largest packaging buyer, preserving a £4.2M annual trading relationship.",
+                "link": { "kind": "page", "path": "services" },
+                "link_label": "See mediation scope"
+              },
+              {
+                "image": { "media_id": "@ps-case-trust" },
+                "alt": "Historic stone library reading room with warm timber shelving",
+                "title": "Charitable Trust Committee Restructure",
+                "text": "Consolidated seven overlapping sub-committees into three chartered panels with clear delegated authority, cutting board pack length by 55%.",
+                "link": { "kind": "page", "path": "services" },
+                "link_label": "See governance scope"
+              },
+              {
+                "image": { "media_id": "@ps-case-port" },
+                "alt": "Harbourside brick warehouse courtyard under crisp autumn sun",
+                "title": "Cold-Chain Regulatory Inspection Prep",
+                "text": "Conducted two mock compliance inspections across four regional depots, closing nineteen documentation gaps before formal audit.",
+                "link": { "kind": "page", "path": "contact" },
+                "link_label": "Discuss similar mandate"
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "ImageText",
+          "props": {
+            "image": { "media_id": "@ps-case-trust" },
+            "alt": "Reading table inside a warm timber heritage archive",
+            "heading": "Why shorter board packs produce better decisions",
+            "html": "<p>Across forty board audits, the single most common governance flaw was not a lack of data—it was a 300-page PDF circulated forty-eight hours before the meeting. Directors spent the meeting clarifying arithmetic instead of debating risk.</p><p>Our standard board-pack template limits each agenda item to a two-page decision memo, separating operational updates from decisions requiring formal consent.</p>",
+            "button": { "label": "Read our governance briefings", "link": { "kind": "blog" } },
+            "side": "right",
+            "valign": "top",
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "PostList",
+          "props": {
+            "heading": "Latest partner briefings",
+            "count": 3,
+            "display": "cards",
+            "per_row": 3,
+            "show_date": true,
+            "show_image": false,
+            "show_excerpt": true,
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "practice",
+      "title": "Our Practice",
+      "seo": {
+        "title": "Our Practice & Partners — Verrall & Okafor",
+        "description": "Meet the partners of Verrall & Okafor in Bristol and read our governance principles and roundtable calendar."
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Small by design, senior on every file",
+            "subheading": "Founded in Bristol in 2019, Verrall & Okafor brings together commercial mediators and former corporate secretaries who prefer hands-on counsel over leverage pyramids.",
+            "image": { "media_id": "@ps-bristol-office" },
+            "align": "left",
+            "layout": "split-left",
+            "height": "medium",
+            "cta": { "label": "Arrange an introduction", "link": { "kind": "page", "path": "contact" } }
+          }
+        },
+        {
+          "type": "Team",
+          "props": {
+            "heading": "Partners & senior advisors",
+            "members": [
+              {
+                "photo": { "media_id": "@ps-partner-martin" },
+                "name": "Martin Verrall",
+                "role": "Founding Partner — Commercial Mediation",
+                "bio": "Accredited commercial mediator with 22 years resolving manufacturing, construction, and shareholder disputes across the UK.",
+                "links": [
+                  { "network": "linkedin", "url": "https://example.com/verrall-okafor/martin" },
+                  { "network": "email", "url": "mailto:martin@verrall-okafor.example.com" }
+                ]
+              },
+              {
+                "photo": { "media_id": "@ps-partner-chidinma" },
+                "name": "Chidinma Okafor",
+                "role": "Founding Partner — Governance & Risk",
+                "bio": "Former group company secretary advising boards, audit committees, and charitable trustees on decision-rights and succession.",
+                "links": [
+                  { "network": "linkedin", "url": "https://example.com/verrall-okafor/chidinma" },
+                  { "network": "email", "url": "mailto:chidinma@verrall-okafor.example.com" }
+                ]
+              },
+              {
+                "photo": { "media_id": "@ps-partner-alistair" },
+                "name": "Alistair Penn",
+                "role": "Senior Advisor — Regulatory Readiness",
+                "bio": "Leads pre-inspection drills, incident-reporting playbooks, and supply-chain compliance reviews for logistics operators.",
+                "links": [
+                  { "network": "linkedin", "url": "https://example.com/verrall-okafor/alistair" }
+                ]
+              },
+              {
+                "photo": { "media_id": "@ps-partner-priya" },
+                "name": "Priya Subramanian",
+                "role": "Senior Advisor — Charity & Trust Boards",
+                "bio": "Specialises in trustee onboarding, conflict-of-interest registers, and endowment-committee charters.",
+                "links": [
+                  { "network": "email", "url": "mailto:priya@verrall-okafor.example.com" }
+                ]
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "html": "<h2>Our operating principles</h2><p>Good governance is rarely dramatic. It shows up in well-kept minutes, candid risk registers, and disputes settled while both parties still respect one another. We measure our work by whether a board runs more calmly twelve months after our mandate ends—never by how many billable hours we can stretch onto an invoice.</p>",
+            "section": { "width": "narrow", "padding": "lg", "heading_font": "libre-baskerville" }
+          }
+        },
+        { "type": "Divider", "props": {} },
+        {
+          "type": "EventList",
+          "props": {
+            "heading": "Quarterly partner roundtables",
+            "count": 3,
+            "display": "list",
+            "show_date": true,
+            "show_venue": true,
+            "section": { "bg": "tint", "width": "narrow", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "contact",
+      "title": "Contact",
+      "seo": {
+        "title": "Contact — Verrall & Okafor",
+        "description": "Contact Verrall & Okafor in Bristol to initiate a conflict check or schedule a confidential scoping call."
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Start a confidential conversation",
+            "subheading": "Our chambers sit near Queen Square in Bristol. Reach the partners directly by email—no receptionist triage or automated forms.",
+            "align": "center",
+            "layout": "stacked",
+            "height": "auto"
+          }
+        },
+        {
+          "type": "ButtonGroup",
+          "props": {
+            "align": "center",
+            "buttons": [
+              { "label": "Email chambers@verrall-okafor.example.com", "link": { "kind": "external", "url": "mailto:chambers@verrall-okafor.example.com" }, "style": "primary" },
+              { "label": "Review standard fees", "link": { "kind": "page", "path": "services" }, "style": "secondary" }
+            ],
+            "section": { "padding": "sm" }
+          }
+        },
+        {
+          "type": "Columns",
+          "props": {
+            "count": 2,
+            "col_0": [
+              {
+                "type": "LinkList",
+                "props": {
+                  "heading": "Practice desks",
+                  "items": [
+                    { "label": "General & conflict checks: chambers@verrall-okafor.example.com", "link": { "kind": "external", "url": "mailto:chambers@verrall-okafor.example.com" } },
+                    { "label": "Mediation diary: diary@verrall-okafor.example.com", "link": { "kind": "external", "url": "mailto:diary@verrall-okafor.example.com" } },
+                    { "label": "Roundtable invitations: events@verrall-okafor.example.com", "link": { "kind": "external", "url": "mailto:events@verrall-okafor.example.com" } }
+                  ]
+                }
+              },
+              { "type": "Spacer", "props": { "size": "md" } },
+              {
+                "type": "SocialLinks",
+                "props": {
+                  "style": "icons_labels",
+                  "links": [
+                    { "network": "linkedin", "url": "https://example.com/verrall-okafor/linkedin" },
+                    { "network": "bluesky", "url": "https://example.com/verrall-okafor/bluesky" },
+                    { "network": "email", "url": "mailto:chambers@verrall-okafor.example.com" }
+                  ]
+                }
+              }
+            ],
+            "col_1": [
+              {
+                "type": "Embed",
+                "props": {
+                  "provider": "google_maps",
+                  "embed_id": "Queen Square, Bristol, United Kingdom",
+                  "title": "Map of Queen Square, Bristol"
+                }
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "blocks",
+      "title": "Blocks",
+      "seo": {
+        "title": "Block Showcase — Verrall & Okafor",
+        "description": "Unlisted showcase covering all 24 blocks enabled in the Professional Services template.",
+        "noindex": true
+      },
+      "blocks": [
+        {
+          "type": "Banner",
+          "props": {
+            "text": "Unlisted template showcase — demonstrates all 24 blocks in the Professional Services template with terracotta styling.",
+            "button": { "label": "Back to home", "link": { "kind": "home" } },
+            "tone": "accent"
+          }
+        },
+        {
+          "type": "Image",
+          "props": {
+            "image": { "media_id": "@ps-mediation-table" },
+            "alt": "Sunlight across a timber mediation room table in Bristol",
+            "caption": "Private caucus room arranged for a two-party commercial settlement day.",
+            "size": "full",
+            "section": { "width": "narrow", "padding": "md" }
+          }
+        },
+        {
+          "type": "Gallery",
+          "props": {
+            "source": "selected",
+            "items": [
+              { "media_id": "@ps-hero-boardroom" },
+              { "media_id": "@ps-bristol-office" },
+              { "media_id": "@ps-case-foundry" },
+              { "media_id": "@ps-case-trust" }
+            ],
+            "columns": 2,
+            "layout": "grid",
+            "captions": true,
+            "aspect": "landscape",
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "Testimonials",
+          "props": {
+            "heading": "Single-quote editorial variant",
+            "layout": "single",
+            "items": [
+              {
+                "quote": "Calm, well-prepared, and refreshingly plainspoken. Verrall & Okafor gave our audit committee the clearest roadmap we have had in a decade.",
+                "name": "Malcolm Trewhella",
+                "role": "Audit Chair, Wessex Maritime Logistics"
+              }
+            ],
+            "section": { "width": "narrow", "padding": "md" }
+          }
+        },
+        {
+          "type": "CallToAction",
+          "props": {
+            "heading": "Boxed accent CTA variant",
+            "text": "Demonstrates the boxed layout and warm amber accent tone with outline buttons.",
+            "button": { "label": "View services", "link": { "kind": "page", "path": "services" } },
+            "variant": "secondary",
+            "layout": "boxed",
+            "tone": "accent",
+            "section": { "width": "narrow", "padding": "md" }
+          }
+        },
+        { "type": "Spacer", "props": { "size": "lg" } }
+      ]
+    }
+  ],
+  "posts": [
+    {
+      "slug": "supplier-continuity-board-checklist",
+      "title": "Five Questions Every Board Should Ask Before a Key Supplier Fails",
+      "body": "<p>Supply-chain disruption rarely announces itself with a formal default notice. More often, boards first spot extended lead times, sudden invoice-term changes, or quiet turnover in a supplier's operations team.</p><ul><li>Which single-source components would halt production within fourteen days?</li><li>Who holds contractual escrow over custom tooling and CAD files?</li><li>What pre-agreed escalation path triggers executive intervention before formal dispute?</li></ul><p>Reviewing those three questions once a year takes forty minutes and avoids far costlier emergency litigation.</p>"
+    },
+    {
+      "slug": "preparing-for-first-commercial-mediation",
+      "title": "Preparing for Your First Commercial Mediation: A Practical Note",
+      "body": "<p>Parties arriving at mediation for the first time often bring a fifty-page chronological bundle of grievances. The most productive position papers are four pages long: the commercial history, the figures you can verify today, and three creative outcomes you could live with—including non-monetary terms such as revised payment schedules or phased exit transitions.</p>"
+    },
+    {
+      "slug": "writing-decision-first-board-papers",
+      "title": "Decision-First Board Papers: Cutting Pack Length in Half",
+      "body": "<p>Every paper circulated to a board should declare its purpose in the first sentence: <em>For Decision</em>, <em>For Debate</em>, or <em>For Note</em>. Putting the requested resolution, financial exposure, and key dissenting view on page one lets directors spend meeting time exercising judgement rather than hunting for numbers in Appendix D.</p>"
+    }
+  ],
+  "events": [
+    {
+      "title": "Bristol Directors' Governance Roundtable",
+      "event_date": "First Wednesday each quarter, 08:30 GMT",
+      "venue": "Queen Square Chambers",
+      "location": "Bristol, United Kingdom"
+    },
+    {
+      "title": "Charity Trustee Induction Morning",
+      "event_date": "Spring & Autumn sessions (biannual)",
+      "venue": "Clifton Reading Rooms",
+      "location": "Bristol, United Kingdom"
+    },
+    {
+      "title": "Commercial Mediation Clinic for General Counsel",
+      "event_date": "Last Thursday each quarter, 14:00 GMT",
+      "venue": "Online seminar room",
+      "location": "Remote"
+    }
+  ]
+}

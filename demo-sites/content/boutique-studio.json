@@ -1,0 +1,379 @@
+{
+  "schema": 1,
+  "_note": "JIN-459 brief-boutique-studio. Lath & Lumen is fictional. Automatic menu (no custom menu allocated); the nav only hides /blocks/. Header shows the logo wordmark only. No video proposed for this site.",
+  "site": {
+    "slug": "boutique-studio",
+    "name": "Lath & Lumen",
+    "template": "boutique-studio",
+    "logo": "logo"
+  },
+  "style": {
+    "palette": "rosewood",
+    "pairing": "studio",
+    "radius": "none",
+    "spacing": "relaxed",
+    "button": "outline"
+  },
+  "header": { "layout": "centered", "sticky": false, "show_logo": true, "show_title": false },
+  "footer": {
+    "layout": "social",
+    "text": "Demo site built on 9host by Echo9. Lath & Lumen, its people, clients and projects are fictional.",
+    "links": [
+      { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } },
+      { "label": "Start a project", "link": { "kind": "page", "path": "studio" } },
+      { "label": "All blocks", "link": { "kind": "page", "path": "blocks" } }
+    ],
+    "social": [
+      { "network": "instagram", "url": "https://example.com/lathandlumen/instagram" },
+      { "network": "linkedin", "url": "https://example.com/lathandlumen/linkedin" },
+      { "network": "email", "url": "mailto:studio@example.com" }
+    ],
+    "show_copyright": true
+  },
+  "nav": {
+    "auto_add": true,
+    "items": [ { "link": { "kind": "page", "path": "blocks" }, "hidden": true } ]
+  },
+  "media": [
+    { "ref": "logo", "file": "logo.webp", "caption": "Lath & Lumen wordmark in a high-contrast serif", "sort_order": 99,
+      "_size": "1200x300, transparent background", "_source": "Generate: wordmark 'Lath & Lumen' in a high-contrast display serif, deep rosewood (#9f1239) on transparent, generous letter spacing" },
+    { "ref": "hero-lobby", "file": "hero-lobby.webp", "caption": "Hotel Verbena Row lobby: limewashed walls, a rose velvet banquette and a single brass lamp", "sort_order": 1,
+      "_size": "2400x1600", "_source": "CC0 search 'boutique hotel lobby velvet banquette plaster wall' or generate: hotel lobby, pink velvet banquette, limewash walls, brass lamp, soft daylight, editorial photo" },
+    { "ref": "work-hotel", "file": "work-hotel.webp", "caption": "A guest room at Hotel Verbena Row with oxblood headboard and linen curtains", "sort_order": 2,
+      "_size": "1600x1200", "_source": "CC0 search 'boutique hotel bedroom headboard linen'" },
+    { "ref": "work-wine", "file": "work-wine.webp", "caption": "Ondine Wine Rooms: a long marble bar under an arched timber ceiling", "sort_order": 3,
+      "_size": "1600x1200", "_source": "CC0 search 'wine bar marble counter arched ceiling'" },
+    { "ref": "work-tailor", "file": "work-tailor.webp", "caption": "Cobb & Ferrule tailors: a fitting room lined with mirrored panels and cloth swatches", "sort_order": 4,
+      "_size": "1200x1600", "_source": "CC0 search 'tailor shop interior fabric swatches mirror'" },
+    { "ref": "work-bakery", "file": "work-bakery.webp", "caption": "Mirelle Bakehouse: a terrazzo counter with pastries under glass domes", "sort_order": 5,
+      "_size": "1600x1200", "_source": "CC0 search 'bakery terrazzo counter glass cloches'" },
+    { "ref": "material-board", "file": "material-board.webp", "caption": "A material board: terrazzo, oxblood leather, limewash and brushed brass samples", "sort_order": 6,
+      "_size": "1600x1200", "_source": "CC0 search 'interior design material samples flat lay'" },
+    { "ref": "sketch-plan", "file": "sketch-plan.webp", "caption": "Hand-drawn plan of a hotel room in pencil and watercolour", "sort_order": 7,
+      "_size": "1600x1200", "_source": "CC0 search 'architectural sketch floor plan pencil' or generate: pencil and watercolour floor plan of a hotel room on tracing paper" },
+    { "ref": "studio-space", "file": "studio-space.webp", "caption": "The Lath & Lumen studio in the old print works: long tables and north light", "sort_order": 8,
+      "_size": "2000x1333", "_source": "CC0 search 'design studio interior large windows long table'" },
+    { "ref": "team-ada", "file": "team-ada.webp", "caption": "Ada Lath, founding partner and interior architect", "sort_order": 10,
+      "_size": "800x1000", "_source": "Generate (no real person): editorial portrait, interior architect in a dark coat, plaster wall behind, waist up" },
+    { "ref": "team-felix", "file": "team-felix.webp", "caption": "Felix Lumen-Hart, partner and identity designer", "sort_order": 11,
+      "_size": "800x1000", "_source": "Generate (no real person): editorial portrait, graphic designer holding a type specimen, waist up" },
+    { "ref": "team-sunniva", "file": "team-sunniva.webp", "caption": "Sunniva Achterberg, partner and head of making", "sort_order": 12,
+      "_size": "800x1000", "_source": "Generate (no real person): editorial portrait, maker in a workshop apron beside a brass lamp prototype, waist up" },
+    { "ref": "logo-verbena", "file": "logo-verbena.webp", "caption": "Hotel Verbena Row logo", "sort_order": 90,
+      "_size": "600x300, transparent", "_source": "Generate: one-colour client wordmark 'Hotel Verbena Row' with a small leaf" },
+    { "ref": "logo-ondine", "file": "logo-ondine.webp", "caption": "Ondine Wine Rooms logo", "sort_order": 91,
+      "_size": "600x300, transparent", "_source": "Generate: one-colour client wordmark 'Ondine' with a wave-shaped O" },
+    { "ref": "logo-cobb", "file": "logo-cobb.webp", "caption": "Cobb & Ferrule tailors logo", "sort_order": 92,
+      "_size": "600x300, transparent", "_source": "Generate: one-colour client monogram 'C&F' with crossed needles" },
+    { "ref": "logo-mirelle", "file": "logo-mirelle.webp", "caption": "Mirelle Bakehouse logo", "sort_order": 93,
+      "_size": "600x300, transparent", "_source": "Generate: one-colour client wordmark 'Mirelle' with a wheat ear" }
+  ],
+  "page_order": ["_home", "work", "services", "studio", "blocks"],
+  "pages": [
+    {
+      "path": "_home",
+      "title": "Home",
+      "seo": {
+        "title": "Lath & Lumen: interiors and identities for small hospitality",
+        "description": "A three-partner studio designing interiors and identities for small hotels, restaurants and shops. Fictional demo studio.",
+        "image": { "media_id": "@hero-lobby" }
+      },
+      "blocks": [
+        { "type": "Hero", "props": {
+          "heading": "Rooms people remember",
+          "subheading": "Lath & Lumen design interiors and identities for small hotels, restaurants and shops.",
+          "image": { "media_id": "@hero-lobby" },
+          "layout": "stacked",
+          "height": "full",
+          "align": "center",
+          "cta": { "label": "See the work", "link": { "kind": "page", "path": "work" } },
+          "cta2": { "label": "Start a project", "link": { "kind": "page", "path": "studio" } }
+        } },
+        { "type": "RichText", "props": {
+          "section": { "width": "narrow", "align": "center", "padding": "xl" },
+          "html": "<p>We start with the light: where it falls at breakfast, where it fades at dinner. Then the plaster, the timber and the cloth. Last of all, the name on the door. Everything in a room should agree with everything else.</p>"
+        } },
+        { "type": "CardGrid", "props": {
+          "heading": "Selected work",
+          "columns": 2,
+          "cards": [
+            { "image": { "media_id": "@work-hotel" }, "alt": "Guest room with an oxblood headboard", "title": "Hotel Verbena Row", "text": "Twenty-two rooms in a Georgian terrace, interiors and identity.", "link": { "kind": "page", "path": "work" } },
+            { "image": { "media_id": "@work-wine" }, "alt": "Marble wine bar under an arched ceiling", "title": "Ondine Wine Rooms", "text": "A wine bar in a former chapel, with a forty-foot marble counter.", "link": { "kind": "page", "path": "work" } },
+            { "image": { "media_id": "@work-tailor" }, "alt": "Tailor's fitting room with mirrors", "title": "Cobb & Ferrule", "text": "A tailor's shop and fitting rooms, with a monogram to match.", "link": { "kind": "page", "path": "work" } },
+            { "image": { "media_id": "@work-bakery" }, "alt": "Terrazzo bakery counter", "title": "Mirelle Bakehouse", "text": "A bakery counter, a pink terrazzo floor and a lot of glass domes.", "link": { "kind": "page", "path": "work" } }
+          ]
+        } },
+        { "type": "LogoRow", "props": {
+          "heading": "Clients",
+          "greyscale": true,
+          "logos": [
+            { "image": { "media_id": "@logo-verbena" }, "alt": "Hotel Verbena Row" },
+            { "image": { "media_id": "@logo-ondine" }, "alt": "Ondine Wine Rooms" },
+            { "image": { "media_id": "@logo-cobb" }, "alt": "Cobb & Ferrule" },
+            { "image": { "media_id": "@logo-mirelle" }, "alt": "Mirelle Bakehouse" }
+          ]
+        } },
+        { "type": "Testimonials", "props": {
+          "heading": "In their words",
+          "layout": "grid",
+          "section": { "bg": "tint", "padding": "lg" },
+          "items": [
+            { "quote": "Guests photograph the corridor carpet. We have never had guests photograph a carpet before.", "name": "Hotel Verbena Row", "role": "General manager" },
+            { "quote": "They designed the bar around how people actually lean on it.", "name": "Ondine Wine Rooms", "role": "Owner" },
+            { "quote": "The fitting room is now our best salesperson.", "name": "Cobb & Ferrule", "role": "Head cutter" }
+          ]
+        } },
+        { "type": "PostList", "props": { "heading": "Notes from the studio", "display": "cards", "per_row": 3, "count": 3, "show_date": true } },
+        { "type": "CallToAction", "props": {
+          "heading": "Opening something?",
+          "text": "We take on six projects a year. Tell us about the building, the people and the date you'd like to open.",
+          "button": { "label": "Write to the studio", "link": { "kind": "external", "url": "mailto:studio@example.com" } },
+          "layout": "centered",
+          "tone": "brand",
+          "variant": "secondary"
+        } }
+      ]
+    },
+    {
+      "path": "work",
+      "title": "Work",
+      "seo": {
+        "title": "Work | Lath & Lumen",
+        "description": "A hotel in a Georgian terrace, a wine bar in a chapel and a tailor's fitting room: selected interiors and identities by Lath & Lumen.",
+        "image": { "media_id": "@work-wine" }
+      },
+      "blocks": [
+        { "type": "Hero", "props": {
+          "heading": "Work",
+          "subheading": "Six projects a year, each from the first sketch to the last brass hook.",
+          "image": { "media_id": "@work-wine" },
+          "layout": "split-left",
+          "height": "tall",
+          "align": "left"
+        } },
+        { "type": "ImageText", "props": {
+          "image": { "media_id": "@work-hotel" },
+          "alt": "Guest room at Hotel Verbena Row",
+          "heading": "Hotel Verbena Row",
+          "html": "<p><strong>Brief:</strong> twenty-two rooms in a Georgian terrace that had been a dentist's, two flats and a very sad bed and breakfast.</p><p><strong>What we did:</strong> took the walls back to lime plaster, kept every cornice, and gave each floor its own colour, from pale rose at the bottom to oxblood at the top. The identity takes its leaf from the original fanlight.</p>",
+          "side": "right",
+          "valign": "center"
+        } },
+        { "type": "Divider", "props": {} },
+        { "type": "ImageText", "props": {
+          "image": { "media_id": "@work-wine" },
+          "alt": "Ondine Wine Rooms bar",
+          "heading": "Ondine Wine Rooms",
+          "html": "<p><strong>Brief:</strong> a wine bar for forty in a former chapel, without making it feel like church.</p><p><strong>What we did:</strong> one forty-foot marble counter, low enough to lean on, under the original arched ceiling. Lighting sits below eye level so the arches fade at night.</p>",
+          "side": "left",
+          "valign": "top"
+        } },
+        { "type": "Divider", "props": {} },
+        { "type": "ImageText", "props": {
+          "image": { "media_id": "@work-tailor" },
+          "alt": "Cobb & Ferrule fitting room",
+          "heading": "Cobb & Ferrule",
+          "html": "<p><strong>Brief:</strong> a tailor's shop where the fitting room is the main event.</p><p><strong>What we did:</strong> three-way mirrored panels in walnut frames, a wall of cloth drawers and a monogram stitched, not printed, on every label.</p>",
+          "side": "right",
+          "valign": "bottom"
+        } },
+        { "type": "Gallery", "props": {
+          "source": "selected",
+          "layout": "grid",
+          "columns": 4,
+          "aspect": "portrait",
+          "captions": true,
+          "items": [
+            { "media_id": "@work-bakery" },
+            { "media_id": "@material-board" },
+            { "media_id": "@sketch-plan" },
+            { "media_id": "@studio-space" }
+          ]
+        } },
+        { "type": "Stats", "props": {
+          "heading": "Since the studio opened",
+          "items": [
+            { "value": "42", "label": "Hotel rooms finished" },
+            { "value": "9", "label": "Restaurants and bars" },
+            { "value": "6", "label": "Projects a year, no more" },
+            { "value": "1", "label": "Rule: nothing beige" }
+          ]
+        } }
+      ]
+    },
+    {
+      "path": "services",
+      "title": "Services",
+      "seo": {
+        "title": "Services and fees | Lath & Lumen",
+        "description": "Interior concept, spatial design, identity and making: how Lath & Lumen work, typical fees and answers to common questions.",
+        "image": { "media_id": "@material-board" }
+      },
+      "blocks": [
+        { "type": "Hero", "props": {
+          "heading": "How we work",
+          "subheading": "One small team for the room and the name on the door.",
+          "image": { "media_id": "@material-board" },
+          "layout": "stacked",
+          "height": "medium",
+          "align": "center"
+        } },
+        { "type": "Columns", "props": {
+          "count": 3,
+          "col_0": [ { "type": "RichText", "props": { "html": "<h3>1. Listen</h3><p>Two weeks with you, your staff and your building. We visit at breakfast and at closing time.</p>" } } ],
+          "col_1": [ { "type": "RichText", "props": { "html": "<h3>2. Draw</h3><p>Plans, sections and a material board you can hold. Nothing goes to a maker until you've touched it.</p>" } } ],
+          "col_2": [ { "type": "RichText", "props": { "html": "<h3>3. Build</h3><p>We manage the makers and visit site every week until the doors open, and once more a month after.</p>" } } ]
+        } },
+        { "type": "Features", "props": {
+          "heading": "What we do",
+          "columns": 2,
+          "items": [
+            { "icon": "lightbulb", "title": "Concept", "text": "A short story about the place, a palette and a mood board you can disagree with." },
+            { "icon": "target", "title": "Spatial design", "text": "Plans, lighting, joinery and every finish, drawn to the millimetre." },
+            { "icon": "sparkles", "title": "Identity", "text": "Name, wordmark, signage, menus, labels and the brass plate by the door." },
+            { "icon": "package", "title": "Making and procurement", "text": "Furniture, lamps and textiles from our network of small makers." }
+          ]
+        } },
+        { "type": "PricingTable", "props": {
+          "heading": "Ways to work with us",
+          "section": { "bg": "tint", "padding": "lg" },
+          "plans": [
+            { "name": "Room refresh", "price": "From $9,500", "period": "per room type", "features": ["Concept and palette", "Finishes and lighting plan", "Furniture list"], "button": { "label": "Ask about a refresh", "link": { "kind": "external", "url": "mailto:studio@example.com" } } },
+            { "name": "Full project", "price": "From $85,000", "period": "per project", "highlighted": true, "features": ["Interiors and identity together", "Weekly site visits", "Makers managed for you", "One visit a month after opening"], "button": { "label": "Start a project", "link": { "kind": "page", "path": "studio" } } },
+            { "name": "Identity only", "price": "From $14,000", "period": "per brand", "features": ["Name and wordmark", "Signage and print", "Guidelines your team will use"], "button": { "label": "Ask about identity", "link": { "kind": "external", "url": "mailto:studio@example.com" } } }
+          ]
+        } },
+        { "type": "FAQ", "props": {
+          "heading": "Questions we're often asked",
+          "items": [
+            { "question": "How far ahead should we get in touch?", "answer": "<p>Ideally nine to twelve months before you'd like to open. We take on six projects a year, so the calendar fills early.</p>" },
+            { "question": "Do you work outside hospitality?", "answer": "<p>Sometimes, for shops and studios with a strong idea of who walks through the door.</p>" },
+            { "question": "Can we use our own contractor?", "answer": "<p>Yes. We'll work with them and still visit site weekly.</p>" },
+            { "question": "Do you do residential work?", "answer": "<p>Not usually. If you run a guesthouse from your home, ask anyway.</p>" }
+          ]
+        } }
+      ]
+    },
+    {
+      "path": "studio",
+      "title": "Studio",
+      "seo": {
+        "title": "The studio | Lath & Lumen",
+        "description": "Meet the three partners of Lath & Lumen, visit the studio in the old print works, or write to start a project.",
+        "image": { "media_id": "@studio-space" }
+      },
+      "blocks": [
+        { "type": "Hero", "props": {
+          "heading": "The studio",
+          "subheading": "Three partners and a long table in an old print works.",
+          "image": { "media_id": "@studio-space" },
+          "layout": "split-right",
+          "height": "auto",
+          "align": "left"
+        } },
+        { "type": "RichText", "props": {
+          "section": { "width": "narrow" },
+          "html": "<p>Ada drew buildings. Felix drew letters. Sunniva made lamps nobody else would make. They kept ending up on the same projects, so in the end they shared a studio, and then a name.</p><p>Lath is the timber under old plaster. Lumen is light. Between them, that's most of what makes a room.</p>"
+        } },
+        { "type": "Team", "props": {
+          "heading": "Partners",
+          "members": [
+            { "photo": { "media_id": "@team-ada" }, "name": "Ada Lath", "role": "Interior architect", "bio": "Trained in historic buildings. Will not remove a cornice.", "links": [ { "network": "linkedin", "url": "https://example.com/lathandlumen/ada" } ] },
+            { "photo": { "media_id": "@team-felix" }, "name": "Felix Lumen-Hart", "role": "Identity designer", "bio": "Draws every wordmark by hand first. Keeps a drawer of hotel keys.", "links": [ { "network": "instagram", "url": "https://example.com/lathandlumen/felix" } ] },
+            { "photo": { "media_id": "@team-sunniva" }, "name": "Sunniva Achterberg", "role": "Head of making", "bio": "Finds the makers, then talks them into the impossible.", "links": [ { "network": "instagram", "url": "https://example.com/lathandlumen/sunniva" } ] }
+          ]
+        } },
+        { "type": "ButtonGroup", "props": {
+          "align": "center",
+          "buttons": [
+            { "label": "Write to the studio", "link": { "kind": "external", "url": "mailto:studio@example.com" }, "style": "primary" },
+            { "label": "Visit an open evening", "link": { "kind": "events" }, "style": "secondary" },
+            { "label": "Read our notes", "link": { "kind": "blog" }, "style": "outline" }
+          ]
+        } },
+        { "type": "Embed", "props": { "provider": "google_maps", "embed_id": "Kelvingrove Art Gallery and Museum, Glasgow", "title": "Map: Lath & Lumen studio (demo location)" } },
+        { "type": "SocialLinks", "props": {
+          "style": "icons_labels",
+          "section": { "align": "center" },
+          "links": [
+            { "network": "instagram", "url": "https://example.com/lathandlumen/instagram" },
+            { "network": "linkedin", "url": "https://example.com/lathandlumen/linkedin" },
+            { "network": "email", "url": "mailto:studio@example.com" }
+          ]
+        } }
+      ]
+    },
+    {
+      "path": "blocks",
+      "title": "Block showcase",
+      "seo": {
+        "title": "Block showcase | Lath & Lumen",
+        "description": "Every content block available in the Boutique Studio template, with extra variants.",
+        "noindex": true
+      },
+      "blocks": [
+        { "type": "RichText", "props": { "html": "<h2>Every block in the Boutique Studio template</h2><p>The brand pages use 19 of the 24 blocks. Banner, Image, Spacer, EventList and LinkList appear here, with variants the brand pages don't show.</p>" } },
+        { "type": "Banner", "props": { "text": "Banner, brand tone: the studio is closed between projects for one week each spring.", "tone": "brand" } },
+        { "type": "Banner", "props": { "text": "Banner, info tone with a button.", "tone": "info", "button": { "label": "Work", "link": { "kind": "page", "path": "work" } } } },
+        { "type": "Image", "props": { "image": { "media_id": "@sketch-plan" }, "alt": "Pencil and watercolour plan of a hotel room", "caption": "Image, medium, with a caption: every project starts as a drawing like this.", "size": "medium" } },
+        { "type": "Image", "props": { "image": { "media_id": "@material-board" }, "alt": "Material samples", "size": "small" } },
+        { "type": "Spacer", "props": { "size": "lg" } },
+        { "type": "Hero", "props": {
+          "heading": "Hero: split-left, medium, right aligned",
+          "image": { "media_id": "@work-bakery" },
+          "layout": "split-left",
+          "height": "medium",
+          "align": "right",
+          "cta": { "label": "Services", "link": { "kind": "page", "path": "services" } }
+        } },
+        { "type": "Gallery", "props": { "source": "all", "layout": "masonry", "columns": 3, "aspect": "auto", "captions": true } },
+        { "type": "EventList", "props": { "heading": "Event list as cards", "display": "cards", "per_row": 2, "count": 4 } },
+        { "type": "EventList", "props": { "heading": "Event list as a list", "display": "list", "count": 4 } },
+        { "type": "LinkList", "props": {
+          "heading": "Link list",
+          "items": [
+            { "label": "Work", "link": { "kind": "page", "path": "work" } },
+            { "label": "Notes", "link": { "kind": "blog" } },
+            { "label": "Open evenings", "link": { "kind": "events" } },
+            { "label": "Photos", "link": { "kind": "gallery" } },
+            { "label": "Instagram", "link": { "kind": "external", "url": "https://example.com/lathandlumen/instagram" } }
+          ]
+        } },
+        { "type": "Spacer", "props": { "size": "sm" } },
+        { "type": "Testimonials", "props": {
+          "layout": "single",
+          "items": [ { "quote": "Testimonials, single layout: one quote, set large.", "name": "Mirelle Bakehouse", "role": "Founder" } ]
+        } },
+        { "type": "CallToAction", "props": {
+          "heading": "Split, accent tone",
+          "text": "Call to action with the primary button.",
+          "button": { "label": "Write to us", "link": { "kind": "external", "url": "mailto:studio@example.com" } },
+          "layout": "split",
+          "tone": "accent",
+          "variant": "primary"
+        } },
+        { "type": "CallToAction", "props": {
+          "heading": "Boxed on a photo",
+          "text": "The section background is an image with a light overlay.",
+          "button": { "label": "Studio", "link": { "kind": "page", "path": "studio" } },
+          "layout": "boxed",
+          "tone": "plain",
+          "section": { "bg": "image", "bg_image": { "media_id": "@hero-lobby" }, "overlay": "light", "padding": "xl", "width": "full" }
+        } },
+        { "type": "PostList", "props": { "heading": "Post list as a list", "display": "list", "count": 3, "show_date": true } },
+        { "type": "ButtonGroup", "props": { "align": "left", "buttons": [ { "label": "Primary", "link": { "kind": "home" }, "style": "primary" }, { "label": "Outline", "link": { "kind": "page", "path": "services" }, "style": "outline" } ] } },
+        { "type": "SocialLinks", "props": { "style": "icons", "links": [ { "network": "instagram", "url": "https://example.com/lathandlumen/instagram" }, { "network": "linkedin", "url": "https://example.com/lathandlumen/linkedin" } ] } }
+      ]
+    }
+  ],
+  "posts": [
+    { "slug": "start-with-the-light", "title": "Why we start with the light", "body": "<p>On the first day of every project we sit in the empty room from opening to closing time and draw where the light goes.</p><p>It decides nearly everything after: which wall gets the deep colour, where the bar goes, which table becomes the one everyone asks for. Paint is cheap to change. Windows are not.</p>" },
+    { "slug": "a-case-for-oxblood", "title": "A case for oxblood", "body": "<p>Every client asks for something calm. Almost every client ends up with one oxblood wall.</p><p>Deep red-brown reads warm in daylight and nearly black by candlelight, so one room gets two moods for the price of one tin. Our rule: one wall, never the ceiling, and always with something brass nearby.</p>" },
+    { "slug": "visiting-the-terrazzo-yard", "title": "A morning at the terrazzo yard", "body": "<p>We spent a morning with the makers casting the counter for Mirelle Bakehouse. Terrazzo is just stone chips in cement, ground flat, but getting the pink right took eleven test tiles.</p><p>Tile number seven had too much red. Tile number eleven is now a bakery counter.</p>" }
+  ],
+  "events": [
+    { "title": "Open studio evening", "event_date": "Last Thursday of the month, 6pm", "venue": "Lath & Lumen studio", "location": "The Old Print Works" },
+    { "title": "Material library morning", "event_date": "Tuesdays, by appointment", "venue": "The material library", "location": "The Old Print Works" },
+    { "title": "Makers' supper", "event_date": "Once each autumn", "venue": "Lath & Lumen studio", "location": "The Old Print Works" }
+  ]
+}

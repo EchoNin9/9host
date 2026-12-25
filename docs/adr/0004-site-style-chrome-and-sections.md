@@ -56,6 +56,7 @@ Corollaries used below:
 - A new enum value is **appended** to an existing enum. It never replaces the first (default) choice.
 - New CSS is split into **CSS modules** (§5.4). A module is appended to `style.css` only when the site uses it.
 - **Stored data is never reinterpreted.** Template-version data written before this build means exactly what it means today. Any new behaviour driven by template-version data is keyed on a field that only post-build code writes: `tokens_schema: 2` for tokens (§1.5) and the v2 header/footer keys (§3.2). Data that is valid and stored today, but not rendered today, stays unrendered.
+  - **Exception (JIN-499, see the amendment at the end):** a template version's `footer.social` is sample data for the superadmin template preview only. It never renders on a tenant site.
 
 ### 1. Site `style`
 
@@ -314,6 +315,7 @@ The template version `header` and `footer` objects (`template_schema._header` / 
   - `_header` therefore **cannot** be a plain `obj(...)` with an `enum` default for `layout`: absence must be detectable before defaults are filled.
 - **Site override: sparse.** `site.header` / `site.footer` store only the keys the client sent, after validation. An omitted key inherits. A key sent as `null` is dropped. No defaults are filled in, so `{"sticky": true}` is stored as exactly that.
 - **Effective config:** built-in defaults, then the pinned version's dense `header`/`footer`, then the sparse `site.header` / `site.footer`, key by key. Lists replace whole lists, but only when the site sent that list.
+  - **Exception: `footer.social` is site-only (JIN-499).** The effective `social` is the site's own list, else `[]`; the version's list is never inherited. The superadmin template preview shows the version's list as the sample site's own. The version's `social` key still counts for the chrome v2 trigger (§3.2).
 - **Scope:** the pinned version's `header`/`footer` reach the snapshot only for `editor == "blocks"` sites, like tokens. `_compile_inputs` fetches the version only for those. `site.header`, `site.footer` and `site.nav` apply to every site. In practice every site is `blocks` now.
 
 ```json
@@ -765,3 +767,14 @@ Origin: `T-60` fix list items K3, K4 and K9 (JIN-58, ticket JIN-121). Capper's d
    - On the home page (no page title), the first heading in `main` becomes the `<h1>` when it is a Hero heading (`<h1 class="b-hero__heading">`). An authored leading `<h1>` is kept. Otherwise a visually hidden `<h1 class="visually-hidden">{site name}</h1>` comes first (the class is in the `a11y` module).
    - Later headings keep their levels, so none is skipped. Block renderers and their React mirrors are unchanged: the promotion is page-level, and every template sets these classes' size, weight and margin explicitly (with a `*` margin reset), so `<h1>` and `<h2>` render the same.
 5. **Goldens.** Every legacy golden hash is unchanged. The hashes of the 13 opted-in golden sites (`style--*`, `sections--*`, `nav--*`, `edge--fonts-schema-2-two-fonts`, `page-manager--order-home-pointer`) and the chrome v2 and heading-font fixtures were regenerated for this change only.
+
+## Amendment: `footer.social` is site-only on tenant sites (JIN-499, JIN-506, 2026-12-25)
+
+Origin: JIN-499. creative-portfolio V0001 stores placeholder social links (`https://instagram.com/example`, `https://youtube.com/@example`, `mailto:studio@example.com`). Under §3.1 key-by-key precedence, any blocks site pinned to it with no `footer.social` of its own would render them. Capper's decision on JIN-506 (option A):
+
+1. **Exception to §0 and §3.1.** A template version's `footer.social` is sample data for the superadmin template preview only and never renders on a tenant site. `site_chrome.effective_footer` drops the version's `social` before the merge, so the effective list is the site's own, else `[]`. Every other footer key still inherits key by key.
+2. **Preview.** `admin_templates_handler._sample_snapshot` gives the sample site `footer = {"social": <validated version social>}` when that list is non-empty, so the preview still shows the template's example icons. Stored data that no longer validates gives no sample-site footer and no error.
+3. **Trigger unchanged.** `V2_VERSION_KEYS`, `chrome_v2_version` and `uses_chrome_v2` are unchanged: a version whose `footer` has a `social` key still switches its blocks sites to chrome v2 (§3.2).
+4. **Evidence that no live site changes.** A read-only prod scan found one template version with a non-empty `footer.social` (creative-portfolio V0001) and no site that inherits it: the only creative-portfolio site sets its own. Capper attaches the real-data golden diff (`scripts/golden_sites.py --from-table`, before and after) to the PR.
+5. **Goldens.** Every existing golden hash is unchanged. The new `chrome--creative-portfolio-version-social` golden site covers a blocks site pinned to a version with footer social links and no site social.
+6. **Tenant editor.** The Header & footer page no longer offers "Use template default" for social links: only the links the owner adds there appear on the site.

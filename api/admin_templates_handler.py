@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 
 from blocks import DocValidationError
 from request_context import RequestContext, respond
-from site_chrome import pinned_chrome
+from site_chrome import _stored, pinned_chrome, validate_version_footer
 from templates.tokens_v2 import is_schema2, pinned_tokens
 from site_compiler import _DRAFT_TOKEN_SCRIPT, SiteSnapshot, compile_site
 from template_schema import (
@@ -224,13 +224,21 @@ def _sample_snapshot(head: dict, version: dict | None) -> SiteSnapshot:
         pages.append({"path": path, "title": title, "body": "", "doc": json.dumps(doc)})
     if not any(p["path"] != "_home" for p in pages):
         pages.append({"path": "about", "title": "About", "body": "<p>A sample page for the template preview.</p>"})
+    site = {"name": "Sample Site", "slug": "sample", "editor": "blocks"}
+    # A live site never shows the version's footer.social (JIN-499); the preview shows it as the
+    # sample site's own, so the template's example icons still appear. Invalid stored data: none.
+    social = _stored(validate_version_footer, (version or {}).get("footer"), "footer").get("social")
+    if social:
+        site["footer"] = {"social": social}
     return SiteSnapshot(
         tenant_slug="_preview", site_id="sample",
-        site={"name": "Sample Site", "slug": "sample", "editor": "blocks"},
+        site=site,
         template={"slug": head["slug"], "base_renderer": head.get("base_renderer") or head["slug"],
                   **pinned_tokens(version),  # tokens, plus tokens_schema 2 when the version has it
                   # the sample site is a blocks site, so it gets the version's header/footer and
-                  # the §3.2 trigger exactly as a pinned site does at publish (ADR-0004 §3.1)
+                  # the §3.2 trigger as a pinned site does at publish (ADR-0004 §3.1): the preview
+                  # equals a pinned site's publish except footer.social, shown as the sample
+                  # site's own (above)
                   **pinned_chrome(version)},
         pages=pages, posts=list(_SAMPLE_POSTS), events=list(_SAMPLE_EVENTS), media=[],
         generated_at=_SAMPLE_GENERATED_AT,

@@ -214,7 +214,9 @@ def test_publish_snapshot_from_admin_created_version_is_v2(api):
 
 
 def test_admin_template_preview_shows_the_version_chrome(api):
-    """The superadmin preview compiles what a blocks site pinned to the version will publish."""
+    """The superadmin preview compiles what a blocks site pinned to the version will publish, except
+    footer.social: the preview shows the version's social links as the sample site's own, and a
+    pinned site shows only its own (JIN-499)."""
     from tests.test_templates_versioning import T, make_template, sa
     make_template(api)
     code, v = sa(api, "POST", f"{T}/studio/versions",
@@ -225,6 +227,29 @@ def test_admin_template_preview_shows_the_version_chrome(api):
     html = out["html"]
     assert 'site-header--split' in html and 'site-header--sticky' in html and 'id="main"' in html
     assert 'href="https://github.com/acme"' in html
+
+
+def test_chrome_preview_inherited_footer_shows_no_template_social(api):
+    """JIN-499: a site pinned to a version with footer social links, footer inherited (null), gets
+    the version's footer layout but none of its social links; its own links still show."""
+    from tests.test_templates_versioning import T, make_template, sa
+    make_template(api)
+    placeholders = [{"network": "instagram", "url": "https://instagram.com/example"},
+                    {"network": "email", "url": "mailto:studio@example.com"}]
+    code, v = sa(api, "POST", f"{T}/studio/versions", {"footer": {"layout": "social", "social": placeholders}})
+    assert code == 201, v
+    assert sa(api, "POST", f"{T}/studio/publish", {"version": v["version"]})[0] == 200
+    site_id = create_site(api)
+    assert put(api, site_id, {"template_id": "studio"})[0] == 200
+    assert stored(api, site_id).get("editor") == "blocks"
+    code, out = preview(api, site_id, {"footer": None})
+    assert code == 200, out
+    assert "site-footer--social" in out["footer_html"]
+    assert not any(s["url"] in out["footer_html"] for s in placeholders)
+    assert "site-footer__social" not in out["footer_html"]
+    code, out = preview(api, site_id, {"footer": {"social": SOCIAL}})
+    assert code == 200 and 'href="https://github.com/acme"' in out["footer_html"]
+    assert "instagram.com/example" not in out["footer_html"]
 
 
 def test_admin_template_preview_of_pre_t43_version_keeps_legacy_chrome(api):

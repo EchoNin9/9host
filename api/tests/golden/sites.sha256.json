@@ -428,6 +428,35 @@
    "style.css": "fb8605c5c40c508633ea4fd419d2e3b9025ac93cbcaf5859b95307a3a866cac9"
   }
  },
+ "chrome--creative-portfolio-version-social": {
+  "draft": {
+   "404.html": "ee7067c8521636a16351549da8f45436a6f779daad52f33bb36902f9d6dc926b",
+   "about/index.html": "55e3d2d65d2b4f90ca4c7c6f13f328f7de66d7a59feb6e9e72ee93e3b4d9b467",
+   "blog/index.html": "3673ecbb826c861faa2f09485db89e16e1a6276d8105ee99ce533f42c8811e62",
+   "contact/index.html": "35eef0022321f0c5e513ac1f7f424be935926ca29fe6761c91b4c219cef09df0",
+   "events/index.html": "05508e0eee3bcded3a257dce29773a3ffe7406b537848a3203d7588fa3845d27",
+   "gallery/index.html": "f15c2d9507d2c4e2b05015e62882a04c3b1442f6ef60f4c01234b18340418e1a",
+   "index.html": "359a9542ccd752951ceb8a5fa5eadfb37802dd4420035ccea692e8db6d0ff46a",
+   "no-doc/index.html": "c43b0147f6c2c06e674682fb6c30b53298ad03f8a308110218979072302f6a9a",
+   "posts/hello/index.html": "ed650d072e0c11e6a787a7424a4700398fff80272a2443612d05372d36ef2779",
+   "posts/older/index.html": "f8e6b16a7cb0c5ec9d079fc11a44f7c92cba2ca897a48017dfca5d3a257ddf59"
+  },
+  "live": {
+   "404.html": "a744167545695d94c64cf9902a4c287fbb5e0010c6941602af8e7437bffe115c",
+   "about/index.html": "5e033ac109f117195b2dab59daea6d48057e55dc937c6a4f90c24157f4182949",
+   "blog/index.html": "589b80ea05a92ba2f9590f46a6cd4c97af6c1f901f8af3d3e58203dba5f3b29f",
+   "contact/index.html": "84469c302b059712b96bf0ff6c37d397f57ec91810c76089ba70cf6cdf5821c6",
+   "events/index.html": "5200aae42534165301eaeb602e241a8c988b4860b96099fe79e8b0dbf62de0d7",
+   "gallery/index.html": "7583891fbfbc2a90b1b2bbf35b5e59743e8f7a8b6d15d3d7f8b3417838009ae9",
+   "index.html": "83e05a60cc5b95d6f64aa8bb0c0e1d8e3ed16b2478dbde7e057bf12b42fc6a61",
+   "no-doc/index.html": "5d5e7d98e6159b49e25c8f531966a40b2974499fea520b577480ac13181dda0a",
+   "posts/hello/index.html": "71f15171beb4d7e9881ab0d6779a53e50e5ce5f5385ded0b38e3799a66035717",
+   "posts/older/index.html": "56817610c151117f8e60aa1eadc87120010eb18487da59b04bdd752c580d8435",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "267f88c6474a1d03efecf676d73e04395eb0170c8ba5b808354e86e0639083b7"
+  }
+ },
  "creative-portfolio--blocks": {
   "draft": {
    "404.html": "dea7d80e11c83391d0a08f63a47805e57d478f3a851c1e9d0649d804ebbdbd94",

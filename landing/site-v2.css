@@ -769,3 +769,41 @@ section[id], article[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 .feature-row + .feature-step { margin-top: clamp(72px, 10vw, 128px); }
 .feature-step h3 { font-size: clamp(28px, 3.4vw, 40px); letter-spacing: -0.03em; margin-bottom: 20px; }
 .feature-step { margin-inline: auto; padding-inline: var(--gutter); } /* same content box as a .wrap.prose-block section */
+
+/* JIN-451: live template demos. A "See it live" pill on each gallery card (top right, over the screenshot's own
+   header, so the caption keeps its height), and the Live demos list under the gallery. */
+.gallery-card { --focus: #8ab0ff; }
+.gallery-live {
+  position: absolute; top: 14px; right: 14px; z-index: 1; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; padding: 0 14px; border: 1px solid rgb(255 255 255 / 28%); border-radius: 999px;
+  background: rgb(12 12 14 / 80%); color: #ffffff; font-size: 14px; font-weight: 600; text-decoration: none;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.gallery-live:hover { background: #ffffff; color: #0c0c0e; }
+.gallery-feature .gallery-live { top: 20px; right: 20px; }
+@media (pointer: coarse) { .gallery-live { min-height: 44px; } }
+
+.demos { margin-top: clamp(48px, 7vw, 80px); }
+.demos h3 { font-size: clamp(22px, 2.4vw, 28px); letter-spacing: -0.02em; }
+.demos-lede { margin-top: 10px; max-width: 640px; color: var(--muted); }
+.demos-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
+.demos-list a {
+  display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 18px 20px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); text-decoration: none; color: var(--ink);
+  transition: border-color 160ms ease;
+}
+.demos-list a:hover { border-color: var(--accent); }
+.demos-list strong { font-size: 17px; letter-spacing: -0.01em; }
+.demos-for { font-size: 14px; color: var(--muted); }
+.demos-host { margin-top: auto; padding-top: 10px; font-family: var(--mono); font-size: 13px; color: var(--accent); overflow-wrap: anywhere; }
+@media (min-width: 1025px) {
+  /* Name and audience on the left, the host on the right: one row per demo, two demos per row. */
+  .demos-list a { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 4px 20px; align-items: baseline; padding: 20px 24px; }
+  .demos-list strong { grid-column: 1; grid-row: 1; }
+  .demos-for { grid-column: 1; grid-row: 2; }
+  .demos-host { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin-top: 0; padding-top: 0; white-space: nowrap; }
+}
+@media (max-width: 640px) { .demos-list { grid-template-columns: 1fr; } }
+.demos-list a:hover .demos-host { text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .gallery-live, .demos-list a { transition: none; } }

@@ -1,7 +1,8 @@
 /**
  * T-49: the Header and footer page. Payloads are the T-43 sparse overrides (only keys the owner set,
  * null to inherit); opening and leaving a site with no overrides sends no write; template defaults
- * are read from Python's inherited render; bad social URLs are caught before submit.
+ * are read from Python's inherited render; bad social URLs are caught before submit; social links
+ * never inherit from the template (JIN-499).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
@@ -232,5 +233,53 @@ describe("preview width (JIN-194)", () => {
     // The full page: hero filler and footer, not the Menu page's header crop.
     const doc = new DOMParser().parseFromString(screen.getByTitle("Preview of your site's header and footer").getAttribute("srcdoc")!, "text/html")
     expect(doc.querySelector(".b-hero")).not.toBeNull()
+  })
+})
+
+describe("social links are site-only (JIN-499)", () => {
+  const HELPER = "Only the social links you add here appear on your site."
+  const HINT = "Your footer uses the Social layout. Add social links to show icons."
+  const SOCIAL_LAYOUT = { ...INHERITED, footer_html: INHERITED.footer_html.replace("site-footer--columns", "site-footer--social") }
+
+  it("shows the helper text and no template-default control for social links, with or without links", async () => {
+    api.fetchSite.mockResolvedValue(site())
+    renderPage()
+    await waitFor(() => expect(radio("Centred").checked).toBe(true))
+    expect(screen.getByText(HELPER)).toBeTruthy()
+    expect(screen.queryByText(/template's social links/)).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Add social link" }))
+    expect(screen.getByText(HELPER)).toBeTruthy()
+    expect(screen.queryByRole("button", { name: /Use template default.* for social links/ })).toBeNull()
+    // the other lists still inherit from the template
+    expect(screen.queryByText(/template's footer links are used/)).toBeTruthy()
+  })
+
+  it("a stored social list has no Custom badge or reset; the Footer section reset stays", async () => {
+    api.fetchSite.mockResolvedValue(site({ footer: { social: [{ network: "github", url: "https://github.com/acme" }] } }))
+    renderPage()
+    await waitFor(() => expect(radio("Link columns").checked).toBe(true))
+    expect(screen.getByRole("textbox", { name: "GitHub address" })).toBeTruthy()
+    expect(screen.queryByText("Custom")).toBeNull()
+    expect(screen.queryByRole("button", { name: /Use template default.* for social links/ })).toBeNull()
+    expect(screen.getAllByRole("button", { name: "Use template default" }).length).toBe(2) // Header and Footer sections
+  })
+
+  it("hints to add links when the effective footer layout is Social and the list is empty", async () => {
+    api.fetchSite.mockResolvedValue(site())
+    renderPage()
+    await waitFor(() => expect(radio("Link columns").checked).toBe(true))
+    expect(screen.queryByText(HINT)).toBeNull()
+    fireEvent.click(radio("Social")) // the site's own layout
+    expect(screen.getByText(HINT)).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Add social link" }))
+    expect(screen.queryByText(HINT)).toBeNull()
+  })
+
+  it("hints too when the Social layout comes from the template and the site has social: []", async () => {
+    api.fetchChromePreview.mockResolvedValue({ ok: true, status: 200, data: SOCIAL_LAYOUT })
+    api.fetchSite.mockResolvedValue(site({ footer: { social: [] } }))
+    renderPage()
+    await waitFor(() => expect(radio("Social").checked).toBe(true))
+    expect(screen.getByText(HINT)).toBeTruthy()
   })
 })

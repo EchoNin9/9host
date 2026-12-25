@@ -1,0 +1,683 @@
+{
+  "schema": 1,
+  "_note": "JIN-440 / JIN-445 / JIN-460 demo site: personal-tech (Lukas Keldon). Brief on JIN-460: brief-personal-tech.",
+  "site": {
+    "slug": "personal-tech",
+    "name": "Lukas Keldon",
+    "template": "personal-tech",
+    "logo": "pt-logo"
+  },
+  "style": {
+    "palette": "night-forest",
+    "pairing": "technical",
+    "radius": "md",
+    "spacing": "normal"
+  },
+  "header": {
+    "layout": "split",
+    "sticky": true,
+    "show_logo": true,
+    "show_title": true
+  },
+  "footer": {
+    "layout": "columns",
+    "text": "Demo site built on 9host by Echo9",
+    "columns": [
+      {
+        "heading": "Explore",
+        "links": [
+          { "label": "Projects", "link": { "kind": "page", "path": "projects" } },
+          { "label": "Engineering Notes", "link": { "kind": "blog" } },
+          { "label": "Talks & Workshops", "link": { "kind": "events" } },
+          { "label": "Uses & Lab", "link": { "kind": "page", "path": "uses" } }
+        ]
+      },
+      {
+        "heading": "Connect",
+        "links": [
+          { "label": "Contact", "link": { "kind": "page", "path": "contact" } },
+          { "label": "Lab Gallery", "link": { "kind": "gallery" } },
+          { "label": "Email Lukas", "link": { "kind": "external", "url": "mailto:lukas@keldon.example.com" } }
+        ]
+      },
+      {
+        "heading": "Reference",
+        "links": [
+          { "label": "Block Showcase", "link": { "kind": "page", "path": "blocks" } },
+          { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/", "new_tab": true } }
+        ]
+      }
+    ],
+    "show_copyright": true
+  },
+  "nav": {
+    "auto_add": false,
+    "items": [
+      { "label": "Projects", "link": { "kind": "page", "path": "projects" } },
+      { "label": "Notes", "link": { "kind": "blog" } },
+      { "label": "Talks", "link": { "kind": "events" } },
+      { "label": "Uses & Lab", "link": { "kind": "page", "path": "uses" } },
+      { "label": "Gallery", "link": { "kind": "gallery" } },
+      { "label": "Contact", "link": { "kind": "page", "path": "contact" } }
+    ]
+  },
+  "media": [
+    { "ref": "pt-logo", "file": "pt-logo.webp", "caption": "Lukas Keldon geometric terminal prompt monogram", "sort_order": 1 },
+    { "ref": "pt-hero-bg", "file": "pt-hero-bg.webp", "caption": "Dark server-rack LEDs and circuit traces in emerald light", "sort_order": 2 },
+    { "ref": "pt-workbench", "file": "pt-workbench.webp", "caption": "Gothenburg electronics workbench with logic analyser, matte laptop, and braided cables", "sort_order": 3 },
+    { "ref": "pt-proj-siltparse", "file": "pt-proj-siltparse.webp", "caption": "Terminal latency histogram showing Siltparse 2.4 token throughput", "sort_order": 4 },
+    { "ref": "pt-proj-kronotap", "file": "pt-proj-kronotap.webp", "caption": "Compact ARM telemetry board mounted in an anodised aluminium enclosure", "sort_order": 5 },
+    { "ref": "pt-proj-briggbench", "file": "pt-proj-briggbench.webp", "caption": "CPU flamegraph visualization plotted on a dark terminal display", "sort_order": 6 },
+    { "ref": "pt-rack-detail", "file": "pt-rack-detail.webp", "caption": "Low-power ARM test rack with tidy Ethernet patch cables", "sort_order": 7 },
+    { "ref": "pt-oscilloscope", "file": "pt-oscilloscope.webp", "caption": "Digital oscilloscope displaying a clean square-wave timing trace", "sort_order": 8 },
+    { "ref": "pt-keyboard", "file": "pt-keyboard.webp", "caption": "Split mechanical keyboard on a dark felt desk mat", "sort_order": 9 },
+    { "ref": "pt-avatar-freja", "file": "pt-avatar-freja.webp", "caption": "Illustrated portrait of Freja Nystrom-Holm", "sort_order": 10 },
+    { "ref": "pt-avatar-tomasz", "file": "pt-avatar-tomasz.webp", "caption": "Illustrated portrait of Tomasz Zielinski", "sort_order": 11 },
+    { "ref": "pt-avatar-ingrid", "file": "pt-avatar-ingrid.webp", "caption": "Illustrated portrait of Ingrid Bjerke", "sort_order": 12 },
+    { "ref": "pt-logo-nordkraft", "file": "pt-logo-nordkraft.webp", "caption": "Nordkraft Telemetry fictional engineering emblem", "sort_order": 13 },
+    { "ref": "pt-logo-skerry", "file": "pt-logo-skerry.webp", "caption": "Skerry Systems fictional maritime software emblem", "sort_order": 14 },
+    { "ref": "pt-logo-malmgrid", "file": "pt-logo-malmgrid.webp", "caption": "Malmgrid Robotics fictional automation lab emblem", "sort_order": 15 },
+    { "ref": "pt-logo-tallvik", "file": "pt-logo-tallvik.webp", "caption": "Tallvik Acoustics fictional audio hardware emblem", "sort_order": 16 }
+  ],
+  "pages": [
+    {
+      "path": "_home",
+      "title": "Home",
+      "seo": {
+        "title": "Lukas Keldon — Systems Programming, Parsers & CLI Tooling",
+        "description": "Independent systems engineer in Gothenburg building deterministic parsers, fast build tools, and low-power telemetry utilities.",
+        "image": { "media_id": "@pt-workbench" }
+      },
+      "blocks": [
+        {
+          "type": "Banner",
+          "props": {
+            "text": "Siltparse 2.4 is out — zero-copy UTF-8 streaming with 40% lower peak heap usage.",
+            "button": { "label": "Read release notes", "link": { "kind": "post", "path": "siltparse-2-4-zero-copy" } },
+            "tone": "info"
+          }
+        },
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Small, deterministic tools for software that has to last.",
+            "subheading": "I am Lukas Keldon, an independent systems engineer in Gothenburg. I build compact parsers, static compilers, and low-power telemetry daemons—and write down the benchmarks so nothing is taken on faith.",
+            "image": { "media_id": "@pt-workbench" },
+            "align": "left",
+            "layout": "split-right",
+            "height": "tall",
+            "cta": { "label": "Explore projects", "link": { "kind": "page", "path": "projects" } },
+            "cta2": { "label": "Read engineering notes", "link": { "kind": "blog" } },
+            "section": { "bg": "image", "bg_image": { "media_id": "@pt-hero-bg" }, "overlay": "dark", "width": "full", "padding": "xl" }
+          }
+        },
+        {
+          "type": "Stats",
+          "props": {
+            "heading": "By the numbers",
+            "items": [
+              { "value": "11 yrs", "label": "Shipping production C, Rust & Python tooling" },
+              { "value": "4", "label": "Maintained open-source libraries" },
+              { "value": "18 ms", "label": "Median full-site compile on Siltparse" },
+              { "value": "7.4 W", "label": "Idle draw of the home test rack" }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "md" }
+          }
+        },
+        {
+          "type": "CardGrid",
+          "props": {
+            "heading": "Selected open-source work",
+            "columns": 3,
+            "cards": [
+              {
+                "image": { "media_id": "@pt-proj-siltparse" },
+                "alt": "Terminal latency histogram showing Siltparse token throughput",
+                "title": "Siltparse",
+                "text": "A single-pass streaming parser for structured configuration and frontmatter files, written in Rust with C ABI bindings and exhaustive fuzz coverage.",
+                "link": { "kind": "page", "path": "projects" },
+                "link_label": "Inspect Siltparse"
+              },
+              {
+                "image": { "media_id": "@pt-proj-kronotap" },
+                "alt": "Compact single-board computer wired to a voltage sensor",
+                "title": "KronoTap",
+                "text": "A 140 KB Linux daemon that reads serial power meters and writes ring-buffered binary logs to flash without wearing out SD cards.",
+                "link": { "kind": "page", "path": "projects" },
+                "link_label": "Inspect KronoTap"
+              },
+              {
+                "image": { "media_id": "@pt-proj-briggbench" },
+                "alt": "Monospace flamegraph plotted on a dark terminal display",
+                "title": "BriggBench",
+                "text": "A reproducible CLI harness for comparing cold-start latency, RSS ceilings, and allocation counts across git commits.",
+                "link": { "kind": "page", "path": "projects" },
+                "link_label": "Inspect BriggBench"
+              }
+            ],
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "Features",
+          "props": {
+            "heading": "What I work on",
+            "intro": "Most engagements fall into three buckets: making slow pipelines predictable, auditing tricky parsing boundaries, or writing reference implementations teams can own long after I leave.",
+            "columns": 3,
+            "items": [
+              { "icon": "code", "title": "Parsers & compilers", "text": "Grammar design, fuzz-hardened tokenizers, and deterministic code generators with zero runtime reflection." },
+              { "icon": "zap", "title": "Build & CI speed", "text": "Profiling cold caches, eliminating redundant serialization, and cutting multi-minute pipelines down to seconds." },
+              { "icon": "shield", "title": "Memory & boundary audits", "text": "Reviewing untrusted input paths, sandboxing native extensions, and adding corpus regression tests." },
+              { "icon": "settings", "title": "CLI ergonomics", "text": "Predictable exit codes, machine-readable JSON modes, clear stderr diagnostics, and man pages that stay current." },
+              { "icon": "chart", "title": "Hardware telemetry", "text": "Lightweight collectors for ARM boards, serial sensors, and air-gapped shop-floor test benches." },
+              { "icon": "book", "title": "Technical writing", "text": "Architecture notes, post-mortems, and onboarding handbooks written in plain prose rather than slide decks." }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "PostList",
+          "props": {
+            "heading": "Recent engineering notes",
+            "count": 4,
+            "display": "cards",
+            "per_row": 2,
+            "show_date": true,
+            "show_image": false,
+            "show_excerpt": true,
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "EventList",
+          "props": {
+            "heading": "Upcoming talks & workshops",
+            "count": 3,
+            "display": "list",
+            "show_date": true,
+            "show_venue": true,
+            "section": { "bg": "tint", "width": "narrow", "padding": "md" }
+          }
+        },
+        {
+          "type": "CallToAction",
+          "props": {
+            "heading": "Need a second pair of eyes on a stubborn bottleneck?",
+            "text": "I take two short advisory engagements each quarter—performance audits, parser reviews, or build-system cleanups. Send a short problem statement and I will reply within two working days.",
+            "button": { "label": "Get in touch", "link": { "kind": "page", "path": "contact" } },
+            "variant": "primary",
+            "layout": "split",
+            "tone": "brand",
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "projects",
+      "title": "Projects",
+      "seo": {
+        "title": "Projects & Advisory — Lukas Keldon",
+        "description": "Open-source libraries, benchmark harnesses, and fixed-scope systems advisory engagements by Lukas Keldon."
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Projects & engineering packages",
+            "subheading": "Everything listed here ships with a single static binary, zero telemetry, and a test suite that runs offline in under ten seconds.",
+            "align": "left",
+            "layout": "stacked",
+            "height": "auto"
+          }
+        },
+        {
+          "type": "ImageText",
+          "props": {
+            "image": { "media_id": "@pt-proj-siltparse" },
+            "alt": "Terminal benchmark chart comparing Siltparse 2.4 against legacy line-by-line parsers",
+            "heading": "Siltparse: deterministic config parsing",
+            "html": "<p>Siltparse grew out of an audit where three services disagreed on how to unescape the same YAML subset. Instead of wrapping a sprawling spec, Siltparse parses a strict, documented grammar in one linear pass.</p><ul><li>Zero heap allocations for keys and scalar slices under 4 KB.</li><li>Deterministic error coordinates with byte offsets and UTF-8 column spans.</li><li>Ships with 14,000 corpus fixtures covering malformed nesting and control characters.</li></ul>",
+            "button": { "label": "Read the 2.4 write-up", "link": { "kind": "post", "path": "siltparse-2-4-zero-copy" } },
+            "side": "left",
+            "valign": "center",
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "ImageText",
+          "props": {
+            "image": { "media_id": "@pt-proj-kronotap" },
+            "alt": "Low-power Linux telemetry board mounted inside an anodised aluminium enclosure",
+            "heading": "KronoTap: flash-safe power logging",
+            "html": "<p>Small lab sensors routinely kill cheap flash storage within six months by flushing one SQLite transaction per second. KronoTap buffers samples in pinned memory and writes aligned 64 KB frames every five minutes.</p><p>It runs on Linux 5.10+ across x86_64 and ARM64, exporting plain CSV or Prometheus text files on demand.</p>",
+            "button": { "label": "See the lab hardware", "link": { "kind": "page", "path": "uses" } },
+            "side": "right",
+            "valign": "center",
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "LogoRow",
+          "props": {
+            "heading": "Teams using these libraries in production",
+            "greyscale": true,
+            "logos": [
+              { "image": { "media_id": "@pt-logo-nordkraft" }, "alt": "Nordkraft Telemetry" },
+              { "image": { "media_id": "@pt-logo-skerry" }, "alt": "Skerry Systems" },
+              { "image": { "media_id": "@pt-logo-malmgrid" }, "alt": "Malmgrid Robotics" },
+              { "image": { "media_id": "@pt-logo-tallvik" }, "alt": "Tallvik Acoustics" }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "md" }
+          }
+        },
+        {
+          "type": "PricingTable",
+          "props": {
+            "heading": "Advisory & code-review scopes",
+            "plans": [
+              {
+                "name": "Architecture Review",
+                "price": "€2,400",
+                "period": "fixed / 1 week",
+                "features": [
+                  "Codebase & dependency audit",
+                  "Flamegraph and memory-ceiling report",
+                  "Prioritised remediation checklist",
+                  "90-minute walkthrough with your team"
+                ],
+                "button": { "label": "Request a review", "link": { "kind": "page", "path": "contact" } },
+                "highlighted": false
+              },
+              {
+                "name": "Performance Sprint",
+                "price": "€5,800",
+                "period": "fixed / 2 weeks",
+                "features": [
+                  "End-to-end profiling harness",
+                  "Pull requests for top bottlenecks",
+                  "Regression benchmarks added to CI",
+                  "Two follow-up office hours"
+                ],
+                "button": { "label": "Book a sprint", "link": { "kind": "page", "path": "contact" } },
+                "highlighted": true
+              },
+              {
+                "name": "Quarterly Retainer",
+                "price": "€3,200",
+                "period": "per quarter",
+                "features": [
+                  "Up to 12 hours of async design review",
+                  "RFC & parser-safety feedback",
+                  "Direct issue-tracker participation",
+                  "No automatic renewal"
+                ],
+                "button": { "label": "Discuss retainer", "link": { "kind": "page", "path": "contact" } },
+                "highlighted": false
+              }
+            ],
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "Testimonials",
+          "props": {
+            "heading": "Notes from engineering leads",
+            "layout": "grid",
+            "items": [
+              {
+                "quote": "Lukas replaced a 9,000-line config loader with a strict parser and a fuzz suite in nine days. Our CI test matrix dropped from 14 minutes to 3 minutes the afternoon it merged.",
+                "name": "Freja Nystrom-Holm",
+                "role": "VP Engineering, Skerry Systems",
+                "avatar": { "media_id": "@pt-avatar-freja" }
+              },
+              {
+                "quote": "No hand-waving, no slide deck theatre. Every recommendation arrived with a reproducible benchmark script we still run before releases.",
+                "name": "Tomasz Zielinski",
+                "role": "Principal Systems Architect, Malmgrid Robotics",
+                "avatar": { "media_id": "@pt-avatar-tomasz" }
+              },
+              {
+                "quote": "KronoTap has been logging our acoustic test chambers for eighteen months without a single corrupt frame or worn-out card.",
+                "name": "Ingrid Bjerke",
+                "role": "Lab Director, Tallvik Acoustics",
+                "avatar": { "media_id": "@pt-avatar-ingrid" }
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "uses",
+      "title": "Uses & Lab",
+      "seo": {
+        "title": "Uses & Home Lab — Lukas Keldon",
+        "description": "Workstation hardware, Linux environment, editor toolchain, and low-power ARM test bench used by Lukas Keldon."
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Uses, editor & test bench",
+            "subheading": "The hardware, compilers, and measurement gear on my desk in Gothenburg—chosen for quiet fans, matte displays, and long-term repairability.",
+            "align": "left",
+            "layout": "stacked",
+            "height": "auto"
+          }
+        },
+        {
+          "type": "Columns",
+          "props": {
+            "count": 2,
+            "col_0": [
+              {
+                "type": "RichText",
+                "props": {
+                  "html": "<h2>Workstation &amp; OS</h2><p>My daily driver is a fanless-at-idle Linux desktop built around an 8-core AMD Ryzen processor, 64 GB ECC memory, and dual mirrored NVMe drives. I run Debian Stable with a tiling window manager and keep build environments isolated in unprivileged containers.</p><h3>Core CLI stack</h3><ul><li><strong>Editor:</strong> Neovim with tree-sitter and zero external telemetry plugins.</li><li><strong>Compilers:</strong> Rust stable, Clang 19 with AddressSanitizer, and Python 3.12 for analysis notebooks.</li><li><strong>Profiling:</strong> <code>perf</code>, <code>hyperfine</code>, and <code>BriggBench</code> for commit-to-commit regression diffs.</li></ul>"
+                }
+              }
+            ],
+            "col_1": [
+              {
+                "type": "Image",
+                "props": {
+                  "image": { "media_id": "@pt-workbench" },
+                  "alt": "Overhead view of a dark electronics workbench with logic analyser, matte laptop, and braided USB-C cables",
+                  "caption": "Gothenburg desk bench: logic analyser, serial UART probes, and matte reference monitor.",
+                  "size": "full"
+                }
+              }
+            ],
+            "section": { "width": "wide", "padding": "md" }
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "html": "<h2>Why I measure power draw</h2><p>Efficiency is not an abstract aesthetic. A parser or daemon that cuts CPU wakeups in half saves battery on laptops, reduces fan noise on workstations, and keeps field-deployed ARM nodes running through winter outages. Every benchmark post on this site lists both wall-clock milliseconds and joules measured at the wall socket.</p>",
+            "section": { "bg": "tint", "width": "narrow", "padding": "md", "heading_font": "ibm-plex-mono", "body_font": "inter" }
+          }
+        },
+        {
+          "type": "Gallery",
+          "props": {
+            "source": "selected",
+            "items": [
+              { "media_id": "@pt-workbench" },
+              { "media_id": "@pt-rack-detail" },
+              { "media_id": "@pt-oscilloscope" },
+              { "media_id": "@pt-keyboard" }
+            ],
+            "columns": 2,
+            "layout": "grid",
+            "captions": true,
+            "aspect": "landscape",
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        },
+        { "type": "Divider", "props": {} },
+        {
+          "type": "FAQ",
+          "props": {
+            "heading": "Frequently asked about this setup",
+            "items": [
+              { "question": "Why Debian Stable instead of a rolling distribution?", "answer": "<p>My compiler toolchains are pinned per project anyway. Keeping the host kernel and window manager boring means a Monday morning update never breaks a client debugging session.</p>" },
+              { "question": "Are your dotfiles public?", "answer": "<p>A scrubbed subset of my shell functions and Neovim keybindings is published alongside BriggBench. Secrets and machine-specific hostnames stay out of version control.</p>" },
+              { "question": "Do you mentor junior systems engineers?", "answer": "<p>Yes—I hold two open 30-minute office-hour slots every third Thursday. Check the Talks &amp; Workshops schedule for details.</p>" },
+              { "question": "What licence do your open-source libraries use?", "answer": "<p>Siltparse, KronoTap, and BriggBench are dual-licensed under MIT and Apache-2.0 so commercial and academic teams can adopt them cleanly.</p>" }
+            ],
+            "section": { "width": "narrow", "padding": "lg" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "contact",
+      "title": "Contact",
+      "seo": {
+        "title": "Contact — Lukas Keldon",
+        "description": "Reach Lukas Keldon for systems advisory, speaking invitations, or bug reports."
+      },
+      "blocks": [
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Say hello",
+            "subheading": "Best reached by plain-text email. I answer technical questions, speaking requests, and advisory enquiries from Gothenburg (CET/CEST).",
+            "align": "center",
+            "layout": "stacked",
+            "height": "auto"
+          }
+        },
+        {
+          "type": "ButtonGroup",
+          "props": {
+            "align": "center",
+            "buttons": [
+              { "label": "Email lukas@keldon.example.com", "link": { "kind": "external", "url": "mailto:lukas@keldon.example.com" }, "style": "primary" },
+              { "label": "View advisory scopes", "link": { "kind": "page", "path": "projects" }, "style": "secondary" },
+              { "label": "Browse engineering notes", "link": { "kind": "blog" }, "style": "outline" }
+            ],
+            "section": { "padding": "sm" }
+          }
+        },
+        {
+          "type": "Columns",
+          "props": {
+            "count": 2,
+            "col_0": [
+              {
+                "type": "LinkList",
+                "props": {
+                  "heading": "Direct channels & keys",
+                  "items": [
+                    { "label": "Email: lukas@keldon.example.com", "link": { "kind": "external", "url": "mailto:lukas@keldon.example.com" } },
+                    { "label": "Security disclosures: security@keldon.example.com", "link": { "kind": "external", "url": "mailto:security@keldon.example.com" } },
+                    { "label": "PGP fingerprint & mirror index", "link": { "kind": "external", "url": "https://example.com/lukas-keldon/keys", "new_tab": true } },
+                    { "label": "Project source repositories", "link": { "kind": "external", "url": "https://example.com/lukas-keldon/repos", "new_tab": true } }
+                  ]
+                }
+              },
+              { "type": "Spacer", "props": { "size": "md" } },
+              {
+                "type": "SocialLinks",
+                "props": {
+                  "style": "icons_labels",
+                  "links": [
+                    { "network": "github", "url": "https://example.com/lukas-keldon/github" },
+                    { "network": "mastodon", "url": "https://example.com/lukas-keldon/mastodon" },
+                    { "network": "bluesky", "url": "https://example.com/lukas-keldon/bluesky" },
+                    { "network": "linkedin", "url": "https://example.com/lukas-keldon/linkedin" },
+                    { "network": "email", "url": "mailto:lukas@keldon.example.com" }
+                  ]
+                }
+              }
+            ],
+            "col_1": [
+              {
+                "type": "Embed",
+                "props": {
+                  "provider": "google_maps",
+                  "embed_id": "Lindholmen Science Park, Gothenburg, Sweden",
+                  "title": "Map of Lindholmen district in Gothenburg, Sweden"
+                }
+              }
+            ],
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "html": "<h2>Before you send a consulting brief</h2><p>Helpful first emails include three things: the language and runtime involved, the symptom you can measure today, and your rough target timeline. No NDAs are needed for an initial technical conversation.</p>",
+            "section": { "width": "narrow", "padding": "md" }
+          }
+        }
+      ]
+    },
+    {
+      "path": "blocks",
+      "title": "Blocks",
+      "seo": {
+        "title": "Block Showcase — Lukas Keldon",
+        "description": "Complete visual reference of every block type enabled in the Personal Tech template.",
+        "noindex": true
+      },
+      "blocks": [
+        {
+          "type": "Banner",
+          "props": {
+            "text": "Template block showcase — this unlisted page demonstrates all 24 blocks available in the Personal Tech template.",
+            "button": { "label": "Back to home", "link": { "kind": "home" } },
+            "tone": "accent"
+          }
+        },
+        {
+          "type": "Hero",
+          "props": {
+            "heading": "Hero split-left variant",
+            "subheading": "Right-aligned copy paired with a left media slot and medium height.",
+            "image": { "media_id": "@pt-rack-detail" },
+            "align": "right",
+            "layout": "split-left",
+            "height": "medium",
+            "cta": { "label": "Projects", "link": { "kind": "page", "path": "projects" } },
+            "section": { "bg": "tint", "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "Team",
+          "props": {
+            "heading": "Frequent open-source collaborators",
+            "members": [
+              {
+                "photo": { "media_id": "@pt-avatar-freja" },
+                "name": "Lukas Keldon",
+                "role": "Lead Maintainer",
+                "bio": "Core author of Siltparse, KronoTap, and BriggBench. Focuses on parser safety and deterministic builds.",
+                "links": [
+                  { "network": "github", "url": "https://example.com/lukas-keldon/github" },
+                  { "network": "email", "url": "mailto:lukas@keldon.example.com" }
+                ]
+              },
+              {
+                "photo": { "media_id": "@pt-avatar-tomasz" },
+                "name": "Henrik Almgren",
+                "role": "Fuzzing & CI Maintainer",
+                "bio": "Maintains the cross-architecture ARM64 test runners and nightly fuzzing corpora for Siltparse.",
+                "links": [
+                  { "network": "github", "url": "https://example.com/henrik-almgren/github" }
+                ]
+              },
+              {
+                "photo": { "media_id": "@pt-avatar-ingrid" },
+                "name": "Maja Soderstrom",
+                "role": "Documentation & Benchmarks",
+                "bio": "Writes the operator manuals and reproducible hardware-measurement guides for KronoTap.",
+                "links": [
+                  { "network": "mastodon", "url": "https://example.com/maja-soderstrom/mastodon" }
+                ]
+              }
+            ],
+            "section": { "width": "wide", "padding": "lg" }
+          }
+        },
+        {
+          "type": "Gallery",
+          "props": {
+            "source": "selected",
+            "items": [
+              { "media_id": "@pt-proj-siltparse" },
+              { "media_id": "@pt-proj-kronotap" },
+              { "media_id": "@pt-proj-briggbench" }
+            ],
+            "columns": 3,
+            "layout": "masonry",
+            "captions": true,
+            "aspect": "auto",
+            "section": { "bg": "tint", "width": "wide", "padding": "md" }
+          }
+        },
+        {
+          "type": "Testimonials",
+          "props": {
+            "heading": "Single-column highlight",
+            "layout": "single",
+            "items": [
+              {
+                "quote": "Reading Lukas's memory-layout essays saved our embedded team two weeks of blind profiling.",
+                "name": "Anders Holmberg",
+                "role": "Firmware Lead, Nordkraft Telemetry"
+              }
+            ],
+            "section": { "width": "narrow", "padding": "md" }
+          }
+        },
+        {
+          "type": "CallToAction",
+          "props": {
+            "heading": "Boxed accent CTA variant",
+            "text": "Demonstrates the boxed layout and accent tone on a dark palette.",
+            "button": { "label": "Open contact page", "link": { "kind": "page", "path": "contact" } },
+            "variant": "secondary",
+            "layout": "boxed",
+            "tone": "accent",
+            "section": { "width": "narrow", "padding": "md" }
+          }
+        },
+        { "type": "Spacer", "props": { "size": "lg" } },
+        { "type": "Divider", "props": {} }
+      ]
+    }
+  ],
+  "posts": [
+    {
+      "slug": "siltparse-2-4-zero-copy",
+      "title": "Siltparse 2.4: Cutting Peak Heap by 40% Without Unsafe Code",
+      "body": "<p>When we profiled Siltparse 2.3 on a 12 MB configuration tree, almost half of the runtime sat inside small string allocations for escaped keys. Most keys in real files contain no escape sequences at all—yet the tokenizer eagerly copied every one into a fresh heap buffer.</p><h2>Borrowing the happy path</h2><p>In 2.4, each token carries a tagged slice referencing the input buffer directly whenever the scanner sees plain ASCII without backslashes. Only keys containing escape sequences spill into a small arena owned by the document.</p><pre><code># BriggBench, median of 200 runs\n# AMD Ryzen 7, Linux 6.6\n2.3: 31.4 ms, 44.2 MB RSS\n2.4: 18.1 ms, 26.5 MB RSS</code></pre><p>The entire patch is safe Rust with zero <code>unsafe</code> blocks, and all 14,000 fuzz fixtures pass unchanged. Upgrade notes are in the repository changelog.</p>"
+    },
+    {
+      "slug": "why-ring-buffers-save-sd-cards",
+      "title": "Why Aligned Ring Buffers Tripled Our Field SD-Card Lifespan",
+      "body": "<p>Every embedded team learns the same lesson once: writing one 80-byte JSON line per second to a consumer microSD card turns into thousands of flash erase cycles per week. Write amplification quietly kills the card long before the sensor fails.</p><h2>Batching to erase-block boundaries</h2><p>KronoTap accumulates samples in a fixed 256 KB RAM ring and flushes sequential 64 KB blocks every five minutes, synced on a predictable timer. If power drops mid-window, we lose at most five minutes of telemetry instead of corrupting the entire filesystem.</p><p>Across twelve test nodes running continuously since last winter, zero cards have reported wear warnings.</p>"
+    },
+    {
+      "slug": "designing-boring-cli-flags",
+      "title": "Five Rules for Boring, Script-Friendly CLI Tools",
+      "body": "<p>The best command-line tools fade into shell pipelines. Over ten years of maintaining internal developer utilities, five small conventions have prevented more support tickets than any fancy TUI:</p><ol><li>Respect <code>NO_COLOR</code> and emit plain text whenever stdout is not a TTY.</li><li>Keep human diagnostics on stderr and machine-readable output on stdout.</li><li>Offer a <code>--dry-run</code> flag on every mutating command.</li><li>Use distinct, documented exit codes for usage errors versus runtime failures.</li><li>Never phone home for update checks during a build.</li></ol>"
+    },
+    {
+      "slug": "measuring-joules-not-just-milliseconds",
+      "title": "Measuring Joules Alongside Milliseconds in CI Benchmarks",
+      "body": "<p>Wall-clock latency alone can hide a brute-force regression: spinning up eight worker threads might shave 15% off runtime while burning triple the energy. On our Gothenburg test rack, BriggBench reads Intel RAPL counters and a serial wall meter alongside execution time.</p><p>Putting energy numbers next to latency in pull requests quickly nudges teams toward better algorithms instead of wider thread pools.</p>"
+    }
+  ],
+  "events": [
+    {
+      "title": "Gothenburg Systems Meetup: Zero-Copy Parsing in Practice",
+      "event_date": "First Tuesday of each month, 18:30 CET",
+      "venue": "Lindholmen Lecture Room B",
+      "location": "Gothenburg, Sweden"
+    },
+    {
+      "title": "Open Systems Office Hours (Remote)",
+      "event_date": "Third Thursday of each month, 16:00 CET",
+      "venue": "Online audio room",
+      "location": "Remote"
+    },
+    {
+      "title": "Nordic Build-Tools Workshop: Reproducible Benchmarks",
+      "event_date": "Spring session (quarterly)",
+      "venue": "Chalmers Campus Workshop Hall",
+      "location": "Gothenburg, Sweden"
+    },
+    {
+      "title": "Low-Power Telemetry Lab Open Bench",
+      "event_date": "Autumn session (annual)",
+      "venue": "Hisingen Maker Co-op",
+      "location": "Gothenburg, Sweden"
+    }
+  ]
+}

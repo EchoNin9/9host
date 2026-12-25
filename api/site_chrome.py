@@ -9,7 +9,9 @@ Pure: no boto3, clock or env reads. Two shapes share one set of field rules:
   keys the client sent (``null`` drops a key). ``nav_style`` is not accepted on a site.
 
 Effective config is defaults, then the pinned version, then the site, key by key
-(``effective_header`` / ``effective_footer``). ``build_chrome`` resolves it into the render-ready
+(``effective_header`` / ``effective_footer``), except ``footer.social``, which is site-only: a
+template version's ``social`` is sample data for the superadmin template preview and never
+renders on a tenant site (JIN-499). ``build_chrome`` resolves it into the render-ready
 ``templates.chrome.Chrome`` object that ``compile_site`` passes to every ``render_*``. The menu
 model (``site.nav``) is ``site_nav`` (T-48).
 """
@@ -195,7 +197,10 @@ def effective_header(version_header, site_header) -> dict:
 
 
 def effective_footer(version_footer, site_footer) -> dict:
+    """Like ``effective_header``, except ``social``: the site's own list, else ``[]`` (JIN-499).
+    The version's ``social`` is dropped before the merge; it is preview-only sample data."""
     version = _stored(validate_version_footer, version_footer, "footer") if version_footer else {}
+    version.pop("social", None)
     return {**FOOTER_DEFAULTS, **version, **_stored(_sparse_stored(_FOOTER_FIELDS), site_footer, "footer")}
 
 

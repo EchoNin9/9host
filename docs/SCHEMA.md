@@ -119,6 +119,8 @@ branding: map          # (optional) logo_s3_key; legacy primary_color / font_fam
 style: map             # (optional) T-41 site style (ADR-0004 §1.1), strings only — see below
 deleting_until: N      # (optional) JIN-297 site delete lease: epoch seconds, now + 45. Never in API responses
 delete_token: string   # (optional) JIN-297 lease owner (uuid4); the lease is released only by its owner
+publishing_until: N    # (optional) JIN-507 site publish lease: epoch seconds, now + 120. Never in API responses
+publish_token: string  # (optional) JIN-507 publish lease owner (uuid4)
 created_at: string
 updated_at: string
 ```
@@ -131,6 +133,13 @@ timeout and below the 60 s UI undo window. While it is held a second site delete
 POST/DELETE return `409`; the upload reservation transaction also checks it atomically. It is advisory:
 `put_site` and other site writers ignore it. The serializer allow-list (`_site_to_response`) and the publish
 output never carry these fields.
+
+**Site publish lease (JIN-507).** Publish and rollback (API and `republish_all_sites.py --apply`) take
+`publishing_until` / `publish_token` the same way (same rows, same condition, released in `finally` on its token),
+for 120 s, above the 30 s Lambda timeout. A second publish or rollback meanwhile returns `409`; an expired lease is
+taken over. The storage layer re-checks the token (strongly consistent read) just before it prunes
+`published/current/` and skips the prune if it was lost. Separate from the delete lease on purpose: uploads and
+media writes check only `deleting_until`. Advisory in the same way (`put_site` ignores it).
 
 **Site rows.** Site metadata lives on `SITE_META#{id}` and is mirrored to the legacy `SITE#{id}` row (Bug #3,
 expand-contract). `update_site` sets changed fields on both rows atomically. **SEC-14:** only a site row may
@@ -209,7 +218,7 @@ Validated by `api/site_chrome.py`. The same field set is stored two ways:
 - **Site** `header` / `footer`: a **sparse** override. Only the keys sent are stored; `null` keys are dropped.
 - **Template version** `header` / `footer`: **dense**. Every field is resolved against the defaults below. The deprecated `nav_style` (`default` | `centered` | `minimal`) is accepted on a version write as an alias for `layout` (`classic` | `centered` | `minimal`) when `layout` is absent, and is never stored. A site does not accept `nav_style`.
 
-A site's effective config is built key by key: defaults, then its pinned version, then the site's sparse override. The version's header/footer reach the publish snapshot for `editor=blocks` sites only.
+A site's effective config is built key by key: defaults, then its pinned version, then the site's sparse override. The exception is `footer.social` (below). The version's header/footer reach the publish snapshot for `editor=blocks` sites only.
 
 **`header`**
 
@@ -236,6 +245,7 @@ A site's effective config is built key by key: defaults, then its pinned version
 - `network` is one of `facebook`, `instagram`, `x`, `threads`, `bluesky`, `mastodon`, `linkedin`, `youtube`, `tiktok`, `github`, `spotify`, `soundcloud`, `bandcamp`, `email`.
 - `url` is at most 2048 characters and must start with `https://` (`mailto:` for `email`) and pass the external-link rules, so `javascript:`, `data:` and scheme-less URLs fail (`must be a valid https:// URL`).
 - External links to the site's own host are stored as internal links.
+- **`social` is site-only (JIN-499).** A site's effective `social` is its own list, else `[]`; it never inherits the pinned version's list. A template version's `footer.social` is sample data for the superadmin template preview only (shown as the sample site's own) and never renders on a tenant site. It still counts for the chrome v2 trigger below.
 - Unknown keys fail with `unknown field`. Errors use paths like `footer.columns[1].links[0].label`.
 - **Chrome v2 trigger:** a site renders the v2 header/footer markup only when it has `header`, `footer` or `nav`, or (blocks sites) when its pinned version's raw header/footer has a post-T-43 key (`layout`, `sticky`, `show_title`, `columns`, `social`, `show_copyright`). Otherwise it renders the legacy markup, byte-identical. Stored chrome that no longer validates renders as if absent.
 - `style`, `header`, `footer` and `nav` together are at most 32 KB.

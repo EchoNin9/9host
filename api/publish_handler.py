@@ -8,10 +8,17 @@ Flow: load site content -> SiteSnapshot -> pure compile_site(snapshot, mode)
 (site_compiler.py: root-relative links in live mode, /preview in draft, sanitized
 rich text) -> SiteStoragePort (site_storage.py: v{N}/ + current/ + current.json).
 Site metadata is read and written only through TenantStore (Bug #3).
+
+JIN-507: publish and rollback hold a per-site publish lease (``publishing_until`` / ``publish_token``
+on the site row, ``tenant_store.acquire_site_publish_lease``) for the storage writes, the site row and
+the KVS update; a second publish or rollback of the same site gets 409 meanwhile. The storage port
+prunes current/ only while the lease is still ours (``lease_check``).
 """
 
 import logging
 import os
+import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 
 from request_context import HttpError, RequestContext, respond
@@ -19,7 +26,7 @@ from site_chrome import pinned_chrome  # noqa: F401 (re-exported for callers and
 from templates.tokens_v2 import pinned_tokens
 from site_compiler import CompiledSiteBundle, SiteSnapshot, compile_site
 from site_storage import S3_MEDIA_BUCKET, FontStoragePort, S3SiteStorageAdapter, SiteStoragePort
-from tenant_store import DynamoDBTenantStore
+from tenant_store import LEASE_HELD, SITE_MISSING, DynamoDBTenantStore
 from tier_config import CONTENT_MODULE_KEYS, FEATURE_KEYS, tier_has_feature, tier_has_module
 
 logger = logging.getLogger(__name__)
@@ -145,6 +152,28 @@ def _ensure_fonts(fonts: FontStoragePort | None, s3_client, tenant_slug: str, bu
         raise HttpError(502, "Font upload failed; try again.")
 
 
+PUBLISH_BUSY = "Another publish or rollback of this site is in progress. Try again in a couple of minutes."
+
+
+@contextmanager
+def _publish_lease(store, tenant_slug: str, site_id: str):
+    """Hold the site's publish lease for the block; yields ``lease_check()`` (True while the token is
+    still ours). 409 while another publish/rollback holds an unexpired lease, 404 if the site is gone.
+    Released in ``finally``, only where the token still matches."""
+    status, token = store.acquire_site_publish_lease(tenant_slug, site_id, int(time.time()))
+    if status == LEASE_HELD:
+        raise HttpError(409, PUBLISH_BUSY)
+    if status == SITE_MISSING or token is None:
+        raise HttpError(404, "Site not found.")
+    try:
+        yield lambda: store.holds_site_publish_lease(tenant_slug, site_id, token)
+    finally:
+        try:
+            store.release_site_publish_lease(tenant_slug, site_id, token)
+        except Exception:  # it expires on its own; never mask the publish result
+            logger.exception("release_site_publish_lease failed for %s/%s", tenant_slug, site_id)
+
+
 def _update_site(store, tenant_slug: str, site_id: str, **fields) -> None:
     """Field-level, atomic site metadata update (SITE_META# + SITE# mirror; T-14).
     A site deleted concurrently is left deleted."""
@@ -185,20 +214,22 @@ def _publish_site(
     )
     _ensure_fonts(fonts, s3_client, tenant_slug, bundle)
     storage = storage or S3SiteStorageAdapter(s3_client)
-    result = storage.publish(tenant_slug, site_id, bundle, published_at=now)
-
-    site_slug = (site_item.get("slug") or "").strip()
-    hostnames = [f"{site_slug}.{snapshot.base_domain}"] if site_slug else []
     store = DynamoDBTenantStore(table)
-    if (resolved_features or {}).get("custom_domains", True):  # SEC-07: no custom domains after downgrade
-        hostnames += _active_custom_domains(store, tenant_slug, site_id)
-    if hostnames:
-        storage.sync_host_mapping(tenant_slug, site_id, hostnames)  # best-effort: never fails a publish
-    _update_site(
-        store, tenant_slug, site_id,
-        status="published", published_at=now, published_version=result["version"], updated_at=now,
-        rolled_back_to=None,  # JIN-193: a publish serves the latest content again
-    )
+    with _publish_lease(store, tenant_slug, site_id) as lease_check:
+        # JIN-507: prune_status / pruned / prune_failed ride along; a failed prune still publishes.
+        result = storage.publish(tenant_slug, site_id, bundle, published_at=now, lease_check=lease_check)
+
+        site_slug = (site_item.get("slug") or "").strip()
+        hostnames = [f"{site_slug}.{snapshot.base_domain}"] if site_slug else []
+        if (resolved_features or {}).get("custom_domains", True):  # SEC-07: no custom domains after downgrade
+            hostnames += _active_custom_domains(store, tenant_slug, site_id)
+        if hostnames:
+            storage.sync_host_mapping(tenant_slug, site_id, hostnames)  # best-effort: never fails a publish
+        _update_site(
+            store, tenant_slug, site_id,
+            status="published", published_at=now, published_version=result["version"], updated_at=now,
+            rolled_back_to=None,  # JIN-193: a publish serves the latest content again
+        )
     return result
 
 
@@ -233,18 +264,21 @@ def _rollback_site(
     version: int,
     storage: SiteStoragePort | None = None,
 ) -> dict | None:
-    """Rollback to v{N} via SiteStoragePort. Returns None when v{N} doesn't exist."""
+    """Rollback to v{N} via SiteStoragePort (prunes current/ to v{N}'s files, JIN-507), under the
+    site's publish lease (409 while another publish/rollback runs). Returns None when v{N} doesn't exist."""
     storage = storage or S3SiteStorageAdapter(s3_client)
-    now = _now()
-    result = storage.rollback(tenant_slug, site_id, version, now=now)
-    if result is None:
-        return None
-    # JIN-193 (M2): the served content changed now, to an older version. The editor's live badge
-    # reads rolled_back_to ("Site rolled back to vN") until the next publish clears it.
-    _update_site(
-        DynamoDBTenantStore(table), tenant_slug, site_id,
-        published_version=version, published_at=now, rolled_back_to=version, updated_at=now,
-    )
+    store = DynamoDBTenantStore(table)
+    with _publish_lease(store, tenant_slug, site_id) as lease_check:
+        now = _now()
+        result = storage.rollback(tenant_slug, site_id, version, now=now, lease_check=lease_check)
+        if result is None:
+            return None
+        # JIN-193 (M2): the served content changed now, to an older version. The editor's live badge
+        # reads rolled_back_to ("Site rolled back to vN") until the next publish clears it.
+        _update_site(
+            store, tenant_slug, site_id,
+            published_version=version, published_at=now, rolled_back_to=version, updated_at=now,
+        )
     return result
 
 

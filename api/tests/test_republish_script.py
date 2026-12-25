@@ -13,6 +13,14 @@ mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(mod)
 
 
+class _ListOnlyS3:
+    """The dry run's S3 client: a list paginator, nothing else (any other call is an AttributeError)."""
+
+    def get_paginator(self, op):
+        assert op == "list_objects_v2"
+        return type("P", (), {"paginate": lambda self, **k: iter([{"Contents": []}])})()
+
+
 class _Bundle:
     files = {"index.html": b"x"}
     manifest = {"files": [{"path": "index.html", "sha256": "0" * 64}]}
@@ -29,7 +37,7 @@ def test_dry_run_default_and_apply_uses_compile_inputs(dynamodb_table, monkeypat
 
     compiled = []
     monkeypatch.setattr(publish_handler, "_compile_live", lambda *a: compiled.append(a) or (None, _Bundle()))
-    monkeypatch.setattr(mod.boto3, "client", lambda *a, **k: pytest.fail("dry run creates no S3 client"))
+    monkeypatch.setattr(mod.boto3, "client", lambda *a, **k: _ListOnlyS3())  # JIN-507: lists current/ only
     assert [r["status"] for r in mod.republish("9host-main", "us-east-1", "acme", dry_run=True)] == ["ok"]
     assert published == [] and len(compiled) == 1  # dry run compiles via the publish path, writes nothing
     monkeypatch.setattr(mod.boto3, "client", lambda *a, **k: object())

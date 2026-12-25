@@ -51,6 +51,9 @@ def test_corpus_shape():
     non_pro = FIXTURES["edge--non-pro-gallery-link"]
     assert non_pro.gallery is False and non_pro.media
     assert len(FIXTURES["edge--branding-8-digit-hex"].site["branding"]["primary_color"]) == 9
+    # JIN-499: the version's footer has social links, the site has none, so the footer shows none
+    social = FIXTURES["chrome--creative-portfolio-version-social"]
+    assert social.template["footer"]["social"] and "footer" not in social.site
 
 
 # Fixtures whose style.css carries any of ADR-0004 §5.4 slots 6-8 (catalogue fonts, derived
@@ -64,6 +67,7 @@ VERSIONED_FIXTURES = FONT_FIXTURES | {
     "style--personal-resume-dark-palette", "style--professional-services-dark-palette",
     "nav--musician-band-menu",  # T-48: chrome v2, whose module reads the derived colours
     "page-manager--order-home-pointer",  # T-56: chrome v2 (nav + footer), as above
+    "chrome--creative-portfolio-version-social",  # JIN-506: chrome v2 from the pinned version
 }
 
 
