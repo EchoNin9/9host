@@ -2,7 +2,8 @@
  * Header and footer settings model (T-49, ADR-0004 §3.1). Pure.
  *
  * `site.header` / `site.footer` are sparse overrides: only the keys the owner set are stored, the
- * rest come from the pinned template version. Python is the truth (api/site_chrome.py); the checks
+ * rest come from the pinned template version, except `footer.social`, which is site-only: the
+ * template's social links never appear on a site (JIN-499). Python is the truth (api/site_chrome.py); the checks
  * below mirror `validate_site_header` / `validate_site_footer` and their messages, so a bad value is
  * caught before it is sent. Previews come from POST .../chrome-preview (no TypeScript chrome mirror).
  */
