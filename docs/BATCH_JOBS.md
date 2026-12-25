@@ -115,8 +115,8 @@ Recompiles every published site that has a `template_id` so template rendering c
 | `--tenant` | all tenants (Scan) | One tenant slug (Query). |
 | `--apply` | off | Actually publish. |
 
-- **Dry run is the default (SEC-29).** Each site is compiled through `publish_handler._compile_inputs` and `_compile_live`, exactly as a publish would, and printed as `DRY [tenant] name — N files, bundle <digest>, would prune K`, followed by one `- <key>` line per `published/current/` key the new bundle would prune (and `? <key>` for odd keys it would skip). The only S3 calls are `list_objects_v2` on each site's `current/`.
-  - **A dry run that shows prunes needs a go-ahead before `--apply`.** The summary line says so.
+- **Dry run is the default (SEC-29).** Each site is compiled through `publish_handler._compile_inputs` and `_compile_live`, exactly as a publish would, and printed as `DRY [tenant] name — N files, bundle <digest>, would prune K`, followed by one `- <key>` line per `published/current/` key the new bundle would prune (and `? <key>` for odd keys it would skip). The only S3 calls are `list_objects_v2` on each site's `current/`, so **the dry run needs S3 list access** (`s3:ListBucket` on `9host-sites`). Without it, each site still compiles and prints `prune preview unavailable (<error>)` instead of `would prune K`; it does not count as a failure, and the summary says how many sites have no preview.
+  - **A dry run that shows prunes needs a go-ahead before `--apply`.** The summary line says so. A dry run with an unavailable preview does not show what `--apply` would prune: fix the access and re-run it first.
   - **Caveat:** the dry run reads sites through the normal `DynamoDBTenantStore`, whose `get_site` lazily writes a `SITE_META#` row for a site that only has the legacy `SITE#` row. So on a legacy-only site the dry run can write that one row. (`golden_sites.py --from-table` suppresses this; this script does not.)
 - **`--apply`, per site:** `publish_handler._publish_site`, the same path as the API's publish:
   1. compile live with the pinned template version's tokens and chrome;
@@ -148,9 +148,13 @@ pages and posts kept serving their last HTML).
   meanwhile gets `409`; an expired lease is taken over. Like the delete lease it is advisory: a site settings save
   (`put_site`) rewrites the whole row, which can drop the lease (that publish's prune is then `superseded`) or
   restore a stale copy (a `409` until it expires).
-- **Restore record:** each prune logs one `site_prune {json}` line in the API's CloudWatch log group (`tenant`, `site`,
-  `version`, `status`, `count`, `keys`, plus `failed_keys` / `skipped_keys`; over 1,000 deleted keys it is split into
-  numbered `part`s).
+- **Restore record:** each prune logs a `site_prune {json}` line in the API's CloudWatch log group (`tenant`, `site`,
+  `version`, `status`, `count`, `keys`, plus `failed_keys` / `skipped_keys`). It is logged at **WARNING** whenever any
+  key was deleted, and at ERROR when a delete failed or the prune was refused, because `9host-api` runs at WARNING
+  and drops INFO lines. Only a no-op prune (nothing deleted, no odd keys) is logged at INFO, so it does not reach
+  CloudWatch. With `republish_all_sites.py --apply` the same line goes to the operator's terminal (stderr), not
+  CloudWatch: keep that output. A line stays under 200 KB (CloudWatch's event limit is 256 KB); a longer record is
+  split, in order, over numbered `part` / `parts` lines that each repeat the other fields.
 - **Restore a pruned file:** preferred, copy it back from an older `v{M}/` of the same site (old versions are kept).
   Alternative, within 7 days: remove the object's S3 delete marker (`9host-sites` is versioned). That is an admin
   action: the Lambda role has no `s3:DeleteObjectVersion`. The next publish prunes it again unless the page is back

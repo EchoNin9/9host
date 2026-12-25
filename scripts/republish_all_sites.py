@@ -143,10 +143,16 @@ def republish(table_name: str, region: str, tenant_slug: str | None, dry_run: bo
                 _, bundle = publish_handler._compile_live(
                     table, tenant, site_id, site_item, template_item, media_base, features, publish_handler._now(),
                 )
-                plan = storage.plan_prune(tenant, site_id, set(bundle.files))
-                result.update(status="ok", bundle=bundle, would_prune=plan["orphans"])
-                print(f"  DRY  {label} — {len(bundle.files)} files, bundle {bundle_digest(bundle)[:12]}, "
-                      f"would prune {len(plan['orphans'])}")
+                result.update(status="ok", bundle=bundle)
+                summary = f"  DRY  {label} — {len(bundle.files)} files, bundle {bundle_digest(bundle)[:12]}, "
+                try:  # the compile succeeded: an S3 list failure here is not a compile failure
+                    plan = storage.plan_prune(tenant, site_id, set(bundle.files))
+                except Exception as e:
+                    result.update(would_prune=None, prune_preview_error=f"{type(e).__name__}: {e}")
+                    print(f"{summary}prune preview unavailable ({type(e).__name__}: {e})")
+                    continue
+                result["would_prune"] = plan["orphans"]
+                print(f"{summary}would prune {len(plan['orphans'])}")
                 _print_plan(plan)
                 continue
             out = publish_handler._publish_site(
@@ -168,6 +174,10 @@ def republish(table_name: str, region: str, tenant_slug: str | None, dry_run: bo
         print(f"\nDry run: {ok} compiled, {bad} failed or skipped; nothing written. Re-run with --apply to publish.")
         if prunes:
             print(f"--apply would prune {prunes} file(s) from published/current/ (listed above): get a go-ahead first.")
+        no_preview = sum("prune_preview_error" in r for r in results)
+        if no_preview:
+            print(f"Prune preview unavailable for {no_preview} site(s) (S3 list failed): what --apply would prune "
+                  "there is unknown. Fix s3:ListBucket access and re-run the dry run before --apply.")
     else:
         print(f"\nDone. {ok} succeeded, {bad} failed.")
     return results

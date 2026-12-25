@@ -152,7 +152,7 @@ def _ensure_fonts(fonts: FontStoragePort | None, s3_client, tenant_slug: str, bu
         raise HttpError(502, "Font upload failed; try again.")
 
 
-PUBLISH_BUSY = "Another publish or rollback of this site is in progress. Try again in a minute."
+PUBLISH_BUSY = "Another publish or rollback of this site is in progress. Try again in a couple of minutes."
 
 
 @contextmanager

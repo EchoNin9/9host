@@ -58,9 +58,12 @@ _KVS_CONFLICT_CODES = ("ConflictException", "PreconditionFailed")
 logger = logging.getLogger(__name__)
 
 # Same rules as infra/cf-site-content.js TENANT_RE / SITE_RE: the edge serves nothing else.
-TENANT_ID_RE = re.compile(r"^[a-z0-9_-]+$")
-SITE_ID_RE = re.compile(r"^[a-zA-Z0-9_-]+$")
+# Always fullmatch: a `$` anchor with .match would accept a trailing newline ("acme\n").
+TENANT_ID_RE = re.compile(r"[a-z0-9_-]+")
+SITE_ID_RE = re.compile(r"[a-zA-Z0-9_-]+")
 DELETE_BATCH = 1000  # S3 delete_objects maximum
+# Each site_prune log line stays under this many bytes (CloudWatch's event limit is 256 KB).
+PRUNE_LOG_LINE_MAX = 200_000
 
 PRUNE_OK, PRUNE_FAILED, PRUNE_REFUSED, PRUNE_SUPERSEDED = "ok", "failed", "refused", "superseded"
 
@@ -186,7 +189,7 @@ def _now() -> str:
 
 def valid_site_ids(tenant_slug: str, site_id: str) -> bool:
     """True when both IDs match the edge's TENANT_RE / SITE_RE (so neither holds '/' or '..')."""
-    return bool(TENANT_ID_RE.match(tenant_slug or "")) and bool(SITE_ID_RE.match(site_id or ""))
+    return bool(TENANT_ID_RE.fullmatch(tenant_slug or "")) and bool(SITE_ID_RE.fullmatch(site_id or ""))
 
 
 def current_prefix(tenant_slug: str, site_id: str) -> str:
@@ -206,6 +209,36 @@ def classify_current_keys(cur: str, keys: Iterable[str], keep_paths: AbstractSet
         elif suffix not in keep_paths:
             orphans.append(key)
     return orphans, odd
+
+
+_PRUNE_KEY_FIELDS = ("keys", "failed_keys", "skipped_keys")
+
+
+def _compact_json(data) -> str:
+    return json.dumps(data, separators=(",", ":"))  # ensure_ascii (default): len() is the byte size
+
+
+def prune_log_lines(record: dict, limit: int | None = None) -> list[str]:
+    """Serialize a ``site_prune`` record as JSON lines of at most ``limit`` (default PRUNE_LOG_LINE_MAX)
+    bytes. A record that fits is one line. Otherwise its key lists are split, in order, over numbered
+    lines (``part`` / ``parts``); every line repeats the other fields, with only its own share of keys."""
+    limit = limit or PRUNE_LOG_LINE_MAX
+    whole = _compact_json(record)
+    if len(whole) <= limit:
+        return [whole]
+    empty = {f: [] for f in _PRUNE_KEY_FIELDS}
+    base = len(_compact_json({**record, **empty, "part": 10**6, "parts": 10**6}))
+    parts, part, size = [], {f: [] for f in _PRUNE_KEY_FIELDS}, base
+    for field in _PRUNE_KEY_FIELDS:
+        for key in record.get(field) or []:
+            add = len(_compact_json(key)) + 1  # the quoted key plus its comma
+            if size + add > limit and any(part.values()):
+                parts.append(part)
+                part, size = {f: [] for f in _PRUNE_KEY_FIELDS}, base
+            part[field].append(key)
+            size += add
+    parts.append(part)
+    return [_compact_json({**record, **p, "part": n, "parts": len(parts)}) for n, p in enumerate(parts, 1)]
 
 
 class SiteStoragePort(Protocol):
@@ -310,17 +343,12 @@ class _SiteStorageBase:
             record["status"] = status
             if reason:
                 record["reason"] = reason
-            # One line per prune. Past DELETE_BATCH deleted keys the list is split over numbered parts
-            # (failed/skipped keys on part 1) so no line nears CloudWatch's 256 KB event limit.
-            keys = record["keys"]
-            chunks = [keys[i:i + DELETE_BATCH] for i in range(0, len(keys), DELETE_BATCH)] or [[]]
-            for n, chunk in enumerate(chunks, 1):
-                line = {**record, "keys": chunk}
-                if len(chunks) > 1:
-                    line.update(part=n, parts=len(chunks))
-                    if n > 1:
-                        line.update(failed_keys=[], skipped_keys=[])
-                logger.log(level, "site_prune %s", json.dumps(line, separators=(",", ":")))
+            # The restore record must reach CloudWatch, where the API logs at WARNING: any prune that
+            # deleted or failed to delete a key logs at WARNING or above (only a no-op may be INFO).
+            if record["keys"] or record["failed_keys"]:
+                level = max(level, logging.WARNING)
+            for line in prune_log_lines(record):
+                logger.log(level, "site_prune %s", line)
             return {"prune_status": status, "pruned": record["count"], "prune_failed": len(record["failed_keys"])}
 
         if not valid_site_ids(tenant_slug, site_id):

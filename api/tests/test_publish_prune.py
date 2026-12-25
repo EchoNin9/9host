@@ -191,16 +191,58 @@ def test_versioned_bucket_prune_leaves_a_delete_marker_and_old_version(s3):
     assert len(vers.get("Versions", [])) == 1  # the pre-prune object is still restorable
 
 
-def test_more_than_1000_orphans_are_deleted_in_batches(s3, monkeypatch):
+def prune_lines(caplog):
+    return [(r.levelno, json.loads(r.getMessage().split(" ", 1)[1])) for r in caplog.records
+            if r.getMessage().startswith("site_prune ")]
+
+
+def test_more_than_1000_orphans_are_deleted_in_batches(s3, monkeypatch, caplog):
     st = S3SiteStorageAdapter(s3)
     many = ["index.html"] + [f"p{i}/index.html" for i in range(1005)]
     for p in many:  # seed current/ directly: a site with 1,005 pages now down to its home page
         s3._c.put_object(Bucket=BUCKET, Key=f"{CUR}{p}", Body=b"x")
     s3.calls.clear()
+    monkeypatch.setattr(site_storage, "PRUNE_LOG_LINE_MAX", 10_000)  # ~45 KB of keys -> several parts
     out = publish(st, "index.html", at="t2")
     assert out["prune_status"] == PRUNE_OK and out["pruned"] == 1005
     assert s3.calls.count("delete_objects") == 2
     assert keys(s3, CUR) == {f"{CUR}index.html"}
+    msgs = [r.getMessage() for r in caplog.records if r.getMessage().startswith("site_prune ")]
+    lines = [line for _, line in prune_lines(caplog)]
+    assert len(lines) > 1
+    assert all(len(m) - len("site_prune ") <= 10_000 for m in msgs)
+    assert [(ln["part"], ln["parts"]) for ln in lines] == [(n, len(lines)) for n in range(1, len(lines) + 1)]
+    assert all(ln["count"] == 1005 and ln["version"] == out["version"] and ln["status"] == "ok" for ln in lines)
+    deleted = [k for ln in lines for k in ln["keys"]]
+    assert sorted(deleted) == sorted(f"{CUR}p{i}/index.html" for i in range(1005))  # each key once
+
+
+def test_default_size_limit_keeps_1005_keys_on_one_line():
+    keys_ = [f"{CUR}p{i}/index.html" for i in range(1005)]
+    [line] = site_storage.prune_log_lines({"event": "site_prune", "keys": keys_, "failed_keys": [],
+                                           "skipped_keys": []})
+    assert len(line) < site_storage.PRUNE_LOG_LINE_MAX < 256 * 1024
+
+
+def test_log_lines_split_failed_and_skipped_keys_by_size_too():
+    long = "x" * 900  # S3 keys go up to 1,024 bytes
+    record = {"event": "site_prune", "tenant": T, "site": S, "version": 3, "status": "failed", "count": 50,
+              "keys": [f"{CUR}k{i}{long}" for i in range(50)],
+              "failed_keys": [f"{CUR}f{i}{long}" for i in range(400)],
+              "skipped_keys": [f"{CUR}s{i}{long}" for i in range(30)]}
+    out = site_storage.prune_log_lines(record, limit=50_000)
+    lines = [json.loads(s) for s in out]
+    assert len(lines) > 1 and all(len(s) <= 50_000 for s in out)
+    assert all(ln["parts"] == len(lines) and ln["count"] == 50 and ln["status"] == "failed" for ln in lines)
+    for field in ("keys", "failed_keys", "skipped_keys"):
+        assert [k for ln in lines for k in ln[field]] == record[field]  # order kept, nothing lost or repeated
+
+
+def test_valid_site_ids_rejects_a_trailing_newline():
+    assert site_storage.valid_site_ids(T, S)
+    assert not site_storage.valid_site_ids("acme\n", S)
+    assert not site_storage.valid_site_ids(T, "s1\n")
+    assert not site_storage.valid_site_ids(T, "")
 
 
 def test_prune_never_touches_versions_draft_pointer_or_a_prefix_sibling_site(s3):
@@ -282,6 +324,44 @@ def test_structured_log_lists_every_pruned_key(s3, caplog):
     assert sorted(lines[0]["keys"]) == sorted(f"{CUR}{p}" for p in V1 if p != "index.html")
 
 
+@pytest.mark.parametrize("action", ["publish", "rollback"])
+def test_a_prune_that_deletes_logs_at_warning_without_raising_the_log_level(s3, caplog, action):
+    """Prod runs the API's root logger at WARNING: the restore record must get through it untouched
+    (no caplog.at_level / setLevel here, unlike the tests above)."""
+    st = S3SiteStorageAdapter(s3)
+    publish(st, *V1, at="t1")
+    if action == "rollback":
+        publish(st, *V1, "extra/index.html", at="t2")
+        caplog.clear()
+        st.rollback(T, S, 1, now="t3")
+    else:
+        caplog.clear()
+        publish(st, "index.html", at="t2")
+    [(level, line)] = prune_lines(caplog)
+    assert level == logging.WARNING
+    assert line["status"] == "ok" and line["count"] == len(line["keys"]) > 0
+
+
+def test_a_failed_delete_logs_at_error(s3, caplog):
+    st = S3SiteStorageAdapter(s3)
+    publish(st, *V1, at="t1")
+    s3.delete_errors = [{"Key": f"{CUR}style.css", "Code": "AccessDenied", "Message": "no"}]
+    caplog.clear()
+    publish(st, "index.html", at="t2")
+    [(level, line)] = prune_lines(caplog)
+    assert level == logging.ERROR and line["failed_keys"] == [f"{CUR}style.css"]
+
+
+def test_a_no_op_prune_stays_at_info(s3, caplog):
+    st = S3SiteStorageAdapter(s3)
+    publish(st, *V1, at="t1")
+    with caplog.at_level(logging.INFO, logger="site_storage"):
+        caplog.clear()
+        publish(st, *V1, at="t2")
+    [(level, line)] = prune_lines(caplog)
+    assert level == logging.INFO and line["count"] == 0 and line["keys"] == []
+
+
 def test_delete_errors_are_failed_and_publish_still_succeeds(s3):
     st = S3SiteStorageAdapter(s3)
     publish(st, *V1, at="t1")
@@ -303,10 +383,13 @@ def test_list_or_delete_exception_is_failed_not_raised(s3, method):
         assert out["prune_failed"] == 3 and out["pruned"] == 0
 
 
-def test_current_json_changed_by_someone_else_is_superseded(s3):
+@pytest.mark.parametrize("version,published_at", [(9, "t9"), (1, "t1-republished")],
+                         ids=["version-changed", "published_at-changed-same-version"])
+def test_current_json_changed_by_someone_else_is_superseded(s3, version, published_at):
     st = S3SiteStorageAdapter(s3)
     publish(st, *V1, at="t1")
-    st._put_json(f"{PUB}current.json", {"version": 9, "published_at": "t9", "manifest": "v9/manifest.json"})
+    st._put_json(f"{PUB}current.json",
+                 {"version": version, "published_at": published_at, "manifest": f"v{version}/manifest.json"})
     s3.calls.clear()
     out = st._prune_current(T, S, {"index.html"}, 1, "t1")
     assert out["prune_status"] == PRUNE_SUPERSEDED and "delete_objects" not in s3.calls
@@ -534,6 +617,23 @@ def test_republish_dry_run_lists_would_prune_keys_and_writes_nothing(dynamodb_ta
     out = capsys.readouterr().out
     assert f"- {CUR}discography/index.html" in out and "would prune 2" in out and "go-ahead" in out
     assert site["id"] == S
+
+
+def test_republish_dry_run_s3_list_failure_is_preview_unavailable_not_fail(dynamodb_table, s3, monkeypatch, capsys):
+    mod = _load("republish_all_sites")
+    store = DynamoDBTenantStore(dynamodb_table)
+    store.put_tenant(T, {"tier": "FREE"})
+    store.put_site(T, {"id": S, "name": "S", "slug": "s", "status": "published", "template_id": "t1"})
+    monkeypatch.setattr(publish_handler, "_compile_inputs", lambda *a: ({"slug": "t1"}, {}, "/media/"))
+    monkeypatch.setattr(publish_handler, "_compile_live", lambda *a: (None, bundle("index.html")))
+    monkeypatch.setattr(mod.boto3, "resource", lambda *a, **k: type("R", (), {"Table": lambda self, n: dynamodb_table})())
+    monkeypatch.setattr(mod.boto3, "client", lambda *a, **k: s3)
+    s3.fail["list_objects_v2"] = lambda k, n: True  # e.g. no s3:ListBucket
+    [res] = mod.republish("9host-main", "us-east-1", T, dry_run=True)
+    assert res["status"] == "ok" and res["would_prune"] is None and "prune_preview_error" in res
+    out = capsys.readouterr().out
+    assert "FAIL" not in out and "prune preview unavailable" in out
+    assert "1 compiled, 0 failed or skipped" in out and "Prune preview unavailable for 1 site(s)" in out
 
 
 def test_republish_apply_prints_prune_status(dynamodb_table, monkeypatch, capsys):
