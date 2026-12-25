@@ -42,6 +42,9 @@ JIN-297 (upload reservations, see upload_reservations.py):
   (JIN-330, below).
 - Site delete lease: ``deleting_until`` (epoch s) + ``delete_token`` on ``SITE_META#{id}`` (or the
   legacy ``SITE#{id}`` row of a legacy-only site). Advisory: ``put_site`` is unconditional.
+- JIN-507 site publish lease: ``publishing_until`` + ``publish_token`` on the same row, taken the same
+  way by publish and rollback (``acquire_site_publish_lease``). Separate attributes on purpose: uploads
+  check only the delete lease, so a publish never blocks an upload.
 - Every counter write retries ``TransactionConflict`` with jitter (``retry_on_conflict``, or the settle's
   own budget) and raises StorageBusyError when it keeps losing. A positive ``adjust_storage_bytes`` is
   ``ADD`` conditional on ``attribute_exists(pk)``: no write ever upserts a phantom tenant row.
@@ -134,11 +137,14 @@ _KEY_ATTRS = frozenset(
 )
 UPLOADRES_PREFIX = "UPLOADRES#"  # JIN-297 upload reservation rows
 SITE_DELETE_LEASE_S = 45  # > the 30 s Lambda timeout, < the 60 s UI undo window
+SITE_PUBLISH_LEASE_S = 120  # well above the 30 s Lambda timeout (infra/lambda.tf)
+_DELETE_LEASE = ("deleting_until", "delete_token")
+_PUBLISH_LEASE = ("publishing_until", "publish_token")
 
 # reserve_upload outcomes (adopt_upload_reservation: ADOPTED, KEY_TAKEN or SITE_UNAVAILABLE)
 RESERVED, QUOTA_EXCEEDED, KEY_TAKEN, SITE_UNAVAILABLE = "reserved", "quota_exceeded", "key_taken", "site_unavailable"
 ADOPTED = "adopted"
-# acquire_site_delete_lease outcomes
+# acquire_site_delete_lease / acquire_site_publish_lease outcomes
 LEASED, LEASE_HELD, SITE_MISSING = "leased", "lease_held", "site_missing"
 
 CONFLICT_ATTEMPTS = 4
@@ -315,6 +321,10 @@ class TenantStore(Protocol):
     def acquire_site_delete_lease(self, tenant_slug: str, site_id: str, now_epoch: int,
                                   ttl_s: int = SITE_DELETE_LEASE_S) -> tuple[str, str | None]: ...
     def release_site_delete_lease(self, tenant_slug: str, site_id: str, token: str) -> None: ...
+    def acquire_site_publish_lease(self, tenant_slug: str, site_id: str, now_epoch: int,
+                                   ttl_s: int = SITE_PUBLISH_LEASE_S) -> tuple[str, str | None]: ...
+    def release_site_publish_lease(self, tenant_slug: str, site_id: str, token: str) -> None: ...
+    def holds_site_publish_lease(self, tenant_slug: str, site_id: str, token: str) -> bool: ...
     def peek_site(self, tenant_slug: str, site_id: str) -> dict | None: ...
 
     # Sites (fixes Bug #3: never scans PAGE/POST/EVENT/MEDIA items)
@@ -506,12 +516,14 @@ class _StoreBase:
         """SET pass1_done = false and REMOVE sweep_retry_at, only if the row exists with charged_bytes == old."""
         raise NotImplementedError
 
-    def _set_lease(self, pk: str, sk: str, now: int, until: int, token: str) -> bool:
-        """SET deleting_until/delete_token if the row exists and holds no unexpired lease."""
+    def _set_lease(self, pk: str, sk: str, now: int, until: int, token: str,
+                   attrs: tuple[str, str] = _DELETE_LEASE) -> bool:
+        """SET the lease's (until, token) attributes (default deleting_until/delete_token) if the row
+        exists and holds no unexpired lease of that kind."""
         raise NotImplementedError
 
-    def _clear_lease(self, pk: str, sk: str, token: str) -> None:
-        """REMOVE deleting_until/delete_token if delete_token still equals ``token``; else no-op."""
+    def _clear_lease(self, pk: str, sk: str, token: str, attrs: tuple[str, str] = _DELETE_LEASE) -> None:
+        """REMOVE the lease's attributes if its token still equals ``token``; else no-op."""
         raise NotImplementedError
 
     # JIN-297: upload reservations (rows sk=UPLOADRES#{s3_key}; s3_key = {tenant}/{site_id}/...)
@@ -624,24 +636,56 @@ class _StoreBase:
                                   ttl_s: int = SITE_DELETE_LEASE_S) -> tuple[str, str | None]:
         """(LEASED, token), (LEASE_HELD, None) or (SITE_MISSING, None). The lease goes on SITE_META#,
         or on the SITE# row of a legacy-only site."""
+        return self._acquire_site_lease(tenant_slug, site_id, now_epoch, ttl_s, _DELETE_LEASE)
+
+    def release_site_delete_lease(self, tenant_slug: str, site_id: str, token: str) -> None:
+        """Drop the lease from both site rows, only where ``delete_token`` is still ours."""
+        self._release_site_lease(tenant_slug, site_id, token, _DELETE_LEASE)
+
+    # JIN-507: site publish lease (publish + rollback; separate attributes from the delete lease)
+    def acquire_site_publish_lease(self, tenant_slug: str, site_id: str, now_epoch: int,
+                                   ttl_s: int = SITE_PUBLISH_LEASE_S) -> tuple[str, str | None]:
+        """Same outcomes as acquire_site_delete_lease, on ``publishing_until`` / ``publish_token``. An
+        expired lease (``publishing_until <= now``) is taken over."""
+        return self._acquire_site_lease(tenant_slug, site_id, now_epoch, ttl_s, _PUBLISH_LEASE)
+
+    def release_site_publish_lease(self, tenant_slug: str, site_id: str, token: str) -> None:
+        """Drop the publish lease from both site rows, only where ``publish_token`` is still ours."""
+        self._release_site_lease(tenant_slug, site_id, token, _PUBLISH_LEASE)
+
+    def holds_site_publish_lease(self, tenant_slug: str, site_id: str, token: str) -> bool:
+        """True while the row a new acquirer would lease (strongly consistent) still carries
+        ``publish_token == token``: SITE_META# when it exists (a lazy backfill copies a legacy row's lease
+        into it), else the legacy SITE# row. False once another publisher took over an expired lease, or
+        the site is gone. Checking only that row means a stale token left on SITE# never passes once a
+        newer publisher holds SITE_META#."""
+        pk = pk_tenant(tenant_slug)
+        row = self._get(pk, sk_site_meta(site_id), consistent=True)
+        if row is None:
+            row = self._get(pk, sk_site(site_id), consistent=True)
+            if row is not None and not _is_legacy_site_row(row):
+                row = None
+        return row is not None and row.get(_PUBLISH_LEASE[1]) == token
+
+    def _acquire_site_lease(self, tenant_slug: str, site_id: str, now_epoch: int, ttl_s: int,
+                            attrs: tuple[str, str]) -> tuple[str, str | None]:
         pk, token, now = pk_tenant(tenant_slug), str(uuid.uuid4()), int(now_epoch)
         meta_sk, legacy_sk = sk_site_meta(site_id), sk_site(site_id)
-        if self._set_lease(pk, meta_sk, now, now + int(ttl_s), token):
+        if self._set_lease(pk, meta_sk, now, now + int(ttl_s), token, attrs):
             return LEASED, token
         if self._get(pk, meta_sk, consistent=True) is not None:
             return LEASE_HELD, None
         legacy = self._get(pk, legacy_sk, consistent=True)
         if legacy is None or not _is_legacy_site_row(legacy):
             return SITE_MISSING, None
-        if self._set_lease(pk, legacy_sk, now, now + int(ttl_s), token):
+        if self._set_lease(pk, legacy_sk, now, now + int(ttl_s), token, attrs):
             return LEASED, token
         return (LEASE_HELD if self._get(pk, legacy_sk, consistent=True) is not None else SITE_MISSING), None
 
-    def release_site_delete_lease(self, tenant_slug: str, site_id: str, token: str) -> None:
-        """Drop the lease from both site rows, only where ``delete_token`` is still ours."""
+    def _release_site_lease(self, tenant_slug: str, site_id: str, token: str, attrs: tuple[str, str]) -> None:
         pk = pk_tenant(tenant_slug)
         for sk in (sk_site_meta(site_id), sk_site(site_id)):
-            self._clear_lease(pk, sk, token)
+            self._clear_lease(pk, sk, token, attrs)
 
     def peek_site(self, tenant_slug: str, site_id: str) -> dict | None:
         """The site, strongly consistent and with no lazy SITE_META# backfill (the sweep's check).
@@ -1338,18 +1382,21 @@ class DynamoDBTenantStore(_StoreBase):
             raise AmbiguousWriteError(f"settle of {sk} still in progress after {self.settle_attempts} attempts")
         raise StorageBusyError("storage settle kept conflicting")
 
-    def _set_lease(self, pk: str, sk: str, now: int, until: int, token: str) -> bool:
+    def _set_lease(self, pk: str, sk: str, now: int, until: int, token: str,
+                   attrs: tuple[str, str] = _DELETE_LEASE) -> bool:
         assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        until_attr, token_attr = attrs  # module constants, never request input
         return self._conditional(lambda: self.table.update_item(
-            Key={"pk": pk, "sk": sk}, UpdateExpression="SET deleting_until = :until, delete_token = :tok",
-            ConditionExpression="attribute_exists(pk) AND (attribute_not_exists(deleting_until) OR deleting_until <= :now)",
+            Key={"pk": pk, "sk": sk}, UpdateExpression=f"SET {until_attr} = :until, {token_attr} = :tok",
+            ConditionExpression=f"attribute_exists(pk) AND (attribute_not_exists({until_attr}) OR {until_attr} <= :now)",
             ExpressionAttributeValues={":until": until, ":tok": token, ":now": now}))
 
-    def _clear_lease(self, pk: str, sk: str, token: str) -> None:
+    def _clear_lease(self, pk: str, sk: str, token: str, attrs: tuple[str, str] = _DELETE_LEASE) -> None:
         assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        until_attr, token_attr = attrs
         self._conditional(lambda: self.table.update_item(
-            Key={"pk": pk, "sk": sk}, UpdateExpression="REMOVE deleting_until, delete_token",
-            ConditionExpression="delete_token = :tok", ExpressionAttributeValues={":tok": token}))
+            Key={"pk": pk, "sk": sk}, UpdateExpression=f"REMOVE {until_attr}, {token_attr}",
+            ConditionExpression=f"{token_attr} = :tok", ExpressionAttributeValues={":tok": token}))
 
     def reserve_upload(self, tenant_slug: str, site_id: str, s3_key: str, n: int, quota: int,
                        expires_at: int, created_at: str, now_epoch: int) -> str:
@@ -1737,19 +1784,22 @@ class InMemoryTenantStore(_StoreBase):
         tenant["storage_used_bytes"] = max(int(tenant.get("storage_used_bytes") or 0) + (new - old), 0)
         return CLAIMED
 
-    def _set_lease(self, pk: str, sk: str, now: int, until: int, token: str) -> bool:
+    def _set_lease(self, pk: str, sk: str, now: int, until: int, token: str,
+                   attrs: tuple[str, str] = _DELETE_LEASE) -> bool:
         assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        until_attr, token_attr = attrs
         row = self.items.get((pk, sk))
-        if row is None or int(row.get("deleting_until") or 0) > now:
+        if row is None or int(row.get(until_attr) or 0) > now:
             return False
-        row.update(deleting_until=until, delete_token=token)
+        row.update({until_attr: until, token_attr: token})
         return True
 
-    def _clear_lease(self, pk: str, sk: str, token: str) -> None:
+    def _clear_lease(self, pk: str, sk: str, token: str, attrs: tuple[str, str] = _DELETE_LEASE) -> None:
+        until_attr, token_attr = attrs
         row = self.items.get((pk, sk))
-        if row is not None and row.get("delete_token") == token:
-            row.pop("deleting_until", None)
-            row.pop("delete_token", None)
+        if row is not None and row.get(token_attr) == token:
+            row.pop(until_attr, None)
+            row.pop(token_attr, None)
 
     def reserve_upload(self, tenant_slug: str, site_id: str, s3_key: str, n: int, quota: int,
                        expires_at: int, created_at: str, now_epoch: int) -> str:

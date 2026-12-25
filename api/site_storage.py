@@ -12,8 +12,21 @@ HostMappingKVS (CloudFront KeyValueStore 9host-site-hosts-kvs, read by cf-site-c
   "<lowercase hostname>" -> '{"tenant":"<tenant_slug>","site_id":"<site_id>"}'
   "__preview_jwt_secret__" -> sha256-derived draft-preview HS256 key (written by OpenTofu)
 
-S3SiteStorageAdapter and InMemorySiteStorage share all logic and differ only in five
+S3SiteStorageAdapter and InMemorySiteStorage share all logic and differ only in their
 storage primitives, so tests of the in-memory adapter exercise the real flow.
+
+Pruning current/ (JIN-468 / JIN-507): publish() and rollback() make current/ hold exactly the new
+version's files. Order: write v{N}/ and copy to current/, write v{N}/manifest.json (publish), write
+current.json, and only then delete the current/ keys that are not in the new version
+(``_prune_current``). Any failure before that propagates and deletes nothing. The prune is
+best-effort: a list or delete error is logged at ERROR and reported as ``prune_status`` in the
+result; the publish still succeeds. It refuses (``refused``) when the new version has no
+index.html or the IDs fail the edge's tenant/site regexes, and skips (``superseded``) when
+current.json no longer holds this call's version or the caller's publish lease (``lease_check``)
+was lost. Every prune writes one structured ``site_prune`` log line listing the keys it deleted:
+that line is the restore record. Restore a pruned file by copying it back from an older v{M}/
+(kept forever), or, within 7 days, by removing its S3 delete marker (admin action). Pruning never
+touches v*/, draft/, current.json or the storage counter (which covers 9host-media only).
 """
 
 from __future__ import annotations
@@ -21,8 +34,9 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from datetime import datetime, timezone
-from typing import AbstractSet, Callable, Protocol
+from typing import AbstractSet, Callable, Iterable, Protocol
 
 import boto3
 from botocore.exceptions import ClientError
@@ -42,6 +56,13 @@ KVS_ARN_ENV = "SITE_HOSTS_KVS_ARN"
 _KVS_CONFLICT_CODES = ("ConflictException", "PreconditionFailed")
 
 logger = logging.getLogger(__name__)
+
+# Same rules as infra/cf-site-content.js TENANT_RE / SITE_RE: the edge serves nothing else.
+TENANT_ID_RE = re.compile(r"^[a-z0-9_-]+$")
+SITE_ID_RE = re.compile(r"^[a-zA-Z0-9_-]+$")
+DELETE_BATCH = 1000  # S3 delete_objects maximum
+
+PRUNE_OK, PRUNE_FAILED, PRUNE_REFUSED, PRUNE_SUPERSEDED = "ok", "failed", "refused", "superseded"
 
 # ---------------------------------------------------------------------------
 # HostMappingKVS — CloudFront KeyValueStore writes (ETag optimistic concurrency).
@@ -163,10 +184,36 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def valid_site_ids(tenant_slug: str, site_id: str) -> bool:
+    """True when both IDs match the edge's TENANT_RE / SITE_RE (so neither holds '/' or '..')."""
+    return bool(TENANT_ID_RE.match(tenant_slug or "")) and bool(SITE_ID_RE.match(site_id or ""))
+
+
+def current_prefix(tenant_slug: str, site_id: str) -> str:
+    """The live copy's prefix. The trailing slash keeps site s1 from matching s10."""
+    return f"{tenant_slug}/{site_id}/published/current/"
+
+
+def classify_current_keys(cur: str, keys: Iterable[str], keep_paths: AbstractSet[str]) -> tuple[list[str], list[str]]:
+    """Split keys listed under ``cur`` into (orphans, odd). An orphan's suffix after ``cur`` is not
+    in ``keep_paths``. An odd key (not under ``cur``, containing '..', or with an empty suffix) is
+    never an orphan: callers skip and report it."""
+    orphans, odd = [], []
+    for key in keys:
+        suffix = key[len(cur):] if key.startswith(cur) else ""
+        if not suffix or ".." in key:
+            odd.append(key)
+        elif suffix not in keep_paths:
+            orphans.append(key)
+    return orphans, odd
+
+
 class SiteStoragePort(Protocol):
-    def publish(self, tenant_slug: str, site_id: str, bundle: CompiledSiteBundle, published_at: str) -> dict: ...
+    def publish(self, tenant_slug: str, site_id: str, bundle: CompiledSiteBundle, published_at: str,
+                lease_check: Callable[[], bool] | None = None) -> dict: ...
     def publish_draft(self, tenant_slug: str, site_id: str, bundle: CompiledSiteBundle) -> dict: ...
-    def rollback(self, tenant_slug: str, site_id: str, version: int, now: str | None = None) -> dict | None: ...
+    def rollback(self, tenant_slug: str, site_id: str, version: int, now: str | None = None,
+                 lease_check: Callable[[], bool] | None = None) -> dict | None: ...
     def sync_host_mapping(self, tenant_slug: str, site_id: str, hostnames: list[str]) -> None: ...
     def remove_host_mapping(self, hostnames: list[str]) -> None: ...
     def delete_files(self, tenant_slug: str, site_id: str | None = None,
@@ -215,6 +262,15 @@ class _SiteStorageBase:
         in ``skip_release_keys``."""
         raise NotImplementedError
 
+    def _list_keys(self, prefix: str) -> list[str]:
+        """Every key under ``prefix`` (paginated)."""
+        raise NotImplementedError
+
+    def _delete_keys(self, keys: list[str]) -> list[str]:
+        """Delete ``keys`` in batches of at most DELETE_BATCH; return the keys that were not deleted
+        (reported in ``Errors``, or in a batch whose call raised, and every batch after it)."""
+        raise NotImplementedError
+
     # --- shared flow ---
     def _get_json(self, key: str) -> dict | None:
         raw = self._get(key)
@@ -231,7 +287,75 @@ class _SiteStorageBase:
         versions.append(int(current.get("version", 0) or 0))
         return max(versions) + 1
 
-    def publish(self, tenant_slug: str, site_id: str, bundle: CompiledSiteBundle, published_at: str) -> dict:
+    def plan_prune(self, tenant_slug: str, site_id: str, keep_paths: AbstractSet[str]) -> dict:
+        """Read-only: the current/ keys a publish of ``keep_paths`` would prune (``orphans``) and the
+        odd keys it would skip (``odd``). ``refused`` is the reason it would not prune at all, else None."""
+        if not valid_site_ids(tenant_slug, site_id):
+            return {"orphans": [], "odd": [], "refused": "invalid tenant or site id"}
+        cur = current_prefix(tenant_slug, site_id)
+        orphans, odd = classify_current_keys(cur, self._list_keys(cur), keep_paths)
+        refused = None if "index.html" in keep_paths else "no index.html in the new version"
+        return {"orphans": [] if refused else orphans, "odd": odd, "refused": refused}
+
+    def _prune_current(self, tenant_slug: str, site_id: str, keep_paths: AbstractSet[str],
+                       expected_version: int, expected_published_at: str,
+                       lease_check: Callable[[], bool] | None = None) -> dict:
+        """Delete the current/ keys not in ``keep_paths``, after current.json already points at the
+        new version. Best-effort: never raises. Returns {"prune_status", "pruned", "prune_failed"}
+        (counts only; the keys go to one structured ``site_prune`` log line, the restore record)."""
+        record = {"event": "site_prune", "tenant": tenant_slug, "site": site_id, "version": expected_version,
+                  "status": PRUNE_OK, "count": 0, "keys": [], "failed_keys": [], "skipped_keys": []}
+
+        def done(status: str, reason: str | None = None, level: int = logging.INFO) -> dict:
+            record["status"] = status
+            if reason:
+                record["reason"] = reason
+            # One line per prune. Past DELETE_BATCH deleted keys the list is split over numbered parts
+            # (failed/skipped keys on part 1) so no line nears CloudWatch's 256 KB event limit.
+            keys = record["keys"]
+            chunks = [keys[i:i + DELETE_BATCH] for i in range(0, len(keys), DELETE_BATCH)] or [[]]
+            for n, chunk in enumerate(chunks, 1):
+                line = {**record, "keys": chunk}
+                if len(chunks) > 1:
+                    line.update(part=n, parts=len(chunks))
+                    if n > 1:
+                        line.update(failed_keys=[], skipped_keys=[])
+                logger.log(level, "site_prune %s", json.dumps(line, separators=(",", ":")))
+            return {"prune_status": status, "pruned": record["count"], "prune_failed": len(record["failed_keys"])}
+
+        if not valid_site_ids(tenant_slug, site_id):
+            return done(PRUNE_REFUSED, "invalid tenant or site id", logging.ERROR)
+        if "index.html" not in keep_paths:
+            return done(PRUNE_REFUSED, "no index.html in the new version", logging.ERROR)
+        cur = current_prefix(tenant_slug, site_id)
+        try:
+            orphans, odd = classify_current_keys(cur, self._list_keys(cur), keep_paths)
+            record["skipped_keys"] = odd
+            if not orphans:
+                return done(PRUNE_OK, level=logging.WARNING if odd else logging.INFO)
+            if lease_check is not None and not lease_check():
+                return done(PRUNE_SUPERSEDED, "publish lease lost", logging.WARNING)
+            pointer = self._get_json(f"{tenant_slug}/{site_id}/published/current.json") or {}
+            if (pointer.get("version") != expected_version
+                    or pointer.get("published_at") != expected_published_at):
+                return done(PRUNE_SUPERSEDED, "current.json changed", logging.WARNING)
+            failed = self._delete_keys(orphans)
+        except Exception as e:  # best-effort: the publish already succeeded
+            logger.exception("site_prune failed for %s/%s v%s", tenant_slug, site_id, expected_version)
+            return done(PRUNE_FAILED, f"{type(e).__name__}: {e}", logging.ERROR)
+        failed_set = set(failed)
+        record["keys"] = [k for k in orphans if k not in failed_set]
+        record["count"] = len(record["keys"])
+        record["failed_keys"] = [k for k in orphans if k in failed_set]
+        if failed:
+            return done(PRUNE_FAILED, "delete_objects errors", logging.ERROR)
+        return done(PRUNE_OK, level=logging.WARNING if odd else logging.INFO)
+
+    def publish(self, tenant_slug: str, site_id: str, bundle: CompiledSiteBundle, published_at: str,
+                lease_check: Callable[[], bool] | None = None) -> dict:
+        """Write v{N}/ (+ copy to current/), v{N}/manifest.json and current.json, then prune current/
+        to the bundle's files. ``lease_check()`` (the caller's publish lease) is re-checked just before
+        the prune deletes anything. A failure before the prune propagates with nothing deleted."""
         prefix = f"{tenant_slug}/{site_id}/published/"
         version = self.next_version(tenant_slug, site_id)
         v_prefix = f"{prefix}v{version}/"
@@ -257,11 +381,13 @@ class _SiteStorageBase:
         if is_default:
             self._put_json(f"{tenant_slug}/default.json", {"site_id": site_id, "published_at": published_at})
 
+        prune = self._prune_current(tenant_slug, site_id, set(bundle.files), version, published_at, lease_check)
         return {
             "version": version,
             "published_at": published_at,
             "files_count": len(bundle.files),
             "is_default": is_default,
+            **prune,
         }
 
     def publish_draft(self, tenant_slug: str, site_id: str, bundle: CompiledSiteBundle) -> dict:
@@ -270,24 +396,30 @@ class _SiteStorageBase:
             self._put(f"{draft_prefix}{path}", body, bundle.content_types[path], DRAFT_CACHE_CONTROL)
         return {"files_count": len(bundle.files)}
 
-    def rollback(self, tenant_slug: str, site_id: str, version: int, now: str | None = None) -> dict | None:
-        """Copy v{N}/ to current/ and repoint current.json. Returns None if v{N} doesn't exist."""
+    def rollback(self, tenant_slug: str, site_id: str, version: int, now: str | None = None,
+                 lease_check: Callable[[], bool] | None = None) -> dict | None:
+        """Copy v{N}/ to current/, repoint current.json, then prune current/ to v{N}'s manifest paths.
+        Returns None if v{N} doesn't exist."""
         prefix = f"{tenant_slug}/{site_id}/published/"
         v_prefix = f"{prefix}v{version}/"
         manifest = self._get_json(f"{v_prefix}manifest.json")
         if not manifest or not manifest.get("files"):
             return None
+        keep_paths = set()
         for entry in manifest["files"]:
             path = entry.get("path", "")
             if path:
                 self._copy(f"{v_prefix}{path}", f"{prefix}current/{path}", _cache_control(path))
+                keep_paths.add(path)
         now = now or _now()
+        published_at = manifest.get("published_at", now)
         self._put_json(f"{prefix}current.json", {
             "version": version,
-            "published_at": manifest.get("published_at", now),
+            "published_at": published_at,
             "manifest": f"v{version}/manifest.json",
         })
-        return {"version": version, "rolled_back_at": now}
+        prune = self._prune_current(tenant_slug, site_id, keep_paths, version, published_at, lease_check)
+        return {"version": version, "rolled_back_at": now, **prune}
 
     def sync_host_mapping(self, tenant_slug: str, site_id: str, hostnames: list[str]) -> None:
         """HostMappingKVS: map every hostname to {tenant, site_id}. Best-effort (never raises)."""
@@ -389,6 +521,30 @@ class S3SiteStorageAdapter(_SiteStorageBase):
                     versions.append(int(name[1:]))
         return versions
 
+    def _list_keys(self, prefix):
+        keys = []
+        paginator = self.s3.get_paginator("list_objects_v2")
+        for page in paginator.paginate(Bucket=self.bucket, Prefix=prefix,
+                                       PaginationConfig={"PageSize": self.LIST_PAGE_SIZE}):
+            keys.extend(obj["Key"] for obj in page.get("Contents", []))
+        return keys
+
+    def _delete_keys(self, keys):
+        failed: list[str] = []
+        batches = [keys[i:i + DELETE_BATCH] for i in range(0, len(keys), DELETE_BATCH)]
+        for n, batch in enumerate(batches):
+            try:
+                resp = self.s3.delete_objects(
+                    Bucket=self.bucket, Delete={"Objects": [{"Key": k} for k in batch], "Quiet": True},
+                )
+            except Exception:
+                logger.exception("delete_objects raised; %d key(s) left undeleted", sum(map(len, batches[n:])))
+                for rest in batches[n:]:
+                    failed.extend(rest)
+                return failed
+            failed.extend(e.get("Key") for e in resp.get("Errors") or [] if e.get("Key"))
+        return failed
+
     def _delete_prefix(self, prefix, release=None, skip_release_keys=frozenset()):
         deleted = 0
         paginator = self.s3.get_paginator("list_objects_v2")
@@ -442,6 +598,14 @@ class InMemorySiteStorage(_SiteStorageBase):
                 if "/" in key[len(published_prefix):] and name.startswith("v") and name[1:].isdigit():
                     versions.add(int(name[1:]))
         return sorted(versions)
+
+    def _list_keys(self, prefix):
+        return sorted(k for k in self.objects if k.startswith(prefix))
+
+    def _delete_keys(self, keys):
+        for key in keys:
+            self.objects.pop(key, None)
+        return []
 
     def _delete_prefix(self, prefix, release=None, skip_release_keys=frozenset()):
         keys = [k for k in self.objects if k.startswith(prefix)]

@@ -402,9 +402,9 @@ def _republish_module():
 
 
 class _SpyStorage(InMemorySiteStorage):
-    def publish(self, tenant_slug, site_id, bundle, published_at):
+    def publish(self, tenant_slug, site_id, bundle, published_at, lease_check=None):
         self.bundle = bundle
-        return super().publish(tenant_slug, site_id, bundle, published_at=published_at)
+        return super().publish(tenant_slug, site_id, bundle, published_at=published_at, lease_check=lease_check)
 
 
 def test_republish_dry_run_equals_a_normal_publish(dynamodb_table, monkeypatch):
@@ -422,12 +422,18 @@ def test_republish_dry_run_equals_a_normal_publish(dynamodb_table, monkeypatch):
     monkeypatch.setattr(publish_handler, "_now", lambda: "2026-12-09T00:00:00+00:00")
     mod = _republish_module()
     monkeypatch.setattr(mod.boto3, "resource", lambda *a, **k: type("R", (), {"Table": lambda self, n: dynamodb_table})())
-    monkeypatch.setattr(mod.boto3, "client", lambda *a, **k: pytest.fail("dry run must not create an S3 client"))
+    listed = []  # JIN-507: the dry run lists published/current/ (its only S3 call) to show would-prune keys
+
+    class ListOnlyS3:
+        def get_paginator(self, op):
+            listed.append(op)
+            return type("P", (), {"paginate": lambda self, **k: iter([{"Contents": []}])})()
+    monkeypatch.setattr(mod.boto3, "client", lambda *a, **k: ListOnlyS3())
 
     before = sorted(json.dumps(i, default=str, sort_keys=True) for i in dynamodb_table.scan()["Items"])
     results = mod.republish("9host-main", "us-east-1", "acme", dry_run=True)
     assert sorted(json.dumps(i, default=str, sort_keys=True) for i in dynamodb_table.scan()["Items"]) == before
-    assert [r["status"] for r in results] == ["ok"]
+    assert [r["status"] for r in results] == ["ok"] and listed == ["list_objects_v2"]
     dry = results[0]["bundle"]
 
     template, features, media_base = publish_handler._compile_inputs(store, "acme", store.get_site("acme", site["id"]))
