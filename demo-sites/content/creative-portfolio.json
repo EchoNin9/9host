@@ -16,7 +16,7 @@
   "header": { "layout": "minimal", "sticky": false, "show_logo": false, "show_title": true },
   "footer": {
     "layout": "simple",
-    "text": "Demo site built on 9host by Echo9. Ida Fenwright, her books and her clients are fictional.",
+    "text": "Ida Fenwright, her books and her clients are fictional.",
     "links": [
       { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } },
       { "label": "Commissions", "link": { "kind": "page", "path": "commissions" } },

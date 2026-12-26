@@ -17,7 +17,7 @@
   "header": { "layout": "classic", "sticky": true, "show_logo": true, "show_title": true },
   "footer": {
     "layout": "columns",
-    "text": "Demo site built on 9host by Echo9. Sunfold Canteen, its people and its suppliers are fictional.",
+    "text": "Sunfold Canteen, its people and its suppliers are fictional.",
     "links": [],
     "columns": [
       { "heading": "Eat", "links": [
@@ -33,7 +33,7 @@
       { "heading": "Canteen", "links": [
         { "label": "Our story", "link": { "kind": "page", "path": "story" } },
         { "label": "All blocks", "link": { "kind": "page", "path": "blocks" } },
-        { "label": "Built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } }
+        { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } }
       ] }
     ],
     "social": [

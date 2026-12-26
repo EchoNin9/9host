@@ -22,7 +22,7 @@
   },
   "footer": {
     "layout": "social",
-    "text": "Demo site built on 9host by Echo9",
+    "text": "",
     "links": [
       { "label": "Services & Fees", "link": { "kind": "page", "path": "services" } },
       { "label": "Case Studies", "link": { "kind": "page", "path": "case-studies" } },

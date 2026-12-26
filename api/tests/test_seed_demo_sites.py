@@ -175,6 +175,11 @@ def test_example_passes_offline_with_server_validators(tree, capsys):
     assert "content OK" in out and "Hero(layout=split-left,height=tall)" in out
 
 
+def test_every_demo_site_passes_offline(capsys):
+    """The real content files, not only _example: e.g. the one-disclaimer footer rule (JIN-497)."""
+    assert seed.main(["--content-dir", str(ROOT / "demo-sites"), "--offline"], env={}) == 0, capsys.readouterr()
+
+
 def test_files_starting_with_underscore_are_skipped(tmp_path):
     (tmp_path / "content").mkdir()
     (tmp_path / "content" / "_example.json").write_text("{not json")
@@ -182,7 +187,9 @@ def test_files_starting_with_underscore_are_skipped(tmp_path):
 
 
 @pytest.mark.parametrize("mutate, message", [
-    (lambda c: c["footer"].update(text="Hello"), "Demo site built on 9host by Echo9"),
+    # JIN-497: the disclaimer appears once, as the label of the echo9.net link, never again in the text.
+    (lambda c: c["footer"].update(text="Demo site built on 9host by Echo9. All fictional."), "once"),
+    (lambda c: c["footer"]["links"][0].update(label="Echo9"), "Demo site built on 9host by Echo9"),
     (lambda c: c["footer"].update(links=[]), "https://echo9.net/"),
     (lambda c: c["pages"][2]["seo"].pop("noindex"), "must be noindex"),
     (lambda c: c["pages"][0]["blocks"][0]["props"].update(image={"media_id": "@nope"}), "@nope"),

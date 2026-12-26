@@ -285,9 +285,12 @@ def check_content(content: dict, slug: str, assets_dir: Path, presets: tuple[dic
     footer = content.get("footer") or {}
     links = [l for l in footer.get("links") or []]
     links += [l for col in footer.get("columns") or [] for l in col.get("links") or []]
-    if FOOTER_DISCLAIMER not in (footer.get("text") or "") or not any(
-            (l.get("link") or {}).get("url", "").rstrip("/") == ECHO9_URL.rstrip("/") for l in links):
-        raise ContentError(f'footer: must have the text "{FOOTER_DISCLAIMER}" and a link to {ECHO9_URL}')
+    # The disclaimer shows once (JIN-497): as the label of the echo9.net link, never repeated in the text.
+    if not any(l.get("label") == FOOTER_DISCLAIMER
+               and (l.get("link") or {}).get("url", "").rstrip("/") == ECHO9_URL.rstrip("/") for l in links):
+        raise ContentError(f'footer: must have a link to {ECHO9_URL} labelled "{FOOTER_DISCLAIMER}"')
+    if "9host by Echo9" in (footer.get("text") or ""):
+        raise ContentError("footer.text: the disclaimer is shown once, as the echo9.net link; drop it from the text")
 
     known = {m["ref"] for m in media}
     used = media_refs({k: content.get(k) for k in ("pages", "header", "footer", "nav")})
