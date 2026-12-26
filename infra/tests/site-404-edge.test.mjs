@@ -302,8 +302,9 @@ test('iam.tf: deploy role can publish and replicate 9host-* functions', () => {
   assert.match(stmt, /resources = \["arn:aws:lambda:\*:\*:function:9host-\*"\]/);
 });
 
-test('variables.tf: site_404_page defaults on (false is the rollback)', () => {
+// JIN-480 ROLLBACK: the 404 Lambda@Edge is detached (site_404_page = false). Revert this commit to re-attach.
+test('variables.tf: site_404_page is off (JIN-480 rollback)', () => {
   const v = block(tf('infra/variables.tf'), 'variable "site_404_page"');
   assert.match(v, /type\s*=\s*bool/);
-  assert.match(v, /default\s*=\s*true/);
+  assert.match(v, /default\s*=\s*false/);
 });
