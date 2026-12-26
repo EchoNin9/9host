@@ -1050,8 +1050,8 @@ const H2S = ["AI consulting.", "AWS platform engineering consulting.", "Cloud le
 const APPROVED_COPY: Record<string, string> = {
   // Renamed copy for the short owner card (JIN-438 answer 3). Re-pin only with that sign-off.
   "consulting.html": "a7989e254fea45f168380c0340aafc36820dff27fa04cf2cd451d8b9d2c16360",
-  // Legal pages after the owner's JIN-378 fa934f41 direction (JIN-426). Includes the owner's JIN-530 answers (card 4f8e35d4). Re-pin only with the JIN-426/JIN-530 copy gate.
-  "privacy.html": "13a347d3f945b9a8544178e7e14a135d10cfcaf418c8e26ce811cab022ccc168",
+  // Legal pages after the owner's JIN-378 fa934f41 direction (JIN-426). Includes the owner's JIN-530 answers (card 4f8e35d4) and Aurelius's JIN-539 revisions. Re-pin only with the JIN-426/JIN-530 copy gate.
+  "privacy.html": "3a87c6e952a93c710caeed06c2726144880392b39e8ace31061a2eea1c68f3ac",
   "terms.html": "909164454b46ddab4852f9335e4b907aaca7b0f6bc48ee3d705466868c250e9a",
 }
 const copyHash = (html: string) => sha(`${textOf(html)}\n${headOf(html)}\n${headSource(html)}`)
@@ -1500,10 +1500,29 @@ describe("legal pages follow the owner's direction (JIN-426)", () => {
     expect(t).toContain("<strong>Application logs</strong> are kept for about 90 days, then deleted.")
   })
   // Embeds (YouTube, Vimeo, Maps) bring third-party scripts and cookies, so the claim is scoped to what 9host adds (Capper, PR #194).
-  it("privacy.html scopes the no-scripts/no-cookies statement to what 9host adds to hosted sites", () => {
-    const t = legalText("privacy.html")
-    expect(t).toContain("9host adds no scripts or cookies to hosted sites")
-    expect(t).not.toMatch(/hosted sites run no scripts/)
+  // Aurelius m7 (JIN-539): "of their own" plus a pointer to the Embeds section.
+  it("privacy.html scopes the no-scripts/no-cookies statement and points to the Embeds section", () => {
+    const t = visibleText(legalText("privacy.html"))
+    expect(t).toContain("echo9.net and hosted sites run no scripts and set no cookies of their own (see \"Embeds and outside content on hosted sites\" below).")
+    expect(legalText("privacy.html")).toMatch(/set no cookies of their own \(see <a href="#embeds-and-outside-content-on-hosted-sites">/)
+    expect(t).not.toMatch(/hosted sites run no scripts and set no cookies\./)
+  })
+  // Aurelius B1 (JIN-539): a cross-border disclosure that names no region or country.
+  it("privacy.html discloses that providers store and process information outside Canada", () => {
+    const t = visibleText(legalText("privacy.html"))
+    expect(t).toContain("outside Canada")
+    expect(t).toContain("These providers store and process information outside Canada. It may be subject to the laws of other countries, including lawful access by their courts and authorities.")
+  })
+  // Aurelius M1 (JIN-539): a complaint route with no provincial regulator named.
+  it("privacy.html names the federal Privacy Commissioner and the local regulator as complaint routes", () => {
+    expect(visibleText(legalText("privacy.html"))).toContain(
+      "If you are not satisfied with our answer, you can complain to the Office of the Privacy Commissioner of Canada, or to the privacy regulator where you live.",
+    )
+  })
+  // Aurelius M2 (JIN-539): the trust row claims only what 9host controls.
+  it("index.html trust row says 'No ads added by 9host', not 'No ads on any site'", () => {
+    expect(read("index.html")).toContain("<li>No ads added by 9host</li>")
+    expect(read("index.html")).not.toContain("No ads on any site")
   })
   it.each(["privacy.html", "terms.html"])("%s copy and <head> are the owner-approved text (hash pin)", (page) => {
     expect(copyHash(read(page)), "copy changed: update APPROVED_COPY only with an owner-approved copy gate").toBe(APPROVED_COPY[page])
