@@ -814,6 +814,62 @@
    "style.css": "a816660dc4124e8ef44f127b0284ce1e9b18e57f7b819720e2874c4ad60eaa0f"
   }
  },
+ "gallery--in-gallery-all-excluded": {
+  "draft": {
+   "404.html": "f9aea6e207999005e0e4070c38395243de42e13c72c8d02bbd172d6c9ec1aff7",
+   "about/index.html": "448831be80181622103ee36b6d0cb42dd5a38c3c25ebc74f68c405921efda418",
+   "blog/index.html": "34f7cc38544fbe413a2bf77112eb8117c4025d35dac1ad0d4893855d4b9e0e44",
+   "contact/index.html": "cf30d0cd54224041a53ef7ea9fbecfdbcb1b0306d22e707140524679194a6ea5",
+   "events/index.html": "79048c732cddf5868e44c5209c3b7267edbea54645edfb137073740ebd284229",
+   "index.html": "7c992e207d156b5f32edcac784626fa8b812074c0df31e05e6038b246da262de",
+   "no-doc/index.html": "312d4b7ce2fa7012ae6eb3f57c3825164eed107f734ba6b22252b61d60d6821c",
+   "posts/hello/index.html": "cf4fb8840113ee9365ed2ec4e1490eb26e7fcf6c313aa40151421682ad223d7c",
+   "posts/older/index.html": "9c06c1f74650b9dce6b7c56637898721eda8353a95a9bd824c16496f189b4a98"
+  },
+  "live": {
+   "404.html": "abe92ff8ff8eef4e05455517ad0d938684adf4d337607fbf2118fcf5d97e04aa",
+   "about/index.html": "2a147b65eb8512379a1cb7ad3a3a25dd4e8f712b9441cf532524cbb03d96ba8c",
+   "blog/index.html": "db80de3b233ec859e8ec5217cedc1f6a40698078a26d76bc2be6281a97da7d40",
+   "contact/index.html": "83de6b93bc278919a3c382693748287c588960c93789e6d8104d8572813bb156",
+   "events/index.html": "f4793e226d83dc750ed09d797e0ba4c0ec3a9ea92887be8958b080e8fbb678e9",
+   "index.html": "1a0717e7c5d9eb930cf505e19142a85088a13a2ea8c786d4b87e0a210938ffd7",
+   "no-doc/index.html": "2c9c43f9422485807f3ff60b8355186382edf6ed3b6c64e37a2acead0d7368f2",
+   "posts/hello/index.html": "19ae1ba31a5bb8e19f697ddabe2dc23b9ba7890e9e800fe7e586a08fd5b1ca9a",
+   "posts/older/index.html": "73adc9ee66cd66d8db565be00bd10c907811cf1a9e0419b718cb035eecdd3d15",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "6da1476b3265fe2e8444c7cb302db79efeab047bde4a038e40d30ce62aeff4b3",
+   "style.css": "88a87202414c31afc09bceb6a7e931150f363c6db63cc6a024a90ef238bbf5cb"
+  }
+ },
+ "gallery--in-gallery-excluded": {
+  "draft": {
+   "404.html": "f198b1b55efe69d6fb9aeae6932ce265da1f01645be012bce831f8a820adea53",
+   "about/index.html": "38f1ef1c4fae08e2bdb325cbf68585a8ee98cf1caa1c5e6cfea163529155a510",
+   "blog/index.html": "eb932265b480a29d42c9f0ca6a389962e489481146c513eb511a5e668eebd0a2",
+   "contact/index.html": "81e88897d9bdec18b5f388613b9b45a294cf2d9ae1f247efb05e136f79da569a",
+   "events/index.html": "31095be6e96d992ac58ee08ad8adc56f7b469eb8acfb98c4efa4e67b329c5044",
+   "gallery/index.html": "058ee71a880c41c574e4a993a9cadbe8eecb81d71ae19570b5ae04bfd1eea1f5",
+   "index.html": "472103d6793e9961f2ef078286c1bed3b8054957cb3cdb806e39d0319e35de25",
+   "no-doc/index.html": "9cdc20a6f068cca9e457bf1fe9d0e26199cfb162dbc212409932f495f029c4d3",
+   "posts/hello/index.html": "ed4877448261e91b92803ca9065273dae9f4f05853b801c88cc6349e734dd74b",
+   "posts/older/index.html": "b86ca4ad09167cb2d4c1cd186c075ba86a0a04085154c7816388d04a9abb0447"
+  },
+  "live": {
+   "404.html": "235a07d4158d653a6de6b2868646e2894618826bb7de392d11a4607cebf86151",
+   "about/index.html": "2f8d0839b1bb97f71cb86c5ca9ffffaa24605531dd46f351e190a4f9dbec779d",
+   "blog/index.html": "15c166378170533eed96f0620a6b96be717bd86408b56e26422fc68906978789",
+   "contact/index.html": "16e9b5f838fd675fe9e47c10e3c28acef0f2ab4d1597e01d704f2be1552a9263",
+   "events/index.html": "2cad1dc158899a223ff4c7215ae5ffaf4fb02d6457e89ac7a376a4c82bebb23d",
+   "gallery/index.html": "598c1b686b867938097380a07dea8951bfb2931bba5442f5a53765be9d5bc7ba",
+   "index.html": "cf48b5a5ac45f98a0e76692481f128a10b4d83d51be4548b26a24f88e727d2b1",
+   "no-doc/index.html": "91a34885956e4510290a5e5a2ebbe409c4aa599e02e9eaa975525497fd03e6ba",
+   "posts/hello/index.html": "edaa100bc9d9e566fea22c64489ac45e1686eb2f4ab2828bfbb7c925c9157364",
+   "posts/older/index.html": "2c81a14d224b4738325ce755b646acfc2276d7211c6b7791ed4e6f012f11270e",
+   "robots.txt": "2faa53eaeba1bc186ed24f5a7964025ff7506522c5b0fb8d9ea21cec6b2e4cc8",
+   "sitemap.xml": "452dd776b498896a4aa799331cd32916f46bd4991e0953885114c7a161609c4e",
+   "style.css": "efed5f8f8644b9ff7d3af59c67f19d144b2758ef4d64984c10fab253b5ab4f8d"
+  }
+ },
  "musician-band--blocks": {
   "draft": {
    "404.html": "ef1f53d9914f12c71e92e5a3c3f208ed44e8e88d5ea091cb4848b4a79356f959",

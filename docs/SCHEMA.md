@@ -552,6 +552,9 @@ id: string             # UUID
 s3_key: string         # {tenant}/{site}/{filename} in 9host-media
 caption: string        # (optional)
 sort_order: number     # (optional) for ordering
+in_gallery: bool       # (optional, JIN-550) stored only when false: left out of /gallery/ and Gallery
+                       #   source=all (still usable by id: LogoRow, Image, ...). Missing = true; setting
+                       #   true or null removes the attribute. The publish snapshot carries it only when false.
 status: string         # DRAFT | PUBLISHED
 published_at: string   # (optional)
 created_at: string

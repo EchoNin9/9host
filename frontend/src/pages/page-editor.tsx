@@ -57,7 +57,7 @@ import { LiveBadge, PublishControls, PublishDialog, type PublishAction } from "@
 import type { CanvasSiteColors } from "@/editor/canvas-colors"
 import { CanvasCss } from "@/editor/canvas-css"
 import { docSectionFonts, type SectionFonts } from "@/editor/section-fonts"
-import { BlockEnvContext, buildEnv, type BlockDoc, type BlockEnv, type MediaRow } from "@/editor/block-env"
+import { BlockEnvContext, buildEnv, galleryMedia, type BlockDoc, type BlockEnv, type MediaRow } from "@/editor/block-env"
 import { EditorDataContext, type EditorData } from "@/editor/editor-data"
 import { HOME_PAGE_PATH, siteLinkTargets } from "@/lib/link-targets"
 import { describeDocPath, makeBlockConfig, PUCK_UI, PUCK_VIEWPORTS, toDoc, toPuckData, type EditorMetadata } from "@/editor/puck-config"
@@ -269,7 +269,7 @@ function useEditorLoad(siteId: string, pagePath: string, enabled: boolean, siteN
         // A page saved by the rich-text editor: its body as one raw-HTML text block (ADR-0003 §4).
         content: page?.body ? [{ type: "RichText", props: { html: page.body, legacy: true } }] : [],
       })
-      const linkTargets = siteLinkTargets(pages, { blog: posts.length > 0, events: events.length > 0, gallery: media.length > 0 })
+      const linkTargets = siteLinkTargets(pages, { blog: posts.length > 0, events: events.length > 0, gallery: galleryMedia(media).length > 0 })
       const data: EditorData = { siteId, pages, posts, media: mediaRows, linkTargets }
       const env = buildEnv({ basePath: "", mediaBase: null, tenantSlug, siteId, media: mediaRows, pages, posts, events, editing: true })
       // Same renderer resolution as the Site style panel (T-46b): base_renderer, else the template slug.

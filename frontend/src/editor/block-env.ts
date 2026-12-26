@@ -19,8 +19,16 @@ export interface MediaRow {
   id: string
   s3_key?: string
   caption?: string
+  /** JIN-550: false leaves the item out of the gallery (stored only when false; missing = true). */
+  in_gallery?: boolean
   /** Editor only: display URL (presigned) used instead of media_base + s3_key. */
   displayUrl?: string
+}
+
+/** Python `gallery_media`: the rows the gallery shows (all but `in_gallery: false`), order kept.
+ * Lookups by id (LogoRow, Image, backgrounds) keep using every row. */
+export function galleryMedia(media: Iterable<MediaRow>): MediaRow[] {
+  return Array.from(media).filter((m) => m.in_gallery !== false)
 }
 export interface PageRow {
   path: string
@@ -165,7 +173,7 @@ export function resolveHref(link: BlockLink | null | undefined, env: BlockEnv): 
     (kind === "post" && !env.posts.some((p) => p.slug === path)) ||
     (kind === "blog" && env.posts.length === 0) ||
     (kind === "events" && env.events.length === 0) ||
-    (kind === "gallery" && env.media.size === 0)
+    (kind === "gallery" && galleryMedia(env.media.values()).length === 0)
   )
     return ""
   return linkHref(link, env.basePath)
