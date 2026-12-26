@@ -21,7 +21,7 @@
   },
   "footer": {
     "layout": "columns",
-    "text": "Demo site built on 9host by Echo9",
+    "text": "",
     "columns": [
       {
         "heading": "Product",

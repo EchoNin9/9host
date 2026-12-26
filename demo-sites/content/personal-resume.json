@@ -22,7 +22,7 @@
   },
   "footer": {
     "layout": "simple",
-    "text": "Demo site built on 9host by Echo9",
+    "text": "",
     "links": [
       { "label": "Experience", "link": { "kind": "page", "path": "experience" } },
       { "label": "Projects", "link": { "kind": "page", "path": "projects" } },

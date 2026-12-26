@@ -22,7 +22,7 @@
   },
   "footer": {
     "layout": "simple",
-    "text": "Demo site built on 9host by Echo9",
+    "text": "",
     "links": [
       { "label": "Essays", "link": { "kind": "blog" } },
       { "label": "Books", "link": { "kind": "page", "path": "books" } },

@@ -16,9 +16,9 @@
   "header": { "layout": "centered", "sticky": true },
   "footer": {
     "layout": "social",
-    "text": "Demo site built on 9host by Echo9",
+    "text": "",
     "links": [
-      { "label": "Built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } },
+      { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } },
       { "label": "All blocks", "link": { "kind": "page", "path": "blocks" } }
     ],
     "social": [

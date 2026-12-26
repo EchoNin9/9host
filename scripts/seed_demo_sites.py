@@ -285,9 +285,24 @@ def check_content(content: dict, slug: str, assets_dir: Path, presets: tuple[dic
     footer = content.get("footer") or {}
     links = [l for l in footer.get("links") or []]
     links += [l for col in footer.get("columns") or [] for l in col.get("links") or []]
-    if FOOTER_DISCLAIMER not in (footer.get("text") or "") or not any(
-            (l.get("link") or {}).get("url", "").rstrip("/") == ECHO9_URL.rstrip("/") for l in links):
-        raise ContentError(f'footer: must have the text "{FOOTER_DISCLAIMER}" and a link to {ECHO9_URL}')
+    # The disclaimer shows exactly once (JIN-497): in footer.text, or as the label of a link to echo9.net.
+    # Count every occurrence, not just presence, so a duplicated link or sentence is caught (Codex P2).
+    labelled = [l for l in links if l.get("label") == FOOTER_DISCLAIMER]
+    for l in labelled:
+        if (l.get("link") or {}).get("url", "").rstrip("/") != ECHO9_URL.rstrip("/"):
+            raise ContentError(f'footer: a link labelled "{FOOTER_DISCLAIMER}" must point to {ECHO9_URL}')
+    in_text = (footer.get("text") or "").count("9host by Echo9")
+    as_link = len(labelled)
+    if in_text and as_link:
+        raise ContentError("footer: the disclaimer must show once; it is in both footer.text and the echo9.net link")
+    if not in_text and not as_link:
+        raise ContentError(f'footer: must show "{FOOTER_DISCLAIMER}" once, in footer.text or as the label '
+                           f"of a link to {ECHO9_URL}")
+    if in_text + as_link > 1:
+        where = "footer.text" if in_text else "the footer links"
+        raise ContentError(f"footer: the disclaimer must show once; it appears {in_text + as_link} times in {where}")
+    if in_text and FOOTER_DISCLAIMER not in footer["text"]:
+        raise ContentError(f'footer.text: use the exact wording "{FOOTER_DISCLAIMER}"')
 
     known = {m["ref"] for m in media}
     used = media_refs({k: content.get(k) for k in ("pages", "header", "footer", "nav")})

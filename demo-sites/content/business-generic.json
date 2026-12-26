@@ -16,7 +16,7 @@
   "header": { "layout": "classic", "sticky": false, "show_logo": true, "show_title": true },
   "footer": {
     "layout": "columns",
-    "text": "Demo site built on 9host by Echo9. Kestrel & Plumb, its people, clients and projects are fictional.",
+    "text": "Kestrel & Plumb, its people, clients and projects are fictional.",
     "links": [
       { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } },
       { "label": "All blocks", "link": { "kind": "page", "path": "blocks" } }

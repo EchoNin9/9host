@@ -17,11 +17,22 @@
   "header": { "layout": "centered", "sticky": false, "show_logo": true, "show_title": false },
   "footer": {
     "layout": "social",
-    "text": "Demo site built on 9host by Echo9. Lath & Lumen, its people, clients and projects are fictional.",
+    "text": "Lath & Lumen, its people, clients and projects are fictional.",
     "links": [
       { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } },
-      { "label": "Start a project", "link": { "kind": "page", "path": "studio" } },
       { "label": "All blocks", "link": { "kind": "page", "path": "blocks" } }
+    ],
+    "columns": [
+      { "heading": "Practice", "links": [
+        { "label": "Selected work", "link": { "kind": "page", "path": "work" } },
+        { "label": "Services", "link": { "kind": "page", "path": "services" } },
+        { "label": "Start a project", "link": { "kind": "page", "path": "studio" } }
+      ] },
+      { "heading": "Studio", "links": [
+        { "label": "Notes", "link": { "kind": "blog" } },
+        { "label": "Events", "link": { "kind": "events" } },
+        { "label": "Photos", "link": { "kind": "gallery" } }
+      ] }
     ],
     "social": [
       { "network": "instagram", "url": "https://example.com/lathandlumen/instagram" },
@@ -90,7 +101,7 @@
           "cta2": { "label": "Start a project", "link": { "kind": "page", "path": "studio" } }
         } },
         { "type": "RichText", "props": {
-          "section": { "width": "narrow", "align": "center", "padding": "xl" },
+          "section": { "width": "narrow", "align": "center", "padding": "md" },
           "html": "<p>We start with the light: where it falls at breakfast, where it fades at dinner. Then the plaster, the timber and the cloth. Last of all, the name on the door. Everything in a room should agree with everything else.</p>"
         } },
         { "type": "CardGrid", "props": {
