@@ -1051,7 +1051,7 @@ const APPROVED_COPY: Record<string, string> = {
   // Renamed copy for the short owner card (JIN-438 answer 3). Re-pin only with that sign-off.
   "consulting.html": "a7989e254fea45f168380c0340aafc36820dff27fa04cf2cd451d8b9d2c16360",
   // Legal pages after the owner's JIN-378 fa934f41 direction (JIN-426). Includes the owner's JIN-530 answers (card 4f8e35d4). Re-pin only with the JIN-426/JIN-530 copy gate.
-  "privacy.html": "03c823ef8e4234786595a097cc82c3c2283a0b739bc1105ebb3f37bdee32123b",
+  "privacy.html": "13a347d3f945b9a8544178e7e14a135d10cfcaf418c8e26ce811cab022ccc168",
   "terms.html": "909164454b46ddab4852f9335e4b907aaca7b0f6bc48ee3d705466868c250e9a",
 }
 const copyHash = (html: string) => sha(`${textOf(html)}\n${headOf(html)}\n${headSource(html)}`)
@@ -1466,6 +1466,8 @@ describe("template gallery and template pages (JIN-385)", () => {
 /** Any AWS region code ("us-east-1", "ca-central-1", "eu-west-2", …) or the word "region". */
 const AWS_REGION = /\b(?:us|eu|ap|ca|sa|me|af|il|mx|cn)-(?:gov-)?(?:north|south|east|west|central)(?:east|west)?-\d\b|\bregions?\b/i
 const BRITISH_COLUMBIA = /british\s+columbia|\bOIPC\b|\bB\.C\.(?=\s|$)/i
+/** Bare "BC" is checked case-sensitively, so words like "abc" or "bc" in a URL don't trip it. */
+const BARE_BC = /\bBC\b/
 const NO_PAID_PLANS = /no[\s-]+paid[\s-]+plans?|no-paid-plans/i
 const SLA_CLAIMS = /\bSLA\b|service[\s-]+level|\buptime\b|99\.\d/i
 const legalText = (page: string) => html_decode(stripComments(read(page)))
@@ -1475,12 +1477,15 @@ describe("legal pages follow the owner's direction (JIN-426)", () => {
     for (const s of ["us-east-1", "the ca-central-1 region", "eu-west-2", "ap-southeast-2", "us-gov-west-1", "AWS region"]) expect(s).toMatch(AWS_REGION)
     for (const s of ["Amazon Web Services (AWS)", "user-east", "regional"]) expect(s).not.toMatch(AWS_REGION)
     for (const s of ["British Columbia", "British&nbsp;Columbia", "the OIPC"]) expect(html_decode(s)).toMatch(BRITISH_COLUMBIA)
+    for (const s of ["a BC court", "BC, Canada"]) expect(s).toMatch(BARE_BC)
+    for (const s of ["abc", "bc", "BCD"]) expect(s).not.toMatch(BARE_BC)
     for (const s of ["no paid plans", "No paid plan", 'id="no-paid-plans"', "no&nbsp;paid plans"]) expect(html_decode(s)).toMatch(NO_PAID_PLANS)
     for (const s of ["an SLA", "service level agreement", "99.9% uptime"]) expect(s).toMatch(SLA_CLAIMS)
   })
   it("privacy.html names no AWS region and does not claim British Columbia", () => {
     expect(legalText("privacy.html").match(new RegExp(AWS_REGION.source, "gi"))).toBeNull()
     expect(legalText("privacy.html").match(new RegExp(BRITISH_COLUMBIA.source, "gi"))).toBeNull()
+    expect(visibleText(legalText("privacy.html")).match(new RegExp(BARE_BC.source, "g"))).toBeNull()
   })
   it("privacy.html still names AWS as the infrastructure provider", () => {
     expect(legalText("privacy.html")).toMatch(/<strong>Amazon Web Services \(AWS\)<\/strong> stores and serves everything/)
@@ -1494,6 +1499,12 @@ describe("legal pages follow the owner's direction (JIN-426)", () => {
     expect(t).toContain("9host doesn't collect analytics about you or keep a log of your visit")
     expect(t).toContain("<strong>Application logs</strong> are kept for about 90 days, then deleted.")
   })
+  // Embeds (YouTube, Vimeo, Maps) bring third-party scripts and cookies, so the claim is scoped to what 9host adds (Capper, PR #194).
+  it("privacy.html scopes the no-scripts/no-cookies statement to what 9host adds to hosted sites", () => {
+    const t = legalText("privacy.html")
+    expect(t).toContain("9host adds no scripts or cookies to hosted sites")
+    expect(t).not.toMatch(/hosted sites run no scripts/)
+  })
   it.each(["privacy.html", "terms.html"])("%s copy and <head> are the owner-approved text (hash pin)", (page) => {
     expect(copyHash(read(page)), "copy changed: update APPROVED_COPY only with an owner-approved copy gate").toBe(APPROVED_COPY[page])
   })
@@ -1504,6 +1515,7 @@ describe("legal pages follow the owner's direction (JIN-426)", () => {
     expect(law).toContain("governed by the laws of the Province of British Columbia")
     expect(law).toContain("goes to the courts of British Columbia")
     expect(t.replace(law, "").match(new RegExp(BRITISH_COLUMBIA.source, "gi"))).toBeNull()
+    expect(visibleText(t.replace(law, "")).match(new RegExp(BARE_BC.source, "g"))).toBeNull()
   })
   it("terms.html keeps 'as is' and 'as available' and mentions no SLA or uptime", () => {
     expect(legalText("terms.html")).toContain('9host is provided "as is" and "as available".')
