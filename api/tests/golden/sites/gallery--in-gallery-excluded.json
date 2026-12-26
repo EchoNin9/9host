@@ -132,17 +132,18 @@
        }
       },
       {
-       "type": "ButtonGroup",
+       "type": "CallToAction",
        "props": {
-        "id": "bg1",
-        "buttons": [
-         {
-          "label": "See the gallery",
-          "link": {
-           "kind": "gallery"
-          }
+        "id": "cta-g",
+        "heading": "Our work",
+        "text": "",
+        "button": {
+         "label": "See the gallery",
+         "link": {
+          "kind": "gallery"
          }
-        ]
+        },
+        "variant": "primary"
        }
       },
       {
