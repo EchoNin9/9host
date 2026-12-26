@@ -669,7 +669,23 @@ const readOr = (f: string) => (fs.existsSync(path.join(LANDING, f)) ? read(f) : 
 /** Pages without a robots noindex: the ones the sitemap lists. */
 const INDEXABLE = PAGES.filter((p) => !/<meta name="robots" content="[^"]*noindex/i.test(readOr(p)))
 /** Marketing pages: og tags mirror title and description. Legal pages keep their own og copy. */
-const MARKETING = ["index.html", "features.html", "website-builder.html", "custom-domain.html", "musician-website.html"]
+/** JIN-385: the template gallery and one page per template, [demo slug, page, template name]. */
+const TEMPLATE_PAGES: [slug: string, page: string, name: string][] = [
+  ["personal-tech", "personal-website-template.html", "Personal & Tech"],
+  ["personal-resume", "resume-website-template.html", "Résumé"],
+  ["musician-band", "music-website-template.html", "Musician & Band"],
+  ["professional-services", "professional-services-website-template.html", "Professional Services"],
+  ["business-generic", "small-business-website-template.html", "Business"],
+  ["cafe-restaurant", "restaurant-website-template.html", "Café & Restaurant"],
+  ["writer-journal", "writer-website-template.html", "Writer & Journal"],
+  ["boutique-studio", "agency-website-template.html", "Boutique Studio & Agency"],
+  ["creative-portfolio", "portfolio-website-template.html", "Creative Portfolio"],
+  ["saas-product", "saas-website-template.html", "SaaS & Product Launch"],
+]
+const MARKETING = [
+  "index.html", "features.html", "website-builder.html", "custom-domain.html", "musician-website.html",
+  "templates.html", ...TEMPLATE_PAGES.map(([, p]) => p),
+]
 /** The JIN-384 intent pages of wave A. */
 const INTENT = ["website-builder.html", "custom-domain.html", "musician-website.html"]
 
@@ -1332,5 +1348,109 @@ describe("live template demos (JIN-451)", () => {
 
   it("demo hosts are not in the sitemap (it lists echo9.net pages only)", () => {
     expect(read("sitemap.xml")).not.toMatch(/https:\/\/[a-z-]+\.echo9\.net/)
+  })
+})
+
+/**
+ * JIN-385: an indexable template gallery. /templates.html lists every template; each template has its own page with
+ * a screenshot of its live demo, who it's for, the demo's pages and sections, a demo link and a signup CTA.
+ * Owner (JIN-440, 4c805aaf): the ten demos at https://<slug>.echo9.net/ are public and indexable.
+ */
+describe("template gallery and template pages (JIN-385)", () => {
+  const demoUrl = (slug: string) => `https://${slug}.echo9.net/`
+  const sitemap = read("sitemap.xml")
+  const gallery = readOr("templates.html")
+  const hrefs = (html: string) => [...stripComments(html).matchAll(/<a\s[^>]*href="([^"]+)"/g)].map((m) => m[1])
+
+  it("covers the same ten templates as the demo host allowlist and the demo-sites content", () => {
+    expect(TEMPLATE_PAGES.map(([s]) => s).sort()).toEqual([...DEMO_SLUGS].sort())
+    const content = fs.readdirSync(path.resolve(LANDING, "../demo-sites/content")).filter((f) => /^[a-z].*\.json$/.test(f))
+    expect(content.map((f) => f.replace(/\.json$/, "")).sort()).toEqual([...DEMO_SLUGS].sort())
+  })
+
+  it("templates.html is indexable and in the sitemap", () => {
+    expect(gallery).not.toMatch(/<meta name="robots"/)
+    expect(sitemap).toContain("<loc>https://echo9.net/templates.html</loc>")
+  })
+
+  it("the header and footer Templates links go to /templates.html on every page with the shared chrome", () => {
+    const c = chrome(readOr("index.html"))
+    expect(c.header).toMatch(/<a href="\/templates\.html">Templates<\/a>/)
+    expect(c.footer).toMatch(/<a href="\/templates\.html">Templates<\/a>/)
+    // chrome() drops aria-current, so check the gallery's own header on the raw source.
+    expect(gallery.match(/<header class="site-header">[\s\S]*?<\/header>/)![0]).toMatch(/<a href="\/templates\.html" aria-current="page">Templates<\/a>/)
+  })
+
+  it.each(TEMPLATE_PAGES)("templates.html has a card for %s: its page, its demo, a screenshot and its name", (slug, page, name) => {
+    const card = [...mainOf(gallery).matchAll(/<li class="tpl-card">([\s\S]*?)<\/li>/g)].map((m) => m[1]).find((c) => c.includes(`href="/${page}"`))
+    expect(card, page).toBeDefined()
+    expect(visibleText(card!.match(/<h3>([\s\S]*?)<\/h3>/)![1])).toBe(name)
+    expect(hrefs(card!)).toEqual([`/${page}`, demoUrl(slug)])
+    const img = tags(card!).find((t) => t.name === "img")!
+    expect(img.attrs.get("src")).toBe(`/img/demo-${slug}-560.webp`)
+    expect(decode(img.attrs.get("alt") ?? "")).toContain(name)
+  })
+
+  describe.each(TEMPLATE_PAGES)("%s → %s", (slug, page, name) => {
+    const html = readOr(page)
+    const main = mainOf(html)
+    it("exists, is indexable and is in the sitemap", () => {
+      expect(PAGES).toContain(page)
+      expect(html).not.toMatch(/<meta name="robots"/)
+      expect(sitemap).toContain(`<loc>https://echo9.net/${page}</loc>`)
+    })
+    it("breadcrumb links back to the gallery, and the page links the gallery from its related list", () => {
+      expect(main).toMatch(/<nav class="crumbs" aria-label="Breadcrumb">[\s\S]*?<a href="\/templates\.html">Templates<\/a>/)
+      expect(main.match(/<ul class="related">([\s\S]*?)<\/ul>/)![1]).toContain('href="/templates.html"')
+    })
+    it("shows the live demo's screenshot as the high-priority image, with alt text that names the template", () => {
+      const imgs = tags(main).filter((t) => t.name === "img")
+      expect(imgs.map((t) => t.attrs.get("src"))).toEqual([`/img/demo-${slug}-1120.webp`])
+      expect(imgs[0].attrs.get("fetchpriority")).toBe("high")
+      expect(imgs[0].attrs.has("loading")).toBe(false)
+      expect(decode(imgs[0].attrs.get("alt") ?? "")).toContain(`The ${name} demo`)
+      const pre = tags(html).filter((t) => t.name === "link" && t.attrs.get("as") === "image")
+      expect(pre.map((t) => t.attrs.get("imagesrcset"))).toEqual([imgs[0].attrs.get("srcset")])
+    })
+    it("links only its own demo host, with plain links (no nofollow), and has a Start with this template CTA to signup", () => {
+      const demos = hrefs(main).filter((h) => /^https:\/\/[a-z-]+\.echo9\.net\//.test(h) && !/^https:\/\/(app|www)\./.test(h))
+      expect(new Set(demos)).toEqual(new Set([demoUrl(slug)]))
+      for (const t of tags(main).filter((t) => t.name === "a" && (t.attrs.get("href") ?? "").startsWith(demoUrl(slug)))) {
+        expect(t.attrs.get("rel") ?? "").not.toMatch(/nofollow|ugc|sponsored/)
+      }
+      const ctas = [...main.matchAll(/<a\s[^>]*href="https:\/\/app\.echo9\.net\/signup"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => visibleText(m[1]))
+      expect(ctas).toContain("Start with this template")
+    })
+    it("lists the demo's pages, from demo-sites/content (so the page can't drift from the demo)", () => {
+      const doc = JSON.parse(fs.readFileSync(path.resolve(LANDING, `../demo-sites/content/${slug}.json`), "utf8")) as {
+        pages: { title: string; seo: { noindex?: boolean } }[]
+      }
+      const expected = doc.pages.filter((p) => !p.seo.noindex).map((p) => p.title)
+      const dts = [...main.matchAll(/<dt>([\s\S]*?)<\/dt>/g)].map((m) => decode(m[1]))
+      expect(dts).toEqual(expected)
+    })
+    it("the demo link under the page list is a light-ground link, not the dark-ground .text-cta (review of #192)", () => {
+      const sec = main.match(/<section class="section tpl-demo-section"[\s\S]*?<\/section>/)![0]
+      expect(sec).not.toMatch(/class="text-cta"/)
+      expect(sec).toMatch(new RegExp(`<p class="tpl-pages-link"><a href="${demoUrl(slug).replace(/\./g, "\\.")}">`))
+    })
+    it("Keep reading items are one link of at most 20 words each", () => {
+      const items = [...main.match(/<ul class="related">([\s\S]*?)<\/ul>/)![1].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1])
+      expect(items.length).toBeGreaterThanOrEqual(2)
+      for (const it of items) {
+        expect(it.trim(), it).toMatch(/^<a href="\/[a-z-]+\.html">[\s\S]*<\/a>$/)
+        expect([...it.matchAll(/<a\b/g)]).toHaveLength(1)
+        expect(words(it).length, it).toBeLessThanOrEqual(20)
+      }
+    })
+    it("has at least 300 words in <main>, without the related links", () => {
+      expect(words(copyOf(html)).length).toBeGreaterThanOrEqual(300)
+    })
+  })
+
+  it("the band intent page and the music template page link each other", () => {
+    expect(mainOf(readOr("music-website-template.html"))).toContain('href="/musician-website.html"')
+    expect(readOr("musician-website.html")).toContain('href="/templates.html"')
+    expect(mainOf(readOr("musician-website.html"))).toContain('href="/music-website-template.html"')
   })
 })
