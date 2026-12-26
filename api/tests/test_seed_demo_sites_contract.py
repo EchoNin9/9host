@@ -24,6 +24,7 @@ import seed_demo_sites as seed  # noqa: E402
 import seed_templates  # noqa: E402
 
 EXAMPLE = json.loads((ROOT / "demo-sites" / "content" / "_example.json").read_text())
+CONTENT_FILES = sorted((ROOT / "demo-sites" / "content").glob("*.json"))
 
 
 class HandlerApi:
@@ -117,6 +118,12 @@ def test_apply_dry_run_and_rerun_against_the_real_api(env, capsys):
     html = live_html()
     assert any(k.endswith("/current/index.html") for k in html)
     assert any(hero["s3_key"] in v for v in html.values())
+    # JIN-550: the logo is stored out of the gallery; the photos stay in (true is stored as no key)
+    logo = next(m for m in media if m["s3_key"].endswith("-logo.webp"))
+    assert logo["in_gallery"] is False and all("in_gallery" not in m for m in media if m is not logo)
+    gallery = [v for k, v in html.items() if k.endswith("/current/gallery/index.html")]
+    grid = gallery[0].split("<main", 1)[1].split("</main>", 1)[0]  # the header logo is outside <main>
+    assert hero["s3_key"] in grid and logo["s3_key"] not in grid
 
     capsys.readouterr()
     code, dry = run(env)
@@ -163,3 +170,19 @@ def test_a_failed_run_keeps_the_old_image_for_the_live_pages(env, capsys):
     assert old_key not in media_keys()  # removed once the new pages were published
     stale = [k for k, v in live_html().items() if old_key in v]
     assert not stale, stale
+
+
+@pytest.mark.parametrize("path", CONTENT_FILES, ids=lambda p: p.stem)
+def test_logos_stay_out_of_the_gallery(path):
+    """JIN-550: the header logo and every LogoRow logo are kept off /gallery/ and Gallery source=all, where
+    they would be cropped into photo tiles. Photos stay in."""
+    content = seed.strip_notes(json.loads(path.read_text()))
+    logos = {r for p in content["pages"] for b in seed.iter_blocks(p["blocks"]) if b.get("type") == "LogoRow"
+             for r in seed.media_refs(b)}
+    if content["site"].get("logo"):
+        logos.add(content["site"]["logo"])
+    assert logos, "every demo site shows logos"
+    media = {m["ref"]: m for m in content.get("media") or []}
+    assert [r for r in sorted(logos) if media[r].get("in_gallery") is not False] == []
+    photos = [r for r in media if media[r].get("in_gallery", True)]
+    assert photos and not set(photos) & logos

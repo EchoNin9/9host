@@ -74,12 +74,18 @@ tier check and validation all go through the normal handlers. It needs no AWS cr
   site detail says `template_update_available`) → check
   every block type against the site's `allowed_blocks` (for a new site this happens just after it is created, so
   a failure leaves an empty draft site) → media: upload files whose name isn't there yet (`upload-url` + S3 POST +
-  media `POST`) and fix captions, matched by the `s3_key` file-name suffix so re-runs never upload twice → site
+  media `POST`) and fix caption, `sort_order`, status and `in_gallery` (always sent as an explicit bool, `true` when
+  the file leaves it out), matched by the `s3_key` file-name suffix so re-runs never upload twice → site
   `PUT` (name, style, header, footer, nav, logo) → pages (create or `PUT`, then delete pages not in the file,
   template presets included) → posts by slug and events by title (create, update on a difference, delete the rest)
   → `page_order` / `home_page` → publish → **only then** delete media not in the file (and duplicates), so a failed
   run never leaves live pages pointing at deleted objects → if any media was deleted, publish again (media has no
   draft state, so the gallery page lists every row until the next publish).
+- **`in_gallery` capability probe (JIN-550):** an API without the media `in_gallery` field ignores it, so hidden
+  logos would stay in the gallery and every run would republish. When a file sets `in_gallery: false`, the script
+  reads the site's media list before its first write to an existing site; if any row lacks `in_gallery` it stops
+  the whole run (exit 1, the remaining sites not run) with nothing written for that site. For a site with no media yet,
+  the check is on the first media `POST` response (that one file is uploaded). It applies to the dry run too.
 - **Convergent and authoritative:** the JSON wins. Editor changes to a demo site are overwritten on the next run.
 - **Writes only differences (JIN-482):** the site settings `PUT`, each page `PUT` and the `page_order` / `home_page`
   `PUT` happen only when the saved value differs from the file, compared as canonical JSON after the API's own

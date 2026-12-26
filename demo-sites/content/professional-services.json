@@ -54,7 +54,7 @@
     ]
   },
   "media": [
-    { "ref": "ps-logo", "file": "ps-logo.webp", "caption": "Verrall & Okafor architectural twin-pillar emblem", "sort_order": 1 },
+    { "ref": "ps-logo", "file": "ps-logo.webp", "in_gallery": false, "caption": "Verrall & Okafor architectural twin-pillar emblem", "sort_order": 1 },
     { "ref": "ps-hero-boardroom", "file": "ps-hero-boardroom.webp", "caption": "Warm timber and brick architectural boardroom in soft afternoon light", "sort_order": 2 },
     { "ref": "ps-mediation-table", "file": "ps-mediation-table.webp", "caption": "Timber conference table with notebooks and glass water carafe", "sort_order": 3 },
     { "ref": "ps-bristol-office", "file": "ps-bristol-office.webp", "caption": "Red-brick Georgian townhouse facade overlooking a leafy square", "sort_order": 4 },
@@ -67,10 +67,10 @@
     { "ref": "ps-partner-priya", "file": "ps-partner-priya.webp", "caption": "Editorial illustrated portrait of Priya Subramanian", "sort_order": 11 },
     { "ref": "ps-avatar-graham", "file": "ps-avatar-graham.webp", "caption": "Editorial illustrated portrait of Graham Aldridge", "sort_order": 12 },
     { "ref": "ps-avatar-harriet", "file": "ps-avatar-harriet.webp", "caption": "Editorial illustrated portrait of Harriet Fincham", "sort_order": 13 },
-    { "ref": "ps-logo-severn", "file": "ps-logo-severn.webp", "caption": "Severn Precision Foundry fictional client emblem", "sort_order": 14 },
-    { "ref": "ps-logo-avon", "file": "ps-logo-avon.webp", "caption": "Avon Cold-Chain Group fictional client emblem", "sort_order": 15 },
-    { "ref": "ps-logo-cotswold", "file": "ps-logo-cotswold.webp", "caption": "Cotswold Heritage Trust fictional client emblem", "sort_order": 16 },
-    { "ref": "ps-logo-wessex", "file": "ps-logo-wessex.webp", "caption": "Wessex Maritime Logistics fictional client emblem", "sort_order": 17 }
+    { "ref": "ps-logo-severn", "file": "ps-logo-severn.webp", "in_gallery": false, "caption": "Severn Precision Foundry fictional client emblem", "sort_order": 14 },
+    { "ref": "ps-logo-avon", "file": "ps-logo-avon.webp", "in_gallery": false, "caption": "Avon Cold-Chain Group fictional client emblem", "sort_order": 15 },
+    { "ref": "ps-logo-cotswold", "file": "ps-logo-cotswold.webp", "in_gallery": false, "caption": "Cotswold Heritage Trust fictional client emblem", "sort_order": 16 },
+    { "ref": "ps-logo-wessex", "file": "ps-logo-wessex.webp", "in_gallery": false, "caption": "Wessex Maritime Logistics fictional client emblem", "sort_order": 17 }
   ],
   "pages": [
     {

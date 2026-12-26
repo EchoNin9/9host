@@ -33,7 +33,7 @@
     "show_copyright": true
   },
   "media": [
-    { "ref": "pr-logo", "file": "pr-logo.webp", "caption": "Naomi Breckenridge coastal wave monogram", "sort_order": 1 },
+    { "ref": "pr-logo", "file": "pr-logo.webp", "in_gallery": false, "caption": "Naomi Breckenridge coastal wave monogram", "sort_order": 1 },
     { "ref": "pr-portrait-main", "file": "pr-portrait-main.webp", "caption": "Editorial illustrated portrait of Naomi Breckenridge in coastal field jacket", "sort_order": 2 },
     { "ref": "pr-estuary-hero", "file": "pr-estuary-hero.webp", "caption": "Calm coastal estuary and stone seawall at morning low tide", "sort_order": 3 },
     { "ref": "pr-proj-raingarden", "file": "pr-proj-raingarden.webp", "caption": "Granite-edged urban rain garden planted with sedges along a city street", "sort_order": 4 },
@@ -42,10 +42,10 @@
     { "ref": "pr-avatar-declan", "file": "pr-avatar-declan.webp", "caption": "Illustrated portrait of Declan O'Mahony", "sort_order": 7 },
     { "ref": "pr-avatar-astrid", "file": "pr-avatar-astrid.webp", "caption": "Illustrated portrait of Dr. Astrid Lindner", "sort_order": 8 },
     { "ref": "pr-avatar-gareth", "file": "pr-avatar-gareth.webp", "caption": "Illustrated portrait of Gareth Pellow", "sort_order": 9 },
-    { "ref": "pr-logo-munster", "file": "pr-logo-munster.webp", "caption": "Munster Catchment Works fictional engineering crest", "sort_order": 10 },
-    { "ref": "pr-logo-harbourline", "file": "pr-logo-harbourline.webp", "caption": "Harbourline Civil Ltd. fictional contractor crest", "sort_order": 11 },
-    { "ref": "pr-logo-celtictidal", "file": "pr-logo-celtictidal.webp", "caption": "Celtic Tidal Lab fictional research institute crest", "sort_order": 12 },
-    { "ref": "pr-logo-riverlee", "file": "pr-logo-riverlee.webp", "caption": "Riverlee Municipal Authority fictional council crest", "sort_order": 13 }
+    { "ref": "pr-logo-munster", "file": "pr-logo-munster.webp", "in_gallery": false, "caption": "Munster Catchment Works fictional engineering crest", "sort_order": 10 },
+    { "ref": "pr-logo-harbourline", "file": "pr-logo-harbourline.webp", "in_gallery": false, "caption": "Harbourline Civil Ltd. fictional contractor crest", "sort_order": 11 },
+    { "ref": "pr-logo-celtictidal", "file": "pr-logo-celtictidal.webp", "in_gallery": false, "caption": "Celtic Tidal Lab fictional research institute crest", "sort_order": 12 },
+    { "ref": "pr-logo-riverlee", "file": "pr-logo-riverlee.webp", "in_gallery": false, "caption": "Riverlee Municipal Authority fictional council crest", "sort_order": 13 }
   ],
   "pages": [
     {
