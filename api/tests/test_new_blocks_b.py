@@ -531,3 +531,15 @@ def test_social_links_alone_add_no_derived_colours():
     for block in ("Team", "ButtonGroup", "CardGrid", "Banner"):
         out = compile_site(_site("musician-band", _doc({"type": block, "props": MINIMAL[block]}))).files["style.css"]
         assert b"--brand-primary-ink:" in out, block
+
+
+def test_banner_mobile_column_does_not_turn_flex_basis_into_height():
+    """JIN-510: at <= 480px the banner stacks (flex-direction: column), so the text's 16rem flex-basis
+    would become a 256px height and leave a big empty gap. The mobile rule must reset it to auto."""
+    css = CSS_MODULES["banner"]
+    mobile = css[css.index("@media (max-width: 480px)"):]
+    assert ".b-banner { flex-direction: column;" in mobile
+    assert re.search(r"\.b-banner__text \{ flex: 0 1 auto; \}", mobile)
+    # Row layout (wider screens) keeps its wrap basis unchanged.
+    desktop = css[:css.index("@media (max-width: 480px)")]
+    assert ".b-banner__text { flex: 1 1 16rem;" in desktop

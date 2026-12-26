@@ -588,6 +588,7 @@ BANNER_CSS = f"""
 :is({_ON_COLOUR}) .b-banner {{ background: transparent; color: inherit; border: 2px solid currentColor; }}
 @media (max-width: 480px) {{
   .b-banner {{ flex-direction: column; align-items: stretch; text-align: center; }}
+  .b-banner__text {{ flex: 0 1 auto; }}
 }}
 """
 
