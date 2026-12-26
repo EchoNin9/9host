@@ -9,6 +9,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { Fragment, type ReactElement, type ReactNode } from "react"
 import {
+  galleryMedia,
   mediaSrc,
   pyQuote,
   resolveHref,
@@ -175,7 +176,7 @@ export function renderBlock(
     case "Gallery": {
       const refs: MediaRef[] =
         p.source === "all"
-          ? Array.from(env.media.keys(), (media_id) => ({ media_id }))
+          ? galleryMedia(env.media.values()).map((m) => ({ media_id: m.id })) // JIN-550: skips in_gallery: false
           : ((p.items as MediaRef[]) ?? [])
       const figs = refs
         .map((r, i) => {

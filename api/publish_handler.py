@@ -76,7 +76,9 @@ def _collect_content(table, tenant_slug: str, site_id: str, published_only: bool
         for i in store.list_content(tenant_slug, site_id, "EVENT", status)
     ]
     media = [
-        {"id": i.get("id", ""), "s3_key": i.get("s3_key", ""), "caption": i.get("caption", "")}
+        {"id": i.get("id", ""), "s3_key": i.get("s3_key", ""), "caption": i.get("caption", ""),
+         # JIN-550: only when false, so an unflagged row's snapshot is unchanged (ADR-0004 §0)
+         **({"in_gallery": False} if i.get("in_gallery") is False else {})}
         for i in store.list_content(tenant_slug, site_id, "MEDIA")
     ]
     return {"pages": pages, "posts": posts, "events": events, "media": media}

@@ -1,0 +1,138 @@
+{
+ "mode": "live",
+ "context": {
+  "tenant_slug": "acme",
+  "site_id": "s1",
+  "media_base": "/media/",
+  "media": [
+   {
+    "id": "logo",
+    "s3_key": "acme/s1/wordmark.png",
+    "caption": "Acme wordmark",
+    "in_gallery": false
+   },
+   {
+    "id": "m1",
+    "s3_key": "acme/s1/photo.jpg",
+    "caption": "Photo <1>",
+    "in_gallery": false
+   },
+   {
+    "id": "m2",
+    "s3_key": "acme/s1/b.png",
+    "caption": "Second",
+    "in_gallery": false
+   }
+  ],
+  "pages": [
+   {
+    "path": "about",
+    "title": "About"
+   },
+   {
+    "path": "contact",
+    "title": "Contact"
+   }
+  ],
+  "posts": [
+   {
+    "slug": "older",
+    "title": "Older",
+    "published_at": "2026-01-01T00:00:00Z"
+   },
+   {
+    "slug": "hello",
+    "title": "Hello <w>",
+    "excerpt": "Ex & cerpt",
+    "published_at": "2026-10-01T00:00:00Z"
+   }
+  ],
+  "events": [
+   {
+    "title": "Gig",
+    "event_date": "2026-12-01",
+    "venue": "Hall"
+   },
+   {
+    "title": "Early <bird>",
+    "event_date": "2026-11-20"
+   }
+  ]
+ },
+ "doc": {
+  "schema": 1,
+  "root": {
+   "props": {
+    "title": "gallery_in_gallery_none"
+   }
+  },
+  "content": [
+   {
+    "type": "Gallery",
+    "props": {
+     "id": "b1",
+     "source": "all",
+     "captions": true
+    }
+   },
+   {
+    "type": "Gallery",
+    "props": {
+     "id": "b2",
+     "source": "selected",
+     "columns": 2,
+     "items": [
+      {
+       "media_id": "logo"
+      },
+      {
+       "media_id": "m1"
+      }
+     ]
+    }
+   },
+   {
+    "type": "LogoRow",
+    "props": {
+     "id": "b3",
+     "heading": "Trusted by",
+     "logos": [
+      {
+       "image": {
+        "media_id": "logo"
+       },
+       "alt": "Acme"
+      },
+      {
+       "image": {
+        "media_id": "m2"
+       },
+       "alt": "Partner"
+      }
+     ]
+    }
+   },
+   {
+    "type": "ButtonGroup",
+    "props": {
+     "id": "b4",
+     "buttons": [
+      {
+       "label": "See the gallery",
+       "link": {
+        "kind": "gallery"
+       }
+      },
+      {
+       "label": "Read the blog",
+       "link": {
+        "kind": "blog"
+       },
+       "style": "secondary"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

@@ -45,12 +45,15 @@ class FakeApi:
 
     Like the API: writes stamp ``updated_at``, a publish stamps ``published_at`` and ``updated_at`` with
     the same time, the page list leaves ``doc`` out, a site PUT ``null`` removes a field, and the detail
-    says ``template_update_available`` while the site is pinned below the template's published v2."""
+    says ``template_update_available`` while the site is pinned below the template's published v2. Media
+    ``in_gallery`` (JIN-550) is stored only when false and read back as true otherwise; with
+    ``gallery_api=False`` it is the API before JIN-552, which drops the field and never returns it."""
 
     TEMPLATE_PUBLISHED = 2
 
-    def __init__(self, allowed=None, template="musician-band", fail=None):
+    def __init__(self, allowed=None, template="musician-band", fail=None, gallery_api=True):
         self.calls, self.uploads = [], []
+        self.gallery_api = gallery_api
         self.sites, self.content = {}, {}
         self.allowed = ALL_BLOCKS if allowed is None else allowed
         self.template = template
@@ -116,23 +119,37 @@ class FakeApi:
             key_of = None
         if len(rest) == 1:
             if method == "GET":
-                return {kind: [{k: x for k, x in v.items() if k != "doc"} for v in store.values()]}
-            item = copy.deepcopy(body)
+                return {kind: [self._out(kind, {k: x for k, x in v.items() if k != "doc"}) for v in store.values()]}
+            item = self._in(kind, copy.deepcopy(body))
             if kind == "media":
                 assert any(u["key"] == body["s3_key"] for u in self.uploads), "media row before upload"
             item_id = key_of(item) if key_of else self._id()
             item.setdefault("id", item_id)
             item["created_at"] = item["updated_at"] = self.now()
             store[item_id] = item
-            return {kind[:-1] if kind != "media" else "media": item}
+            return {kind[:-1] if kind != "media" else "media": self._out(kind, item)}
         item_id = rest[1]
         if method == "GET":
             return {kind[:-1]: copy.deepcopy(store[item_id])}
         if method == "DELETE":
             del store[item_id]
             return {}
-        store[item_id].update(copy.deepcopy(body), updated_at=self.now())
-        return {kind[:-1]: store[item_id]}
+        store[item_id].update(self._in(kind, copy.deepcopy(body)), updated_at=self.now())
+        if kind == "media" and body.get("in_gallery") in (True, None) and "in_gallery" in body:
+            store[item_id].pop("in_gallery", None)  # true is stored as no key
+        return {kind[:-1]: self._out(kind, store[item_id])}
+
+    def _in(self, kind, body):
+        """A media body as stored: in_gallery only when false; the old API drops it."""
+        if kind == "media" and "in_gallery" in body:
+            if not self.gallery_api or body["in_gallery"] is not False:
+                body = {k: v for k, v in body.items() if k != "in_gallery"}
+        return body
+
+    def _out(self, kind, item):
+        if kind == "media" and self.gallery_api:
+            return {"in_gallery": True, **item}
+        return item
 
     def _detail(self, sid):
         s = dict(self.sites[sid])
@@ -235,6 +252,10 @@ def test_files_starting_with_underscore_are_skipped(tmp_path):
     (lambda c: c.update(page_order=[1, "discography", "blocks"]), "page_order"),
     (lambda c: c["posts"][0].update(slug="low_orbit"), "posts[0].slug"),
     (lambda c: c["pages"][1].update(title="p" * 201), "longer than 200"),
+    # JIN-550: the API's strict bool; null, "false" and 0 are not false
+    (lambda c: c["media"][0].update(in_gallery="false"), "media[0].in_gallery: must be true or false"),
+    (lambda c: c["media"][0].update(in_gallery=None), "media[0].in_gallery: must be true or false"),
+    (lambda c: c["media"][1].update(in_gallery=0), "media[1].in_gallery: must be true or false"),
 ])
 def test_invalid_content_exits_2_before_any_call(tree, mutate, message, capsys):
     c = copy.deepcopy(EXAMPLE)
@@ -539,6 +560,102 @@ def test_media_deletes_wait_for_a_successful_publish(tree):
     writes = fake.writes()
     assert writes.index(("POST", f"/api/tenant/sites/{sid}/publish")) < writes.index(
         ("DELETE", f"/api/tenant/sites/{sid}/media/{old['id']}"))
+
+
+# --- JIN-550: media in_gallery ------------------------------------------------------------------------
+
+def _media_row(fake, sid, file):
+    return next(m for m in fake.content[sid]["media"].values() if seed._file_of(m["s3_key"]) == file)
+
+
+def _media_bodies(fake, method):
+    return [b for m, p, b in fake.calls if m == method and "/media" in p]
+
+
+def test_in_gallery_is_always_sent_as_an_explicit_bool(tree):
+    assert EXAMPLE["media"][0]["ref"] == "logo" and EXAMPLE["media"][0]["in_gallery"] is False
+    fake = FakeApi()
+    assert run(tree, fake, "--apply") == 0
+    sid = next(iter(fake.sites))
+    created = {seed._file_of(b["s3_key"]): b["in_gallery"] for b in _media_bodies(fake, "POST")}
+    assert created == {"logo.webp": False, "hero-stage.webp": True, "record-sleeve.webp": True}
+    assert _media_row(fake, sid, "logo.webp")["in_gallery"] is False
+    assert "in_gallery" not in _media_row(fake, sid, "hero-stage.webp")  # true is stored as no key
+    # an update for another field still sends the flag, so the file wins over the editor toggle
+    c = copy.deepcopy(EXAMPLE)
+    c["media"][0]["caption"] = "A new logo caption"
+    c["media"][1]["caption"] = "A new hero caption"
+    write(tree, c)
+    fake.calls.clear()
+    assert run(tree, fake, "--apply") == 0
+    assert sorted(b["in_gallery"] for b in _media_bodies(fake, "PUT")) == [False, True]
+
+
+def test_in_gallery_differences_are_reconciled(tree, capsys):
+    fake, sid = _seeded(tree)
+    _media_row(fake, sid, "logo.webp").pop("in_gallery")  # an editor showed the logo in the gallery
+    _media_row(fake, sid, "hero-stage.webp")["in_gallery"] = False  # ... and hid a photo
+    capsys.readouterr()
+    assert run(tree, fake) == 0  # the dry run plans exactly what the apply then does
+    plan = capsys.readouterr().out
+    assert "~ media logo.webp (in_gallery)" in plan and "~ media hero-stage.webp (in_gallery)" in plan
+    assert "  3 change(s) planned" in plan and fake.writes() == []
+    assert run(tree, fake, "--apply") == 0
+    logo, hero = _media_row(fake, sid, "logo.webp"), _media_row(fake, sid, "hero-stage.webp")
+    assert sorted(fake.writes()) == sorted([("PUT", f"/api/tenant/sites/{sid}/media/{logo['id']}"),
+                                            ("PUT", f"/api/tenant/sites/{sid}/media/{hero['id']}"),
+                                            ("POST", f"/api/tenant/sites/{sid}/publish")])
+    assert logo["in_gallery"] is False and "in_gallery" not in hero
+    fake.calls.clear()
+    assert run(tree, fake, "--apply") == 0
+    assert fake.writes() == []  # JIN-482: equal flags write nothing
+
+
+def test_probe_stops_before_any_write_when_the_api_has_no_in_gallery(tree, capsys):
+    """An API before JIN-552 ignores in_gallery: the logo would stay in the gallery, and every re-run would
+    see the difference and republish. The media list shows it, so nothing is written."""
+    fake = FakeApi(gallery_api=False)
+    plain = copy.deepcopy(EXAMPLE)
+    plain["media"][0].pop("in_gallery")
+    write(tree, plain)
+    assert run(tree, fake, "--apply") == 0  # a file that hides nothing works on the old API ...
+    sid = next(iter(fake.sites))
+    fake.calls.clear()
+    assert run(tree, fake, "--apply") == 0 and fake.writes() == []  # ... and re-runs change nothing
+    write(tree, EXAMPLE)
+    fake.TEMPLATE_PUBLISHED = 3  # a template-update would be the first write
+    for mode in ((), ("--apply",)):
+        capsys.readouterr()
+        assert run(tree, fake, *mode) == 1
+        err = capsys.readouterr().err
+        assert "doesn't return in_gallery" in err and "logo.webp" in err and "Nothing was written" in err
+        assert "stopped: the API lacks a field" in err
+        assert fake.writes() == [] and fake.uploads[3:] == []
+    assert fake.sites[sid]["template_version"] == 2
+
+
+def test_probe_on_the_create_response_of_a_site_with_no_media(tree, capsys):
+    fake = FakeApi(gallery_api=False)
+    assert run(tree, fake, "--apply") == 1
+    err = capsys.readouterr().err
+    assert "Stopped after uploading logo.webp" in err
+    sid = next(iter(fake.sites))
+    assert [p for _, p in fake.writes()] == ["/api/tenant/sites", f"/api/tenant/sites/{sid}/template-update",
+                                             f"/api/tenant/sites/{sid}/upload-url", f"/api/tenant/sites/{sid}/media"]
+
+
+def test_probe_stops_the_remaining_sites(tree, capsys):
+    fake = FakeApi(gallery_api=False)
+    other = copy.deepcopy(EXAMPLE)
+    other["site"]["slug"] = "zz-other"
+    (tree / "content" / "zz-other.json").write_text(json.dumps(other))
+    (tree / "assets" / "zz-other").mkdir()
+    for m in EXAMPLE["media"]:
+        (tree / "assets" / "zz-other" / m["file"]).write_bytes(b"RIFF....WEBP")
+    assert run(tree, fake, "--apply") == 1
+    err = capsys.readouterr().err
+    assert "not run: zz-other" in err
+    assert {s["slug"] for s in fake.sites.values()} == {"musician-band"}
 
 
 def test_template_preset_pages_are_deleted(tree):

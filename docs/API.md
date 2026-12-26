@@ -30,7 +30,7 @@ Every `/api/admin/tenants/{slug}/{sites|domains|users|tusers|roles}/…` route r
 | GET | /api/tenant/sites/{id}/draft-token | Yes | Draft preview token (bound to the site's host, SEC-12) |
 | POST | /api/tenant/sites/{id}/draft-publish | Yes | Compile the draft preview |
 | GET, POST | /api/tenant/sites/{id}/{pages\|posts\|events\|media} | Yes | List / create content |
-| GET, PUT, DELETE | /api/tenant/sites/{id}/{pages\|posts\|events\|media}/{key} | Yes | Get / update / delete one item (pages are keyed by path) |
+| GET, PUT, DELETE | /api/tenant/sites/{id}/{pages\|posts\|events\|media}/{key} | Yes | Get / update / delete one item (pages are keyed by path). Media POST/PUT accept `in_gallery` (strict bool, `null` = true; anything else is a 400 with `path: "in_gallery"`): `false` keeps the item out of `/gallery/` and Gallery `source: all` (JIN-550). Media responses always carry it (default `true`). |
 | GET | /api/tenant/sites/{id}/media/{id}/url | Yes | Media URL |
 | GET, POST | /api/tenant/domains | Yes | List / add domains (`custom_domains`: every tier while billing is off, Pro+ with billing on). Add is capped per tier (JIN-168). |
 | GET, DELETE | /api/tenant/domains/{domain} | Yes | Get / remove a domain |
