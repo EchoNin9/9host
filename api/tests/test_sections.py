@@ -13,7 +13,7 @@ from blocks import BLOCKS, MAX_BLOCKS, DocValidationError, RenderContext, render
 from blocks.catalog import SECTION_FIELDS, validate_section
 from site_compiler import compile_site
 from templates import TEMPLATE_RENDERERS
-from templates.base_layout import blocks_css
+from templates.base_layout import CONTENT_PRE_WRAP_CSS, blocks_css
 from templates.css_modules import CSS_MODULES
 from templates.site_style import derived_colors_css, effective_colors
 from tests.test_new_blocks import MINIMAL
@@ -261,11 +261,11 @@ def test_sections_module_appended_only_when_used(slug):
 
 def test_render_site_css_order_and_canvas_has_all_modules():
     r = TEMPLATE_RENDERERS["business-generic"]()
-    base = r.render_css() + blocks_css()
+    base = r.render_css() + CONTENT_PRE_WRAP_CSS + blocks_css()  # JIN-515: the pre wrap rule follows item 1
     assert r.render_site_css(blocks=True) == base
     assert r.render_site_css(blocks=True, css_features={"sections"}, derived_colors_css=":root{}") == (
         base + CSS_MODULES["sections"] + ":root{}")
-    assert r.render_site_css() == r.render_css()
+    assert r.render_site_css() == r.render_css() + CONTENT_PRE_WRAP_CSS
     canvas = r.canvas_css()
     assert canvas.startswith(base) and all(m in canvas for m in CSS_MODULES.values())
 
