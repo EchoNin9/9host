@@ -87,8 +87,12 @@ tier check and validation all go through the normal handlers. It needs no AWS cr
   own-host links made internal; `null` = absent, `home_page` `_home` = none, empty `branding` = none). Page docs
   are read with a per-page `GET` (the page list has no `doc`). It publishes only when something changed, or the
   site was never published, is rolled back, or has an edit newer than its last publish (the site's or any page,
-  post, event or media row's `updated_at` after `published_at`). A re-run with unchanged content prints
-  `= up to date` and `0 change(s)`, in a dry run and with `--apply`.
+  post, event or media row's `updated_at` after `published_at`). Deletes are covered too (JIN-485): a deleted row
+  leaves no `updated_at`, but every content `DELETE` bumps the site's `updated_at` past `published_at` with no
+  60 s throttle (`TenantStore.bump_site`), so a delete made right after a publish still triggers the next
+  publish. The exception is a delete that lands while a publish is in flight: the publish's final write stamps
+  `updated_at = published_at` over it, so the seed misses that delete (follow-up ticket). Content `POST` / `PUT` keep the JIN-264 throttle; their own row's `updated_at` shows them. A re-run
+  with unchanged content prints `= up to date` and `0 change(s)`, in a dry run and with `--apply`.
 - **Deleted or renamed pages and posts (JIN-507):** every publish prunes `published/current/` to the new version's
   files, so the old URL stops serving after the caches below expire
   ([Publish prunes `current/`](#publish-and-rollback-prune-publishedcurrent-jin-507)).
