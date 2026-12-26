@@ -143,11 +143,10 @@ pages and posts kept serving their last HTML).
   - `superseded`: `current.json` no longer holds this call's version, or the publish lease was lost. Nothing deleted.
 - **Never touched:** `v*/` (kept forever), `draft/`, `current.json`, the legacy `{tenant}/default/` copy, a sibling site
   whose ID shares a prefix (`s1` / `s10`), and the tenant storage counter (it covers `9host-media` only).
-- **Publish lease:** `publishing_until` / `publish_token` on the site row (120 s, above the 30 s Lambda timeout;
-  separate from the delete lease, so uploads are never blocked). A second publish or rollback of the same site
-  meanwhile gets `409`; an expired lease is taken over. Like the delete lease it is advisory: a site settings save
-  (`put_site`) rewrites the whole row, which can drop the lease (that publish's prune is then `superseded`) or
-  restore a stale copy (a `409` until it expires).
+- **Publish lease:** `publishing_until` / `publish_token` on its own item `SITELEASE#{id}#publish` (JIN-520; 120 s,
+  above the 30 s Lambda timeout; separate from the delete lease, so uploads are never blocked). A second publish or
+  rollback of the same site meanwhile gets `409`; an expired lease is taken over. A site settings save (`put_site`)
+  never writes the lease item, so it can neither drop a live lease nor restore a stale one.
 - **Restore record:** each prune logs a `site_prune {json}` line in the API's CloudWatch log group (`tenant`, `site`,
   `version`, `status`, `count`, `keys`, plus `failed_keys` / `skipped_keys`). It is logged at **WARNING** whenever any
   key was deleted, and at ERROR when a delete failed or the prune was refused, because `9host-api` runs at WARNING
