@@ -1324,7 +1324,7 @@ export async function updateContentMedia(
   accessToken: string | null,
   siteId: string,
   mediaId: string,
-  body: { caption?: string; sort_order?: number; status?: string }
+  body: { caption?: string; sort_order?: number; status?: string; in_gallery?: boolean }
 ): Promise<ContentMedia | null> {
   const path = contentPath(siteId, `media/${enc(mediaId)}`)
   return (await call<{ media: ContentMedia }>(api, path, accessToken, { method: "PUT", body }))?.media ?? null
