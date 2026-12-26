@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  makeHandler, notFoundKey, isMissingObject, handler as deployedHandler,
+  makeHandler, notFoundKey, isMissingObject, failureReason, handler as deployedHandler,
   MAX_BODY_BYTES, CACHE_CONTROL, CACHE_CONTROL_FAILED, READ_TIMEOUT_MS,
 } from '../lambda-edge/site-404.mjs';
 
@@ -61,15 +61,17 @@ function assertPage(res) {
   assert.equal(res.body, PAGE);
   assert.equal(hv(res, 'content-type'), 'text/html; charset=utf-8');
   assert.equal(hv(res, 'cache-control'), CACHE_CONTROL);
+  assert.ok(!('x-site-404' in res.headers), 'no reason header on the served page');
 }
 
-// cacheControl: CACHE_CONTROL for deterministic outcomes, CACHE_CONTROL_FAILED after a transient
-// read failure (JIN-480).
-function assertPlain(res, cacheControl = CACHE_CONTROL) {
+// cacheControl: CACHE_CONTROL for deterministic outcomes, CACHE_CONTROL_FAILED after a read failure;
+// reason: the X-Site-404 header (JIN-480).
+function assertPlain(res, cacheControl = CACHE_CONTROL, reason = undefined) {
   assert.equal(res.status, '404');
   assert.equal(res.body, 'Not Found');
   assert.equal(hv(res, 'content-type'), 'text/plain; charset=utf-8');
   assert.equal(hv(res, 'cache-control'), cacheControl);
+  if (reason !== undefined) assert.equal(hv(res, 'x-site-404'), reason);
 }
 
 // ---------------------------------------------------------------- handler
@@ -118,55 +120,60 @@ test('site-404: non-error responses pass through untouched and S3 is not read', 
   }
 });
 
-test('site-404: site without a 404.html -> plain 404, cacheable (missing object is deterministic)', async () => {
+// JIN-480: without s3:ListBucket a missing 404.html is AccessDenied, which is indistinguishable
+// from a broken permission, so it is a read failure (no-store). Only NoSuchKey / 404 is cacheable.
+test('site-404: missing 404.html reported as AccessDenied -> plain 404, no-store (read failure)', async () => {
   const r = reader({});
-  assertPlain(await makeHandler(r.read)(event(`${BASE}/x/index.html`)), CACHE_CONTROL);
+  assertPlain(await makeHandler(r.read)(event(`${BASE}/x/index.html`)), CACHE_CONTROL_FAILED, 'read');
   assert.equal(r.calls.length, 1);
 });
 
-// JIN-480: how S3 GetObject (SDK v3) reports a missing object. Without s3:ListBucket it is 403.
-test('site-404: S3 missing-object errors (AccessDenied / NoSuchKey / 403 / 404) -> plain 404, max-age=60', async () => {
+test('site-404: NoSuchKey / S3 404 -> plain 404, max-age=60 (page truly missing)', async () => {
   const errs = [
-    Object.assign(new Error('Access Denied'), { name: 'AccessDenied', $metadata: { httpStatusCode: 403 } }),
     Object.assign(new Error('The specified key does not exist.'), { name: 'NoSuchKey', $metadata: { httpStatusCode: 404 } }),
-    Object.assign(new Error('UnknownError'), { name: 'S3ServiceException', $metadata: { httpStatusCode: 403 } }),
     Object.assign(new Error('UnknownError'), { name: 'S3ServiceException', $metadata: { httpStatusCode: 404 } }),
   ];
   for (const err of errs) {
     assert.equal(isMissingObject(err), true, err.name);
-    assertPlain(await makeHandler(async () => { throw err; })(event(`${BASE}/x/index.html`)), CACHE_CONTROL);
+    assertPlain(await makeHandler(async () => { throw err; })(event(`${BASE}/x/index.html`)), CACHE_CONTROL, 'missing');
   }
 });
 
-test('site-404: transient reader failure or empty page -> plain 404 with no-store (JIN-480)', async () => {
+test('site-404: read failures -> plain 404 with no-store and a reason (JIN-480)', async () => {
   assert.equal(CACHE_CONTROL_FAILED, 'no-store');
-  const failures = [
-    async () => { throw new Error('timeout'); },
-    async () => { throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); },
-    async () => { throw Object.assign(new Error('SlowDown'), { name: 'SlowDown', $metadata: { httpStatusCode: 503 } }); },
-    async () => { throw Object.assign(new Error('InternalError'), { name: 'InternalError', $metadata: { httpStatusCode: 500 } }); },
-    async () => '',
-    async () => undefined,
+  const err = (name, code, extra = {}) => Object.assign(new Error(name), { name, $metadata: code ? { httpStatusCode: code } : undefined }, extra);
+  const cases = [
+    [async () => { throw err('AccessDenied', 403); }, 'read'],
+    [async () => { throw err('S3ServiceException', 403); }, 'read'],
+    [async () => { throw new Error('boom'); }, 'read'],
+    [async () => { throw err('Error', 0, { code: 'ECONNRESET' }); }, 'read'],
+    [async () => { throw err('SlowDown', 503); }, 'read'],
+    [async () => { throw err('InternalError', 500); }, 'read'],
+    [async () => { throw err('ReaderUnavailable'); }, 'init'],
+    [async () => '', 'empty'],
+    [async () => undefined, 'empty'],
   ];
-  for (const read of failures) {
-    assertPlain(await makeHandler(read)(event(`${BASE}/x/index.html`)), CACHE_CONTROL_FAILED);
+  for (const [read, reason] of cases) {
+    assertPlain(await makeHandler(read)(event(`${BASE}/x/index.html`)), CACHE_CONTROL_FAILED, reason);
   }
   assert.equal(isMissingObject(undefined), false);
-  assert.equal(isMissingObject(new Error('x')), false);
+  assert.equal(isMissingObject(err('AccessDenied', 403)), false);
+  assert.equal(failureReason(err('TimeoutError')), 'timeout');
+  assert.equal(failureReason(err('AbortError')), 'timeout');
 });
 
 // Capper review (JIN-486): a slow S3 read must become the plain 404, not run into the 5 s Lambda
 // timeout (CloudFront would answer 503 LambdaExecutionError).
 test('site-404: reader rejecting with AbortError (S3 request aborted) -> plain 404', async () => {
   const abort = async () => { throw Object.assign(new Error('This operation was aborted'), { name: 'AbortError' }); };
-  assertPlain(await makeHandler(abort)(event(`${BASE}/x/index.html`)), CACHE_CONTROL_FAILED);
+  assertPlain(await makeHandler(abort)(event(`${BASE}/x/index.html`)), CACHE_CONTROL_FAILED, 'timeout');
 });
 
 test('site-404: a read that never finishes -> plain 404 at the deadline, and the signal aborts', async () => {
   let seenSignal = null;
   const hang = (key, signal) => { seenSignal = signal; return new Promise(() => {}); };
   const started = Date.now();
-  assertPlain(await makeHandler(hang, { timeoutMs: 30 })(event(`${BASE}/x/index.html`)), CACHE_CONTROL_FAILED);
+  assertPlain(await makeHandler(hang, { timeoutMs: 30 })(event(`${BASE}/x/index.html`)), CACHE_CONTROL_FAILED, 'timeout');
   const took = Date.now() - started;
   assert.ok(took >= 25 && took < 1000, `took ${took} ms`);
   assert.ok(seenSignal instanceof AbortSignal, 'reader receives an AbortSignal');
@@ -205,24 +212,24 @@ test('site-404: deployed handler without the SDK (local) -> plain 404, no-store 
   let sdk = true;
   try { await import('@aws-sdk/client-s3'); } catch { sdk = false; }
   if (sdk) return; // in an environment with the SDK, config.json is still absent: same path below
-  assertPlain(await deployedHandler(event(`${BASE}/x/index.html`)), CACHE_CONTROL_FAILED);
-  assertPlain(await deployedHandler(event('/media/acme/x.png')), CACHE_CONTROL);
+  assertPlain(await deployedHandler(event(`${BASE}/x/index.html`)), CACHE_CONTROL_FAILED, 'init');
+  assertPlain(await deployedHandler(event('/media/acme/x.png')), CACHE_CONTROL, 'nokey');
   const ok = event(`${BASE}/index.html`, '200');
   assert.equal((await deployedHandler(ok)).status, '200');
 });
 
 test('site-404: a missing 404.html itself does not recurse', async () => {
   const r = reader();
-  assertPlain(await makeHandler(r.read)(event(`${BASE}/404.html`)));
+  assertPlain(await makeHandler(r.read)(event(`${BASE}/404.html`)), CACHE_CONTROL, 'nokey');
   assert.deepEqual(r.calls, []);
 });
 
 test('site-404: oversized page -> plain 404 (Lambda@Edge 1 MB generated-response cap)', async () => {
   const big = 'x'.repeat(MAX_BODY_BYTES + 1);
-  assertPlain(await makeHandler(async () => big)(event(`${BASE}/x/index.html`)));
+  assertPlain(await makeHandler(async () => big)(event(`${BASE}/x/index.html`)), CACHE_CONTROL, 'oversize');
   // Multi-byte characters count as bytes, not code units.
   const wide = 'é'.repeat(MAX_BODY_BYTES / 2 + 1);
-  assertPlain(await makeHandler(async () => wide)(event(`${BASE}/x/index.html`)));
+  assertPlain(await makeHandler(async () => wide)(event(`${BASE}/x/index.html`)), CACHE_CONTROL, 'oversize');
 });
 
 test('site-404: URIs outside /{tenant}/{site}/published/current/ never read S3', async () => {
@@ -240,7 +247,7 @@ test('site-404: URIs outside /{tenant}/{site}/published/current/ never read S3',
   ];
   for (const uri of bad) {
     const r = reader();
-    assertPlain(await makeHandler(r.read)(event(uri)));
+    assertPlain(await makeHandler(r.read)(event(uri)), CACHE_CONTROL, 'nokey');
     assert.deepEqual(r.calls, [], uri);
   }
 });
@@ -248,7 +255,7 @@ test('site-404: URIs outside /{tenant}/{site}/published/current/ never read S3',
 test('site-404: missing request object -> plain 404', async () => {
   const ev = event(`${BASE}/x`);
   delete ev.Records[0].cf.request;
-  assertPlain(await makeHandler(reader().read)(ev));
+  assertPlain(await makeHandler(reader().read)(ev), CACHE_CONTROL, 'nokey');
 });
 
 test('notFoundKey: tenant / site_id patterns match cf-site-content.js', () => {

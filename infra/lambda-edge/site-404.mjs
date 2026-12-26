@@ -23,10 +23,16 @@
  * 128 MB: module evaluation is synchronous, so it blocked the event loop and the READ_TIMEOUT_MS
  * timer could not fire, leaving a cold request ~1 s from the 5 s function timeout (a CloudFront 503).
  *
- * CACHING: a page that could not be read because of a transient failure (timeout, abort, network,
- * 5xx, empty body, SDK unavailable) gets the plain 404 with no-store, so one slow read is not served
- * from cache for 60 s. Deterministic outcomes (page served, not a site URI, 404.html missing in S3,
- * oversized page) keep max-age=60.
+ * CACHING: a read failure is never cached. When the 404 page could not be read (timeout, abort,
+ * AccessDenied, network, 5xx, empty body, SDK unavailable) the plain 404 carries no-store. With no
+ * s3:ListBucket a missing key and a broken permission are both AccessDenied, so AccessDenied counts
+ * as a read failure; only an explicit NoSuchKey (S3 404) is "page truly missing". Deterministic
+ * outcomes (page served, not a site URI, NoSuchKey, oversized page) keep max-age=60.
+ * CloudFront caches 4xx for 10 s by default even with no custom_error_response; no-store escapes that
+ * through its documented exception for 404/410/414/501 responses carrying no-store/no-cache/private.
+ *
+ * The plain 404 carries X-Site-404: <reason> (nokey|missing|oversize|timeout|read|empty|init) so a
+ * fallback is visible from outside: this function has no logs (see infra/lambda-edge.tf).
  */
 import { readFileSync } from 'node:fs';
 
@@ -35,7 +41,7 @@ const SITE_URI_RE = /^\/([a-z0-9_-]+)\/([a-zA-Z0-9_-]+)\/published\/current\//;
 export const MAX_BODY_BYTES = 1000000;
 // Matches the default behaviour's default_ttl: published/current/ is overwritten in place.
 export const CACHE_CONTROL = 'max-age=60';
-// Plain 404 after a transient read failure: CloudFront must not keep it (both behaviours: min_ttl = 0).
+// Plain 404 after a read failure: CloudFront must not keep it (404 + no-store is never cached).
 export const CACHE_CONTROL_FAILED = 'no-store';
 // Cap on reading the 404 page; aws_lambda_function.site_404 has timeout = 5 (infra/lambda-edge.tf).
 export const READ_TIMEOUT_MS = 2000;
@@ -60,20 +66,30 @@ export function notFoundKey(uri) {
   return uri === `/${key}` ? '' : key;
 }
 
-// True when S3 says the 404.html object is not there. With OAC / this role lacking s3:ListBucket a
-// missing key is AccessDenied (403); NoSuchKey (404) if ListBucket is ever granted.
+// True only when S3 says explicitly that the 404.html object does not exist (NoSuchKey / 404).
+// AccessDenied (403) is NOT treated as missing: without s3:ListBucket it is also what a broken
+// permission looks like, and that must not be cached.
 export function isMissingObject(err) {
   if (!err) return false;
-  if (err.name === 'AccessDenied' || err.name === 'NoSuchKey') return true;
-  const code = err.$metadata && err.$metadata.httpStatusCode;
-  return code === 403 || code === 404;
+  if (err.name === 'NoSuchKey') return true;
+  return Boolean(err.$metadata && err.$metadata.httpStatusCode === 404);
 }
 
-function rewrite(response, status, contentType, body, cacheControl = CACHE_CONTROL) {
+// X-Site-404 reason for a read that rejected.
+export function failureReason(err) {
+  if (isMissingObject(err)) return 'missing';
+  const name = err && err.name;
+  if (name === 'TimeoutError' || name === 'AbortError') return 'timeout';
+  if (name === 'ReaderUnavailable') return 'init';
+  return 'read';
+}
+
+function rewrite(response, status, contentType, body, cacheControl = CACHE_CONTROL, reason = '') {
   const headers = response.headers || {};
   for (const h of DROP_HEADERS) delete headers[h];
   setHeader(headers, 'Content-Type', contentType);
   setHeader(headers, 'Cache-Control', cacheControl);
+  if (reason) setHeader(headers, 'X-Site-404', reason);
   response.headers = headers;
   response.status = String(status);
   response.statusDescription = 'Not Found';
@@ -103,23 +119,25 @@ export function makeHandler(readPage, { timeoutMs = READ_TIMEOUT_MS } = {}) {
     if (status !== 403 && status !== 404) return response;
 
     const key = notFoundKey(cf.request && cf.request.uri);
+    if (!key) return rewrite(response, 404, 'text/plain; charset=utf-8', PLAIN_BODY, CACHE_CONTROL, 'nokey');
+
     let page = '';
-    // Deterministic outcomes are cacheable; a read that failed transiently is not.
-    let cacheControl = CACHE_CONTROL;
-    if (key) {
-      const signal = AbortSignal.timeout(timeoutMs);
-      try {
-        page = String((await withDeadline(readPage(key, signal), timeoutMs)) || '');
-        if (!page) cacheControl = CACHE_CONTROL_FAILED;
-      } catch (e) {
-        page = '';
-        if (!isMissingObject(e)) cacheControl = CACHE_CONTROL_FAILED;
-      }
+    let reason = '';
+    const signal = AbortSignal.timeout(timeoutMs);
+    try {
+      page = String((await withDeadline(readPage(key, signal), timeoutMs)) || '');
+      if (!page) reason = 'empty';
+    } catch (e) {
+      page = '';
+      reason = failureReason(e);
     }
     if (page && Buffer.byteLength(page, 'utf8') <= MAX_BODY_BYTES) {
       return rewrite(response, 404, 'text/html; charset=utf-8', page);
     }
-    return rewrite(response, 404, 'text/plain; charset=utf-8', PLAIN_BODY, cacheControl);
+    if (page) reason = 'oversize';
+    // Deterministic outcomes are cacheable; a read failure is not.
+    const cacheControl = reason === 'missing' || reason === 'oversize' ? CACHE_CONTROL : CACHE_CONTROL_FAILED;
+    return rewrite(response, 404, 'text/plain; charset=utf-8', PLAIN_BODY, cacheControl, reason);
   };
 }
 
@@ -142,7 +160,7 @@ try {
 }
 
 async function readerUnavailable() {
-  throw new Error('S3 reader unavailable');
+  throw Object.assign(new Error('S3 reader unavailable'), { name: 'ReaderUnavailable' });
 }
 
 export const handler = makeHandler(readFromS3 || readerUnavailable);
