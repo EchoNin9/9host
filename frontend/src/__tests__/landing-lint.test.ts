@@ -1050,8 +1050,8 @@ const H2S = ["AI consulting.", "AWS platform engineering consulting.", "Cloud le
 const APPROVED_COPY: Record<string, string> = {
   // Renamed copy for the short owner card (JIN-438 answer 3). Re-pin only with that sign-off.
   "consulting.html": "a7989e254fea45f168380c0340aafc36820dff27fa04cf2cd451d8b9d2c16360",
-  // Legal pages after the owner's JIN-378 fa934f41 direction (JIN-426). Includes the owner's JIN-530 answers (card 4f8e35d4) and Aurelius's JIN-539 revisions. Re-pin only with the JIN-426/JIN-530 copy gate.
-  "privacy.html": "3a87c6e952a93c710caeed06c2726144880392b39e8ace31061a2eea1c68f3ac",
+  // Legal pages after the owner's JIN-378 fa934f41 direction (JIN-426). Includes the owner's JIN-530 answers (card 4f8e35d4) Aurelius's JIN-539 revisions, and the owner's JIN-530 card 39fdc856. Re-pin only with the JIN-426/JIN-530 copy gate.
+  "privacy.html": "3f1d20e1b91cd328179275311dfcc92e8ac8ed744d25eed723efa73770bac08e",
   "terms.html": "909164454b46ddab4852f9335e4b907aaca7b0f6bc48ee3d705466868c250e9a",
 }
 const copyHash = (html: string) => sha(`${textOf(html)}\n${headOf(html)}\n${headSource(html)}`)
@@ -1513,16 +1513,15 @@ describe("legal pages follow the owner's direction (JIN-426)", () => {
     expect(t).toContain("outside Canada")
     expect(t).toContain("These providers store and process information outside Canada. It may be subject to the laws of other countries, including lawful access by their courts and authorities.")
   })
-  // Aurelius M1 (JIN-539): a complaint route with no provincial regulator named.
-  it("privacy.html names the federal Privacy Commissioner and the local regulator as complaint routes", () => {
-    expect(visibleText(legalText("privacy.html"))).toContain(
-      "If you are not satisfied with our answer, you can complain to the Office of the Privacy Commissioner of Canada, or to the privacy regulator where you live.",
-    )
+  // Owner (JIN-530 card 39fdc856): no complaint route; requests go by email only.
+  it("privacy.html offers no regulator complaint route", () => {
+    const t = visibleText(legalText("privacy.html"))
+    expect(t).not.toMatch(/complain to|Privacy Commissioner|privacy regulator/i)
+    expect(t).toContain("Email us at privacy@echo9.net from the email address on your account.")
   })
-  // Aurelius M2 (JIN-539): the trust row claims only what 9host controls.
-  it("index.html trust row says 'No ads added by 9host', not 'No ads on any site'", () => {
-    expect(read("index.html")).toContain("<li>No ads added by 9host</li>")
-    expect(read("index.html")).not.toContain("No ads on any site")
+  // Owner (JIN-530 card 39fdc856) kept "No ads on any site" in the home trust row.
+  it("index.html trust row says 'No ads on any site'", () => {
+    expect(read("index.html")).toContain("<li>No ads on any site</li>")
   })
   it.each(["privacy.html", "terms.html"])("%s copy and <head> are the owner-approved text (hash pin)", (page) => {
     expect(copyHash(read(page)), "copy changed: update APPROVED_COPY only with an owner-approved copy gate").toBe(APPROVED_COPY[page])
