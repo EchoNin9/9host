@@ -134,9 +134,11 @@ POST/DELETE return `409`; the upload reservation transaction also checks it atom
 output never carry these fields.
 
 The site rows no longer carry `publishing_until` / `publish_token` (JIN-520): JIN-507 put the publish lease
-there. `put_site` (and the lazy `SITE_META#` backfills) strip both attributes from what they write, so a legacy
-copy is scrubbed on the next write and never restored; for one release the acquire still reads a live legacy
-copy as held (below).
+there. `put_site` (and the lazy `SITE_META#` backfills) strip both attributes from what they write once
+`publishing_until <= now`, so an expired legacy copy is scrubbed on the next write and never restored. For one
+release a copy still live at write time is kept (JIN-520 compat): it may belong to a previous-release publish
+still writing to S3, whose own lease check only gates its prune. Re-writing it never extends it past its own
+`publishing_until`. The acquire reads a live legacy copy as held (below).
 
 **Site publish lease (JIN-507, JIN-520).** Publish and rollback (API and `republish_all_sites.py --apply`) hold a
 per-site lease on its own item, for 120 s, above the 30 s Lambda timeout. A second publish or rollback meanwhile

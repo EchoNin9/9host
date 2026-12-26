@@ -631,16 +631,30 @@ def test_concurrent_put_site_does_not_restore_the_lease(lstore):
     assert status == LEASED and lstore.holds_site_publish_lease(T, S, b)
 
 
-def test_put_site_strips_lease_attributes_from_a_snapshot(lstore):
+def test_put_site_strips_an_expired_lease_from_a_snapshot(lstore):
     _new_site(lstore)
     now = int(time.time())
-    snapshot = {**lstore.get_site(T, S), "publishing_until": now + 999, "publish_token": "stale"}
+    snapshot = {**lstore.get_site(T, S), "publishing_until": now - 1, "publish_token": "stale"}
     out = lstore.put_site(T, snapshot)
     assert "publishing_until" not in out and "publish_token" not in out
     for sk in (f"SITE_META#{S}", f"SITE#{S}"):
         row = _raw(lstore, sk)
         assert row["name"] == "Acme" and "publishing_until" not in row and "publish_token" not in row
     assert lstore.acquire_site_publish_lease(T, S, now)[0] == LEASED
+
+
+def test_put_site_keeps_a_live_legacy_lease_for_the_compat_release(lstore):
+    """JIN-520 compat (Codex P2 on #196): a snapshot carrying a previous-release publish's live on-row
+    lease keeps it, so a new publish cannot start while that publish is still writing. It blocks only
+    until its own publishing_until; afterwards the next write scrubs it."""
+    _new_site(lstore)
+    now = int(time.time())
+    snapshot = {**lstore.get_site(T, S), "publishing_until": now + 60, "publish_token": "old"}
+    lstore.put_site(T, snapshot)
+    for sk in (f"SITE_META#{S}", f"SITE#{S}"):
+        assert int(_raw(lstore, sk)["publishing_until"]) == now + 60  # never extended
+    assert lstore.acquire_site_publish_lease(T, S, now) == (LEASE_HELD, None)
+    assert lstore.acquire_site_publish_lease(T, S, now + 60)[0] == LEASED  # expired: free
 
 
 def test_put_site_scrubs_a_legacy_on_row_lease(lstore):
@@ -675,8 +689,8 @@ def test_compat_live_lease_on_a_legacy_only_site(lstore):
     now = int(time.time())
     _set_attrs(lstore, f"SITE#{S}", publishing_until=now + 60, publish_token="old")
     assert lstore.acquire_site_publish_lease(T, S, now) == (LEASE_HELD, None)
-    meta = _raw(lstore, f"SITE_META#{S}")  # backfilled without a lease copy
-    assert meta is not None and "publishing_until" not in meta
+    meta = _raw(lstore, f"SITE_META#{S}")  # backfilled; the live legacy lease is kept (compat)
+    assert meta is not None and int(meta["publishing_until"]) == now + 60
     assert lstore.acquire_site_publish_lease(T, S, now + 61)[0] == LEASED
 
 

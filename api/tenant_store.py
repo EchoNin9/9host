@@ -49,8 +49,9 @@ JIN-297 (upload reservations, see upload_reservations.py):
   (``SITE_META#`` ConditionCheck), no live legacy lease on ``SITE_META#`` or ``SITE#`` (the JIN-520
   one-release compat read of JIN-507's on-row lease), and the lease item is absent or expired
   (conditional Put). ``holds`` is a consistent get of the item; ``release`` a conditional delete on its
-  token; ``delete_site_cascade`` deletes it (the table TTL is ``purge_at`` only). ``put_site`` strips
-  ``publishing_until`` / ``publish_token`` from the site rows. Separate from the delete lease on
+  token; ``delete_site_cascade`` deletes it (the table TTL is ``purge_at`` only). ``put_site`` strips an
+  expired ``publishing_until`` / ``publish_token`` from the site rows (for one release it keeps a live
+  legacy copy, see ``_site_rows``). Separate from the delete lease on
   purpose: uploads check only the delete lease, so a publish never blocks an upload.
 - Every counter write retries ``TransactionConflict`` with jitter (``retry_on_conflict``, or the settle's
   own budget) and raises StorageBusyError when it keeps losing. A positive ``adjust_storage_bytes`` is
@@ -469,10 +470,16 @@ def _is_legacy_site_row(item: dict) -> bool:
 
 def _site_rows(tenant_slug: str, site_id: str, site: dict) -> tuple[dict, dict]:
     """Build (SITE_META# row, legacy SITE# mirror row). Only the legacy row carries the
-    bySiteSlug GSI attrs so the GSI keeps exactly one entry per site during the migration. JIN-520: never
-    the publish lease attributes (they live on SITELEASE#{id}#publish), so a stale copy in a read-modify-
-    write snapshot is scrubbed, never restored."""
-    body = {k: v for k, v in _strip(site).items() if k not in _PUBLISH_LEASE}
+    bySiteSlug GSI attrs so the GSI keeps exactly one entry per site during the migration. JIN-520: an
+    expired legacy publish lease (the lease lives on SITELEASE#{id}#publish now) is scrubbed, never
+    restored."""
+    body = _strip(site)
+    # JIN-520 compat: remove after one release (then strip unconditionally). A legacy lease still live at
+    # write time is kept: it may belong to a previous-release publish still writing to S3 (its lease_check
+    # only gates the prune), and dropping it would let a new publish start alongside. Re-writing it never
+    # extends it past its own publishing_until, so it blocks for at most the rest of its 120 s.
+    if int(body.get(_PUBLISH_LEASE[0]) or 0) <= int(time.time()):
+        body = {k: v for k, v in body.items() if k not in _PUBLISH_LEASE}
     body.update(id=site_id, entity_type="SITE")
     pk = pk_tenant(tenant_slug)
     meta = {**body, "pk": pk, "sk": sk_site_meta(site_id)}
@@ -828,9 +835,7 @@ class _StoreBase:
                     continue
                 site_id = legacy["sk"][len("SITE#"):]
                 if site_id not in rows:
-                    meta = {**legacy, "id": site_id, "entity_type": "SITE", "sk": sk_site_meta(site_id)}
-                    for attr in ("gsi4pk", "gsi4sk", *_PUBLISH_LEASE):  # JIN-520: no lease copy
-                        meta.pop(attr, None)
+                    meta, _ = _site_rows(tenant_slug, site_id, legacy)  # JIN-520: same lease rule as put_site
                     self._put(meta)
                     rows[site_id] = meta
             self._put({"pk": pk, "sk": SITE_META_MIGRATION_SK})
