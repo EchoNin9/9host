@@ -1050,9 +1050,9 @@ const H2S = ["AI consulting.", "AWS platform engineering consulting.", "Cloud le
 const APPROVED_COPY: Record<string, string> = {
   // Renamed copy for the short owner card (JIN-438 answer 3). Re-pin only with that sign-off.
   "consulting.html": "a7989e254fea45f168380c0340aafc36820dff27fa04cf2cd451d8b9d2c16360",
-  // Legal pages after the owner's JIN-378 fa934f41 direction (JIN-426). Re-pin only with the JIN-426/JIN-530 copy gate.
+  // Legal pages after the owner's JIN-378 fa934f41 direction (JIN-426). Includes the owner's JIN-530 answers (card 4f8e35d4). Re-pin only with the JIN-426/JIN-530 copy gate.
   "privacy.html": "03c823ef8e4234786595a097cc82c3c2283a0b739bc1105ebb3f37bdee32123b",
-  "terms.html": "000b529a5d3ae86ca1975868ca0cb2f1dc4dfc8c67adf6d94957fc02ff134287",
+  "terms.html": "909164454b46ddab4852f9335e4b907aaca7b0f6bc48ee3d705466868c250e9a",
 }
 const copyHash = (html: string) => sha(`${textOf(html)}\n${headOf(html)}\n${headSource(html)}`)
 const match = (re: RegExp, s: string) => s.match(new RegExp(re.source, re.flags.includes("i") ? "gi" : "g"))
@@ -1496,6 +1496,14 @@ describe("legal pages follow the owner's direction (JIN-426)", () => {
   })
   it.each(["privacy.html", "terms.html"])("%s copy and <head> are the owner-approved text (hash pin)", (page) => {
     expect(copyHash(read(page)), "copy changed: update APPROVED_COPY only with an owner-approved copy gate").toBe(APPROVED_COPY[page])
+  })
+  // Owner (JIN-530 card 4f8e35d4): drop BC from the intro, keep the BC governing-law and courts clause.
+  it("terms.html names British Columbia only in the governing-law section", () => {
+    const t = legalText("terms.html")
+    const law = t.match(/<h2 id="governing-law">[\s\S]*?(?=<h2 )/)?.[0] ?? ""
+    expect(law).toContain("governed by the laws of the Province of British Columbia")
+    expect(law).toContain("goes to the courts of British Columbia")
+    expect(t.replace(law, "").match(new RegExp(BRITISH_COLUMBIA.source, "gi"))).toBeNull()
   })
   it("terms.html keeps 'as is' and 'as available' and mentions no SLA or uptime", () => {
     expect(legalText("terms.html")).toContain('9host is provided "as is" and "as available".')
