@@ -292,23 +292,14 @@ def test_site_without_updated_at_bumps(api, stamp):
 
 # --- page DELETE via _forget_page ----------------------------------------------------
 
-@pytest.mark.parametrize("field", ["page_order", "home_page"])
-def test_page_delete_that_rewrites_site_skips_touch(api, touches, field):
+@pytest.mark.parametrize("field", [None, "page_order", "home_page"])
+def test_page_delete_bumps_unthrottled(api, touches, monkeypatch, field):
+    """JIN-485: the handler's forced bump (bump_site), never the throttled touch_site, whether or not
+    _forget_page rewrote the site first (its put_site keeps the stored updated_at)."""
     site_id = create_site(api)
     path = _create(api, site_id, "pages")
-    store = DynamoDBTenantStore(api.table)
-    store.update_site("acme", site_id, {field: [path] if field == "page_order" else path})
-    _set_stamp(api, site_id)
-    touches.clear()
-    assert call("DELETE", f"{_base(site_id, 'pages')}/{path}", owner(api))[0] == 204
-    assert touches == []
-    _assert_bumped(api, site_id)  # _forget_page's own put_site stamped it
-
-
-def test_page_delete_not_in_order_bumps_unthrottled(api, touches, monkeypatch):
-    """JIN-485: the handler's forced bump (bump_site), never the throttled touch_site."""
-    site_id = create_site(api)
-    path = _create(api, site_id, "pages")
+    if field:
+        DynamoDBTenantStore(api.table).update_site("acme", site_id, {field: [path] if field == "page_order" else path})
     _set_stamp(api, site_id)
     touches.clear()
     bumps = []

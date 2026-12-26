@@ -7,6 +7,7 @@ throttled away and, since a deleted row leaves no ``updated_at`` of its own, not
 These tests publish for real (seeded musician-band template, moto S3), then delete within the window.
 """
 
+import logging
 import os
 import sys
 from datetime import datetime, timedelta
@@ -61,7 +62,7 @@ def _detail(api, site_id) -> dict:
 def _assert_unpublished_changes(api, site_id, published_at):
     detail = _detail(api, site_id)
     assert detail["published_at"] == published_at
-    assert detail["updated_at"] > published_at, detail  # the comparison the editor and the seed make
+    assert detail["updated_at"] > published_at, detail  # the comparison the seed's _unpublished makes
     assert datetime.fromisoformat(detail["updated_at"]) > datetime.fromisoformat(published_at)
     stamps = _stamps(api, site_id)
     assert stamps[0] == stamps[1] == detail["updated_at"]  # SITE_META# and its SITE# mirror
@@ -99,14 +100,14 @@ def test_delete_within_60s_of_publish_marks_site_unpublished(api, site_id, store
 
 @pytest.mark.parametrize("field", ["page_order", "home_page"])
 def test_page_delete_via_forget_page_marks_site_unpublished(api, site_id, store_calls, field):
-    """A page named in page_order / home_page: _forget_page rewrites the site with a fresh updated_at,
-    so the handler makes no second write."""
+    """A page named in page_order / home_page: _forget_page rewrites the site keeping its stored
+    updated_at, then the handler's bump_site stamps the delete, as for any other delete."""
     path = _create(api, site_id, "pages")
     _store(api).update_site("acme", site_id, {field: [path] if field == "page_order" else path})
     published_at = _publish(api, site_id)
     store_calls.clear()
     assert call("DELETE", f"{_base(site_id, 'pages')}/{path}", owner(api))[0] == 204
-    assert store_calls == []
+    assert store_calls == [("bump_site", True)]
     _assert_unpublished_changes(api, site_id, published_at)
     site = _store(api).get_site("acme", site_id)
     assert path not in (site.get("page_order") or []) and site.get("home_page") != path
@@ -132,6 +133,38 @@ def test_delete_on_a_clock_behind_the_publisher_still_lands_after_it(api, site_i
     behind = (datetime.fromisoformat(published_at) - timedelta(seconds=5)).isoformat()
     monkeypatch.setattr(content_handler, "_now", lambda: behind)
     assert call("DELETE", f"{_base(site_id, 'posts')}/{key}", owner(api))[0] == 204
+    _assert_unpublished_changes(api, site_id, published_at)
+
+
+def _forget_page_site(api, site_id, field) -> str:
+    """A page named in the site's page_order / home_page (the seed puts every demo page in page_order)."""
+    path = _create(api, site_id, "pages")
+    _store(api).update_site("acme", site_id, {field: [path] if field == "page_order" else path})
+    return path
+
+
+@pytest.mark.parametrize("field", ["page_order", "home_page"])
+def test_forget_page_delete_in_the_same_microsecond_as_the_publish_still_lands_after_it(
+        api, site_id, monkeypatch, field):
+    """The _forget_page path (its put_site, then bump_site) gets the same strictly-newer guarantee."""
+    path = _forget_page_site(api, site_id, field)
+    published_at = _publish(api, site_id)
+    monkeypatch.setattr(content_handler, "_now", lambda: published_at)
+    assert call("DELETE", f"{_base(site_id, 'pages')}/{path}", owner(api))[0] == 204
+    _assert_unpublished_changes(api, site_id, published_at)
+    assert datetime.fromisoformat(_detail(api, site_id)["updated_at"]) == \
+        datetime.fromisoformat(published_at) + timedelta(microseconds=1)
+    site = _store(api).get_site("acme", site_id)
+    assert path not in (site.get("page_order") or []) and site.get("home_page") != path
+
+
+@pytest.mark.parametrize("field", ["page_order", "home_page"])
+def test_forget_page_delete_on_a_clock_behind_the_publisher_still_lands_after_it(api, site_id, monkeypatch, field):
+    path = _forget_page_site(api, site_id, field)
+    published_at = _publish(api, site_id)
+    behind = (datetime.fromisoformat(published_at) - timedelta(seconds=5)).isoformat()
+    monkeypatch.setattr(content_handler, "_now", lambda: behind)
+    assert call("DELETE", f"{_base(site_id, 'pages')}/{path}", owner(api))[0] == 204
     _assert_unpublished_changes(api, site_id, published_at)
 
 
@@ -263,13 +296,35 @@ def test_store_bump_legacy_only_site_is_false_without_ghost_row(store):
     assert _store_stamps(store) == [None, NOW]
 
 
-def test_store_bump_gives_up_after_three_lost_races(store, monkeypatch):
+def test_store_bump_goes_past_a_published_at_newer_than_updated_at(store):
+    """The re-read takes published_at too, so the stamp is directly newer than it."""
     _put(store, NOW)
-    attempts = []
+    for sk in ("SITE_META#s1", "SITE#s1"):
+        store._put({**store._get("TENANT#acme", sk), "published_at": "2026-06-01T12:00:03+00:00"})
+    assert store.bump_site("acme", "s1", NOW) is True
+    assert _store_stamps(store) == ["2026-06-01T12:00:03.000001+00:00"] * 2
+
+
+def test_store_bump_gives_up_after_three_lost_races(store, monkeypatch, caplog):
+    _put(store, NOW)
+    attempts, reads = [], []
     monkeypatch.setattr(store, "_touch_site_rows", lambda pk, sid, now, threshold: attempts.append(now) or False)
+    real_get = store._get
+    monkeypatch.setattr(store, "_get", lambda *a, **k: reads.append(a) or real_get(*a, **k))
+    caplog.set_level(logging.WARNING, logger="tenant_store")
     assert store.bump_site("acme", "s1", NOW) is False
     assert len(attempts) == 3
+    assert len(reads) == 4  # both rows after attempts 1 and 2; no re-read after the last one
     assert _store_stamps(store) == [NOW, NOW]
+    warnings = [r for r in caplog.records if r.name == "tenant_store" and r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert "acme" in warnings[0].getMessage() and "s1" in warnings[0].getMessage()
+
+
+def test_store_bump_site_gone_is_not_logged(store, caplog):
+    caplog.set_level(logging.WARNING, logger="tenant_store")
+    assert store.bump_site("acme", "nope", NOW) is False
+    assert not [r for r in caplog.records if r.name == "tenant_store"]
 
 
 def _cancelled(codes):

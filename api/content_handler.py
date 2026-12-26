@@ -240,23 +240,22 @@ def _touch_site(store, tenant_slug: str, site: dict, now: str, force: bool = Fal
         logger.warning("site updated_at bump failed tenant=%s site=%s", tenant_slug, site.get("id"))
 
 
-def _forget_page(store, tenant_slug: str, site_id: str, path: str) -> bool:
+def _forget_page(store, tenant_slug: str, site_id: str, path: str) -> None:
     """After a page delete (T-56): drop it from the site's ``page_order`` and clear ``home_page`` if it
-    named it, so the page manager never shows a deleted page. Render ignores both anyway. True if it
-    wrote the site (with a fresh ``updated_at``)."""
+    named it, so the page manager never shows a deleted page. Render ignores both anyway. Leaves
+    ``updated_at`` as read (``put_site`` writes it back unchanged): the handler's ``bump_site`` after it
+    stamps the delete (JIN-485)."""
     site = store.get_site(tenant_slug, site_id) or {}
     order = site.get("page_order")
     in_order = isinstance(order, list) and path in order
     if not in_order and site.get("home_page") != path:
-        return False
+        return
     site = dict(site)
     if in_order:
         site["page_order"] = [p for p in order if p != path]
     if site.get("home_page") == path:
         site.pop("home_page")
-    site["updated_at"] = _now()
     store.put_site(tenant_slug, site)
-    return True
 
 
 def _validate_slug(value: str, field: str, reserved: frozenset) -> str | None:
@@ -553,7 +552,6 @@ def content_handler(ctx: RequestContext) -> dict:
     if method == "GET":
         return respond(200, {key: out(item)})
     if method == "DELETE":
-        site_written = False
         if entity == "media":
             err = _delete_media(store, s3, tenant_slug, site_id, item_id, item)
             if err:
@@ -561,9 +559,9 @@ def content_handler(ctx: RequestContext) -> dict:
         else:
             store.delete_content(tenant_slug, site_id, ctype, item_id)
             if entity == "pages":
-                site_written = _forget_page(store, tenant_slug, site_id, item_id)
-        if not site_written:  # _forget_page already stamped a fresh updated_at
-            _touch_site(store, tenant_slug, site, _now(), force=True)  # JIN-485: no throttle on delete
+                _forget_page(store, tenant_slug, site_id, item_id)
+        # JIN-485: every delete, no throttle; after _forget_page's put_site, so the bump lands past it
+        _touch_site(store, tenant_slug, site, _now(), force=True)
         return respond(204)
 
     body = ctx.json_body()  # PUT
