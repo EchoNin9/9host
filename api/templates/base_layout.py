@@ -236,6 +236,13 @@ def blocks_css() -> str:
 """
 
 
+# JIN-515: wide code wraps inside the content column instead of scrolling sideways. The sanitizer
+# strips tabindex, so a scrolling <pre> could never take keyboard focus (axe
+# scrollable-region-focusable, WCAG 2.1.1), and templates that don't style <pre> at all pushed the
+# whole page wider than a phone. Owner-approved in-place change to every site's style.css.
+CONTENT_PRE_WRAP_CSS = "\n.content pre { white-space: pre-wrap; overflow-wrap: anywhere; }\n"
+
+
 def rich_text_content_css() -> str:
     """Shared CSS for rich text (TipTap) HTML output in .content blocks (Task 3.5)."""
     return """
@@ -614,8 +621,9 @@ class TemplateRenderer(ABC):
         9. ``section_fonts_css``: per-section heading/body fonts (``templates.site_style``, T-62).
 
         Items 4-9 are "" when unused, so a site using none of them is byte-identical.
+        Item 1 is followed by ``CONTENT_PRE_WRAP_CSS`` on every site (JIN-515).
         """
-        css = self.render_css()
+        css = self.render_css() + CONTENT_PRE_WRAP_CSS
         if blocks:
             css += blocks_css() + template_tokens_css(tokens) + token_css
         css += "".join(self.module_css(key) for key in sorted(css_features))
