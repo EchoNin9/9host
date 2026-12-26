@@ -42,9 +42,17 @@ JIN-297 (upload reservations, see upload_reservations.py):
   (JIN-330, below).
 - Site delete lease: ``deleting_until`` (epoch s) + ``delete_token`` on ``SITE_META#{id}`` (or the
   legacy ``SITE#{id}`` row of a legacy-only site). Advisory: ``put_site`` is unconditional.
-- JIN-507 site publish lease: ``publishing_until`` + ``publish_token`` on the same row, taken the same
-  way by publish and rollback (``acquire_site_publish_lease``). Separate attributes on purpose: uploads
-  check only the delete lease, so a publish never blocks an upload.
+- JIN-507 / JIN-520 site publish lease, taken by publish and rollback (``acquire_site_publish_lease``):
+  its own item ``sk=SITELEASE#{id}#publish`` in the tenant partition (``site_id``, ``publishing_until``,
+  ``publish_token``; no GSI attributes), so ``put_site``'s whole-row rewrite can neither drop a live
+  lease nor restore a stale one. Acquire is one ``TransactWriteItems``: the site exists
+  (``SITE_META#`` ConditionCheck), no live legacy lease on ``SITE_META#`` or ``SITE#`` (the JIN-520
+  one-release compat read of JIN-507's on-row lease), and the lease item is absent or expired
+  (conditional Put). ``holds`` is a consistent get of the item; ``release`` a conditional delete on its
+  token; ``delete_site_cascade`` deletes it (the table TTL is ``purge_at`` only). ``put_site`` strips an
+  expired ``publishing_until`` / ``publish_token`` from the site rows (for one release it keeps a live
+  legacy copy, see ``_site_rows``). Separate from the delete lease on
+  purpose: uploads check only the delete lease, so a publish never blocks an upload.
 - Every counter write retries ``TransactionConflict`` with jitter (``retry_on_conflict``, or the settle's
   own budget) and raises StorageBusyError when it keeps losing. A positive ``adjust_storage_bytes`` is
   ``ADD`` conditional on ``attribute_exists(pk)``: no write ever upserts a phantom tenant row.
@@ -139,7 +147,8 @@ UPLOADRES_PREFIX = "UPLOADRES#"  # JIN-297 upload reservation rows
 SITE_DELETE_LEASE_S = 45  # > the 30 s Lambda timeout, < the 60 s UI undo window
 SITE_PUBLISH_LEASE_S = 120  # well above the 30 s Lambda timeout (infra/lambda.tf)
 _DELETE_LEASE = ("deleting_until", "delete_token")
-_PUBLISH_LEASE = ("publishing_until", "publish_token")
+_PUBLISH_LEASE = ("publishing_until", "publish_token")  # JIN-520: on SITELEASE#{id}#publish only
+SITELEASE_PREFIX = "SITELEASE#"  # JIN-520 site lease items (never under SITE#{id}#...: no site/content prefix matches)
 
 # reserve_upload outcomes (adopt_upload_reservation: ADOPTED, KEY_TAKEN or SITE_UNAVAILABLE)
 RESERVED, QUOTA_EXCEEDED, KEY_TAKEN, SITE_UNAVAILABLE = "reserved", "quota_exceeded", "key_taken", "site_unavailable"
@@ -259,6 +268,26 @@ def classify_settle_cancellation(codes: list[str]) -> str | None:
     return None
 
 
+_SITE_CHECK = "site_check"  # classify_publish_lease_cancellation: SITE_META#'s check failed (re-read)
+
+
+def classify_publish_lease_cancellation(codes: list[str]) -> str | None:
+    """JIN-520: classify a cancelled publish-lease acquire, per item (order: SITE_META# check, legacy
+    SITE# check, lease item Put). The SITE_META# check failed: _SITE_CHECK (the site is gone, legacy-only,
+    or SITE_META# holds a live legacy lease; the caller re-reads to tell which), whatever the others say,
+    so a deleted site is SITE_MISSING even with a leftover lease item. Else the legacy SITE# check or the
+    Put failed: LEASE_HELD. A TransactionConflict with no failed condition: "conflict" (retry). Anything
+    else: None (the caller raises)."""
+    codes = list(codes) + ["None"] * (3 - len(codes))
+    if codes[0] == "ConditionalCheckFailed":
+        return _SITE_CHECK
+    if "ConditionalCheckFailed" in (codes[1], codes[2]):
+        return LEASE_HELD
+    if "TransactionConflict" in codes:
+        return "conflict"
+    return None
+
+
 def _conflict_backoff(i: int) -> float:
     """The jittered backoff before conflict retry ``i`` (0-based), as in ``retry_on_conflict``."""
     return random.uniform(0.02, 0.08) * (2 ** i)
@@ -281,6 +310,11 @@ def retry_on_conflict(fn: Callable[[], Any], attempts: int = CONFLICT_ATTEMPTS) 
 
 def sk_upload_reservation(s3_key: str) -> str:
     return f"{UPLOADRES_PREFIX}{s3_key}"
+
+
+def sk_site_publish_lease(site_id: str) -> str:
+    """JIN-520: the site's publish lease item (tenant partition)."""
+    return f"{SITELEASE_PREFIX}{site_id}#publish"
 
 
 def _reservation_out(item: dict) -> dict:
@@ -436,8 +470,17 @@ def _is_legacy_site_row(item: dict) -> bool:
 
 def _site_rows(tenant_slug: str, site_id: str, site: dict) -> tuple[dict, dict]:
     """Build (SITE_META# row, legacy SITE# mirror row). Only the legacy row carries the
-    bySiteSlug GSI attrs so the GSI keeps exactly one entry per site during the migration."""
-    body = {**_strip(site), "id": site_id, "entity_type": "SITE"}
+    bySiteSlug GSI attrs so the GSI keeps exactly one entry per site during the migration. JIN-520: an
+    expired legacy publish lease (the lease lives on SITELEASE#{id}#publish now) is scrubbed, never
+    restored."""
+    body = _strip(site)
+    # JIN-520 compat: remove after one release (then strip unconditionally). A legacy lease still live at
+    # write time is kept: it may belong to a previous-release publish still writing to S3 (its lease_check
+    # only gates the prune), and dropping it would let a new publish start alongside. Re-writing it never
+    # extends it past its own publishing_until, so it blocks for at most the rest of its 120 s.
+    if int(body.get(_PUBLISH_LEASE[0]) or 0) <= int(time.time()):
+        body = {k: v for k, v in body.items() if k not in _PUBLISH_LEASE}
+    body.update(id=site_id, entity_type="SITE")
     pk = pk_tenant(tenant_slug)
     meta = {**body, "pk": pk, "sk": sk_site_meta(site_id)}
     legacy = {**body, "pk": pk, "sk": sk_site(site_id)}
@@ -642,30 +685,60 @@ class _StoreBase:
         """Drop the lease from both site rows, only where ``delete_token`` is still ours."""
         self._release_site_lease(tenant_slug, site_id, token, _DELETE_LEASE)
 
-    # JIN-507: site publish lease (publish + rollback; separate attributes from the delete lease)
+    # JIN-507 / JIN-520: site publish lease (publish + rollback), on its own SITELEASE#{id}#publish item
     def acquire_site_publish_lease(self, tenant_slug: str, site_id: str, now_epoch: int,
                                    ttl_s: int = SITE_PUBLISH_LEASE_S) -> tuple[str, str | None]:
-        """Same outcomes as acquire_site_delete_lease, on ``publishing_until`` / ``publish_token``. An
-        expired lease (``publishing_until <= now``) is taken over."""
-        return self._acquire_site_lease(tenant_slug, site_id, now_epoch, ttl_s, _PUBLISH_LEASE)
+        """(LEASED, token), (LEASE_HELD, None) or (SITE_MISSING, None), as acquire_site_delete_lease.
+        One atomic write (``_try_publish_lease``): SITE_META# exists, no live legacy on-row lease on
+        SITE_META# or SITE#, and the lease item is absent or expired (``publishing_until <= now``: taken
+        over). When the SITE_META# check fails, a consistent re-read decides: SITE_META# present -> its
+        legacy lease is live -> LEASE_HELD; a legacy-only site -> ``get_site`` backfills SITE_META# and
+        the acquire is retried once; else SITE_MISSING."""
+        pk, token, now = pk_tenant(tenant_slug), str(uuid.uuid4()), int(now_epoch)
+        for attempt in range(2):
+            outcome = self._try_publish_lease(pk, site_id, now, now + int(ttl_s), token)
+            if outcome == LEASED:
+                return LEASED, token
+            if outcome == LEASE_HELD:
+                return LEASE_HELD, None
+            # _SITE_CHECK. JIN-520 compat: remove after one release (with the legacy-lease checks, the
+            # SITE_META# check becomes attribute_exists(pk) only, so this re-read only tells legacy-only
+            # sites from missing ones).
+            if self._get(pk, sk_site_meta(site_id), consistent=True) is not None:
+                return LEASE_HELD, None
+            legacy = self._get(pk, sk_site(site_id), consistent=True)
+            if attempt or legacy is None or not _is_legacy_site_row(legacy):
+                break
+            if self.get_site(tenant_slug, site_id) is None:  # lazy SITE_META# backfill, then retry once
+                break
+        return SITE_MISSING, None
+
+    def _try_publish_lease(self, pk: str, site_id: str, now: int, until: int, token: str) -> str:
+        """Atomically: (a) SITE_META#{id} exists with no live ``publishing_until``, (b) SITE#{id} has no
+        live ``publishing_until`` (passes when absent), (c) Put the lease item if absent or expired.
+        LEASED; LEASE_HELD ((b) or (c) failed); or _SITE_CHECK ((a) failed). Nothing written unless
+        LEASED."""
+        raise NotImplementedError
+
+    @staticmethod
+    def _publish_lease_item(pk: str, site_id: str, until: int, token: str) -> dict:
+        return {"pk": pk, "sk": sk_site_publish_lease(site_id), "site_id": site_id,
+                "publishing_until": int(until), "publish_token": token}
 
     def release_site_publish_lease(self, tenant_slug: str, site_id: str, token: str) -> None:
-        """Drop the publish lease from both site rows, only where ``publish_token`` is still ours."""
-        self._release_site_lease(tenant_slug, site_id, token, _PUBLISH_LEASE)
+        """Delete the lease item, only while ``publish_token`` is still ours (else a no-op)."""
+        self._delete_publish_lease_if(pk_tenant(tenant_slug), sk_site_publish_lease(site_id), token)
+
+    def _delete_publish_lease_if(self, pk: str, sk: str, token: str) -> None:
+        """Delete the row if its ``publish_token`` equals ``token``; else no-op."""
+        raise NotImplementedError
 
     def holds_site_publish_lease(self, tenant_slug: str, site_id: str, token: str) -> bool:
-        """True while the row a new acquirer would lease (strongly consistent) still carries
-        ``publish_token == token``: SITE_META# when it exists (a lazy backfill copies a legacy row's lease
-        into it), else the legacy SITE# row. False once another publisher took over an expired lease, or
-        the site is gone. Checking only that row means a stale token left on SITE# never passes once a
-        newer publisher holds SITE_META#."""
-        pk = pk_tenant(tenant_slug)
-        row = self._get(pk, sk_site_meta(site_id), consistent=True)
-        if row is None:
-            row = self._get(pk, sk_site(site_id), consistent=True)
-            if row is not None and not _is_legacy_site_row(row):
-                row = None
-        return row is not None and row.get(_PUBLISH_LEASE[1]) == token
+        """True while the lease item (strongly consistent read) carries ``publish_token == token``. False
+        once another publisher took over an expired lease, after the release, or once the site was
+        deleted (``delete_site_cascade`` deletes the item)."""
+        item = self._get(pk_tenant(tenant_slug), sk_site_publish_lease(site_id), consistent=True)
+        return item is not None and item.get(_PUBLISH_LEASE[1]) == token
 
     def _acquire_site_lease(self, tenant_slug: str, site_id: str, now_epoch: int, ttl_s: int,
                             attrs: tuple[str, str]) -> tuple[str, str | None]:
@@ -762,9 +835,7 @@ class _StoreBase:
                     continue
                 site_id = legacy["sk"][len("SITE#"):]
                 if site_id not in rows:
-                    meta = {**legacy, "id": site_id, "entity_type": "SITE", "sk": sk_site_meta(site_id)}
-                    for gsi in ("gsi4pk", "gsi4sk"):
-                        meta.pop(gsi, None)
+                    meta, _ = _site_rows(tenant_slug, site_id, legacy)  # JIN-520: same lease rule as put_site
                     self._put(meta)
                     rows[site_id] = meta
             self._put({"pk": pk, "sk": SITE_META_MIGRATION_SK})
@@ -824,6 +895,9 @@ class _StoreBase:
             self._delete(pk, row["sk"])
         self._delete(pk, sk_site(site_id))
         self._delete(pk, sk_site_meta(site_id))
+        # JIN-520: last, after SITE_META#: no acquire can succeed once SITE_META# is gone, so no lease
+        # item outlives the site (nothing expires it: the table TTL is purge_at only).
+        self._delete(pk, sk_site_publish_lease(site_id))
 
     # Content
     def list_content(self, tenant_slug: str, site_id: str, content_type: str, status: str | None = None) -> list[dict]:
@@ -1398,6 +1472,47 @@ class DynamoDBTenantStore(_StoreBase):
             Key={"pk": pk, "sk": sk}, UpdateExpression=f"REMOVE {until_attr}, {token_attr}",
             ConditionExpression=f"{token_attr} = :tok", ExpressionAttributeValues={":tok": token}))
 
+    def _try_publish_lease(self, pk: str, site_id: str, now: int, until: int, token: str) -> str:
+        """JIN-520: TransactWriteItems [(a) SITE_META# ConditionCheck, (b) SITE# ConditionCheck, (c) lease
+        item Put], classified by ``classify_publish_lease_cancellation``. A TransactionConflict (upload-url
+        holds SITE_META# in its reserve transaction) is retried with a fresh ClientRequestToken per attempt,
+        as the reserve does (StorageBusyError when it persists)."""
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        name, values = self.table.name, {":now": int(now)}
+        no_live_lease = "attribute_not_exists(publishing_until) OR publishing_until <= :now"
+        items = [
+            # JIN-520 compat: remove after one release. (a) and (b) read JIN-507's on-row lease, still
+            # written by the previous release mid-deploy; afterwards (a) is attribute_exists(pk) only and
+            # (b) goes.
+            {"ConditionCheck": {"TableName": name, "Key": {"pk": pk, "sk": sk_site_meta(site_id)},
+                                "ConditionExpression": f"attribute_exists(pk) AND ({no_live_lease})",
+                                "ExpressionAttributeValues": values}},
+            {"ConditionCheck": {"TableName": name, "Key": {"pk": pk, "sk": sk_site(site_id)},
+                                "ConditionExpression": no_live_lease, "ExpressionAttributeValues": values}},
+            {"Put": {"TableName": name, "Item": self._publish_lease_item(pk, site_id, until, token),
+                     "ConditionExpression": "attribute_not_exists(pk) OR publishing_until <= :now",
+                     "ExpressionAttributeValues": values}},
+        ]
+
+        def attempt() -> str:
+            try:
+                self.table.meta.client.transact_write_items(TransactItems=items, ClientRequestToken=str(uuid.uuid4()))
+            except ClientError as e:
+                if _error_code(e) != "TransactionCanceledException":
+                    raise
+                outcome = classify_publish_lease_cancellation(_cancellation_codes(e))
+                if outcome in (None, "conflict"):
+                    raise  # "conflict": retry_on_conflict retries it
+                return outcome
+            return LEASED
+        return retry_on_conflict(attempt)
+
+    def _delete_publish_lease_if(self, pk: str, sk: str, token: str) -> None:
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+        self._conditional(lambda: self.table.delete_item(
+            Key={"pk": pk, "sk": sk}, ConditionExpression="publish_token = :tok",
+            ExpressionAttributeValues={":tok": token}))
+
     def reserve_upload(self, tenant_slug: str, site_id: str, s3_key: str, n: int, quota: int,
                        expires_at: int, created_at: str, now_epoch: int) -> str:
         """JIN-297: one transaction: counter ADD under the quota + the reservation row Put + a check that
@@ -1800,6 +1915,27 @@ class InMemoryTenantStore(_StoreBase):
         if row is not None and row.get(token_attr) == token:
             row.pop(until_attr, None)
             row.pop(token_attr, None)
+
+    def _try_publish_lease(self, pk: str, site_id: str, now: int, until: int, token: str) -> str:
+        """Same checks and outcomes as the DynamoDB transaction, atomically."""
+        assert pk.startswith("TENANT#"), "tenant isolation: partition key must start with TENANT#"
+
+        def live(row: dict | None) -> bool:
+            return row is not None and int(row.get("publishing_until") or 0) > now
+        meta, legacy = self.items.get((pk, sk_site_meta(site_id))), self.items.get((pk, sk_site(site_id)))
+        if meta is None or live(meta):  # JIN-520 compat: remove after one release (the live(meta) half)
+            return _SITE_CHECK
+        if live(legacy):  # JIN-520 compat: remove after one release
+            return LEASE_HELD
+        if live(self.items.get((pk, sk_site_publish_lease(site_id)))):
+            return LEASE_HELD
+        self._put(self._publish_lease_item(pk, site_id, until, token))
+        return LEASED
+
+    def _delete_publish_lease_if(self, pk: str, sk: str, token: str) -> None:
+        row = self.items.get((pk, sk))
+        if row is not None and row.get("publish_token") == token:
+            del self.items[(pk, sk)]
 
     def reserve_upload(self, tenant_slug: str, site_id: str, s3_key: str, n: int, quota: int,
                        expires_at: int, created_at: str, now_epoch: int) -> str:
