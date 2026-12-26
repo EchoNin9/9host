@@ -811,9 +811,12 @@ describe("header and footer are the same on every page (JIN-402 M6 #9)", () => {
   })
 })
 
-/** Owner card 7aab7d68 (dont_claim): no price-like wording on the marketing pages, anywhere in the source. */
+/**
+ * Owner card 7aab7d68 (dont_claim): no price-like wording on the marketing pages, anywhere in the source.
+ * The one exception is "ad-free" / "ad free", which the owner asked us to emphasise (JIN-378 fa934f41, JIN-426).
+ */
 const FREE_WORDS =
-  /\bfree\b|no[ -](?:extra |additional )?(?:cost|charge|fee)s?\b|without (?:a )?(?:charge|cost|fee)|costs? nothing|\$0\b|\bgratis\b|\bcomplimentary\b/i
+  /(?<!\bad[\s\u2010\u2011-])\bfree\b|no[ -](?:extra |additional )?(?:cost|charge|fee)s?\b|without (?:a )?(?:charge|cost|fee)|costs? nothing|\$0\b|\bgratis\b|\bcomplimentary\b/i
 /** Claims nobody supplied (research ground truth; gap review M6 #5). */
 const FORBIDDEN_CLAIMS = /\buptime\b|\bSLA\b|99\.9|\bguarantee|\bunlimited\b|canadian (hosting|servers|data)|proxy\.echonin9\.com/i
 
@@ -1452,5 +1455,50 @@ describe("template gallery and template pages (JIN-385)", () => {
     expect(mainOf(readOr("music-website-template.html"))).toContain('href="/musician-website.html"')
     expect(readOr("musician-website.html")).toContain('href="/templates.html"')
     expect(mainOf(readOr("musician-website.html"))).toContain('href="/music-website-template.html"')
+  })
+})
+
+// --- JIN-426: owner's legal and positioning direction (JIN-378 comment fa934f41) ------------------
+
+/** Any AWS region code ("us-east-1", "ca-central-1", "eu-west-2", …) or the word "region". */
+const AWS_REGION = /\b(?:us|eu|ap|ca|sa|me|af|il|mx|cn)-(?:gov-)?(?:north|south|east|west|central)(?:east|west)?-\d\b|\bregions?\b/i
+const BRITISH_COLUMBIA = /british\s+columbia|\bOIPC\b|\bB\.C\.(?=\s|$)/i
+const NO_PAID_PLANS = /no[\s-]+paid[\s-]+plans?|no-paid-plans/i
+const SLA_CLAIMS = /\bSLA\b|service[\s-]+level|\buptime\b|99\.\d/i
+const legalText = (page: string) => html_decode(stripComments(read(page)))
+
+describe("legal pages follow the owner's direction (JIN-426)", () => {
+  it("the legal guard patterns catch what they should and leave ordinary words alone", () => {
+    for (const s of ["us-east-1", "the ca-central-1 region", "eu-west-2", "ap-southeast-2", "us-gov-west-1", "AWS region"]) expect(s).toMatch(AWS_REGION)
+    for (const s of ["Amazon Web Services (AWS)", "user-east", "regional"]) expect(s).not.toMatch(AWS_REGION)
+    for (const s of ["British Columbia", "British&nbsp;Columbia", "the OIPC"]) expect(html_decode(s)).toMatch(BRITISH_COLUMBIA)
+    for (const s of ["no paid plans", "No paid plan", 'id="no-paid-plans"', "no&nbsp;paid plans"]) expect(html_decode(s)).toMatch(NO_PAID_PLANS)
+    for (const s of ["an SLA", "service level agreement", "99.9% uptime"]) expect(s).toMatch(SLA_CLAIMS)
+  })
+  it("privacy.html names no AWS region and does not claim British Columbia", () => {
+    expect(legalText("privacy.html").match(new RegExp(AWS_REGION.source, "gi"))).toBeNull()
+    expect(legalText("privacy.html").match(new RegExp(BRITISH_COLUMBIA.source, "gi"))).toBeNull()
+  })
+  it("privacy.html still names AWS as the infrastructure provider", () => {
+    expect(legalText("privacy.html")).toMatch(/<strong>Amazon Web Services \(AWS\)<\/strong> stores and serves everything/)
+  })
+  it.each(["privacy.html", "terms.html"])("%s never says 'no paid plans'", (page) => {
+    expect(legalText(page).match(new RegExp(NO_PAID_PLANS.source, "gi"))).toBeNull()
+  })
+  it("terms.html keeps 'as is' and 'as available' and mentions no SLA or uptime", () => {
+    expect(legalText("terms.html")).toContain('9host is provided "as is" and "as available".')
+    expect(legalText("terms.html").match(new RegExp(SLA_CLAIMS.source, "gi"))).toBeNull()
+  })
+})
+
+describe("positioning: rock solid, ad-free hosting (owner, JIN-378 fa934f41; JIN-426)", () => {
+  it("'ad-free' is the one 'free' compound the price guard allows", () => {
+    for (const s of ["ad-free hosting", "Ad free", "ad&#8209;free"]) expect(html_decode(s)).not.toMatch(FREE_WORDS)
+    for (const s of ["free hosting", "ad-free and free", "bad-free", "add free"]) expect(s).toMatch(FREE_WORDS)
+  })
+  it.each(["index.html", "features.html"])("%s says 'rock solid hosting' and 'no ads' or 'ad-free' in its visible copy", (page) => {
+    const text = visibleText(mainOf(read(page))).toLowerCase()
+    expect(text).toMatch(/rock[\s-]solid/)
+    expect(text).toMatch(/\bno ads\b|\bad-free\b/)
   })
 })
