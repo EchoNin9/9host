@@ -3,6 +3,7 @@ import type { LinkTarget } from "@/components/ui/rich-text-editor"
 
 export const HOME_PAGE_PATH = "_home"
 
+/** `has.gallery`: the site has media the gallery shows (`galleryMedia(media).length > 0`, JIN-550). */
 export function siteLinkTargets(
   pages: { path: string; title?: string }[],
   has: { blog?: boolean; events?: boolean; gallery?: boolean } = {}

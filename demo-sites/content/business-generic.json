@@ -16,7 +16,7 @@
   "header": { "layout": "classic", "sticky": false, "show_logo": true, "show_title": true },
   "footer": {
     "layout": "columns",
-    "text": "Demo site built on 9host by Echo9. Kestrel & Plumb, its people, clients and projects are fictional.",
+    "text": "Kestrel & Plumb, its people, clients and projects are fictional.",
     "links": [
       { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } },
       { "label": "All blocks", "link": { "kind": "page", "path": "blocks" } }
@@ -65,7 +65,7 @@
     ]
   },
   "media": [
-    { "ref": "logo", "file": "logo.webp", "caption": "Kestrel & Plumb logo: a kestrel perched on a plumb bob", "sort_order": 99,
+    { "ref": "logo", "file": "logo.webp", "in_gallery": false, "caption": "Kestrel & Plumb logo: a kestrel perched on a plumb bob", "sort_order": 99,
       "_size": "600x600, transparent background", "_source": "Generate: one-colour badge logo, small kestrel perched on a hanging plumb bob, burnt-orange on transparent, no text" },
     { "ref": "hero-workshop", "file": "hero-workshop.webp", "caption": "The workshop: a long bench, hand planes on the wall and oak boards stacked to dry", "sort_order": 1,
       "_size": "2400x1600", "_source": "CC0 search 'joinery workshop bench hand tools timber' (no visible brand names)" },
@@ -89,13 +89,13 @@
       "_size": "800x800", "_source": "Generate (no real person): portrait of a woman in a work shirt holding a sash window pulley, shoulders up" },
     { "ref": "team-rowan", "file": "team-rowan.webp", "caption": "Rowan Achebe-Moss, lead cabinetmaker and course tutor", "sort_order": 12,
       "_size": "800x800", "_source": "Generate (no real person): portrait of a cabinetmaker with a pencil behind the ear, shoulders up" },
-    { "ref": "logo-trust", "file": "logo-trust.webp", "caption": "Hartwell Vale Civic Trust logo", "sort_order": 90,
+    { "ref": "logo-trust", "file": "logo-trust.webp", "in_gallery": false, "caption": "Hartwell Vale Civic Trust logo", "sort_order": 90,
       "_size": "600x300, transparent", "_source": "Generate: simple one-colour client logo, town gable outline, wordmark 'Hartwell Vale Civic Trust'" },
-    { "ref": "logo-ferrow", "file": "logo-ferrow.webp", "caption": "Ferrow & Daughters Builders logo", "sort_order": 91,
+    { "ref": "logo-ferrow", "file": "logo-ferrow.webp", "in_gallery": false, "caption": "Ferrow & Daughters Builders logo", "sort_order": 91,
       "_size": "600x300, transparent", "_source": "Generate: simple one-colour client logo, trowel and brick, wordmark 'Ferrow & Daughters'" },
-    { "ref": "logo-weaversgate", "file": "logo-weaversgate.webp", "caption": "Weaversgate Housing Co-op logo", "sort_order": 92,
+    { "ref": "logo-weaversgate", "file": "logo-weaversgate.webp", "in_gallery": false, "caption": "Weaversgate Housing Co-op logo", "sort_order": 92,
       "_size": "600x300, transparent", "_source": "Generate: simple one-colour client logo, three rooftops woven together, wordmark 'Weaversgate Housing Co-op'" },
-    { "ref": "logo-stonecroft", "file": "logo-stonecroft.webp", "caption": "Stonecroft Architects logo", "sort_order": 93,
+    { "ref": "logo-stonecroft", "file": "logo-stonecroft.webp", "in_gallery": false, "caption": "Stonecroft Architects logo", "sort_order": 93,
       "_size": "600x300, transparent", "_source": "Generate: simple one-colour client logo, stacked stones, wordmark 'Stonecroft Architects'" }
   ],
   "page_order": ["_home", "services", "projects", "about", "contact", "blocks"],

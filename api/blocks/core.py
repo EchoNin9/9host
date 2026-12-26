@@ -35,8 +35,9 @@ class RenderContext:
     posts: tuple = ()                   # post rows (with non-empty slug)
     events: tuple = ()
     tokens: Mapping[str, str] = field(default_factory=dict)  # template tokens (T-32)
-    # compile_site writes gallery/index.html (media and the media_gallery module, SEC-08). The site
-    # menu uses it (ADR-0004 §4); block links keep checking ``media`` only (§0, separate follow-up).
+    # compile_site writes gallery/index.html (``gallery_media`` non-empty and the media_gallery module,
+    # SEC-08, JIN-550). The site menu uses it (ADR-0004 §4); block links keep checking
+    # ``gallery_media(media)`` only, not the module (§0, separate follow-up).
     gallery: bool = False
 
     @classmethod
@@ -80,6 +81,14 @@ def row_text_safe(row):
 
 def rows_text_safe(rows) -> list:
     return [row_text_safe(r) for r in rows]
+
+
+def gallery_media(media) -> list:
+    """The media rows the gallery shows (JIN-550): every row but those stored with ``in_gallery: false``
+    (e.g. a wide logo), order kept. ``media`` is a list of rows or an id -> row mapping (its values).
+    Anything that looks a row up by id (LogoRow, Image, backgrounds, SEO) keeps using every row."""
+    rows = media.values() if isinstance(media, Mapping) else media
+    return [m for m in rows if not (isinstance(m, Mapping) and m.get("in_gallery") is False)]
 
 
 # --- links -----------------------------------------------------------------------------------
@@ -162,7 +171,7 @@ def resolve_href(link: Mapping | None, rctx: RenderContext) -> str:
     if (kind == "page" and path not in rctx.pages) or (
         kind == "post" and not any(p["slug"] == path for p in rctx.posts)
     ) or (kind == "blog" and not rctx.posts) or (kind == "events" and not rctx.events) or (
-        kind == "gallery" and not rctx.media
+        kind == "gallery" and not gallery_media(rctx.media)
     ):
         return ""
     return link_href(link, rctx.base_path)

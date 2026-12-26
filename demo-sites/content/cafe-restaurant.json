@@ -17,7 +17,7 @@
   "header": { "layout": "classic", "sticky": true, "show_logo": true, "show_title": true },
   "footer": {
     "layout": "columns",
-    "text": "Demo site built on 9host by Echo9. Sunfold Canteen, its people and its suppliers are fictional.",
+    "text": "Sunfold Canteen, its people and its suppliers are fictional.",
     "links": [],
     "columns": [
       { "heading": "Eat", "links": [
@@ -33,7 +33,7 @@
       { "heading": "Canteen", "links": [
         { "label": "Our story", "link": { "kind": "page", "path": "story" } },
         { "label": "All blocks", "link": { "kind": "page", "path": "blocks" } },
-        { "label": "Built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } }
+        { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } }
       ] }
     ],
     "social": [
@@ -47,7 +47,7 @@
     "items": [ { "link": { "kind": "page", "path": "blocks" }, "hidden": true } ]
   },
   "media": [
-    { "ref": "logo", "file": "logo.webp", "caption": "Sunfold Canteen logo: a sunflower head drawn as a folded paper fan", "sort_order": 99,
+    { "ref": "logo", "file": "logo.webp", "in_gallery": false, "caption": "Sunfold Canteen logo: a sunflower head drawn as a folded paper fan", "sort_order": 99,
       "_size": "600x600, transparent background", "_source": "Generate: flat two-colour logo, sunflower drawn as a folded paper fan, mustard yellow and charcoal, no text" },
     { "ref": "hero-counter", "file": "hero-counter.webp", "caption": "This morning's loaves, crackly and still warm, cooling on brown paper", "sort_order": 1,
       "_size": "2400x1600", "_source": "CC0 search 'bakery counter morning light warehouse' (Unsplash/Pexels CC0 only) or generate: bright café counter in an old brick warehouse, yellow shelves of bread, morning sun" },
@@ -73,13 +73,13 @@
       "_size": "800x800", "_source": "Generate (no real person): portrait of a baker with flour on their forearms, bakery background, shoulders up" },
     { "ref": "team-bea", "file": "team-bea.webp", "caption": "Bea Odili, front of house, behind the coffee machine", "sort_order": 12,
       "_size": "800x800", "_source": "Generate (no real person): portrait of a smiling barista behind an espresso machine, shoulders up" },
-    { "ref": "logo-mill", "file": "logo-mill.webp", "caption": "Ferngrove Mill logo, a millstone inside a circle", "sort_order": 90,
+    { "ref": "logo-mill", "file": "logo-mill.webp", "in_gallery": false, "caption": "Ferngrove Mill logo, a millstone inside a circle", "sort_order": 90,
       "_size": "600x300, transparent", "_source": "Generate: simple one-colour supplier logo, millstone in a circle, wordmark 'Ferngrove Mill'" },
-    { "ref": "logo-dairy", "file": "logo-dairy.webp", "caption": "Hollins Lane Dairy logo, a milk churn", "sort_order": 91,
+    { "ref": "logo-dairy", "file": "logo-dairy.webp", "in_gallery": false, "caption": "Hollins Lane Dairy logo, a milk churn", "sort_order": 91,
       "_size": "600x300, transparent", "_source": "Generate: simple one-colour supplier logo, milk churn, wordmark 'Hollins Lane Dairy'" },
-    { "ref": "logo-orchard", "file": "logo-orchard.webp", "caption": "Copperleaf Orchard logo, an apple with a single leaf", "sort_order": 92,
+    { "ref": "logo-orchard", "file": "logo-orchard.webp", "in_gallery": false, "caption": "Copperleaf Orchard logo, an apple with a single leaf", "sort_order": 92,
       "_size": "600x300, transparent", "_source": "Generate: simple one-colour supplier logo, apple with one leaf, wordmark 'Copperleaf Orchard'" },
-    { "ref": "logo-roaster", "file": "logo-roaster.webp", "caption": "Thimble Roasters logo, a coffee bean inside a thimble", "sort_order": 93,
+    { "ref": "logo-roaster", "file": "logo-roaster.webp", "in_gallery": false, "caption": "Thimble Roasters logo, a coffee bean inside a thimble", "sort_order": 93,
       "_size": "600x300, transparent", "_source": "Generate: simple one-colour supplier logo, coffee bean in a thimble, wordmark 'Thimble Roasters'" }
   ],
   "page_order": ["_home", "menu", "visit", "story", "blocks"],

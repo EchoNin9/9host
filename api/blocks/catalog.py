@@ -19,7 +19,8 @@ from templates.social_icons import NETWORK_NAMES, SOCIAL_ICONS, SOCIAL_NETWORKS
 
 from .core import (
     DocValidationError, RenderContext, Validator, _external_ok, anchor, boolean, bounded_richtext, enum, flag,
-    integer, link, list_of, media, media_src, obj, required, resolve_href, rewrite_internal_hrefs, richtext, text,
+    gallery_media, integer, link, list_of, media, media_src, obj, required, resolve_href, rewrite_internal_hrefs,
+    richtext, text,
 )
 
 SCHEMA_VERSION = 1
@@ -226,7 +227,8 @@ def _gallery_fig(ref, rctx, captions: bool) -> str:
 
 
 def _gallery(p, rctx):
-    refs = [{"media_id": k} for k in rctx.media] if p["source"] == "all" else p["items"]
+    # source=all skips media left out of the gallery (JIN-550); an explicit ``items`` list renders as picked.
+    refs = [{"media_id": m["id"]} for m in gallery_media(rctx.media)] if p["source"] == "all" else p["items"]
     figs = "".join(_gallery_fig(r, rctx, p["captions"]) for r in refs)
     mods = (" b-gallery--masonry" if p["layout"] != "grid" else "") + (
         f" b-gallery--aspect-{p['aspect']}" if p["aspect"] != "auto" else "")

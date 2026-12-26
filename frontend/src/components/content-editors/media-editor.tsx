@@ -1,10 +1,11 @@
 /**
  * Media gallery editor (Task 2.93).
- * Upload via pre-signed POST, list, caption, reorder.
+ * Upload via pre-signed POST, list, caption, reorder, "Show in gallery" (JIN-510, API `in_gallery`).
  */
 import { useState, useCallback, useEffect, useRef } from "react"
 import { EmptyState, LoadingState, Notice } from "@/components/page"
-import { Plus, Pencil, Trash2, ChevronUp, ChevronDown, ImageIcon } from "lucide-react"
+import { Plus, Pencil, Trash2, ChevronUp, ChevronDown, ImageIcon, EyeOff } from "lucide-react"
+import { Switch } from "@/components/ui/switch"
 import {
   Card,
   CardContent,
@@ -56,6 +57,14 @@ export function MediaEditor({ siteId }: { siteId: string }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  // A media PUT rewrites the whole item, so two saves in flight can lose one change (JIN-550).
+  // Every save goes through this chain and starts only when the previous one has settled.
+  const saveChain = useRef<Promise<unknown>>(Promise.resolve())
+  const enqueueSave = useCallback(<T,>(run: () => Promise<T>): Promise<T> => {
+    const next = saveChain.current.then(run, run)
+    saveChain.current = next.catch(() => undefined)
+    return next
+  }, [])
 
   const load = useCallback(async () => {
     if (!tenantSlug || !siteId) return
@@ -145,11 +154,14 @@ export function MediaEditor({ siteId }: { siteId: string }) {
     const swapIdx = direction === "up" ? idx - 1 : idx + 1
     if (swapIdx < 0 || swapIdx >= sorted.length) return
     const [a, b] = [sorted[idx], sorted[swapIdx]]
-    const token = await getToken()
-    await Promise.all([
-      updateContentMedia(api, token, siteId, a.id, { sort_order: swapIdx }),
-      updateContentMedia(api, token, siteId, b.id, { sort_order: idx }),
-    ])
+    await enqueueSave(async () => {
+      const token = await getToken()
+      // Two different items, so these two can run together; the queue keeps other saves out.
+      await Promise.all([
+        updateContentMedia(api, token, siteId, a.id, { sort_order: swapIdx }),
+        updateContentMedia(api, token, siteId, b.id, { sort_order: idx }),
+      ])
+    })
     void load()
   }
 
@@ -222,6 +234,7 @@ export function MediaEditor({ siteId }: { siteId: string }) {
         setSaving={setSaving}
         error={error}
         setError={setError}
+        enqueueSave={enqueueSave}
       />
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
@@ -276,11 +289,18 @@ function MediaCard({
 
   return (
     <li className="flex flex-col rounded-md border overflow-hidden">
-      <div className="aspect-video bg-muted flex items-center justify-center">
+      <div className="relative aspect-video bg-muted flex items-center justify-center">
         {imgUrl ? (
           <img src={imgUrl} alt={media.caption || ""} className="object-cover w-full h-full" />
         ) : (
           <ImageIcon className="size-12 text-muted-foreground" />
+        )}
+        {media.in_gallery === false && (
+          // Solid background so the label stays readable on any image.
+          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border bg-background px-2 py-0.5 text-xs font-medium text-foreground shadow-sm">
+            <EyeOff className="size-3.5" aria-hidden="true" />
+            Hidden from gallery
+          </span>
         )}
       </div>
       <div className="p-2 flex flex-wrap items-center justify-between gap-2">
@@ -319,6 +339,7 @@ function MediaCaptionSheet({
   setSaving,
   error,
   setError,
+  enqueueSave,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -329,16 +350,19 @@ function MediaCaptionSheet({
   setSaving: (v: boolean) => void
   error: string | null
   setError: (v: string | null) => void
+  enqueueSave: <T>(run: () => Promise<T>) => Promise<T>
 }) {
   const { tenantSlug } = useTenant()
   const { api } = useTenantScope()
   const [caption, setCaption] = useState("")
   const [status, setStatus] = useState<"DRAFT" | "PUBLISHED">("DRAFT")
+  const [inGallery, setInGallery] = useState(true)
 
   useEffect(() => {
     if (open && media) {
       setCaption(media.caption ?? "")
       setStatus((media.status?.toUpperCase() as "DRAFT" | "PUBLISHED") || "DRAFT")
+      setInGallery(media.in_gallery !== false) // missing = shown (API default)
       setError(null)
     }
   }, [open, media, setError])
@@ -349,13 +373,8 @@ function MediaCaptionSheet({
     setSaving(true)
     setError(null)
     try {
-      const token = await getToken()
-      const updated = await updateContentMedia(
-        api,
-        token,
-        siteId,
-        media.id,
-        { caption, status }
+      const updated = await enqueueSave(async () =>
+        updateContentMedia(api, await getToken(), siteId, media.id, { caption, status, in_gallery: inGallery })
       )
       if (updated) onSaved()
       else setError("Failed to update")
@@ -404,6 +423,22 @@ function MediaCaptionSheet({
                 Published
               </label>
             </div>
+          </div>
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-3">
+              <Switch
+                id="media-in-gallery"
+                checked={inGallery}
+                onCheckedChange={setInGallery}
+                aria-describedby="media-in-gallery-hint"
+              />
+              <Label htmlFor="media-in-gallery">Show in gallery</Label>
+            </div>
+            <p id="media-in-gallery-hint" className="text-xs text-muted-foreground">
+              When off, this image is left out of the Gallery page and of Gallery blocks set to show all
+              images. Turn it off for logos and other images that aren't photos. Blocks that use this image
+              directly still show it.
+            </p>
           </div>
           {error && <Notice tone="danger">{error}</Notice>}
           <SheetFooter>

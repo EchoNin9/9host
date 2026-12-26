@@ -2,8 +2,9 @@
 
 Order under test: v{N}/ + copy to current/ -> v{N}/manifest.json -> current.json -> prune. A failure
 before the prune deletes nothing; a prune failure never fails the publish. The per-site publish lease
-(publishing_until / publish_token) turns a concurrent publish or rollback into a 409 and stops a
-publisher that lost its lease from pruning. scripts/prune_published_orphans.py only reads.
+(JIN-520: its own item SITELEASE#{id}#publish, publishing_until / publish_token) turns a concurrent
+publish or rollback into a 409 and stops a publisher that lost its lease from pruning; put_site never
+drops or restores it. scripts/prune_published_orphans.py only reads.
 """
 
 import importlib.util
@@ -15,13 +16,17 @@ import time
 import boto3
 import pytest
 
+from botocore.exceptions import ClientError
+
 import publish_handler
 import site_storage
+import tenant_store
 from request_context import HttpError
 from site_compiler import CompiledSiteBundle, content_type_for
 from site_storage import (PRUNE_FAILED, PRUNE_OK, PRUNE_REFUSED, PRUNE_SUPERSEDED, InMemorySiteStorage,
                           S3SiteStorageAdapter, classify_current_keys)
-from tenant_store import LEASE_HELD, LEASED, SITE_PUBLISH_LEASE_S, DynamoDBTenantStore, InMemoryTenantStore
+from tenant_store import (LEASE_HELD, LEASED, SITE_MISSING, SITE_PUBLISH_LEASE_S, DynamoDBTenantStore,
+                          InMemoryTenantStore, StorageBusyError)
 from tests.test_handlers_integration import api, call, create_site, owner, rsa_key  # noqa: F401
 
 BUCKET = "9host-sites"
@@ -418,6 +423,7 @@ def test_in_memory_adapter_prunes_the_same_way():
 # --- publish_handler: lease, site row, KVS --------------------------------------------------
 
 def _seed(table):
+    """A legacy-only site: SITE#{id} with no SITE_META# row (the acquire backfills it)."""
     item = {"pk": f"TENANT#{T}", "sk": f"SITE#{S}", "id": S, "name": "Acme", "slug": "acme-band",
             "template_id": "musician-band"}
     table.put_item(Item=item)
@@ -429,8 +435,16 @@ def _publish_site(table, storage, site_item):
                                          storage=storage)
 
 
-def _row(table):
-    return table.get_item(Key={"pk": f"TENANT#{T}", "sk": f"SITE#{S}"})["Item"]
+def _row(table, sk=f"SITE#{S}"):
+    return table.get_item(Key={"pk": f"TENANT#{T}", "sk": sk}, ConsistentRead=True).get("Item")
+
+
+LEASE_SK = f"SITELEASE#{S}#publish"
+
+
+def _lease(table):
+    """JIN-520: the publish lease item, or None."""
+    return _row(table, LEASE_SK)
 
 
 def test_failed_prune_still_updates_site_row_and_kvs(dynamodb_table, monkeypatch):
@@ -445,7 +459,8 @@ def test_failed_prune_still_updates_site_row_and_kvs(dynamodb_table, monkeypatch
     row = _row(dynamodb_table)
     assert int(row["published_version"]) == 2 and row["published_at"] == "2026-12-25T12:00:00+00:00"
     assert len(storage.host_mappings) == 2
-    assert "publish_token" not in row and "publishing_until" not in row  # released
+    assert _lease(dynamodb_table) is None  # released
+    assert "publish_token" not in row and "publishing_until" not in row  # never on the site row
 
 
 def test_publish_and_rollback_get_409_while_the_lease_is_held(dynamodb_table):
@@ -478,10 +493,14 @@ def test_publish_lease_does_not_block_uploads_or_touch_the_delete_lease(dynamodb
     store = DynamoDBTenantStore(dynamodb_table)
     _seed(dynamodb_table)
     now = int(time.time())
-    assert store.acquire_site_publish_lease(T, S, now)[0] == LEASED
-    row = _row(dynamodb_table)
-    assert "deleting_until" not in row and "delete_token" not in row
-    assert int(row["publishing_until"]) == now + SITE_PUBLISH_LEASE_S
+    status, token = store.acquire_site_publish_lease(T, S, now)
+    assert status == LEASED
+    for sk in (f"SITE#{S}", f"SITE_META#{S}"):
+        row = _row(dynamodb_table, sk)
+        assert not {"deleting_until", "delete_token", "publishing_until", "publish_token"} & set(row)
+    # JIN-520: its own item, exactly these attributes (no GSI keys, no TTL)
+    assert _lease(dynamodb_table) == {"pk": f"TENANT#{T}", "sk": LEASE_SK, "site_id": S,
+                                      "publishing_until": now + SITE_PUBLISH_LEASE_S, "publish_token": token}
     assert store.acquire_site_delete_lease(T, S, now)[0] == LEASED  # independent leases
 
 
@@ -495,21 +514,7 @@ def test_stale_lease_is_taken_over_and_old_holder_loses_it(dynamodb_table):
     assert not store.holds_site_publish_lease(T, S, old)
     assert store.acquire_site_publish_lease(T, S, now + 1)[0] == LEASE_HELD
     store.release_site_publish_lease(T, S, old)  # a stale release never drops the new holder
-    assert _row(dynamodb_table).get("publish_token") not in (None, old)
-
-
-def test_stale_token_on_legacy_row_never_passes_once_meta_is_leased(dynamodb_table):
-    """Legacy-only site: A leases SITE#; a lazy backfill copies A's lease into SITE_META#; A's lease
-    expires and B takes SITE_META#. A's token is still on SITE#, but A no longer holds the lease."""
-    store = DynamoDBTenantStore(dynamodb_table)
-    _seed(dynamodb_table)
-    now = int(time.time())
-    _, a = store.acquire_site_publish_lease(T, S, now - SITE_PUBLISH_LEASE_S - 1)
-    store.get_site(T, S)  # lazy SITE_META# backfill (copies A's lease attributes)
-    assert store.holds_site_publish_lease(T, S, a)
-    _, b = store.acquire_site_publish_lease(T, S, now)
-    assert _row(dynamodb_table)["publish_token"] == a  # stale copy left on SITE#
-    assert not store.holds_site_publish_lease(T, S, a) and store.holds_site_publish_lease(T, S, b)
+    assert _lease(dynamodb_table)["publish_token"] not in (None, old)
 
 
 def test_publish_that_lost_its_lease_prunes_nothing(dynamodb_table, monkeypatch):
@@ -534,7 +539,7 @@ def test_lease_released_when_the_publish_raises(dynamodb_table):
     storage.publish = boom
     with pytest.raises(RuntimeError):
         _publish_site(dynamodb_table, storage, site)
-    assert "publish_token" not in _row(dynamodb_table)
+    assert _lease(dynamodb_table) is None
 
 
 def test_missing_site_is_404_and_writes_nothing(dynamodb_table):
@@ -542,6 +547,23 @@ def test_missing_site_is_404_and_writes_nothing(dynamodb_table):
     with pytest.raises(HttpError) as e:
         publish_handler._rollback_site(dynamodb_table, None, T, "nope", 1, storage=storage)
     assert e.value.status == 404 and storage.objects == {}
+    assert _row(dynamodb_table, "SITELEASE#nope#publish") is None
+
+
+def test_deleted_site_publish_and_rollback_are_404(dynamodb_table):
+    storage = InMemorySiteStorage()
+    site = _seed(dynamodb_table)
+    _publish_site(dynamodb_table, storage, site)
+    store = DynamoDBTenantStore(dynamodb_table)
+    store.delete_site_cascade(T, S)
+    before = dict(storage.objects)
+    with pytest.raises(HttpError) as e:
+        _publish_site(dynamodb_table, storage, site)  # a request that loaded the site before the delete
+    assert e.value.status == 404
+    with pytest.raises(HttpError) as e:
+        publish_handler._rollback_site(dynamodb_table, None, T, S, 1, storage=storage)
+    assert e.value.status == 404
+    assert storage.objects == before and _lease(dynamodb_table) is None
 
 
 def test_in_memory_tenant_store_publish_lease():
@@ -553,6 +575,228 @@ def test_in_memory_tenant_store_publish_lease():
     store.release_site_publish_lease(T, S, tok)
     assert not store.holds_site_publish_lease(T, S, tok)
     assert store.acquire_site_publish_lease(T, S, 1002)[0] == LEASED
+
+
+# --- JIN-520: the lease on its own item, on both stores ---------------------------------------
+
+@pytest.fixture(params=["dynamodb", "memory"])
+def lstore(request):
+    if request.param == "memory":
+        return InMemoryTenantStore()
+    return DynamoDBTenantStore(request.getfixturevalue("dynamodb_table"))
+
+
+def _raw(store, sk):
+    """The stored item (strongly consistent), or None."""
+    return store._get(f"TENANT#{T}", sk, consistent=True)
+
+
+def _set_attrs(store, sk, **attrs):
+    """Write attributes straight onto an existing row (what the previous release's lease did)."""
+    if isinstance(store, InMemoryTenantStore):
+        store.items[(f"TENANT#{T}", sk)].update(attrs)
+    else:
+        store.table.update_item(Key={"pk": f"TENANT#{T}", "sk": sk},
+                                UpdateExpression="SET " + ", ".join(f"{k} = :{k}" for k in attrs),
+                                ExpressionAttributeValues={f":{k}": v for k, v in attrs.items()})
+
+
+def _new_site(store):
+    store.put_site(T, {"id": S, "name": "Acme", "slug": "acme-band", "template_id": "musician-band"})
+
+
+def _legacy_only_site(store):
+    store._put({"pk": f"TENANT#{T}", "sk": f"SITE#{S}", "id": S, "name": "Acme", "slug": "acme-band"})
+
+
+def test_concurrent_put_site_does_not_drop_the_lease(lstore):
+    _new_site(lstore)
+    now = int(time.time())
+    status, a = lstore.acquire_site_publish_lease(T, S, now)
+    assert status == LEASED
+    snapshot = lstore.get_site(T, S)  # a settings save that read the site while A holds the lease
+    lstore.put_site(T, snapshot)
+    assert lstore.holds_site_publish_lease(T, S, a)
+    assert lstore.acquire_site_publish_lease(T, S, now + 1)[0] == LEASE_HELD
+
+
+def test_concurrent_put_site_does_not_restore_the_lease(lstore):
+    _new_site(lstore)
+    now = int(time.time())
+    _, a = lstore.acquire_site_publish_lease(T, S, now)
+    snapshot = lstore.get_site(T, S)  # read while A holds the lease
+    lstore.release_site_publish_lease(T, S, a)
+    lstore.put_site(T, snapshot)  # ...written back after A released
+    status, b = lstore.acquire_site_publish_lease(T, S, now + 1)
+    assert status == LEASED and lstore.holds_site_publish_lease(T, S, b)
+
+
+def test_put_site_strips_an_expired_lease_from_a_snapshot(lstore):
+    _new_site(lstore)
+    now = int(time.time())
+    snapshot = {**lstore.get_site(T, S), "publishing_until": now - 1, "publish_token": "stale"}
+    out = lstore.put_site(T, snapshot)
+    assert "publishing_until" not in out and "publish_token" not in out
+    for sk in (f"SITE_META#{S}", f"SITE#{S}"):
+        row = _raw(lstore, sk)
+        assert row["name"] == "Acme" and "publishing_until" not in row and "publish_token" not in row
+    assert lstore.acquire_site_publish_lease(T, S, now)[0] == LEASED
+
+
+def test_put_site_keeps_a_live_legacy_lease_for_the_compat_release(lstore):
+    """JIN-520 compat (Codex P2 on #196): a snapshot carrying a previous-release publish's live on-row
+    lease keeps it, so a new publish cannot start while that publish is still writing. It blocks only
+    until its own publishing_until; afterwards the next write scrubs it."""
+    _new_site(lstore)
+    now = int(time.time())
+    snapshot = {**lstore.get_site(T, S), "publishing_until": now + 60, "publish_token": "old"}
+    lstore.put_site(T, snapshot)
+    for sk in (f"SITE_META#{S}", f"SITE#{S}"):
+        assert int(_raw(lstore, sk)["publishing_until"]) == now + 60  # never extended
+    assert lstore.acquire_site_publish_lease(T, S, now) == (LEASE_HELD, None)
+    assert lstore.acquire_site_publish_lease(T, S, now + 60)[0] == LEASED  # expired: free
+
+
+def test_put_site_scrubs_a_legacy_on_row_lease(lstore):
+    """A get_site snapshot of a row still carrying the previous release's lease writes it back without it."""
+    _new_site(lstore)
+    now = int(time.time())
+    _set_attrs(lstore, f"SITE_META#{S}", publishing_until=now - 1, publish_token="old")
+    lstore.put_site(T, lstore.get_site(T, S))
+    assert "publish_token" not in _raw(lstore, f"SITE_META#{S}")
+
+
+@pytest.mark.parametrize("row", ["SITE_META", "SITE"])
+def test_compat_live_lease_on_a_site_row_is_held_until_it_expires(lstore, row):
+    """JIN-520 compat: the previous release's lease, on either site row, still blocks for one release."""
+    _new_site(lstore)
+    now = int(time.time())
+    _set_attrs(lstore, f"{row}#{S}", publishing_until=now + 60, publish_token="old")
+    assert lstore.acquire_site_publish_lease(T, S, now) == (LEASE_HELD, None)
+    assert _raw(lstore, LEASE_SK) is None  # nothing written
+    status, tok = lstore.acquire_site_publish_lease(T, S, now + 60)  # expired (until <= now)
+    assert status == LEASED and lstore.holds_site_publish_lease(T, S, tok)
+
+
+def test_legacy_check_passes_when_the_site_row_is_absent(lstore):
+    _new_site(lstore)
+    lstore._delete(f"TENANT#{T}", f"SITE#{S}")  # SITE_META# only
+    assert lstore.acquire_site_publish_lease(T, S, int(time.time()))[0] == LEASED
+
+
+def test_compat_live_lease_on_a_legacy_only_site(lstore):
+    _legacy_only_site(lstore)
+    now = int(time.time())
+    _set_attrs(lstore, f"SITE#{S}", publishing_until=now + 60, publish_token="old")
+    assert lstore.acquire_site_publish_lease(T, S, now) == (LEASE_HELD, None)
+    meta = _raw(lstore, f"SITE_META#{S}")  # backfilled; the live legacy lease is kept (compat)
+    assert meta is not None and int(meta["publishing_until"]) == now + 60
+    assert lstore.acquire_site_publish_lease(T, S, now + 61)[0] == LEASED
+
+
+def test_legacy_only_site_can_be_leased_and_a_stale_token_never_passes(lstore):
+    """Replaces JIN-507's legacy-row test: A leases a legacy-only site (backfill, then lease); A's lease
+    expires and B takes it over; A's token never passes again, and A's release leaves B's lease alone."""
+    _legacy_only_site(lstore)
+    now = int(time.time())
+    status, a = lstore.acquire_site_publish_lease(T, S, now - SITE_PUBLISH_LEASE_S - 1)
+    assert status == LEASED and _raw(lstore, f"SITE_META#{S}") is not None  # backfilled
+    assert lstore.holds_site_publish_lease(T, S, a)
+    status, b = lstore.acquire_site_publish_lease(T, S, now)
+    assert status == LEASED
+    assert not lstore.holds_site_publish_lease(T, S, a) and lstore.holds_site_publish_lease(T, S, b)
+    lstore.release_site_publish_lease(T, S, a)
+    assert lstore.holds_site_publish_lease(T, S, b)
+    for sk in (f"SITE#{S}", f"SITE_META#{S}"):
+        assert "publish_token" not in _raw(lstore, sk)
+
+
+def test_delete_site_cascade_removes_the_lease_item(lstore):
+    _new_site(lstore)
+    now = int(time.time())
+    _, tok = lstore.acquire_site_publish_lease(T, S, now)
+    lstore.delete_site_cascade(T, S)
+    assert _raw(lstore, LEASE_SK) is None and not lstore.holds_site_publish_lease(T, S, tok)
+    assert lstore.acquire_site_publish_lease(T, S, now + 1) == (SITE_MISSING, None)
+    assert lstore.acquire_site_publish_lease(T, "nope", now) == (SITE_MISSING, None)
+    lstore.release_site_publish_lease(T, S, tok)  # a release after the delete is a no-op
+
+
+def test_missing_site_with_a_leftover_live_lease_item_is_site_missing(lstore):
+    """The SITE_META# check outranks the lease item's: a gone site is 404, not 409."""
+    now = int(time.time())
+    lstore._put({"pk": f"TENANT#{T}", "sk": LEASE_SK, "site_id": S, "publishing_until": now + 60,
+                 "publish_token": "orphan"})
+    assert lstore.acquire_site_publish_lease(T, S, now) == (SITE_MISSING, None)
+
+
+def test_lease_item_is_invisible_to_site_and_content_reads(lstore):
+    _new_site(lstore)
+    lstore.put_content(T, S, "PAGE", {"path": "_home", "title": "Home"})
+    lstore.acquire_site_publish_lease(T, S, int(time.time()))
+    assert [s["id"] for s in lstore.list_sites(T)] == [S]
+    assert [p["path"] for p in lstore.list_content(T, S, "PAGE")] == ["_home"]
+    lstore.delete_site_cascade(T, S)
+    assert lstore.list_sites(T) == [] and _raw(lstore, LEASE_SK) is None
+
+
+def test_list_sites_legacy_backfill_ignores_the_lease_item(lstore):
+    _legacy_only_site(lstore)  # no MIGRATION#SITE_META marker: list_sites reads the SITE# range
+    _set_attrs(lstore, f"SITE#{S}", publishing_until=1, publish_token="old")
+    lstore._put({"pk": f"TENANT#{T}", "sk": LEASE_SK, "site_id": S, "publishing_until": 1, "publish_token": "x"})
+    assert [s["id"] for s in lstore.list_sites(T)] == [S]
+    assert "publish_token" not in _raw(lstore, f"SITE_META#{S}")  # no lease copy on the backfill
+
+
+def _cancelled(*codes):
+    return ClientError({"Error": {"Code": "TransactionCanceledException", "Message": "x"},
+                        "CancellationReasons": [{"Code": c} for c in codes]}, "TransactWriteItems")
+
+
+@pytest.mark.parametrize("codes,expected", [
+    (["ConditionalCheckFailed", "None", "None"], "site_check"),
+    (["ConditionalCheckFailed", "None", "ConditionalCheckFailed"], "site_check"),  # site check outranks
+    (["None", "ConditionalCheckFailed", "None"], LEASE_HELD),
+    (["None", "None", "ConditionalCheckFailed"], LEASE_HELD),
+    (["None", "ConditionalCheckFailed", "ConditionalCheckFailed"], LEASE_HELD),
+    (["TransactionConflict", "None", "None"], "conflict"),
+    (["None", "None", "TransactionConflict"], "conflict"),
+    (["None", "None", "ValidationError"], None),
+])
+def test_classify_publish_lease_cancellation(codes, expected):
+    assert tenant_store.classify_publish_lease_cancellation(codes) == expected
+
+
+def test_acquire_retries_a_transaction_conflict_with_a_fresh_token(dynamodb_table, monkeypatch):
+    """upload-url holds SITE_META# in its reserve transaction: the acquire retries, never 409s."""
+    store = DynamoDBTenantStore(dynamodb_table)
+    _new_site(store)
+    client = store.table.meta.client
+    real, tokens = client.transact_write_items, []
+
+    def flaky(**kw):
+        tokens.append(kw["ClientRequestToken"])
+        if len(tokens) <= 2:
+            raise _cancelled("TransactionConflict", "None", "None")
+        return real(**kw)
+    monkeypatch.setattr(client, "transact_write_items", flaky)
+    monkeypatch.setattr(tenant_store, "_sleep", lambda s: None)
+    status, tok = store.acquire_site_publish_lease(T, S, int(time.time()))
+    assert status == LEASED and store.holds_site_publish_lease(T, S, tok)
+    assert len(tokens) == 3 and len(set(tokens)) == 3
+
+
+def test_acquire_raises_storage_busy_when_the_conflict_persists(dynamodb_table, monkeypatch):
+    store = DynamoDBTenantStore(dynamodb_table)
+    _new_site(store)
+    client = store.table.meta.client
+
+    def always(**kw):
+        raise _cancelled("TransactionConflict", "None", "None")
+    monkeypatch.setattr(client, "transact_write_items", always)
+    monkeypatch.setattr(tenant_store, "_sleep", lambda s: None)
+    with pytest.raises(StorageBusyError):
+        store.acquire_site_publish_lease(T, S, int(time.time()))
 
 
 # --- scripts ----------------------------------------------------------------------------------

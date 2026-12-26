@@ -811,9 +811,12 @@ describe("header and footer are the same on every page (JIN-402 M6 #9)", () => {
   })
 })
 
-/** Owner card 7aab7d68 (dont_claim): no price-like wording on the marketing pages, anywhere in the source. */
+/**
+ * Owner card 7aab7d68 (dont_claim): no price-like wording on the marketing pages, anywhere in the source.
+ * The one exception is "ad-free" / "ad free", which the owner asked us to emphasise (JIN-378 fa934f41, JIN-426).
+ */
 const FREE_WORDS =
-  /\bfree\b|no[ -](?:extra |additional )?(?:cost|charge|fee)s?\b|without (?:a )?(?:charge|cost|fee)|costs? nothing|\$0\b|\bgratis\b|\bcomplimentary\b/i
+  /(?<!\bad[\s\u2010\u2011-])\bfree\b|no[ -](?:extra |additional )?(?:cost|charge|fee)s?\b|without (?:a )?(?:charge|cost|fee)|costs? nothing|\$0\b|\bgratis\b|\bcomplimentary\b/i
 /** Claims nobody supplied (research ground truth; gap review M6 #5). */
 const FORBIDDEN_CLAIMS = /\buptime\b|\bSLA\b|99\.9|\bguarantee|\bunlimited\b|canadian (hosting|servers|data)|proxy\.echonin9\.com/i
 
@@ -1047,6 +1050,9 @@ const H2S = ["AI consulting.", "AWS platform engineering consulting.", "Cloud le
 const APPROVED_COPY: Record<string, string> = {
   // Renamed copy for the short owner card (JIN-438 answer 3). Re-pin only with that sign-off.
   "consulting.html": "a7989e254fea45f168380c0340aafc36820dff27fa04cf2cd451d8b9d2c16360",
+  // Legal pages after the owner's JIN-378 fa934f41 direction (JIN-426). Includes the owner's JIN-530 answers (card 4f8e35d4) Aurelius's JIN-539 revisions, and the owner's JIN-530 card 39fdc856. Re-pin only with the JIN-426/JIN-530 copy gate.
+  "privacy.html": "3f1d20e1b91cd328179275311dfcc92e8ac8ed744d25eed723efa73770bac08e",
+  "terms.html": "909164454b46ddab4852f9335e4b907aaca7b0f6bc48ee3d705466868c250e9a",
 }
 const copyHash = (html: string) => sha(`${textOf(html)}\n${headOf(html)}\n${headSource(html)}`)
 const match = (re: RegExp, s: string) => s.match(new RegExp(re.source, re.flags.includes("i") ? "gi" : "g"))
@@ -1452,5 +1458,97 @@ describe("template gallery and template pages (JIN-385)", () => {
     expect(mainOf(readOr("music-website-template.html"))).toContain('href="/musician-website.html"')
     expect(readOr("musician-website.html")).toContain('href="/templates.html"')
     expect(mainOf(readOr("musician-website.html"))).toContain('href="/music-website-template.html"')
+  })
+})
+
+// --- JIN-426: owner's legal and positioning direction (JIN-378 comment fa934f41) ------------------
+
+/** Any AWS region code ("us-east-1", "ca-central-1", "eu-west-2", …) or the word "region". */
+const AWS_REGION = /\b(?:us|eu|ap|ca|sa|me|af|il|mx|cn)-(?:gov-)?(?:north|south|east|west|central)(?:east|west)?-\d\b|\bregions?\b/i
+const BRITISH_COLUMBIA = /british\s+columbia|\bOIPC\b|\bB\.C\.(?=\s|$)/i
+/** Bare "BC" is checked case-sensitively, so words like "abc" or "bc" in a URL don't trip it. */
+const BARE_BC = /\bBC\b/
+const NO_PAID_PLANS = /no[\s-]+paid[\s-]+plans?|no-paid-plans/i
+const SLA_CLAIMS = /\bSLA\b|service[\s-]+level|\buptime\b|99\.\d/i
+const legalText = (page: string) => html_decode(stripComments(read(page)))
+
+describe("legal pages follow the owner's direction (JIN-426)", () => {
+  it("the legal guard patterns catch what they should and leave ordinary words alone", () => {
+    for (const s of ["us-east-1", "the ca-central-1 region", "eu-west-2", "ap-southeast-2", "us-gov-west-1", "AWS region"]) expect(s).toMatch(AWS_REGION)
+    for (const s of ["Amazon Web Services (AWS)", "user-east", "regional"]) expect(s).not.toMatch(AWS_REGION)
+    for (const s of ["British Columbia", "British&nbsp;Columbia", "the OIPC"]) expect(html_decode(s)).toMatch(BRITISH_COLUMBIA)
+    for (const s of ["a BC court", "BC, Canada"]) expect(s).toMatch(BARE_BC)
+    for (const s of ["abc", "bc", "BCD"]) expect(s).not.toMatch(BARE_BC)
+    for (const s of ["no paid plans", "No paid plan", 'id="no-paid-plans"', "no&nbsp;paid plans"]) expect(html_decode(s)).toMatch(NO_PAID_PLANS)
+    for (const s of ["an SLA", "service level agreement", "99.9% uptime"]) expect(s).toMatch(SLA_CLAIMS)
+  })
+  it("privacy.html names no AWS region and does not claim British Columbia", () => {
+    expect(legalText("privacy.html").match(new RegExp(AWS_REGION.source, "gi"))).toBeNull()
+    expect(legalText("privacy.html").match(new RegExp(BRITISH_COLUMBIA.source, "gi"))).toBeNull()
+    expect(visibleText(legalText("privacy.html")).match(new RegExp(BARE_BC.source, "g"))).toBeNull()
+  })
+  it("privacy.html still names AWS as the infrastructure provider", () => {
+    expect(legalText("privacy.html")).toMatch(/<strong>Amazon Web Services \(AWS\)<\/strong> stores and serves everything/)
+  })
+  it.each(["privacy.html", "terms.html"])("%s never says 'no paid plans'", (page) => {
+    expect(legalText(page).match(new RegExp(NO_PAID_PLANS.source, "gi"))).toBeNull()
+  })
+  // infra/tests/site-404-edge.test.mjs relies on these two statements (no hosted-site visit logging).
+  it("privacy.html keeps the no-visit-logging and ~90-day log retention statements", () => {
+    const t = legalText("privacy.html")
+    expect(t).toContain("9host doesn't collect analytics about you or keep a log of your visit")
+    expect(t).toContain("<strong>Application logs</strong> are kept for about 90 days, then deleted.")
+  })
+  // Embeds (YouTube, Vimeo, Maps) bring third-party scripts and cookies, so the claim is scoped to what 9host adds (Capper, PR #194).
+  // Aurelius m7 (JIN-539): "of their own" plus a pointer to the Embeds section.
+  it("privacy.html scopes the no-scripts/no-cookies statement and points to the Embeds section", () => {
+    const t = visibleText(legalText("privacy.html"))
+    expect(t).toContain("echo9.net and hosted sites run no scripts and set no cookies of their own (see \"Embeds and outside content on hosted sites\" below).")
+    expect(legalText("privacy.html")).toMatch(/set no cookies of their own \(see <a href="#embeds-and-outside-content-on-hosted-sites">/)
+    expect(t).not.toMatch(/hosted sites run no scripts and set no cookies\./)
+  })
+  // Aurelius B1 (JIN-539): a cross-border disclosure that names no region or country.
+  it("privacy.html discloses that providers store and process information outside Canada", () => {
+    const t = visibleText(legalText("privacy.html"))
+    expect(t).toContain("outside Canada")
+    expect(t).toContain("These providers store and process information outside Canada. It may be subject to the laws of other countries, including lawful access by their courts and authorities.")
+  })
+  // Owner (JIN-530 card 39fdc856): no complaint route; requests go by email only.
+  it("privacy.html offers no regulator complaint route", () => {
+    const t = visibleText(legalText("privacy.html"))
+    expect(t).not.toMatch(/complain to|Privacy Commissioner|privacy regulator/i)
+    expect(t).toContain("Email us at privacy@echo9.net from the email address on your account.")
+  })
+  // Owner (JIN-530 card 39fdc856) kept "No ads on any site" in the home trust row.
+  it("index.html trust row says 'No ads on any site'", () => {
+    expect(read("index.html")).toContain("<li>No ads on any site</li>")
+  })
+  it.each(["privacy.html", "terms.html"])("%s copy and <head> are the owner-approved text (hash pin)", (page) => {
+    expect(copyHash(read(page)), "copy changed: update APPROVED_COPY only with an owner-approved copy gate").toBe(APPROVED_COPY[page])
+  })
+  // Owner (JIN-530 card 4f8e35d4): drop BC from the intro, keep the BC governing-law and courts clause.
+  it("terms.html names British Columbia only in the governing-law section", () => {
+    const t = legalText("terms.html")
+    const law = t.match(/<h2 id="governing-law">[\s\S]*?(?=<h2 )/)?.[0] ?? ""
+    expect(law).toContain("governed by the laws of the Province of British Columbia")
+    expect(law).toContain("goes to the courts of British Columbia")
+    expect(t.replace(law, "").match(new RegExp(BRITISH_COLUMBIA.source, "gi"))).toBeNull()
+    expect(visibleText(t.replace(law, "")).match(new RegExp(BARE_BC.source, "g"))).toBeNull()
+  })
+  it("terms.html keeps 'as is' and 'as available' and mentions no SLA or uptime", () => {
+    expect(legalText("terms.html")).toContain('9host is provided "as is" and "as available".')
+    expect(legalText("terms.html").match(new RegExp(SLA_CLAIMS.source, "gi"))).toBeNull()
+  })
+})
+
+describe("positioning: rock solid, ad-free hosting (owner, JIN-378 fa934f41; JIN-426)", () => {
+  it("'ad-free' is the one 'free' compound the price guard allows", () => {
+    for (const s of ["ad-free hosting", "Ad free", "ad&#8209;free"]) expect(html_decode(s)).not.toMatch(FREE_WORDS)
+    for (const s of ["free hosting", "ad-free and free", "bad-free", "add free"]) expect(s).toMatch(FREE_WORDS)
+  })
+  it.each(["index.html", "features.html"])("%s says 'rock solid hosting' and 'no ads' or 'ad-free' in its visible copy", (page) => {
+    const text = visibleText(mainOf(read(page))).toLowerCase()
+    expect(text).toMatch(/rock[\s-]solid/)
+    expect(text).toMatch(/\bno ads\b|\bad-free\b/)
   })
 })

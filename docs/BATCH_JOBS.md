@@ -74,12 +74,18 @@ tier check and validation all go through the normal handlers. It needs no AWS cr
   site detail says `template_update_available`) → check
   every block type against the site's `allowed_blocks` (for a new site this happens just after it is created, so
   a failure leaves an empty draft site) → media: upload files whose name isn't there yet (`upload-url` + S3 POST +
-  media `POST`) and fix captions, matched by the `s3_key` file-name suffix so re-runs never upload twice → site
+  media `POST`) and fix caption, `sort_order`, status and `in_gallery` (always sent as an explicit bool, `true` when
+  the file leaves it out), matched by the `s3_key` file-name suffix so re-runs never upload twice → site
   `PUT` (name, style, header, footer, nav, logo) → pages (create or `PUT`, then delete pages not in the file,
   template presets included) → posts by slug and events by title (create, update on a difference, delete the rest)
   → `page_order` / `home_page` → publish → **only then** delete media not in the file (and duplicates), so a failed
   run never leaves live pages pointing at deleted objects → if any media was deleted, publish again (media has no
   draft state, so the gallery page lists every row until the next publish).
+- **`in_gallery` capability probe (JIN-550):** an API without the media `in_gallery` field ignores it, so hidden
+  logos would stay in the gallery and every run would republish. When a file sets `in_gallery: false`, the script
+  reads the site's media list before its first write to an existing site; if any row lacks `in_gallery` it stops
+  the whole run (exit 1, the remaining sites not run) with nothing written for that site. For a site with no media yet,
+  the check is on the first media `POST` response (that one file is uploaded). It applies to the dry run too.
 - **Convergent and authoritative:** the JSON wins. Editor changes to a demo site are overwritten on the next run.
 - **Writes only differences (JIN-482):** the site settings `PUT`, each page `PUT` and the `page_order` / `home_page`
   `PUT` happen only when the saved value differs from the file, compared as canonical JSON after the API's own
@@ -87,8 +93,12 @@ tier check and validation all go through the normal handlers. It needs no AWS cr
   own-host links made internal; `null` = absent, `home_page` `_home` = none, empty `branding` = none). Page docs
   are read with a per-page `GET` (the page list has no `doc`). It publishes only when something changed, or the
   site was never published, is rolled back, or has an edit newer than its last publish (the site's or any page,
-  post, event or media row's `updated_at` after `published_at`). A re-run with unchanged content prints
-  `= up to date` and `0 change(s)`, in a dry run and with `--apply`.
+  post, event or media row's `updated_at` after `published_at`). Deletes are covered too (JIN-485): a deleted row
+  leaves no `updated_at`, but every content `DELETE` bumps the site's `updated_at` past `published_at` with no
+  60 s throttle (`TenantStore.bump_site`), so a delete made right after a publish still triggers the next
+  publish. The exception is a delete that lands while a publish is in flight: the publish's final write stamps
+  `updated_at = published_at` over it, so the seed misses that delete (follow-up ticket). Content `POST` / `PUT` keep the JIN-264 throttle; their own row's `updated_at` shows them. A re-run
+  with unchanged content prints `= up to date` and `0 change(s)`, in a dry run and with `--apply`.
 - **Deleted or renamed pages and posts (JIN-507):** every publish prunes `published/current/` to the new version's
   files, so the old URL stops serving after the caches below expire
   ([Publish prunes `current/`](#publish-and-rollback-prune-publishedcurrent-jin-507)).
@@ -143,11 +153,10 @@ pages and posts kept serving their last HTML).
   - `superseded`: `current.json` no longer holds this call's version, or the publish lease was lost. Nothing deleted.
 - **Never touched:** `v*/` (kept forever), `draft/`, `current.json`, the legacy `{tenant}/default/` copy, a sibling site
   whose ID shares a prefix (`s1` / `s10`), and the tenant storage counter (it covers `9host-media` only).
-- **Publish lease:** `publishing_until` / `publish_token` on the site row (120 s, above the 30 s Lambda timeout;
-  separate from the delete lease, so uploads are never blocked). A second publish or rollback of the same site
-  meanwhile gets `409`; an expired lease is taken over. Like the delete lease it is advisory: a site settings save
-  (`put_site`) rewrites the whole row, which can drop the lease (that publish's prune is then `superseded`) or
-  restore a stale copy (a `409` until it expires).
+- **Publish lease:** `publishing_until` / `publish_token` on its own item `SITELEASE#{id}#publish` (JIN-520; 120 s,
+  above the 30 s Lambda timeout; separate from the delete lease, so uploads are never blocked). A second publish or
+  rollback of the same site meanwhile gets `409`; an expired lease is taken over. A site settings save (`put_site`)
+  never writes the lease item, so it can neither drop a live lease nor restore a stale one.
 - **Restore record:** each prune logs a `site_prune {json}` line in the API's CloudWatch log group (`tenant`, `site`,
   `version`, `status`, `count`, `keys`, plus `failed_keys` / `skipped_keys`). It is logged at **WARNING** whenever any
   key was deleted, and at ERROR when a delete failed or the prune was refused, because `9host-api` runs at WARNING

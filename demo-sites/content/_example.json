@@ -16,9 +16,9 @@
   "header": { "layout": "centered", "sticky": true },
   "footer": {
     "layout": "social",
-    "text": "Demo site built on 9host by Echo9",
+    "text": "",
     "links": [
-      { "label": "Built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } },
+      { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } },
       { "label": "All blocks", "link": { "kind": "page", "path": "blocks" } }
     ],
     "social": [
@@ -38,7 +38,7 @@
     ]
   },
   "media": [
-    { "ref": "logo", "file": "logo.webp", "caption": "Nightjar Static logo: a bird outline over a sound wave" },
+    { "ref": "logo", "file": "logo.webp", "in_gallery": false, "caption": "Nightjar Static logo: a bird outline over a sound wave" },
     { "ref": "hero-stage", "file": "hero-stage.webp", "caption": "The band on a small stage under deep blue lights", "sort_order": 1 },
     { "ref": "record-sleeve", "file": "record-sleeve.webp", "caption": "Sleeve of the album Low Orbit, a grainy moon on black", "sort_order": 2 }
   ],

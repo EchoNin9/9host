@@ -17,11 +17,22 @@
   "header": { "layout": "centered", "sticky": false, "show_logo": true, "show_title": false },
   "footer": {
     "layout": "social",
-    "text": "Demo site built on 9host by Echo9. Lath & Lumen, its people, clients and projects are fictional.",
+    "text": "Lath & Lumen, its people, clients and projects are fictional.",
     "links": [
       { "label": "Demo site built on 9host by Echo9", "link": { "kind": "external", "url": "https://echo9.net/" } },
-      { "label": "Start a project", "link": { "kind": "page", "path": "studio" } },
       { "label": "All blocks", "link": { "kind": "page", "path": "blocks" } }
+    ],
+    "columns": [
+      { "heading": "Practice", "links": [
+        { "label": "Selected work", "link": { "kind": "page", "path": "work" } },
+        { "label": "Services", "link": { "kind": "page", "path": "services" } },
+        { "label": "Start a project", "link": { "kind": "page", "path": "studio" } }
+      ] },
+      { "heading": "Studio", "links": [
+        { "label": "Notes", "link": { "kind": "blog" } },
+        { "label": "Events", "link": { "kind": "events" } },
+        { "label": "Photos", "link": { "kind": "gallery" } }
+      ] }
     ],
     "social": [
       { "network": "instagram", "url": "https://example.com/lathandlumen/instagram" },
@@ -35,7 +46,7 @@
     "items": [ { "link": { "kind": "page", "path": "blocks" }, "hidden": true } ]
   },
   "media": [
-    { "ref": "logo", "file": "logo.webp", "caption": "Lath & Lumen wordmark in a high-contrast serif", "sort_order": 99,
+    { "ref": "logo", "file": "logo.webp", "in_gallery": false, "caption": "Lath & Lumen wordmark in a high-contrast serif", "sort_order": 99,
       "_size": "1200x300, transparent background", "_source": "Generate: wordmark 'Lath & Lumen' in a high-contrast display serif, deep rosewood (#9f1239) on transparent, generous letter spacing" },
     { "ref": "hero-lobby", "file": "hero-lobby.webp", "caption": "Hotel Verbena Row lobby: limewashed walls, a rose velvet banquette and a single brass lamp", "sort_order": 1,
       "_size": "2400x1600", "_source": "CC0 search 'boutique hotel lobby velvet banquette plaster wall' or generate: hotel lobby, pink velvet banquette, limewash walls, brass lamp, soft daylight, editorial photo" },
@@ -59,13 +70,13 @@
       "_size": "800x1000", "_source": "Generate (no real person): editorial portrait, graphic designer holding a type specimen, waist up" },
     { "ref": "team-sunniva", "file": "team-sunniva.webp", "caption": "Sunniva Achterberg, partner and head of making", "sort_order": 12,
       "_size": "800x1000", "_source": "Generate (no real person): editorial portrait, maker in a workshop apron beside a brass lamp prototype, waist up" },
-    { "ref": "logo-verbena", "file": "logo-verbena.webp", "caption": "Hotel Verbena Row logo", "sort_order": 90,
+    { "ref": "logo-verbena", "file": "logo-verbena.webp", "in_gallery": false, "caption": "Hotel Verbena Row logo", "sort_order": 90,
       "_size": "600x300, transparent", "_source": "Generate: one-colour client wordmark 'Hotel Verbena Row' with a small leaf" },
-    { "ref": "logo-ondine", "file": "logo-ondine.webp", "caption": "Ondine Wine Rooms logo", "sort_order": 91,
+    { "ref": "logo-ondine", "file": "logo-ondine.webp", "in_gallery": false, "caption": "Ondine Wine Rooms logo", "sort_order": 91,
       "_size": "600x300, transparent", "_source": "Generate: one-colour client wordmark 'Ondine' with a wave-shaped O" },
-    { "ref": "logo-cobb", "file": "logo-cobb.webp", "caption": "Cobb & Ferrule tailors logo", "sort_order": 92,
+    { "ref": "logo-cobb", "file": "logo-cobb.webp", "in_gallery": false, "caption": "Cobb & Ferrule tailors logo", "sort_order": 92,
       "_size": "600x300, transparent", "_source": "Generate: one-colour client monogram 'C&F' with crossed needles" },
-    { "ref": "logo-mirelle", "file": "logo-mirelle.webp", "caption": "Mirelle Bakehouse logo", "sort_order": 93,
+    { "ref": "logo-mirelle", "file": "logo-mirelle.webp", "in_gallery": false, "caption": "Mirelle Bakehouse logo", "sort_order": 93,
       "_size": "600x300, transparent", "_source": "Generate: one-colour client wordmark 'Mirelle' with a wheat ear" }
   ],
   "page_order": ["_home", "work", "services", "studio", "blocks"],
@@ -90,7 +101,7 @@
           "cta2": { "label": "Start a project", "link": { "kind": "page", "path": "studio" } }
         } },
         { "type": "RichText", "props": {
-          "section": { "width": "narrow", "align": "center", "padding": "xl" },
+          "section": { "width": "narrow", "align": "center", "padding": "md" },
           "html": "<p>We start with the light: where it falls at breakfast, where it fades at dinner. Then the plaster, the timber and the cloth. Last of all, the name on the door. Everything in a room should agree with everything else.</p>"
         } },
         { "type": "CardGrid", "props": {

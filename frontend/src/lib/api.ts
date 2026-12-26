@@ -1141,6 +1141,8 @@ export interface ContentMedia {
   s3_key: string
   caption: string
   sort_order?: number | null
+  /** JIN-550: false leaves the item out of /gallery/ and Gallery `source: all` (default true). */
+  in_gallery?: boolean
   status: string
   published_at?: string | null
   created_at: string
@@ -1322,7 +1324,7 @@ export async function updateContentMedia(
   accessToken: string | null,
   siteId: string,
   mediaId: string,
-  body: { caption?: string; sort_order?: number; status?: string }
+  body: { caption?: string; sort_order?: number; status?: string; in_gallery?: boolean }
 ): Promise<ContentMedia | null> {
   const path = contentPath(siteId, `media/${enc(mediaId)}`)
   return (await call<{ media: ContentMedia }>(api, path, accessToken, { method: "PUT", body }))?.media ?? null

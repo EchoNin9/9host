@@ -21,7 +21,7 @@
   },
   "footer": {
     "layout": "columns",
-    "text": "Demo site built on 9host by Echo9",
+    "text": "",
     "columns": [
       {
         "heading": "Product",
@@ -63,7 +63,7 @@
     ]
   },
   "media": [
-    { "ref": "sp-logo", "file": "sp-logo.webp", "caption": "Rudderdock geometric helm mark", "sort_order": 1 },
+    { "ref": "sp-logo", "file": "sp-logo.webp", "in_gallery": false, "caption": "Rudderdock geometric helm mark", "sort_order": 1 },
     { "ref": "sp-hero-dashboard", "file": "sp-hero-dashboard.webp", "caption": "Rudderdock release-readiness dashboard mockup with checklist gates and status badges", "sort_order": 2 },
     { "ref": "sp-feat-checklists", "file": "sp-feat-checklists.webp", "caption": "Four-stage automated release checklist UI with pass indicators", "sort_order": 3 },
     { "ref": "sp-feat-timeline", "file": "sp-feat-timeline.webp", "caption": "Chronological incident timeline interface with colour-coded milestones", "sort_order": 4 },
@@ -77,11 +77,11 @@
     { "ref": "sp-team-pieter", "file": "sp-team-pieter.webp", "caption": "Geometric illustrated portrait of Pieter Vermeulen", "sort_order": 12 },
     { "ref": "sp-team-nadia", "file": "sp-team-nadia.webp", "caption": "Geometric illustrated portrait of Nadia Benali", "sort_order": 13 },
     { "ref": "sp-team-jonas", "file": "sp-team-jonas.webp", "caption": "Geometric illustrated portrait of Jonas Lind", "sort_order": 14 },
-    { "ref": "sp-logo-kestrel", "file": "sp-logo-kestrel.webp", "caption": "Kestrel Rail Freight fictional customer emblem", "sort_order": 15 },
-    { "ref": "sp-logo-noor", "file": "sp-logo-noor.webp", "caption": "Noor Health Systems fictional customer emblem", "sort_order": 16 },
-    { "ref": "sp-logo-dune", "file": "sp-logo-dune.webp", "caption": "Dune Energy Grid fictional customer emblem", "sort_order": 17 },
-    { "ref": "sp-logo-brampton", "file": "sp-logo-brampton.webp", "caption": "Brampton FinOps fictional customer emblem", "sort_order": 18 },
-    { "ref": "sp-logo-linden", "file": "sp-logo-linden.webp", "caption": "Linden Port Logistics fictional customer emblem", "sort_order": 19 }
+    { "ref": "sp-logo-kestrel", "file": "sp-logo-kestrel.webp", "in_gallery": false, "caption": "Kestrel Rail Freight fictional customer emblem", "sort_order": 15 },
+    { "ref": "sp-logo-noor", "file": "sp-logo-noor.webp", "in_gallery": false, "caption": "Noor Health Systems fictional customer emblem", "sort_order": 16 },
+    { "ref": "sp-logo-dune", "file": "sp-logo-dune.webp", "in_gallery": false, "caption": "Dune Energy Grid fictional customer emblem", "sort_order": 17 },
+    { "ref": "sp-logo-brampton", "file": "sp-logo-brampton.webp", "in_gallery": false, "caption": "Brampton FinOps fictional customer emblem", "sort_order": 18 },
+    { "ref": "sp-logo-linden", "file": "sp-logo-linden.webp", "in_gallery": false, "caption": "Linden Port Logistics fictional customer emblem", "sort_order": 19 }
   ],
   "pages": [
     {

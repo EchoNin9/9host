@@ -57,7 +57,7 @@ SITE_KEYS = {"slug", "name", "template", "logo"}
 PAGE_KEYS = {"path", "title", "seo", "blocks", "root"}
 POST_KEYS = {"slug", "title", "body"}
 EVENT_KEYS = {"title", "event_date", "venue", "location"}
-MEDIA_KEYS = {"ref", "file", "caption", "sort_order"}
+MEDIA_KEYS = {"ref", "file", "caption", "sort_order", "in_gallery"}
 STYLE_PRESET_KEYS = {"palette", "pairing"}
 REF_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 FILE_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,150}\.webp$")
@@ -89,6 +89,15 @@ class ApiError(RuntimeError):
     def __init__(self, method: str, path: str, status: int, body):
         self.status, self.body = status, body
         super().__init__(f"{method} {path} -> {status}: {json.dumps(body)[:500]}")
+
+
+class UnsupportedApi(RuntimeError):
+    """The API lacks a field the content needs (exit 1, every remaining site skipped: they share the API)."""
+
+
+def gallery_flag(m: dict) -> bool:
+    """A content media item's ``in_gallery``: true unless the file says false (JIN-550)."""
+    return m.get("in_gallery", True)
 
 
 # --- content loading and local checks --------------------------------------------------------------
@@ -242,6 +251,8 @@ def check_content(content: dict, slug: str, assets_dir: Path, presets: tuple[dic
             raise ContentError(f"media[{i}].file: larger than 10 MB")
         if m.get("sort_order") is not None and (isinstance(m["sort_order"], bool) or not isinstance(m["sort_order"], int)):
             raise ContentError(f"media[{i}].sort_order: must be a whole number")
+        if "in_gallery" in m and not isinstance(m["in_gallery"], bool):  # the API's strict bool (JIN-550)
+            raise ContentError(f"media[{i}].in_gallery: must be true or false")
         _check_text(m, ("caption",), f"media[{i}]")
     _unique(media, "ref", "media")
     _unique(media, "file", "media")
@@ -285,9 +296,24 @@ def check_content(content: dict, slug: str, assets_dir: Path, presets: tuple[dic
     footer = content.get("footer") or {}
     links = [l for l in footer.get("links") or []]
     links += [l for col in footer.get("columns") or [] for l in col.get("links") or []]
-    if FOOTER_DISCLAIMER not in (footer.get("text") or "") or not any(
-            (l.get("link") or {}).get("url", "").rstrip("/") == ECHO9_URL.rstrip("/") for l in links):
-        raise ContentError(f'footer: must have the text "{FOOTER_DISCLAIMER}" and a link to {ECHO9_URL}')
+    # The disclaimer shows exactly once (JIN-497): in footer.text, or as the label of a link to echo9.net.
+    # Count every occurrence, not just presence, so a duplicated link or sentence is caught (Codex P2).
+    labelled = [l for l in links if l.get("label") == FOOTER_DISCLAIMER]
+    for l in labelled:
+        if (l.get("link") or {}).get("url", "").rstrip("/") != ECHO9_URL.rstrip("/"):
+            raise ContentError(f'footer: a link labelled "{FOOTER_DISCLAIMER}" must point to {ECHO9_URL}')
+    in_text = (footer.get("text") or "").count("9host by Echo9")
+    as_link = len(labelled)
+    if in_text and as_link:
+        raise ContentError("footer: the disclaimer must show once; it is in both footer.text and the echo9.net link")
+    if not in_text and not as_link:
+        raise ContentError(f'footer: must show "{FOOTER_DISCLAIMER}" once, in footer.text or as the label '
+                           f"of a link to {ECHO9_URL}")
+    if in_text + as_link > 1:
+        where = "footer.text" if in_text else "the footer links"
+        raise ContentError(f"footer: the disclaimer must show once; it appears {in_text + as_link} times in {where}")
+    if in_text and FOOTER_DISCLAIMER not in footer["text"]:
+        raise ContentError(f'footer.text: use the exact wording "{FOOTER_DISCLAIMER}"')
 
     known = {m["ref"] for m in media}
     used = media_refs({k: content.get(k) for k in ("pages", "header", "footer", "nav")})
@@ -512,6 +538,8 @@ class Seeder:
             raise ContentError(f"site {self.slug} uses template {detail.get('template_id')!r}, the file says "
                                f"{c['site']['template']!r}; fix one of them (the script never switches templates)")
         before = detail  # the site as it was before this run wrote anything
+        remote_media = api.call("GET", self.sp(site_id, "/media")).get("media", [])
+        self._probe_media(remote_media)  # before the first write to an existing site
         # template_update_available: the template's published version is newer than the site's pin
         # (sites_handler._site_to_response), which is exactly when template-update would change it.
         if detail.get("template_update_available"):
@@ -524,7 +552,7 @@ class Seeder:
             if bad:
                 raise ContentError(f"blocks not in the template's allowed_blocks: {', '.join(bad)}")
 
-        ids, keys = self._media(site_id)
+        ids, keys = self._media(site_id, remote_media)
         settings = {"name": c["site"]["name"], "editor": "blocks", "style": c.get("style"),
                     "header": c.get("header"), "footer": resolve_refs(c.get("footer"), ids),
                     "nav": c.get("nav"),
@@ -600,26 +628,51 @@ class Seeder:
                 self.act("+", f"{kind[:-1]} {it[key]}")
         self.act("*", "publish")
 
-    def _media(self, site_id: str) -> tuple[dict, dict]:
-        """Upload missing files, update captions, delete media not in the file. Returns ref -> id, ref -> s3_key."""
+    def _hides_media(self) -> list[str]:
+        """Files the content keeps out of the gallery (``in_gallery: false``)."""
+        return [m["file"] for m in self.c.get("media") or [] if gallery_flag(m) is False]
+
+    def _probe_media(self, rows: list) -> None:
+        """Capability probe (JIN-550): an API without the media ``in_gallery`` field ignores it, so the
+        hidden logos would stay in the gallery and every run would see a difference and republish. When
+        the file hides any media, every row the API returns must carry the field. Reads only."""
+        hidden = self._hides_media()
+        old = [r.get("s3_key") or r.get("id") for r in rows if "in_gallery" not in r]
+        if hidden and old:
+            raise UnsupportedApi(
+                f"the media API doesn't return in_gallery (e.g. {old[0]}): it predates JIN-552, and the file "
+                f"sets in_gallery: false on {len(hidden)} media ({', '.join(hidden[:3])}"
+                f"{', …' if len(hidden) > 3 else ''}). Nothing was written for this site; deploy the API first")
+
+    def _media(self, site_id: str, remote: list) -> tuple[dict, dict]:
+        """Upload missing files, update caption, order, status and ``in_gallery``, delete media not in the
+        file. ``remote`` is the site's media list. Returns ref -> id, ref -> s3_key."""
         api, ids, keys = self.api, {}, {}
-        remote = api.call("GET", self.sp(site_id, "/media")).get("media", [])
         self._seen(remote)
         by_file: dict[str, list] = {}
         for r in remote:
             by_file.setdefault(_file_of(r.get("s3_key") or ""), []).append(r)
         wanted = {m["file"] for m in self.c.get("media") or []}
+        hides = bool(self._hides_media())
         for m in self.c.get("media") or []:
-            fields = {"caption": m["caption"], "sort_order": m.get("sort_order"), "status": PUBLISHED}
+            # in_gallery always explicit, so the file wins over the editor's "show in gallery" toggle
+            fields = {"caption": m["caption"], "sort_order": m.get("sort_order"), "status": PUBLISHED,
+                      "in_gallery": gallery_flag(m)}
             rows = sorted(by_file.get(m["file"], []), key=lambda r: r.get("created_at") or "")
             if rows:
                 row = rows[0]
                 for dup in rows[1:]:
                     self.after_publish.append((f"media {m['file']} (duplicate {dup['id']})",
                                                lambda d=dup: api.call("DELETE", self.sp(site_id, f"/media/{d['id']}"))))
-                if (row.get("caption") or "") != m["caption"] or row.get("status") != PUBLISHED or \
-                        _num(row.get("sort_order")) != _num(m.get("sort_order")):
-                    self.act("~", f"media {m['file']}",
+                # a row without the key is from an API that has no in_gallery (the probe allowed it: the
+                # file hides nothing), where every row shows: true
+                diff = [k for k, differs in (
+                    ("caption", (row.get("caption") or "") != m["caption"]),
+                    ("status", row.get("status") != PUBLISHED),
+                    ("sort_order", _num(row.get("sort_order")) != _num(m.get("sort_order"))),
+                    ("in_gallery", row.get("in_gallery", True) is not fields["in_gallery"])) if differs]
+                if diff:
+                    self.act("~", f"media {m['file']} ({', '.join(diff)})",
                              lambda r=row, f=fields: api.call("PUT", self.sp(site_id, f"/media/{r['id']}"), f))
                 ids[m["ref"]], keys[m["ref"]] = row["id"], row["s3_key"]
                 continue
@@ -629,7 +682,12 @@ class Seeder:
                 up = api.call("POST", self.sp(site_id, "/upload-url"),
                               {"content_length": path.stat().st_size, "filename": m["file"]})
                 api.upload(up, path)
-                return api.call("POST", self.sp(site_id, "/media"), {"s3_key": up["key"], **fields})["media"]
+                row = api.call("POST", self.sp(site_id, "/media"), {"s3_key": up["key"], **fields})["media"]
+                if hides and "in_gallery" not in row:  # the probe for a site that had no media yet
+                    raise UnsupportedApi(
+                        f"the media API doesn't return in_gallery: it predates JIN-552, and the file sets "
+                        f"in_gallery: false. Stopped after uploading {m['file']}; deploy the API, then re-run")
+                return row
             row = self.act("+", f"media {m['file']} ({path.stat().st_size} bytes)", create)
             ids[m["ref"]] = row["id"] if row else f"@{m['ref']}"
             keys[m["ref"]] = row["s3_key"] if row else f"@{m['ref']}"
@@ -800,12 +858,19 @@ def main(argv=None, env=os.environ, api_factory=None) -> int:
         return 1 if isinstance(e, CognitoAuthError) else 2
 
     failed = []
-    for c in contents:
+    for n, c in enumerate(contents):
         slug = c["site"]["slug"]
         print(f"\n{slug} -> https://{slug}.echo9.net ({c['site']['template']})")
         seeder = Seeder(api, c, args.content_dir / "assets", args.apply, validators=validators)
         try:
             info = seeder.run()
+        except UnsupportedApi as e:  # the same API serves every site: stop the run
+            print(f"  FAILED: {e}", file=sys.stderr)
+            rest = [x["site"]["slug"] for x in contents[n + 1:]]
+            print(f"\nstopped: the API lacks a field the content uses"
+                  + (f"; not run: {', '.join(rest)}" if rest else "")
+                  + (f"; failed earlier: {', '.join(failed)}" if failed else ""), file=sys.stderr)
+            return 1
         except (ApiError, ContentError) as e:
             print(f"  FAILED: {e}", file=sys.stderr)
             failed.append(slug)

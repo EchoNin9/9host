@@ -9,10 +9,11 @@ Flow: load site content -> SiteSnapshot -> pure compile_site(snapshot, mode)
 rich text) -> SiteStoragePort (site_storage.py: v{N}/ + current/ + current.json).
 Site metadata is read and written only through TenantStore (Bug #3).
 
-JIN-507: publish and rollback hold a per-site publish lease (``publishing_until`` / ``publish_token``
-on the site row, ``tenant_store.acquire_site_publish_lease``) for the storage writes, the site row and
-the KVS update; a second publish or rollback of the same site gets 409 meanwhile. The storage port
-prunes current/ only while the lease is still ours (``lease_check``).
+JIN-507 / JIN-520: publish and rollback hold a per-site publish lease (``publishing_until`` /
+``publish_token`` on its own item ``SITELEASE#{id}#publish``, ``tenant_store.acquire_site_publish_lease``)
+for the storage writes, the site row and the KVS update; a second publish or rollback of the same site
+gets 409 meanwhile. The storage port prunes current/ only while the lease is still ours (``lease_check``).
+A site settings save (``put_site``) never touches the lease item, so it can neither drop nor restore it.
 """
 
 import logging
@@ -75,7 +76,9 @@ def _collect_content(table, tenant_slug: str, site_id: str, published_only: bool
         for i in store.list_content(tenant_slug, site_id, "EVENT", status)
     ]
     media = [
-        {"id": i.get("id", ""), "s3_key": i.get("s3_key", ""), "caption": i.get("caption", "")}
+        {"id": i.get("id", ""), "s3_key": i.get("s3_key", ""), "caption": i.get("caption", ""),
+         # JIN-550: only when false, so an unflagged row's snapshot is unchanged (ADR-0004 §0)
+         **({"in_gallery": False} if i.get("in_gallery") is False else {})}
         for i in store.list_content(tenant_slug, site_id, "MEDIA")
     ]
     return {"pages": pages, "posts": posts, "events": events, "media": media}
@@ -157,9 +160,11 @@ PUBLISH_BUSY = "Another publish or rollback of this site is in progress. Try aga
 
 @contextmanager
 def _publish_lease(store, tenant_slug: str, site_id: str):
-    """Hold the site's publish lease for the block; yields ``lease_check()`` (True while the token is
-    still ours). 409 while another publish/rollback holds an unexpired lease, 404 if the site is gone.
-    Released in ``finally``, only where the token still matches."""
+    """Hold the site's publish lease (the ``SITELEASE#{id}#publish`` item, JIN-520) for the block; yields
+    ``lease_check()`` (a strongly consistent read: True while the item still carries our token). 409 while
+    another publish/rollback holds an unexpired lease (including, for one release, the previous release's
+    lease on the site row), 404 if the site is gone. Released in ``finally`` by a delete conditional on
+    the token; it expires on its own (120 s) if the release fails."""
     status, token = store.acquire_site_publish_lease(tenant_slug, site_id, int(time.time()))
     if status == LEASE_HELD:
         raise HttpError(409, PUBLISH_BUSY)

@@ -44,6 +44,7 @@
 | Tenant User (non-Cognito) | `TENANT#{slug}`  | `TUSER#{username}`   | DB-authenticated tenant user (Task 1.42) |
 | Custom Role | `TENANT#{slug}`  | `ROLE#{name}`   | Tenant-defined role with permissions (Task 1.43) |
 | Upload Reservation | `TENANT#{slug}`  | `UPLOADRES#{s3_key}`   | One per issued upload URL; settles the storage counter (JIN-297) |
+| Site Publish Lease | `TENANT#{slug}`  | `SITELEASE#{id}#publish` | Per-site publish/rollback lease (JIN-520): `site_id`, `publishing_until`, `publish_token`. No GSI keys, no TTL; deleted with the site |
 | Deleted User | `TENANT#_platform` | `DELETED_USER#{sub}` | Marker written when a superadmin deletes a Cognito user (JIN-269): `sub`, `deleted_at`, `deleted_by`, `was_superadmin`, `memberships` (snapshot of the removed rows), `owned_tenants`, `purge_at`. Refuses the deleted user's still-valid token. Expires by TTL (JIN-315). |
 
 **Slug rules:** Lowercase, alphanumeric + hyphen. Example: `acme-corp`, `my-band`.
@@ -119,8 +120,6 @@ branding: map          # (optional) logo_s3_key; legacy primary_color / font_fam
 style: map             # (optional) T-41 site style (ADR-0004 §1.1), strings only — see below
 deleting_until: N      # (optional) JIN-297 site delete lease: epoch seconds, now + 45. Never in API responses
 delete_token: string   # (optional) JIN-297 lease owner (uuid4); the lease is released only by its owner
-publishing_until: N    # (optional) JIN-507 site publish lease: epoch seconds, now + 120. Never in API responses
-publish_token: string  # (optional) JIN-507 publish lease owner (uuid4)
 created_at: string
 updated_at: string
 ```
@@ -134,12 +133,44 @@ POST/DELETE return `409`; the upload reservation transaction also checks it atom
 `put_site` and other site writers ignore it. The serializer allow-list (`_site_to_response`) and the publish
 output never carry these fields.
 
-**Site publish lease (JIN-507).** Publish and rollback (API and `republish_all_sites.py --apply`) take
-`publishing_until` / `publish_token` the same way (same rows, same condition, released in `finally` on its token),
-for 120 s, above the 30 s Lambda timeout. A second publish or rollback meanwhile returns `409`; an expired lease is
-taken over. The storage layer re-checks the token (strongly consistent read) just before it prunes
-`published/current/` and skips the prune if it was lost. Separate from the delete lease on purpose: uploads and
-media writes check only `deleting_until`. Advisory in the same way (`put_site` ignores it).
+The site rows no longer carry `publishing_until` / `publish_token` (JIN-520): JIN-507 put the publish lease
+there. `put_site` (and the lazy `SITE_META#` backfills) strip both attributes from what they write once
+`publishing_until <= now`, so an expired legacy copy is scrubbed on the next write and never restored. For one
+release a copy still live at write time is kept (JIN-520 compat): it may belong to a previous-release publish
+still writing to S3, whose own lease check only gates its prune. Re-writing it never extends it past its own
+`publishing_until`. The acquire reads a live legacy copy as held (below).
+
+**Site publish lease (JIN-507, JIN-520).** Publish and rollback (API and `republish_all_sites.py --apply`) hold a
+per-site lease on its own item, for 120 s, above the 30 s Lambda timeout. A second publish or rollback meanwhile
+returns `409`; an expired lease is taken over; a missing site is `404`. The storage layer re-checks the token
+(strongly consistent read) just before it prunes `published/current/` and skips the prune if it was lost. It is on
+its own item because `put_site` rewrites the whole site row from an earlier read: with the lease on the row, a
+concurrent settings save or page delete could drop a live lease (the prune is then superseded) or restore a stale
+one (a spurious `409` for up to 120 s). Separate from the delete lease on purpose: uploads and media writes check
+only `deleting_until`.
+
+- **Acquire** is one `TransactWriteItems`: (a) a ConditionCheck that `SITE_META#{id}` exists with no live
+  `publishing_until`; (b) a ConditionCheck that `SITE#{id}` has no live `publishing_until` (passes when the row is
+  absent); (c) a Put of the lease item, conditional on `attribute_not_exists(pk) OR publishing_until <= :now`.
+  (a)'s lease half and (b) are the one-release mixed-version compatibility read of JIN-507's on-row lease, marked
+  `JIN-520 compat: remove after one release` in `tenant_store.py`. Cancellation: (a) failed → a consistent re-read
+  (`SITE_META#` present: a live legacy lease, `409`; a legacy-only site: `get_site` backfills `SITE_META#` and the
+  acquire is retried once; else `404`), whatever the others say; else (b) or (c) failed → `409`. A
+  `TransactionConflict` (upload-url's reserve holds `SITE_META#`) is retried with a fresh `ClientRequestToken`.
+- **Check** (`holds_site_publish_lease`): a strongly consistent get of the lease item; held iff its
+  `publish_token` is ours. **Release:** `DeleteItem` conditional on `publish_token = :tok` (a mismatch is a no-op).
+- **Cleanup:** `delete_site_cascade` deletes the lease item last (after `SITE_META#`, so no acquire can recreate
+  it); the tenant delete cascade removes the whole partition. Nothing else expires it: the table TTL is
+  `purge_at` only, so an expired item stays until the next acquire overwrites it or the site is deleted.
+
+```
+PK: TENANT#tenant-slug
+SK: SITELEASE#site-uuid#publish    (JIN-520; not under SITE#: no site or content prefix query matches it)
+---
+site_id: string
+publishing_until: N    # epoch seconds, now + 120. Expired (<= now) is free to take over
+publish_token: string  # lease owner (uuid4); released only by its owner. Never in API responses
+```
 
 **Site rows.** Site metadata lives on `SITE_META#{id}` and is mirrored to the legacy `SITE#{id}` row (Bug #3,
 expand-contract). `update_site` sets changed fields on both rows atomically. **SEC-14:** only a site row may
@@ -521,6 +552,9 @@ id: string             # UUID
 s3_key: string         # {tenant}/{site}/{filename} in 9host-media
 caption: string        # (optional)
 sort_order: number     # (optional) for ordering
+in_gallery: bool       # (optional, JIN-550) stored only when false: left out of /gallery/ and Gallery
+                       #   source=all (still usable by id: LogoRow, Image, ...). Missing = true; setting
+                       #   true or null removes the attribute. The publish snapshot carries it only when false.
 status: string         # DRAFT | PUBLISHED
 published_at: string   # (optional)
 created_at: string
