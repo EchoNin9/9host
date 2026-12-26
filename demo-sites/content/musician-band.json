@@ -216,18 +216,21 @@
     {
       "ref": "logo-lanternfall",
       "file": "logo-lanternfall.webp",
+      "in_gallery": false,
       "caption": "Lanternfall Weekender (fictional) festival badge",
       "sort_order": 16
     },
     {
       "ref": "logo-pier",
       "file": "logo-pier.webp",
+      "in_gallery": false,
       "caption": "Pier Nine Sessions (fictional) festival badge",
       "sort_order": 17
     },
     {
       "ref": "logo-moth",
       "file": "logo-moth.webp",
+      "in_gallery": false,
       "caption": "Moth & Meter Weekender (fictional) festival badge",
       "sort_order": 18
     }

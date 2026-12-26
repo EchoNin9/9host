@@ -80,7 +80,8 @@ and limits: `docs/SCHEMA.md` "Header and footer config" and "`nav`".
 
 ```json
 "media": [
-  { "ref": "hero-stage", "file": "hero-stage.webp", "caption": "The band on stage under blue lights", "sort_order": 1 }
+  { "ref": "hero-stage", "file": "hero-stage.webp", "caption": "The band on stage under blue lights", "sort_order": 1 },
+  { "ref": "logo", "file": "logo.webp", "in_gallery": false, "caption": "Nightjar Static logo" }
 ]
 ```
 
@@ -88,8 +89,9 @@ and limits: `docs/SCHEMA.md` "Header and footer config" and "`nav`".
 |---|---|---|
 | `ref` | yes | Symbolic name, unique in the file, `[a-z0-9-]`. Used as `"@<ref>"` wherever a media id goes. |
 | `file` | yes | File name in `demo-sites/assets/<slug>/`. Lower-case `[a-z0-9-]` + `.webp`, unique in the file, at most 10 MB. |
-| `caption` | yes | At most 500 characters. Becomes the alt text and the gallery caption. Every uploaded image is listed on `/gallery/` (and in the menu) when the gallery module is on, so write a real caption. |
+| `caption` | yes | At most 500 characters. Becomes the alt text and the gallery caption. Every image with `in_gallery` not `false` is listed on `/gallery/` (and the gallery is in the menu) when the gallery module is on, so write a real caption. |
 | `sort_order` | no | Gallery order (a whole number). |
+| `in_gallery` | no | `true` (the default) or `false`, nothing else. `false` keeps the image off `/gallery/` and out of a Gallery block with `source: all`; blocks that name it by `@ref` (Image, LogoRow, backgrounds, `seo.image`) still show it. **Set `false` on `site.logo` and every LogoRow logo** (a test checks): logos are cropped into photo tiles otherwise. The script always sends the value, so the file wins over the editor's "show in gallery" setting. If the file hides any image and the API doesn't return `in_gallery` (an API before JIN-552), the script stops before writing anything. |
 
 **Media references.** Anywhere the API expects a media id (`{"media_id": …}` in block props, `section.bg_image`,
 `seo.image`), write `{"media_id": "@<ref>"}`. After uploading, the script replaces each `@<ref>` with the
@@ -152,8 +154,8 @@ and **deletes** pages, posts, events and media that are not in the file. Leaving
 `media` out of the file (or `[]`) deletes all of that kind. `nav`, `header` and `footer` that are left out
 are removed from the site (it falls back to the template's). Then it publishes the site, and only after a
 successful publish deletes the media the file no longer has (so a failed run never leaves live pages pointing
-at deleted images), then publishes again so the gallery drops them. Every run republishes, even when nothing
-changed.
+at deleted images), then publishes again so the gallery drops them. A run that changes nothing doesn't publish
+(JIN-482; `docs/BATCH_JOBS.md` lists the cases that still publish).
 
 **Known limit (JIN-468):** publish never removes old files from the live site. A page or post you delete
 leaves the menu, the sitemap and the lists, but its old URL (`/<path>/`, `/posts/<slug>/`) keeps serving

@@ -62,7 +62,7 @@
     ]
   },
   "media": [
-    { "ref": "pt-logo", "file": "pt-logo.webp", "caption": "Lukas Keldon geometric terminal prompt monogram", "sort_order": 1 },
+    { "ref": "pt-logo", "file": "pt-logo.webp", "in_gallery": false, "caption": "Lukas Keldon geometric terminal prompt monogram", "sort_order": 1 },
     { "ref": "pt-hero-bg", "file": "pt-hero-bg.webp", "caption": "Dark server-rack LEDs and circuit traces in emerald light", "sort_order": 2 },
     { "ref": "pt-workbench", "file": "pt-workbench.webp", "caption": "Gothenburg electronics workbench with logic analyser, matte laptop, and braided cables", "sort_order": 3 },
     { "ref": "pt-proj-siltparse", "file": "pt-proj-siltparse.webp", "caption": "Terminal latency histogram showing Siltparse 2.4 token throughput", "sort_order": 4 },
@@ -74,10 +74,10 @@
     { "ref": "pt-avatar-freja", "file": "pt-avatar-freja.webp", "caption": "Illustrated portrait of Freja Nystrom-Holm", "sort_order": 10 },
     { "ref": "pt-avatar-tomasz", "file": "pt-avatar-tomasz.webp", "caption": "Illustrated portrait of Tomasz Zielinski", "sort_order": 11 },
     { "ref": "pt-avatar-ingrid", "file": "pt-avatar-ingrid.webp", "caption": "Illustrated portrait of Ingrid Bjerke", "sort_order": 12 },
-    { "ref": "pt-logo-nordkraft", "file": "pt-logo-nordkraft.webp", "caption": "Nordkraft Telemetry fictional engineering emblem", "sort_order": 13 },
-    { "ref": "pt-logo-skerry", "file": "pt-logo-skerry.webp", "caption": "Skerry Systems fictional maritime software emblem", "sort_order": 14 },
-    { "ref": "pt-logo-malmgrid", "file": "pt-logo-malmgrid.webp", "caption": "Malmgrid Robotics fictional automation lab emblem", "sort_order": 15 },
-    { "ref": "pt-logo-tallvik", "file": "pt-logo-tallvik.webp", "caption": "Tallvik Acoustics fictional audio hardware emblem", "sort_order": 16 }
+    { "ref": "pt-logo-nordkraft", "file": "pt-logo-nordkraft.webp", "in_gallery": false, "caption": "Nordkraft Telemetry fictional engineering emblem", "sort_order": 13 },
+    { "ref": "pt-logo-skerry", "file": "pt-logo-skerry.webp", "in_gallery": false, "caption": "Skerry Systems fictional maritime software emblem", "sort_order": 14 },
+    { "ref": "pt-logo-malmgrid", "file": "pt-logo-malmgrid.webp", "in_gallery": false, "caption": "Malmgrid Robotics fictional automation lab emblem", "sort_order": 15 },
+    { "ref": "pt-logo-tallvik", "file": "pt-logo-tallvik.webp", "in_gallery": false, "caption": "Tallvik Acoustics fictional audio hardware emblem", "sort_order": 16 }
   ],
   "pages": [
     {

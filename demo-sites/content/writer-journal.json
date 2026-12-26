@@ -33,7 +33,7 @@
     "show_copyright": true
   },
   "media": [
-    { "ref": "wj-logo", "file": "wj-logo.webp", "caption": "Eleanor Bramshaw fountain-nib and compass emblem", "sort_order": 1 },
+    { "ref": "wj-logo", "file": "wj-logo.webp", "in_gallery": false, "caption": "Eleanor Bramshaw fountain-nib and compass emblem", "sort_order": 1 },
     { "ref": "wj-hero-desk", "file": "wj-hero-desk.webp", "caption": "Dark timber writer's table with brass compass, open notebook, and vintage sea chart", "sort_order": 2 },
     { "ref": "wj-book-tidelines", "file": "wj-book-tidelines.webp", "caption": "Forest-green clothbound book resting beside brass dividers and a folded nautical chart", "sort_order": 3 },
     { "ref": "wj-book-railway", "file": "wj-book-railway.webp", "caption": "Misty northern spruce forest with snow-dusted old timber railway grade", "sort_order": 4 },
@@ -43,10 +43,10 @@
     { "ref": "wj-avatar-arthur", "file": "wj-avatar-arthur.webp", "caption": "Woodcut-style portrait illustration of Arthur Pendelton", "sort_order": 8 },
     { "ref": "wj-avatar-miriam", "file": "wj-avatar-miriam.webp", "caption": "Woodcut-style portrait illustration of Miriam Halvorsdottir", "sort_order": 9 },
     { "ref": "wj-avatar-beatrice", "file": "wj-avatar-beatrice.webp", "caption": "Woodcut-style portrait illustration of Beatrice Kwan", "sort_order": 10 },
-    { "ref": "wj-logo-saltmeadow", "file": "wj-logo-saltmeadow.webp", "caption": "Saltmeadow Press fictional colophon emblem", "sort_order": 11 },
-    { "ref": "wj-logo-casco", "file": "wj-logo-casco.webp", "caption": "Casco Broadsheet fictional literary quarterly emblem", "sort_order": 12 },
-    { "ref": "wj-logo-alderney", "file": "wj-logo-alderney.webp", "caption": "Alderney Folio fictional imprint emblem", "sort_order": 13 },
-    { "ref": "wj-logo-loom", "file": "wj-logo-loom.webp", "caption": "Loom & Compass fictional chapbook press emblem", "sort_order": 14 }
+    { "ref": "wj-logo-saltmeadow", "file": "wj-logo-saltmeadow.webp", "in_gallery": false, "caption": "Saltmeadow Press fictional colophon emblem", "sort_order": 11 },
+    { "ref": "wj-logo-casco", "file": "wj-logo-casco.webp", "in_gallery": false, "caption": "Casco Broadsheet fictional literary quarterly emblem", "sort_order": 12 },
+    { "ref": "wj-logo-alderney", "file": "wj-logo-alderney.webp", "in_gallery": false, "caption": "Alderney Folio fictional imprint emblem", "sort_order": 13 },
+    { "ref": "wj-logo-loom", "file": "wj-logo-loom.webp", "in_gallery": false, "caption": "Loom & Compass fictional chapbook press emblem", "sort_order": 14 }
   ],
   "pages": [
     {
