@@ -180,6 +180,15 @@ def test_every_demo_site_passes_offline(capsys):
     assert seed.main(["--content-dir", str(ROOT / "demo-sites"), "--offline"], env={}) == 0, capsys.readouterr()
 
 
+def test_disclaimer_in_text_only_is_accepted(tree, capsys):
+    """JIN-497: the other allowed form: the disclaimer in footer.text and no echo9.net link."""
+    c = copy.deepcopy(EXAMPLE)
+    c["footer"]["text"] = "Demo site built on 9host by Echo9. All fictional."
+    c["footer"]["links"] = [l for l in c["footer"]["links"] if "echo9.net" not in l["link"].get("url", "")]
+    write(tree, c)
+    assert seed.main(["--content-dir", str(tree), "--offline"], env={}) == 0, capsys.readouterr()
+
+
 def test_files_starting_with_underscore_are_skipped(tmp_path):
     (tmp_path / "content").mkdir()
     (tmp_path / "content" / "_example.json").write_text("{not json")
@@ -187,8 +196,9 @@ def test_files_starting_with_underscore_are_skipped(tmp_path):
 
 
 @pytest.mark.parametrize("mutate, message", [
-    # JIN-497: the disclaimer appears once, as the label of the echo9.net link, never again in the text.
+    # JIN-497: the disclaimer appears exactly once: in footer.text or as the echo9.net link label, not both.
     (lambda c: c["footer"].update(text="Demo site built on 9host by Echo9. All fictional."), "once"),
+    (lambda c: c["footer"].update(text="Built on 9host by Echo9", links=[]), "exact wording"),
     (lambda c: c["footer"]["links"][0].update(label="Echo9"), "Demo site built on 9host by Echo9"),
     (lambda c: c["footer"].update(links=[]), "https://echo9.net/"),
     (lambda c: c["pages"][2]["seo"].pop("noindex"), "must be noindex"),

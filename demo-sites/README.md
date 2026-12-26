@@ -66,8 +66,8 @@ and limits: `docs/SCHEMA.md` "Header and footer config" and "`nav`".
 
 - `header`: `{layout: classic|centered|minimal|split, sticky, show_logo, show_title}`.
 - `footer`: `{layout: simple|columns|social, text, links, columns, social, show_copyright}`. **Every demo
-  footer** has one link to `https://echo9.net/` labelled `Demo site built on 9host by Echo9` (in `links` or a
-  column). The disclaimer shows once: keep it out of `text` (JIN-497).
+  footer** shows `Demo site built on 9host by Echo9` exactly once (JIN-497): either as the label of a link to
+  `https://echo9.net/` (in `links` or a column; the shipped sites do this) or in `text`, never both.
 - `nav`: `{auto_add, items}`. Items link with the block `link` shape:
   `{"kind": "page", "path": "about"}`, `{"kind": "home"}`, `{"kind": "blog"}`, `{"kind": "events"}`,
   `{"kind": "gallery"}`, `{"kind": "post", "path": "<post slug>"}`, `{"kind": "external", "url": "https://…", "new_tab": true}`.
