@@ -79,11 +79,11 @@ ENTITIES = {
         ("title", "event_date", "venue", "location", "status"),
     ),
     "media": (
-        "MEDIA", "media", "Media", ("id", "s3_key", "caption", "sort_order") + _STAMPS,
-        ("caption", "sort_order", "status"),
+        "MEDIA", "media", "Media", ("id", "s3_key", "caption", "sort_order", "in_gallery") + _STAMPS,
+        ("caption", "sort_order", "status", "in_gallery"),
     ),
 }
-_DEFAULTS = {"status": "DRAFT", "published_at": None, "sort_order": None}
+_DEFAULTS = {"status": "DRAFT", "published_at": None, "sort_order": None, "in_gallery": True}
 PAGE_EXTRAS = ("seo", "public_path")  # T-56: only in page responses when set
 
 # Free-text fields (T-59a F-4) -> cap in characters (None: no cap). One check for POST and PUT: a
@@ -131,6 +131,24 @@ def _key_field(body: dict, field: str) -> str:
     return value.strip()
 
 
+def _gallery_flag(value) -> bool:
+    """MEDIA ``in_gallery`` (JIN-550): a strict bool, ``null`` meaning true. DocValidationError (path
+    ``in_gallery``) for anything else, ``"false"`` and ``0`` included."""
+    if value is None:
+        return True
+    if not isinstance(value, bool):
+        raise DocValidationError("in_gallery", "must be a boolean")
+    return value
+
+
+def _set_gallery_flag(item: dict, shown: bool) -> None:
+    """Stored only when false: true removes the key, so a reset row equals a never-touched one."""
+    if shown:
+        item.pop("in_gallery", None)
+    else:
+        item["in_gallery"] = False
+
+
 def _apply_fields(item: dict, body: dict, fields: tuple[str, ...]) -> None:
     """Apply body fields with status normalization (Task 1.145). Text fields go through
     ``_text_field`` (DocValidationError on a bad value)."""
@@ -147,6 +165,8 @@ def _apply_fields(item: dict, body: dict, fields: tuple[str, ...]) -> None:
                 item["sort_order"] = int(val) if val is not None else None
             except (TypeError, ValueError):
                 pass
+        elif field == "in_gallery":
+            _set_gallery_flag(item, _gallery_flag(val))
         else:
             item[field] = _text_field(field, val)
 
@@ -271,6 +291,7 @@ def _new_item(store, tenant_slug: str, site_id: str, entity: str, body: dict, s3
     try:
         texts = {f: _text_field(f, body.get(f)) for f in _CREATE_TEXT[entity]}
         keys = {f: _key_field(body, f) for f in _CREATE_KEYS[entity]}
+        shown = _gallery_flag(body.get("in_gallery")) if entity == "media" else True  # before the S3 HEAD
     except DocValidationError as e:
         return None, respond(400, {"error": e.message, "path": e.path})
     now = _now()
@@ -324,6 +345,7 @@ def _new_item(store, tenant_slug: str, site_id: str, entity: str, body: dict, s3
             return None, respond(409, {"error": "Media for this s3_key already exists."})
         item.update(id=str(uuid.uuid4()), s3_key=s3_key, caption=texts["caption"], size_bytes=int(size))
         _apply_fields(item, body, ("sort_order",))
+        _set_gallery_flag(item, shown)
     return item, None
 
 

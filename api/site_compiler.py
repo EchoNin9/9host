@@ -42,7 +42,7 @@ from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from blocks import DocValidationError, RenderContext, legacy_doc, load_doc, render_doc
-from blocks.core import rows_text_safe
+from blocks.core import gallery_media, rows_text_safe
 from fonts.catalog import font_face_css, font_files, site_font_base, used_font_keys
 from site_chrome import build_chrome, uses_chrome_v2
 from page_manager import arrange_pages, is_noindex, resolve_seo
@@ -232,7 +232,8 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
     posts = [{**p, "slug": (p.get("slug") or "").strip()} for p in snapshot.posts if (p.get("slug") or "").strip()]
     events = list(snapshot.events)
     media = list(snapshot.media)
-    has_gallery = bool(media) and snapshot.gallery  # SEC-08
+    shown = gallery_media(media)  # JIN-550: rows with in_gallery: false stay out of /gallery/
+    has_gallery = bool(shown) and snapshot.gallery  # SEC-08
 
     use_blocks = site.get("editor") == "blocks"
     # Template tokens (pinned version, resolved by the caller) apply to block-editor sites only:
@@ -309,7 +310,7 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
         )
     if has_gallery:
         pages_html["gallery/index.html"] = renderer.render_gallery(
-            site_name, media, branding, media_base, nav, base_path=base_path, chrome=at(f"{base_path}/gallery/"),
+            site_name, shown, branding, media_base, nav, base_path=base_path, chrome=at(f"{base_path}/gallery/"),
         )
     pages_html["404.html"] = renderer.render_404(site_name, branding, media_base, nav, base_path=base_path,
                                                  chrome=at())
@@ -396,7 +397,7 @@ def chrome_preview(snapshot: SiteSnapshot) -> dict:
     rctx = RenderContext.build(
         base_path=LIVE_BASE_PATH, media_base=snapshot.media_base, tenant_slug=snapshot.tenant_slug,
         site_id=snapshot.site_id, media=snapshot.media, pages=pages, posts=posts, events=snapshot.events,
-        gallery=bool(snapshot.media) and snapshot.gallery,
+        gallery=bool(gallery_media(snapshot.media)) and snapshot.gallery,  # same rule as compile_site
     )
     chrome = build_chrome(site, snapshot.template or {}, blocks=use_blocks, rctx=rctx, pages=pages)
     logo_key = branding.get("logo_s3_key")
