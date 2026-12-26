@@ -3,6 +3,8 @@
 # A missing path on a tenant site returns HTTP 404 with that site's published 404.html
 # instead of S3's 403 AccessDenied XML. Code: infra/lambda-edge/site-404.mjs.
 # Tests: infra/tests/site-404-edge.test.mjs.
+# JIN-480: memory_size 512 and the S3 SDK loaded at init (not per request) fix a ~4 s cold start
+# that served the plain-text fallback and ran close to the 5 s timeout.
 #
 # Lambda@Edge rules: the function lives in us-east-1, is associated by numbered version
 # (publish = true), its role is assumable by edgelambda.amazonaws.com, and it has no
@@ -83,7 +85,8 @@ resource "aws_lambda_function" "site_404" {
   filename         = data.archive_file.site_404.output_path
   source_code_hash = data.archive_file.site_404.output_base64sha256
 
-  memory_size = 128
+  # JIN-480: 512 MB (was 128) for CPU: the cold first read of a 404 page took ~4 s at 128 MB.
+  memory_size = 512
   timeout     = 5
 
   tags = {

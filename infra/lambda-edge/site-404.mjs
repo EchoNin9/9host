@@ -17,6 +17,16 @@
  *
  * Lambda@Edge has no environment variables: the bucket and region come from config.json, written
  * next to this file by data.archive_file.site_404 (infra/lambda-edge.tf).
+ *
+ * COLD START (JIN-480): the S3 SDK, config.json and the S3Client are loaded at module init (top-level
+ * await), never inside the handler. Loading @aws-sdk/client-s3 on the first request took ~4 s at
+ * 128 MB: module evaluation is synchronous, so it blocked the event loop and the READ_TIMEOUT_MS
+ * timer could not fire, leaving a cold request ~1 s from the 5 s function timeout (a CloudFront 503).
+ *
+ * CACHING: a page that could not be read because of a transient failure (timeout, abort, network,
+ * 5xx, empty body, SDK unavailable) gets the plain 404 with no-store, so one slow read is not served
+ * from cache for 60 s. Deterministic outcomes (page served, not a site URI, 404.html missing in S3,
+ * oversized page) keep max-age=60.
  */
 import { readFileSync } from 'node:fs';
 
@@ -25,6 +35,8 @@ const SITE_URI_RE = /^\/([a-z0-9_-]+)\/([a-zA-Z0-9_-]+)\/published\/current\//;
 export const MAX_BODY_BYTES = 1000000;
 // Matches the default behaviour's default_ttl: published/current/ is overwritten in place.
 export const CACHE_CONTROL = 'max-age=60';
+// Plain 404 after a transient read failure: CloudFront must not keep it (both behaviours: min_ttl = 0).
+export const CACHE_CONTROL_FAILED = 'no-store';
 // Cap on reading the 404 page; aws_lambda_function.site_404 has timeout = 5 (infra/lambda-edge.tf).
 export const READ_TIMEOUT_MS = 2000;
 
@@ -48,11 +60,20 @@ export function notFoundKey(uri) {
   return uri === `/${key}` ? '' : key;
 }
 
-function rewrite(response, status, contentType, body) {
+// True when S3 says the 404.html object is not there. With OAC / this role lacking s3:ListBucket a
+// missing key is AccessDenied (403); NoSuchKey (404) if ListBucket is ever granted.
+export function isMissingObject(err) {
+  if (!err) return false;
+  if (err.name === 'AccessDenied' || err.name === 'NoSuchKey') return true;
+  const code = err.$metadata && err.$metadata.httpStatusCode;
+  return code === 403 || code === 404;
+}
+
+function rewrite(response, status, contentType, body, cacheControl = CACHE_CONTROL) {
   const headers = response.headers || {};
   for (const h of DROP_HEADERS) delete headers[h];
   setHeader(headers, 'Content-Type', contentType);
-  setHeader(headers, 'Cache-Control', CACHE_CONTROL);
+  setHeader(headers, 'Cache-Control', cacheControl);
   response.headers = headers;
   response.status = String(status);
   response.statusDescription = 'Not Found';
@@ -72,7 +93,7 @@ function withDeadline(promise, ms) {
 }
 
 // readPage(key, signal) -> Promise<string>; rejects (or resolves '') when the object is missing.
-// The whole read (SDK load, GetObject, body) is capped at timeoutMs, well inside the function's
+// The whole read (GetObject, body) is capped at timeoutMs, well inside the function's
 // 5 s timeout: a slow read becomes the plain 404 instead of a CloudFront 503 LambdaExecutionError.
 export function makeHandler(readPage, { timeoutMs = READ_TIMEOUT_MS } = {}) {
   return async function handler(event) {
@@ -83,32 +104,45 @@ export function makeHandler(readPage, { timeoutMs = READ_TIMEOUT_MS } = {}) {
 
     const key = notFoundKey(cf.request && cf.request.uri);
     let page = '';
+    // Deterministic outcomes are cacheable; a read that failed transiently is not.
+    let cacheControl = CACHE_CONTROL;
     if (key) {
       const signal = AbortSignal.timeout(timeoutMs);
       try {
         page = String((await withDeadline(readPage(key, signal), timeoutMs)) || '');
+        if (!page) cacheControl = CACHE_CONTROL_FAILED;
       } catch (e) {
         page = '';
+        if (!isMissingObject(e)) cacheControl = CACHE_CONTROL_FAILED;
       }
     }
     if (page && Buffer.byteLength(page, 'utf8') <= MAX_BODY_BYTES) {
       return rewrite(response, 404, 'text/html; charset=utf-8', page);
     }
-    return rewrite(response, 404, 'text/plain; charset=utf-8', PLAIN_BODY);
+    return rewrite(response, 404, 'text/plain; charset=utf-8', PLAIN_BODY, cacheControl);
   };
 }
 
-let s3 = null;
-let config = null;
-
+// Init phase (JIN-480): runs once per container, before the first request, outside the handler's
+// timeout. The try keeps this module importable where the SDK or config.json is absent (the node
+// tests); the handler then answers the plain 404 with no-store instead of crashing.
 // The abort signal cancels the S3 request itself when the deadline passes, so the socket is not
 // left running after the handler has already answered with the plain 404.
-async function readFromS3(key, signal) {
-  if (!config) config = JSON.parse(readFileSync(new URL('./config.json', import.meta.url), 'utf8'));
+let readFromS3 = null;
+try {
   const { S3Client, GetObjectCommand } = await import('@aws-sdk/client-s3');
-  if (!s3) s3 = new S3Client({ region: config.region });
-  const out = await s3.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }), { abortSignal: signal });
-  return out.Body.transformToString('utf-8');
+  const config = JSON.parse(readFileSync(new URL('./config.json', import.meta.url), 'utf8'));
+  const s3 = new S3Client({ region: config.region });
+  readFromS3 = async (key, signal) => {
+    const out = await s3.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }), { abortSignal: signal });
+    return out.Body.transformToString('utf-8');
+  };
+} catch (e) {
+  readFromS3 = null;
 }
 
-export const handler = makeHandler(readFromS3);
+async function readerUnavailable() {
+  throw new Error('S3 reader unavailable');
+}
+
+export const handler = makeHandler(readFromS3 || readerUnavailable);
