@@ -203,7 +203,9 @@ def test_media_delete_adopts_with_a_conflict_retried(env, fail_ops):
     key, mid = legacy_media(env)
     fail_ops.plan["TransactWriteItems"] = [_conflict()]
     delete_media(env, mid)
-    assert fail_ops.calls.count("TransactWriteItems") == 3      # the adoption twice, then the settle (JIN-330)
+    # the adoption twice, then the settle (JIN-330), then the site updated_at bump (JIN-485: every delete)
+    assert fail_ops.calls.count("TransactWriteItems") == 4
+    assert fail_ops.calls[-1] == "TransactWriteItems"
     assert counter(env) == BASE and res(env, key)["charged_bytes"] == 0
 
 

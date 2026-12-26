@@ -32,6 +32,8 @@ used by scripts/reconcile_storage_bytes.py --apply.
 
 JIN-264: touch_site bumps a site's updated_at after a content write, at most once per 60s per site
 (conditional on the stored stamp), so the Overview's updated_at order can lag the last edit by up to 60s.
+JIN-485: bump_site is the unthrottled form, for content deletes (a delete leaves no row of its own):
+it always writes, a stamp strictly newer than the one stored, so it always lands after published_at.
 
 JIN-297 (upload reservations, see upload_reservations.py):
 - Upload reservation rows ``sk=UPLOADRES#{s3_key}`` in the tenant partition (no GSI attributes). While
@@ -367,6 +369,7 @@ class TenantStore(Protocol):
     def put_site(self, tenant_slug: str, site: dict) -> dict: ...
     def update_site(self, tenant_slug: str, site_id: str, updates: dict) -> dict: ...
     def touch_site(self, tenant_slug: str, site_id: str, now: str, min_interval_s: int = 60) -> bool: ...
+    def bump_site(self, tenant_slug: str, site_id: str, now: str) -> bool: ...
     def mark_site_meta_migrated(self, tenant_slug: str) -> None: ...
     def delete_site_cascade(self, tenant_slug: str, site_id: str) -> None: ...
     def resolve_site_slug(self, site_slug: str) -> dict | None: ...
@@ -884,6 +887,28 @@ class _StoreBase:
         edit by up to `min_interval_s` (60s)."""
         threshold = (datetime.fromisoformat(now) - timedelta(seconds=min_interval_s)).isoformat()
         return self._touch_site_rows(pk_tenant(tenant_slug), site_id, now, threshold)
+
+    def bump_site(self, tenant_slug: str, site_id: str, now: str) -> bool:
+        """JIN-485: bump the site's updated_at with no throttle, after a content delete. A delete leaves
+        no row of its own, so this stamp is the only trace that the draft changed since the last publish.
+
+        Writes `now` when both rows hold an older stamp. Otherwise a stored stamp is at or after `now`:
+        a publish or rollback in the same microsecond, a Lambda clock behind the publisher's, or a
+        throttled touch raced in. Then it writes 1 microsecond past the newest stored stamp, so the
+        result is always strictly newer than published_at (publish stamps updated_at = published_at).
+        True if both rows were written; False if the site (either row) is missing, or after 3 lost races.
+        No legacy backfill, like touch_site."""
+        pk = pk_tenant(tenant_slug)
+        stamp = now
+        for _ in range(3):
+            if self._touch_site_rows(pk, site_id, stamp, stamp):  # SET updated_at = stamp IF < stamp
+                return True
+            rows = [self._get(pk, sk, consistent=True) for sk in (sk_site_meta(site_id), sk_site(site_id))]
+            if any(r is None for r in rows):
+                return False
+            newest = max(str(r.get("updated_at") or "") for r in rows)
+            stamp = (datetime.fromisoformat(newest) + timedelta(microseconds=1)).isoformat(timespec="microseconds")
+        return False
 
     def mark_site_meta_migrated(self, tenant_slug: str) -> None:
         """Write the MIGRATION#SITE_META marker (new tenants have no legacy SITE# rows)."""
@@ -1607,16 +1632,19 @@ class DynamoDBTenantStore(_StoreBase):
                                    "(attribute_not_exists(updated_at) OR updated_at < :threshold)",
             "ExpressionAttributeValues": {":now": now, ":threshold": threshold},
         }
-        try:
-            self.table.meta.client.transact_write_items(TransactItems=[
-                {"Update": {**update, "Key": {"pk": pk, "sk": sk}}} for sk in (sk_site_meta(site_id), sk_site(site_id))
-            ])
-        except ClientError as e:
-            reasons = e.response.get("CancellationReasons") or []
-            if any(r.get("Code") == "ConditionalCheckFailed" for r in reasons):
-                return False
-            raise
-        return True
+
+        def attempt() -> bool:
+            try:
+                self.table.meta.client.transact_write_items(TransactItems=[
+                    {"Update": {**update, "Key": {"pk": pk, "sk": sk}}} for sk in (sk_site_meta(site_id), sk_site(site_id))
+                ])
+            except ClientError as e:
+                reasons = e.response.get("CancellationReasons") or []
+                if any(r.get("Code") == "ConditionalCheckFailed" for r in reasons):
+                    return False
+                raise  # JIN-485: a TransactionConflict (upload-url's reserve holds SITE_META#): retried
+            return True
+        return retry_on_conflict(attempt)
 
     def update_tenant(self, tenant_slug: str, updates: dict) -> dict:
         updates = {k: v for k, v in updates.items() if k not in _KEY_ATTRS}

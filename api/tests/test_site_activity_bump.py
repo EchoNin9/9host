@@ -1,5 +1,6 @@
 """JIN-264: a successful content write bumps the site's ``updated_at`` (both the SITE_META# row and its
-SITE# mirror), at most once per 60s per site, best-effort.
+SITE# mirror), at most once per 60s per site, best-effort. JIN-485: a DELETE bumps it with no throttle
+(``bump_site``; more in test_delete_marks_unpublished.py).
 
 ``create_site`` stamps the site with the real current time, so every test backdates both site rows to
 well over 60s ago first; otherwise a "no bump" assertion would pass because of the throttle alone.
@@ -239,6 +240,7 @@ def test_touch_failure_never_changes_the_response(api, monkeypatch, caplog):
         raise RuntimeError("dynamo down: secret-ish detail")
 
     monkeypatch.setattr(DynamoDBTenantStore, "touch_site", boom)
+    monkeypatch.setattr(DynamoDBTenantStore, "bump_site", boom)  # DELETE (JIN-485)
     caplog.set_level(logging.WARNING, logger="content_handler")
     url = f"{_base(site_id, 'posts')}/{key}"
 
@@ -303,14 +305,30 @@ def test_page_delete_that_rewrites_site_skips_touch(api, touches, field):
     _assert_bumped(api, site_id)  # _forget_page's own put_site stamped it
 
 
-def test_page_delete_not_in_order_touches(api, touches):
+def test_page_delete_not_in_order_bumps_unthrottled(api, touches, monkeypatch):
+    """JIN-485: the handler's forced bump (bump_site), never the throttled touch_site."""
     site_id = create_site(api)
     path = _create(api, site_id, "pages")
     _set_stamp(api, site_id)
     touches.clear()
+    bumps = []
+    real = DynamoDBTenantStore.bump_site
+    monkeypatch.setattr(DynamoDBTenantStore, "bump_site", lambda self, *a: bumps.append(real(self, *a)) or bumps[-1])
     assert call("DELETE", f"{_base(site_id, 'pages')}/{path}", owner(api))[0] == 204
-    assert touches == [True]
+    assert touches == [] and bumps == [True]
     _assert_bumped(api, site_id)
+
+
+def test_delete_inside_window_still_bumps(api, touches):
+    """JIN-485: unlike POST/PUT (test above), a delete right after another write still moves updated_at."""
+    site_id = create_site(api)
+    _set_stamp(api, site_id)
+    url = f"{_base(site_id, 'posts')}/{_create(api, site_id, 'posts')}"
+    first = _stamps(api, site_id)
+    assert call("DELETE", url, owner(api))[0] == 204
+    assert touches == [True]  # only the POST's throttled touch
+    after = _stamps(api, site_id)
+    assert after[0] == after[1] and after[0] > first[0]
 
 
 # --- store ---------------------------------------------------------------------------
