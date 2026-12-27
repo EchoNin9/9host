@@ -10,6 +10,7 @@ import re
 from abc import ABC, abstractmethod
 
 from html_sanitizer import sanitize_html
+from media_urls import strip_presigned_urls
 
 from .chrome import Chrome, render_footer, render_header
 from .css_modules import CSS_MODULES
@@ -36,7 +37,12 @@ def media_url(s3_key: str, media_base: str) -> str:
 
 
 def rewrite_body_media_urls(body: str, tenant_slug: str, site_id: str, media_base: str) -> str:
-    """Rewrite S3/presigned URLs in body to /media/{tenant}/{site}/{filename}."""
+    """Rewrite S3 URLs in body to /media/{tenant}/{site}/{filename}, then strip every presigned
+    query (JIN-561, media_urls.strip_presigned_urls): a signed own-site URL, absolute or already
+    relative, ends as the bare stable URL; any other signed URL loses its query. A non-signed query
+    on an own-site URL is kept, as before. When ``media_base`` is not ``/media`` (an absolute
+    CLOUDFRONT_MEDIA_URL), the stored stable form ``/media/{tenant}/{site}/...`` (what the save path
+    writes) is mapped onto it too."""
     if not body or not isinstance(body, str):
         return body or ""
     pattern = re.compile(
@@ -48,7 +54,13 @@ def rewrite_body_media_urls(body: str, tenant_slug: str, site_id: str, media_bas
     def repl(m: re.Match) -> str:
         return f"{base}/{tenant_slug}/{site_id}/{m.group(1)}"
 
-    return pattern.sub(repl, body)
+    body = pattern.sub(repl, body)
+    if base != "/media" and tenant_slug and site_id:
+        # Only a URL that starts with /media/ (after a quote, =, (, comma, whitespace or the start):
+        # never the tail of an absolute URL the line above produced.
+        stored = re.compile(r"(?<![^\s\"'=(,])/media/" + re.escape(f"{tenant_slug}/{site_id}/"))
+        body = stored.sub(lambda m: f"{base}/{tenant_slug}/{site_id}/", body)
+    return strip_presigned_urls(body, tenant_slug, site_id, media_base)
 
 
 # \Z, not $: "$" also matches before a final "\n" (T-59a F-5). [0-9], not \d: \d is any Unicode digit.
@@ -171,7 +183,7 @@ def legacy_content_html(body: str, tenant_slug: str, site_id: str, media_base: s
     body_rewritten = (
         rewrite_body_media_urls(body, tenant_slug, site_id, media_base)
         if tenant_slug and site_id
-        else (body or "")
+        else strip_presigned_urls(body or "")
     )
     return f'<div class="content">{sanitize_html(body_rewritten)}</div>'
 
@@ -683,9 +695,9 @@ class TemplateRenderer(ABC):
         body_rewritten = (
             rewrite_body_media_urls(body, tenant_slug, site_id, media_base)
             if tenant_slug and site_id
-            else body
+            else strip_presigned_urls(body)
         )
-        meta_desc = post.get("excerpt") or _plain_text(sanitize_html(body))
+        meta_desc = post.get("excerpt") or _plain_text(sanitize_html(strip_presigned_urls(body)))
         meta_img = media_url(post.get("featured_image_s3_key", ""), media_base) if post.get("featured_image_s3_key") else ""
         main = (
             f'    {_page_title(post.get("title", ""), chrome)}\n'

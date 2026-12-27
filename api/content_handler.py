@@ -53,6 +53,7 @@ from botocore.exceptions import ClientError
 
 from blocks import DocValidationError, RenderContext, legacy_doc, normalize_own_links, render_doc, validate_doc
 from html_sanitizer import sanitize_html
+from media_urls import strip_presigned_in_item, strip_presigned_in_value
 from middleware import validate_content_status, validate_slug_format
 from page_manager import public_page_paths, public_slug, validate_seo
 from publish_handler import _collect_content
@@ -95,6 +96,9 @@ _CREATE_TEXT = {
 }
 _CREATE_KEYS = {"pages": ("path",), "posts": ("slug",), "events": (), "media": ("s3_key",)}
 SITE_TOUCH_INTERVAL_S = 60  # JIN-264: at most one site updated_at bump per site per minute
+# JIN-561: presigned media URLs are stored as the stable /media/{s3_key} URL (never the CDN base from
+# the env: stored content must not depend on it; the render path maps /media/ to the live base).
+STORED_MEDIA_BASE = "/media/"
 
 logger = logging.getLogger(__name__)
 
@@ -216,6 +220,7 @@ def _apply_doc(store, tenant_slug: str, site_id: str, item: dict, raw_doc, expli
         return respond(400, {"error": e.message, "path": e.path})
     page_paths = public_page_paths(store.list_content(tenant_slug, site_id, "PAGE")) | {item["path"]}
     doc = normalize_own_links(doc, _own_hosts(store, tenant_slug, site_id), page_paths)
+    doc = strip_presigned_in_value(doc, tenant_slug, site_id, STORED_MEDIA_BASE)  # JIN-561, before the dual-write
     item["doc"] = json.dumps(doc, separators=(",", ":"), ensure_ascii=False, sort_keys=True)
     content = _collect_content(store.table, tenant_slug, site_id, published_only=True)
     rctx = RenderContext.build(tenant_slug=tenant_slug, site_id=site_id, **content)
@@ -223,6 +228,14 @@ def _apply_doc(store, tenant_slug: str, site_id: str, item: dict, raw_doc, expli
     if not explicit_title and doc["root"]["props"]["title"]:
         item["title"] = doc["root"]["props"]["title"]
     return None
+
+
+def _strip_presigned(tenant_slug: str, site_id: str, item: dict) -> None:
+    """JIN-561: a POST / PAGE row's ``body`` and a PAGE ``doc`` never store a presigned S3 URL. Own-site
+    media becomes the stable ``/media/{s3_key}`` URL; any other signed URL loses its query. The doc
+    is parsed, walked and re-serialized (media_urls.strip_presigned_in_doc_json), never regex-edited.
+    Runs on every page / post write, so saving any field also cleans content stored before JIN-561."""
+    strip_presigned_in_item(item, tenant_slug, site_id, STORED_MEDIA_BASE)
 
 
 def _apply_seo(store, tenant_slug: str, site_id: str, item: dict, body: dict) -> dict | None:
@@ -551,6 +564,8 @@ def content_handler(ctx: RequestContext) -> dict:
         item, err = _new_item(store, tenant_slug, site_id, entity, ctx.json_body(), s3, site)
         if err:
             return err
+        if entity in ("pages", "posts"):
+            _strip_presigned(tenant_slug, site_id, item)
         item = store.put_content(tenant_slug, site_id, ctype, item)  # media bytes were reserved at upload-url (SEC-09)
         if entity == "media":
             _settle_created_media(store, tenant_slug, item)
@@ -619,6 +634,8 @@ def content_handler(ctx: RequestContext) -> dict:
         # keep publishing the stale doc (T-31f).
         item["doc"] = json.dumps(legacy_doc(sanitize_html(item.get("body") or "")), separators=(",", ":"),  # SEC-19
                                  ensure_ascii=False, sort_keys=True)
+    if entity in ("pages", "posts"):
+        _strip_presigned(tenant_slug, site_id, item)
     item["updated_at"] = _now()
     try:
         store.put_content(tenant_slug, site_id, ctype, item, expected_updated_at=expected)

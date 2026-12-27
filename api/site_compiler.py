@@ -4,6 +4,8 @@ SiteCompiler — pure static-site compilation (docs/SPEC.md §3 Module 4).
 compile_site(snapshot, mode) turns a SiteSnapshot into a CompiledSiteBundle of
 UTF-8 files. No boto3, no I/O, no clock or env reads: identical snapshots yield
 identical bundles.
+The one side effect is the JIN-561 publish guard's warning log line when an emitted
+file still held a presigned S3 URL (stripped, never a failure).
 
 - live:  internal links are root-relative (/, /blog/, /posts/{slug}/, /events/, /gallery/),
          plus style.css, 404.html, sitemap.xml, robots.txt.
@@ -38,11 +40,13 @@ path too, with ``<link rel="canonical">`` to ``/`` there); a demoted ``_home`` i
 from __future__ import annotations
 
 import hashlib
+import logging
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from blocks import DocValidationError, RenderContext, legacy_doc, load_doc, render_doc
 from blocks.core import gallery_media, rows_text_safe
+from media_urls import count_presigned_urls, strip_presigned_urls
 from fonts.catalog import font_face_css, font_files, site_font_base, used_font_keys
 from site_chrome import build_chrome, uses_chrome_v2
 from page_manager import arrange_pages, is_noindex, resolve_seo
@@ -55,6 +59,8 @@ from templates.site_style import (
     clean_style, derived_colors_css, effective_colors, section_fonts_css, site_style_block, wants_derived_colors,
 )
 from templates.tokens_v2 import item3_tokens, schema2_token_css
+
+logger = logging.getLogger(__name__)
 
 LIVE_BASE_PATH = ""
 DRAFT_BASE_PATH = "/preview"
@@ -364,6 +370,7 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
             i = html.rfind("</body>")
             text_files[path] = html[:i] + _DRAFT_TOKEN_SCRIPT + html[i:]
 
+    text_files = _guard_presigned(text_files, tenant, site_id, media_base)
     files = {path: text.encode("utf-8") for path, text in text_files.items()}
     manifest = {
         "mode": mode,
@@ -379,6 +386,21 @@ def compile_site(snapshot: SiteSnapshot, mode: Literal["live", "draft"] = "live"
         manifest=manifest,
         font_files=font_files(font_keys),
     )
+
+
+def _guard_presigned(text_files: dict[str, str], tenant: str, site_id: str, media_base: str) -> dict[str, str]:
+    """Publish guard (JIN-561): no emitted file may carry a presigned S3 URL. The render paths already
+    strip rich text; this covers everything else (meta descriptions, link props, plain-text fields).
+    A URL-shaped token whose query names a signing parameter is made stable (own-site media) or
+    loses its query, and a warning names the file and count (never the URL). Never fails the publish."""
+    out = {}
+    for path, text in text_files.items():
+        found = count_presigned_urls(text)
+        if found:
+            logger.warning("presigned_url_stripped tenant=%s site=%s file=%s count=%d", tenant, site_id, path, found)
+            text = strip_presigned_urls(text, tenant, site_id, media_base)
+        out[path] = text
+    return out
 
 
 def chrome_preview(snapshot: SiteSnapshot) -> dict:

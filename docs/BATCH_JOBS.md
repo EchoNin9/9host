@@ -29,6 +29,7 @@ This file has two parts:
 | `scripts/check_csp_headers.sh <phase>` | read-only (public curl) | none | always | no (pytest only) |
 | `scripts/reconcile_storage_bytes.py` | dry run (read-only) | `--apply --from-report <json>` (`storage_used_bytes`); `--sweep --apply` (upload reservations) | default; `--sweep` | no |
 | `scripts/seed_demo_sites.py` | dry run (HTTP API reads, tenant `e9demo`) | `--apply` (HTTP API writes + publish) | default; `--offline` (no network) | no (pytest only) |
+| `scripts/migrate_presigned_media_urls.py` | dry run (DynamoDB scan, S3 list/get) | `--apply` (POST/PAGE `body`/`doc`, published + draft HTML in place, CloudFront invalidation) | default; `--verify` | no |
 
 ### `scripts/seed_templates.py`
 
@@ -336,6 +337,29 @@ Every `upload-url` writes an `UPLOADRES#{s3_key}` row in the same transaction as
 - **An upload that lands after a tenant delete** stays in the bucket (its row went with the tenant partition).
 - **Existing drift** needs a separate approved reconcile run (above).
 - **Request-path page cap (JIN-313).** `GET /api/tenant` and the quota-failure sweep read only due rows: one Query on the `UPLOADRES#` prefix with a filter (pass 2 due, or pass 1 due and `pass1_done` absent or `false`, and not deferred past now) and a projection, stopping at 10 due rows or 3 pages (about 3 MB of rows). Due rows past that cap wait until earlier rows are settled, which only matters at about 10,000 or more open rows; the filter cuts the payload, not the read capacity. `--sweep` and site delete still read every row.
+
+### `scripts/migrate_presigned_media_urls.py` (JIN-561)
+
+Removes presigned S3 URLs (`AWSAccessKeyId` / `X-Amz-Credential`, signature, STS token) that rich text stored and the
+renderer published. Same helper as the save path, render path and publish guard (`api/media_urls.py`): an own-site media
+URL becomes `/media/{tenant}/{site}/{file}`, any other signed URL loses its query; unsigned URLs are untouched.
+
+- **DynamoDB:** POST `body`, PAGE `body` and PAGE `doc` (parsed, walked, re-serialized; never regex-edited as text).
+  Conditional on the row's `updated_at`, which is **not** bumped; a lost race counts as `confl` and a re-run picks it up.
+- **S3, in place, no republish** (a republish would publish unpublished edits and undo rollbacks): text files under
+  `{t}/{s}/published/current/`, every `published/v{N}/` (rollback copies them verbatim), `{t}/{s}/draft/` and the
+  legacy `{t}/default/`. ContentType, CacheControl and metadata kept; conditional on the ETag (`IfMatch`), so a concurrent
+  publish wins (`confl`). `v{N}/manifest.json` keeps the as-published sha256 values.
+- **CloudFront:** with `--distribution-id E1P9K5ZO6DTDWR`, the live paths of rewritten `current/` / `default/` files are
+  invalidated (more than 100 paths become `/*`). Without it, those pages can serve the old HTML for up to 5 minutes.
+- **Flags:** `--table` (required), `--bucket` (default `9host-sites`), `--tenant`, `--apply` | `--verify`,
+  `--distribution-id`, `--profile`, `--region`.
+- **Output:** per tenant/site counts (rows and objects scanned / found / fixed / conflicts, URL tokens, objects by area)
+  and totals. Never prints a URL, signature or token. `--verify` exits 1 if any row or object still holds one.
+- **There is one stack**, so "dev first" means one tenant first: `--tenant <slug> --apply`, then `--verify --tenant <slug>`,
+  then the whole table.
+- **IAM:** dry run / verify: `dynamodb:Scan`/`Query`, `s3:ListBucket`, `s3:GetObject`; `--apply` adds
+  `dynamodb:UpdateItem`, `s3:PutObject`, `cloudfront:CreateInvalidation`.
 
 ### Other scripts that write
 
