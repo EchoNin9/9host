@@ -2,7 +2,8 @@
  * Media Picker dialog (Task 4.1).
  *
  * Browse existing uploaded media for a site and select one.
- * Returns the presigned display URL and s3_key of the selected image.
+ * Returns the stable `/media/{s3_key}` URL of the selected image (JIN-561). The presigned URL is
+ * used only for the thumbnails here: it carries STS credentials and must never reach content.
  */
 import { useState, useCallback, useEffect, useRef } from "react"
 import { ImageIcon, Plus, Check, Loader2 } from "lucide-react"
@@ -18,7 +19,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { getToken } from "@/lib/api"
-import type { TenantApi } from "@/lib/api-client"
 import {
   fetchContentMedia,
   fetchMediaPresignedUrl,
@@ -26,6 +26,7 @@ import {
   createContentMedia,
   type ContentMedia,
 } from "@/lib/api"
+import { stableMediaUrl } from "@/lib/media-url"
 import { useTenant } from "@/hooks/use-tenant"
 import { useTenantScope } from "@/context/tenant-scope-context"
 
@@ -33,9 +34,14 @@ interface MediaPickerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   siteId: string
+  /** Called with the stable `/media/{s3_key}` URL; safe to store in content. */
   onSelect: (url: string) => void
-  /** T-56: also called with the media id, for fields that store `{media_id}` rather than a URL. */
-  onSelectMedia?: (media: { id: string; url: string }) => void
+  /**
+   * T-56: also called with the media id, for fields that store `{media_id}` rather than a URL.
+   * `url` is the stable `/media/{s3_key}` URL; `previewUrl` is the short-lived presigned URL, for
+   * in-admin previews only (never store it).
+   */
+  onSelectMedia?: (media: { id: string; s3_key: string; url: string; previewUrl?: string }) => void
   /** Dialog title and confirm label; default "Insert Image" / "Insert". */
   title?: string
   confirmLabel?: string
@@ -135,9 +141,10 @@ export function MediaPicker({
 
   const handleInsert = () => {
     const item = media.find((m) => m.id === selected)
-    if (item?.displayUrl) {
-      onSelect(item.displayUrl)
-      onSelectMedia?.({ id: item.id, url: item.displayUrl })
+    if (item?.s3_key) {
+      const url = stableMediaUrl(item.s3_key)
+      onSelect(url)
+      onSelectMedia?.({ id: item.id, s3_key: item.s3_key, url, previewUrl: item.displayUrl })
       onOpenChange(false)
     }
   }
@@ -241,44 +248,4 @@ export function MediaPicker({
       </AlertDialogContent>
     </AlertDialog>
   )
-}
-
-/**
- * Upload a file and return the presigned display URL.
- * Used by drag-and-drop in the RichTextEditor (Task 4.3).
- */
-export async function uploadFileAndGetUrl(
-  api: TenantApi,
-  siteId: string,
-  file: File
-): Promise<string | null> {
-  try {
-    const token = await getToken()
-    const uploadResp = await fetchUploadUrl(api, token, siteId, {
-      content_length: file.size,
-      filename: file.name,
-    })
-    if (!uploadResp) return null
-
-    const formData = new FormData()
-    Object.entries(uploadResp.fields).forEach(([k, v]) => formData.append(k, v))
-    formData.append("file", file)
-    const uploadRes = await fetch(uploadResp.url, {
-      method: "POST",
-      body: formData,
-    })
-    if (!uploadRes.ok) return null
-
-    const created = await createContentMedia(api, token, siteId, {
-      s3_key: uploadResp.key,
-      caption: "",
-      status: "DRAFT",
-    })
-    if (!created) return null
-
-    const url = await fetchMediaPresignedUrl(api, token, siteId, created.id)
-    return url
-  } catch {
-    return null
-  }
 }
