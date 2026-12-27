@@ -56,6 +56,19 @@ describe("stripPresignedUrls (port of media_urls.strip_presigned_urls)", () => {
     )
   })
 
+  it("maps the stored /media/ form onto an absolute media base, once", () => {
+    const cdn = "https://cdn.example/media/"
+    const body =
+      `<img src="/media/${T}/${S}/${FILE}"><img src="/media/${T}/${S}/b.png?${amp(SIGV4)}">` +
+      `<img src="https://cdn.example/media/${T}/${S}/d.png"><a href="/media/other/site/x.png">o</a>`
+    expect(rewriteBodyMediaUrls(body, T, S, cdn)).toBe(
+      `<img src="https://cdn.example/media/${T}/${S}/${FILE}"><img src="https://cdn.example/media/${T}/${S}/b.png">` +
+        `<img src="https://cdn.example/media/${T}/${S}/d.png"><a href="/media/other/site/x.png">o</a>`,
+    )
+    const plain = `<img src="/media/${T}/${S}/${FILE}">`
+    expect(rewriteBodyMediaUrls(plain, T, S, "/media/")).toBe(plain)
+  })
+
   it("legacy rich text without a site still strips (legacy_content_html)", () => {
     const env = buildEnv({ tenantSlug: "", siteId: "", mediaBase: "/media/" })
     expect(richTextHtml(`<img src="${S3}/${T}/${S}/${FILE}?${amp(SIGV2)}">`, true, env)).not.toMatch(/Signature|AWSAccessKeyId/)

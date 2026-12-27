@@ -263,3 +263,21 @@ def test_doc_json_helper_never_edits_text():
     assert strip_presigned_in_doc_json("{not json?AWSAccessKeyId=1", T, S) == "{not json?AWSAccessKeyId=1"
     clean = json.dumps({"a": "b"})
     assert strip_presigned_in_doc_json(clean, T, S) is clean
+
+
+def test_stored_media_path_maps_onto_an_absolute_media_base():
+    """Codex P2 on #208: the save path stores /media/{t}/{s}/...; an absolute CLOUDFRONT_MEDIA_URL must
+    still serve it from the CDN. A URL already on the base is not rewritten twice."""
+    cdn = "https://cdn.example/media/"
+    body = (f'<img src="/media/{T}/{S}/{FILE}"><img src="/media/{T}/{S}/b.png?{amp(SIGV4_Q)}">'
+            f'<img src="{S3_HOST}/{T}/{S}/c.png?{amp(SIGV2_Q)}"><img src="https://cdn.example/media/{T}/{S}/d.png">'
+            f'<a href="/media/other/site/x.png">o</a>')
+    out = rewrite_body_media_urls(body, T, S, cdn)
+    assert out == (f'<img src="https://cdn.example/media/{T}/{S}/{FILE}">'
+                   f'<img src="https://cdn.example/media/{T}/{S}/b.png">'
+                   f'<img src="https://cdn.example/media/{T}/{S}/c.png">'
+                   f'<img src="https://cdn.example/media/{T}/{S}/d.png">'
+                   '<a href="/media/other/site/x.png">o</a>')
+    # The default base leaves stored paths byte-identical.
+    plain = f'<img src="/media/{T}/{S}/{FILE}">'
+    assert rewrite_body_media_urls(plain, T, S, "/media/") == plain

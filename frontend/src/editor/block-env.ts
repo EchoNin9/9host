@@ -312,7 +312,12 @@ export function rewriteBodyMediaUrls(body: string, tenantSlug: string, siteId: s
   const esc = `${tenantSlug}/${siteId}/`.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
   const re = new RegExp(`https?://[^\\s"'<>]*?/${esc}([^\\s"'<>?#]+)`, "gi")
   const base = (mediaBase || "/media").replace(/\/+$/, "")
-  const rewritten = body.replace(re, (_m, file: string) => `${base}/${tenantSlug}/${siteId}/${file}`)
+  let rewritten = body.replace(re, (_m, file: string) => `${base}/${tenantSlug}/${siteId}/${file}`)
+  if (base !== "/media" && tenantSlug && siteId) {
+    // The stored stable form /media/{tenant}/{site}/... onto an absolute media base (only at a URL start).
+    const stored = new RegExp(`(?<![^\\s"'=(,])/media/${esc}`, "g")
+    rewritten = rewritten.replace(stored, () => `${base}/${tenantSlug}/${siteId}/`)
+  }
   return stripPresignedUrls(rewritten, tenantSlug, siteId, mediaBase)
 }
 
