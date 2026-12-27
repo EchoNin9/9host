@@ -280,7 +280,7 @@ export function PageSeoSheet({
         onSelect={() => {}}
         onSelectMedia={(m) => {
           set({ imageId: m.id })
-          setImageUrl(m.url)
+          setImageUrl(m.previewUrl ?? m.url)
         }}
       />
     </>
