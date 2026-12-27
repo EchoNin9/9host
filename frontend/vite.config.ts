@@ -1,6 +1,6 @@
 import fs from 'fs'
 import path from 'path'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
@@ -43,10 +43,22 @@ function selfHostedFonts(): Plugin {
   }
 }
 
+/**
+ * JIN-561: content stores root-relative /media/{tenant}/{site}/{file} URLs, which the CloudFront
+ * distributions serve. `vite dev` has no /media/, so set MEDIA_PROXY_TARGET (for example
+ * https://stage.echo9.net) in .env.local to proxy it. Dev server only: not a VITE_ variable, so
+ * it never reaches the bundle, and content never stores an absolute origin.
+ */
+function mediaProxy(mode: string) {
+  const target = loadEnv(mode, __dirname, '').MEDIA_PROXY_TARGET
+  return target ? { '/media': { target, changeOrigin: true } } : undefined
+}
+
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), selfHostedFonts()],
   resolve: {
     alias: { '@': path.resolve(__dirname, './src') },
   },
-})
+  server: { proxy: mediaProxy(mode) },
+}))

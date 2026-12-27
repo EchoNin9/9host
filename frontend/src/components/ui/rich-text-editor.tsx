@@ -3,6 +3,7 @@
  *
  * Toolbar: bold, italic, underline, headings, link, image, lists, blockquote, code.
  * When siteId is provided: "Insert image" opens MediaPicker (4.2), drag-and-drop uploads (4.3).
+ * Inserted images always use the stable /media/{s3_key} URL, never a presigned one (JIN-561).
  * When linkTargets is provided: "Link" opens an inline panel with a "Link to page" picker that
  * inserts root-relative hrefs (ADR-0003 §3); otherwise it is the plain URL prompt.
  * Outputs HTML string via onChange callback.
@@ -34,7 +35,9 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
-import { MediaPicker, uploadFileAndGetUrl } from "@/components/content-editors/media-picker"
+import { MediaPicker } from "@/components/content-editors/media-picker"
+import { uploadFileAndGetUrl } from "@/lib/media-upload"
+import { stripSigningParams } from "@/lib/media-url"
 import { useTenant } from "@/hooks/use-tenant"
 import { useTenantScope } from "@/context/tenant-scope-context"
 
@@ -90,18 +93,18 @@ export function RichTextEditor({ value, onChange, placeholder, siteId, linkTarge
         ...(placeholder ? { "data-placeholder": placeholder } : {}),
       },
       // Drag-and-drop image handling (Task 4.3)
-      handleDrop: (view, event) => {
+      handleDrop: (_view, event) => {
         if (!siteId || !tenantSlug) return false
         const files = event.dataTransfer?.files
         if (!files || files.length === 0) return false
         const imageFile = Array.from(files).find((f) => f.type.startsWith("image/"))
         if (!imageFile) return false
         event.preventDefault()
-        void handleDropUpload(imageFile, view.state.selection.from)
+        void handleDropUpload(imageFile)
         return true
       },
       // Paste image handling (also Task 4.3)
-      handlePaste: (view, event) => {
+      handlePaste: (_view, event) => {
         if (!siteId || !tenantSlug) return false
         const items = event.clipboardData?.items
         if (!items) return false
@@ -110,7 +113,7 @@ export function RichTextEditor({ value, onChange, placeholder, siteId, linkTarge
         const file = imageItem.getAsFile()
         if (!file) return false
         event.preventDefault()
-        void handleDropUpload(file, view.state.selection.from)
+        void handleDropUpload(file)
         return true
       },
     },
@@ -162,10 +165,10 @@ export function RichTextEditor({ value, onChange, placeholder, siteId, linkTarge
       // Open media picker (Task 4.2)
       setPickerOpen(true)
     } else {
-      // Fallback: URL prompt
-      const url = window.prompt("Image URL")
+      // Fallback: URL prompt. JIN-561: a pasted presigned S3 URL loses its credentials.
+      const url = window.prompt("Image URL")?.trim()
       if (url) {
-        editor.chain().focus().setImage({ src: url }).run()
+        editor.chain().focus().setImage({ src: stripSigningParams(url) }).run()
       }
     }
   }, [editor, siteId])
@@ -181,7 +184,7 @@ export function RichTextEditor({ value, onChange, placeholder, siteId, linkTarge
 
   // Handle drag-and-drop / paste file upload (Task 4.3)
   const handleDropUpload = useCallback(
-    async (file: File, _pos: number) => {
+    async (file: File) => {
       if (!tenantSlug || !siteId || !editor) return
       setUploading(true)
       try {
@@ -193,7 +196,7 @@ export function RichTextEditor({ value, onChange, placeholder, siteId, linkTarge
         setUploading(false)
       }
     },
-    [api, siteId, editor]
+    [api, siteId, editor, tenantSlug]
   )
 
   // Drag-over visual feedback
