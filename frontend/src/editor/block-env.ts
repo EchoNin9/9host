@@ -248,13 +248,72 @@ export function sanitizeHtml(raw: string): string {
   return tpl.innerHTML
 }
 
+// Port of api/media_urls.py (JIN-561): presigned S3 URLs never reach rendered HTML.
+const SIGNING_PARAMS = ["x-amz-signature", "x-amz-credential", "x-amz-security-token", "awsaccesskeyid"]
+const SIGNED_QUERY_RE = new RegExp(`(?:^|[?&;])(?:${SIGNING_PARAMS.join("|")})=`, "i")
+const URL_STOP = "\\s\"'<>`()\\\\"
+const ENTITY_STOP = "&(?:quot|apos|lt|gt|#0*3[49]|#x0*2[27]|#0*6[02]|#x0*3[ce]);"
+const URL_QUERY_SRC = `(?<![^${URL_STOP}?#])([^${URL_STOP}?#]*)\\?((?:(?!${ENTITY_STOP})[^${URL_STOP}#])*)`
+const URL_CHAR_RE = /[A-Za-z0-9_.~%+/-]/
+
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", equals: "=", quest: "?", semi: ";", num: "#",
+}
+
+/** Python html.unescape for what a URL query can hold: numeric references and the named ones a
+ * query separator or parameter name could be spelled with. No DOM (no raw-HTML sink). */
+function htmlUnescape(s: string): string {
+  if (!s.includes("&")) return s
+  return s.replace(/&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([A-Za-z]+));/g, (m, dec: string, hex: string, name: string) => {
+    if (name) return NAMED_ENTITIES[name.toLowerCase()] ?? m
+    const cp = parseInt(dec ?? hex, dec ? 10 : 16)
+    return cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m
+  })
+}
+
+/** Python urllib.parse.unquote, for the ASCII parameter names checked here. */
+function percentDecode(s: string): string {
+  return s.replace(/%([0-9a-fA-F]{2})/g, (_m, h: string) => String.fromCharCode(parseInt(h, 16)))
+}
+
+/** Port of media_urls.is_signed_query. */
+export function isSignedQuery(query: string): boolean {
+  if (!query) return false
+  const decoded = htmlUnescape(query)
+  return SIGNED_QUERY_RE.test(decoded) || SIGNED_QUERY_RE.test(percentDecode(decoded))
+}
+
+/** Port of media_urls.strip_presigned_urls: a signed own-site media URL becomes
+ * `{mediaBase}/{tenant}/{site}/{file}`; any other signed URL loses its query. */
+export function stripPresignedUrls(text: string, tenantSlug = "", siteId = "", mediaBase = "/media/"): string {
+  if (!text || !text.includes("?")) return text || ""
+  const base = (mediaBase || "/media").replace(/\/+$/, "")
+  const esc = `${tenantSlug}/${siteId}/`.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const own =
+    tenantSlug && siteId
+      ? new RegExp(
+          `(?:https?://[^/${URL_STOP}?#]+|//[^/${URL_STOP}?#]+)?(?:/[^${URL_STOP}?#]*?)?/${esc}([^${URL_STOP}?#]+)$`,
+          "i",
+        )
+      : null
+  return text.replace(new RegExp(URL_QUERY_SRC, "gi"), (m: string, path: string, query: string) => {
+    if (!isSignedQuery(query)) return m
+    const hit = own ? own.exec(path) : null
+    // Own-site only when the match starts the URL (not mid-word: "foo/{tenant}/{site}/x").
+    if (hit && !(hit.index && URL_CHAR_RE.test(path[hit.index - 1])))
+      return `${path.slice(0, hit.index)}${base}/${tenantSlug}/${siteId}/${hit[1]}`
+    return path
+  })
+}
+
 /** Port of base_layout.rewrite_body_media_urls. */
 export function rewriteBodyMediaUrls(body: string, tenantSlug: string, siteId: string, mediaBase: string): string {
   if (!body) return ""
   const esc = `${tenantSlug}/${siteId}/`.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
   const re = new RegExp(`https?://[^\\s"'<>]*?/${esc}([^\\s"'<>?#]+)`, "gi")
   const base = (mediaBase || "/media").replace(/\/+$/, "")
-  return body.replace(re, (_m, file: string) => `${base}/${tenantSlug}/${siteId}/${file}`)
+  const rewritten = body.replace(re, (_m, file: string) => `${base}/${tenantSlug}/${siteId}/${file}`)
+  return stripPresignedUrls(rewritten, tenantSlug, siteId, mediaBase)
 }
 
 /** Port of core.rewrite_internal_hrefs (prefix root-relative hrefs with base_path). */
@@ -269,6 +328,7 @@ export function richTextHtml(html: string, legacy: boolean, env: BlockEnv): stri
   let body = html || ""
   if (env.mediaBase !== null && (!legacy || (env.tenantSlug && env.siteId)))
     body = rewriteBodyMediaUrls(body, env.tenantSlug, env.siteId, env.mediaBase)
+  else if (env.mediaBase !== null) body = stripPresignedUrls(body) // legacy_content_html without a site
   const clean = sanitizeHtml(body)
   return legacy ? clean : rewriteInternalHrefs(clean, env.basePath)
 }
